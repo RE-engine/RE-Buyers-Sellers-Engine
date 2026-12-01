@@ -1,0 +1,357 @@
+# M0 definitions. Approval and release evidence gates are in docs/decisions/0001-release-scope.md.
+# sum: additive components; ratio: recompute from components; recompute: use underlying records;
+# none: no rollup of published values; flow: apply the IRS endpoint and suppression rules.
+schema_version: 1
+status: proposed
+
+conventions:
+  missing: "null value + missing_reason; never zero"
+  moe_confidence: 0.90      # ACS published MOE level
+  growth_rate: "100 * (current - previous) / previous; null if either is null or previous == 0"
+  percentage_point_difference: "a_rate - b_rate, with both inputs in percent"
+  comparable_periods:
+    acs1: consecutive single years; 2020 absent
+    acs5: non-overlapping windows only; growth is cumulative window-to-window change, never annualized
+  geography_vintage: "values keep their own geography vintage; no chaining across boundary changes"
+
+  geography_aggregation: "Prefer published ACS and IRS totals at the target geography. Derive only from complete disjoint members of the same release and compatible boundaries. Aggregate components before rates or growth; medians use published ACS values or HMDA loan-level records."
+  acs_metadata: "Validate codes, label meanings, universe and E/M/EA/MA companions against each product and release. Expand {year} using the release end year. Compare expected_label after stripping a trailing colon from each !!-delimited segment of both labels. Preserve the original source label. A semantic mismatch blocks the affected metric."
+  source: "For input-derived metrics, source identifies the publishing program for the defined inputs. Any denominator for the blocked population migration rate requires separate approval and provenance."
+  acs_variable_pairs: "For every estimate code ending E, match the same stem ending M; preserve EA/MA annotations."
+  shares: "100 * numerator / denominator; null for missing inputs or a zero denominator."
+
+metrics:
+  pep_population:
+    source: population_estimates
+    universe: resident population on July 1
+    unit: persons
+    observation_type: observed
+    aggregation: sum
+    priority: P0
+    geographies: [state, county]
+    vintage_rule: "Compare July 1 estimates on compatible boundaries within one PEP release. For each forecast origin use only a vintage published by that date."
+  # ---------- ACS: households, population, housing ----------
+  acs_population:
+    source: acs
+    variables: {estimate: B01003_001E, moe: B01003_001M}
+    expected_label: "Estimate!!Total"
+    universe: total population
+    unit: persons
+    observation_type: survey
+    aggregation: sum
+    geographies: [nation, state, county, metro]
+    priority: P0
+  acs_households:
+    source: acs
+    variables: {estimate: B11001_001E, moe: B11001_001M}
+    expected_label: "Estimate!!Total:"  # 2023 ACS 5-year
+    universe: households
+    unit: households
+    observation_type: survey
+    aggregation: sum
+    priority: P0
+  acs_housing_units:
+    source: acs
+    variables: {estimate: B25001_001E, moe: B25001_001M}
+    expected_label: "Estimate!!Total"
+    universe: housing units
+    unit: housing units
+    observation_type: survey
+    aggregation: sum
+    priority: P0
+  acs_owner_occupied_units:
+    source: acs
+    variables: {estimate: B25003_002E, moe: B25003_002M, total: B25003_001E, total_moe: B25003_001M}
+    expected_label: "Estimate!!Total:!!Owner occupied"  # 2023 ACS 5-year
+    universe: occupied housing units
+    unit: housing units
+    observation_type: survey
+    aggregation: sum
+    priority: P0
+  acs_homeownership_rate:
+    source: acs
+    numerator: B25003_002E
+    denominator: B25003_001E
+    universe: occupied housing units
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    moe_method: proportion
+    priority: P0
+  acs_vacancy_rate:
+    source: acs
+    numerator: B25002_003E
+    denominator: B25002_001E
+    moe_method: proportion
+    universe: housing units
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    priority: P0
+  acs_owner_age_distribution:
+    source: acs
+    table: B25007
+    bins: [B25007_003E, B25007_004E, B25007_005E, B25007_006E, B25007_007E, B25007_008E, B25007_009E, B25007_010E, B25007_011E]
+    universe: owner-occupied housing units
+    unit: housing units
+    observation_type: survey
+    aggregation: sum
+    caveat: "householder age, not seller age or intent"
+    priority: P0
+  acs_year_moved_in_distribution:
+    source: acs
+    table: B25038
+    bins: "Use release-specific leaf rows under owner and renter; exclude both tenure subtotals and grand total. Keep the published calendar bins and compare only identical intervals."
+    universe: occupied housing units
+    unit: housing units
+    observation_type: survey
+    aggregation: sum
+    caveat: "occupancy tenure, not ownership duration; bin labels change by release -> release-specific mapping"
+    label: inferred_proxy
+    priority: P0
+  acs_median_household_income:
+    source: acs
+    variables: {estimate: B19013_001E, moe: B19013_001M}
+    expected_label: "Estimate!!Median household income in the past 12 months (in {year} inflation-adjusted dollars)"
+    universe: households
+    unit: USD
+    dollar_basis: inflation-adjusted to final survey year of the release
+    observation_type: survey
+    aggregation: none
+    caveat: "top/bottom-coded values carry annotations; compare across releases only after explicit CPI adjustment"
+    priority: P0
+  acs_median_home_value:
+    source: acs
+    variables: {estimate: B25077_001E, moe: B25077_001M}
+    expected_label: "Estimate!!Median value (dollars)"
+    universe: owner-occupied housing units
+    unit: USD
+    dollar_basis: reported owner value in release dollars
+    observation_type: survey
+    aggregation: none
+    priority: P0
+
+  # ---------- ACS: mobility ----------
+  acs_moved_past_year_rate:
+    source: acs
+    table: B07001          # geographical mobility in past year, current residence in US
+    numerator: [B07001_033E, B07001_049E, B07001_065E, B07001_081E]
+    moe_method: proportion
+    denominator: B07001_001E
+    universe: population 1 year and over in the United States
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "residential mobility, not home sales or seller activity"
+    label: inferred_proxy
+    priority: P0
+  acs_mobility_by_tenure:
+    source: acs
+    table: B07013          # mobility by tenure (owner/renter) for current residence
+    bins: {owner: [B07013_005E, B07013_008E, B07013_011E, B07013_014E, B07013_017E], renter: [B07013_006E, B07013_009E, B07013_012E, B07013_015E, B07013_018E]}
+    universe: population 1 year and over in households in the United States
+    unit: persons
+    observation_type: survey
+    aggregation: sum
+    label: inferred_proxy
+    priority: P0
+
+  # ---------- ACS: affordability ----------
+  acs_price_to_income:
+    source: acs
+    inputs: [acs_median_home_value, acs_median_household_income]
+    formula: "acs_median_home_value / acs_median_household_income"
+    constraint: "Same published geography, product and release with positive uncensored income and uncensored home value."
+    moe_method: ratio
+    unit: ratio
+    observation_type: derived
+    aggregation: none     # medians are not aggregatable
+    caveat: "ratio of medians with different universes (owner units vs all households); indicator only"
+    priority: P0
+  acs_owner_cost_burden_share:
+    source: acs
+    table: B25091          # mortgage status by selected monthly owner costs as % of household income
+    universe: owner-occupied housing units
+    numerator: [B25091_008E, B25091_009E, B25091_010E, B25091_011E, B25091_019E, B25091_020E, B25091_021E, B25091_022E]
+    denominator: [B25091_003E, B25091_004E, B25091_005E, B25091_006E, B25091_007E, B25091_008E, B25091_009E, B25091_010E, B25091_011E, B25091_014E, B25091_015E, B25091_016E, B25091_017E, B25091_018E, B25091_019E, B25091_020E, B25091_021E, B25091_022E]
+    definition: "Share with selected monthly owner costs at least 30% of household income, both mortgage statuses, computed cost shares only."
+    moe_method: proportion
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    priority: P0
+  acs_renter_cost_burden_share:
+    source: acs
+    table: B25070
+    universe: renter-occupied housing units
+    numerator: [B25070_007E, B25070_008E, B25070_009E, B25070_010E]
+    denominator: [B25070_002E, B25070_003E, B25070_004E, B25070_005E, B25070_006E, B25070_007E, B25070_008E, B25070_009E, B25070_010E]
+    definition: "Share with gross rent at least 30% of household income among renter-occupied units with a computed share."
+    moe_method: proportion
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    priority: P0
+
+  # ---------- Household formation ----------
+  household_growth_rate:
+    source: acs
+    inputs: [acs_households@t, acs_households@t-1]
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    formula: growth_rate
+    moe_method: percent_change
+    caveat: "net change in households, not gross household formation"
+    priority: P0
+  housing_unit_growth_rate:
+    source: acs
+    inputs: [acs_housing_units@t, acs_housing_units@t-1]
+    formula: growth_rate
+    moe_method: percent_change
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    priority: P0
+  demand_pressure:
+    source: acs
+    inputs: [household_growth_rate, housing_unit_growth_rate]
+    formula: "household_growth_rate - housing_unit_growth_rate"
+    unit: percentage points
+    moe_method: unavailable_without_joint_variance
+    observation_type: derived
+    aggregation: none
+    constraint: "both inputs from same product, period and geography vintage"
+    caveat: "positive value does not establish a shortage"
+    priority: P0
+
+  # ---------- HMDA: buyers ----------
+  hmda_purchase_originations:
+    source: hmda
+    filters:
+      action_taken: 1            # loan originated
+      loan_purpose: 1            # home purchase
+      lien_status: 1             # first lien
+      reverse_mortgage: 2        # not reverse
+      open_end_line_of_credit: 2 # not open-end
+      business_or_commercial_purpose: 2
+      derived_dwelling_category: ["Single Family (1-4 Units):Site-Built", "Single Family (1-4 Units):Manufactured"]
+    universe: "reported first-lien 1–4 unit home purchase originations meeting all filters"
+    unit: loans
+    observation_type: observed
+    aggregation: sum
+    geography_rule: "county from county_code; metro = sum of member counties per declared delineation; never use derived_msa_md as CBSA"
+    caveat: "excludes cash purchases and non-reporting lenders; reporting thresholds changed 2018-2022"
+    releases: ["2018", "2019", "2020", "2021", "2022", "2023"]
+    priority: P0
+  hmda_owner_occupied_share:
+    source: hmda
+    base: hmda_purchase_originations
+    occupancy_codes: {1: principal residence, 2: second residence, 3: investment property}
+    numerator: {occupancy_type: [1]}
+    denominator: {occupancy_type: [1, 2, 3]}
+    universe: eligible purchase originations with valid reported occupancy
+    caveat: "Report missing or invalid occupancy separately with the eligible and known counts."
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    priority: P0
+  hmda_purchase_origination_growth:
+    source: hmda
+    inputs: [hmda_purchase_originations@t, hmda_purchase_originations@t-1]
+    formula: growth_rate
+    aggregation: ratio
+    constraint: "Consecutive activity years, comparable dataset types and compatible boundaries."
+    unit: percent
+    observation_type: derived
+    caveat: "year pairs spanning reporting-threshold changes flagged"
+    priority: P0
+  hmda_median_applicant_income:
+    source: hmda
+    base: hmda_purchase_originations
+    field: income
+    exclude: ["NA", "Exempt", null, ""]
+    caveat: "Income relied on for credit can include co-applicant income. Retain valid numeric zero and negative values."
+    unit: thousand USD
+    dollar_basis: nominal
+    observation_type: observed
+    aggregation: recompute
+    priority: P0
+  hmda_median_loan_amount:
+    source: hmda
+    base: hmda_purchase_originations
+    field: loan_amount
+    unit: USD
+    dollar_basis: nominal
+    caveat: "Median of published $10,000 interval midpoints."
+    observation_type: observed
+    aggregation: recompute
+    priority: P0
+  hmda_applicant_age_distribution:
+    source: hmda
+    base: hmda_purchase_originations
+    field: applicant_age
+    categories: ["<25", "25-34", "35-44", "45-54", "55-64", "65-74", ">74"]
+    missing_codes: {"8888": "not applicable"}
+    unit: loans
+    observation_type: observed
+    aggregation: sum
+    priority: P0
+
+  # ---------- IRS: migration ----------
+  irs_inflow_returns: {source: irs_soi_migration, direction: inflow, field: n1, unit: returns, observation_type: observed, aggregation: flow, priority: P0}
+  irs_inflow_individuals: {source: irs_soi_migration, direction: inflow, field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
+  irs_outflow_returns: {source: irs_soi_migration, direction: outflow, field: n1, unit: returns, observation_type: observed, aggregation: flow, priority: P0}
+  irs_outflow_individuals: {source: irs_soi_migration, direction: outflow, field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
+  irs_inflow_agi: {source: irs_soi_migration, direction: inflow, field: agi, unit: thousand USD, dollar_basis: nominal, observation_type: observed, aggregation: flow, priority: P1}
+  irs_net_migration_individuals:
+    source: irs_soi_migration
+    inputs: [irs_inflow_individuals, irs_outflow_individuals]
+    formula: "irs_inflow_individuals - irs_outflow_individuals"
+    unit: individuals
+    aggregation: recompute
+    observation_type: derived
+    priority: P0
+  irs_year2_matched_individuals:
+    source: irs_soi_migration
+    direction: inflow
+    field: n2
+    formula: "published total inflow individuals + published nonmigrant individuals"
+    universe: individuals on matched returns attributed to year-two filing geography
+    aggregation: sum
+    geography_rule: "For a metro, sum complete county year-two matched bases. These already include intra-metro movers exactly once."
+    unit: individuals
+    observation_type: derived
+    priority: P0
+  irs_net_migration_rate_filer:
+    source: irs_soi_migration
+    inputs: [irs_net_migration_individuals, irs_year2_matched_individuals]
+    formula: "100 * irs_net_migration_individuals / irs_year2_matched_individuals"
+    universe: individuals on matched IRS returns, same filing-year pair and geography
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    priority: P0
+  net_migration_rate_population:
+    source: irs_soi_migration
+    inputs: [irs_net_migration_individuals]
+    unit: percent
+    observation_type: derived
+    aggregation: none
+    status: blocked_pending_owner_decision
+    reason: "Mixed universe and period mismatch. Owner must approve a population denominator and alignment before definition or use."
+    priority: P0
+
+forecast_targets:
+  # P0 growth targets are cumulative percent changes over h calendar years from the origin level.
+  # HMDA targets the annual origination growth rate at t+h; other P1 targets forecast their metric at t+h.
+  # Production release requires vintage-aware walk-forward evaluation at each horizon and calibrated intervals.
+  population_growth: {priority: P0, horizons_years: [1, 2, 3, 4, 5], metric: pep_population, history_source: population_estimates, decision: provisional_go, note: "Baseline evaluation only, pending comparable annual PEP history and publication vintages."}
+  household_growth: {metric: acs_households, priority: P0, horizons_years: [1, 2, 3, 4, 5], history_source: acs, history_product: acs1, decision: conditional, note: ">=65k geographies only; 2020 gap"}
+  purchase_origination_growth: {metric: hmda_purchase_origination_growth, priority: P1, horizons_years: [1, 2], decision: conditional}
+  net_migration: {metric: irs_net_migration_individuals, priority: P1, horizons_years: [1, 2, 3], decision: conditional}
+  affordability: {metric: acs_price_to_income, priority: P1, horizons_years: [1, 2, 3], decision: conditional}
+  mobility: {metric: acs_moved_past_year_rate, priority: P1, horizons_years: [1, 2, 3], decision: conditional}
+  demand_pressure: {metric: demand_pressure, priority: P1, horizons_years: [1, 2, 3, 4, 5], decision: conditional}
+  homeownership: {metric: acs_homeownership_rate, priority: P2, decision: deferred}
+  housing_turnover: {priority: conditional, horizons_years: [1, 2, 3], decision: no_go, reason: "no observed turnover labels"}
