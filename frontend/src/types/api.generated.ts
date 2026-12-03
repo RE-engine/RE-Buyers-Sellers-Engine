@@ -307,7 +307,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "population" | "households" | "housing_units";
+            code: "population" | "households" | "housing_units" | "migration_inflow" | "migration_outflow";
             /** Label */
             label: string;
             /**
@@ -315,6 +315,11 @@ export interface components {
              * @default ACS five-year survey estimate; overlapping periods are not independent.
              */
             limitation: string;
+            /**
+             * Source Id
+             * @default census_acs5
+             */
+            source_id: string;
             /** Source Variable */
             source_variable: string;
             /**
@@ -339,7 +344,7 @@ export interface components {
              * Metric Code
              * @enum {string}
              */
-            metric_code: "population" | "households" | "housing_units";
+            metric_code: "population" | "households" | "housing_units" | "migration_inflow" | "migration_outflow";
             /** Missing Reason */
             missing_reason?: string | null;
             /** Name */
@@ -347,9 +352,9 @@ export interface components {
             /**
              * Observation Type
              * @default survey
-             * @constant
+             * @enum {string}
              */
-            observation_type: "survey";
+            observation_type: "survey" | "administrative";
             /**
              * Period End
              * Format: date
@@ -395,6 +400,8 @@ export interface components {
              * @default publication_date_unverified
              */
             availability_status: string;
+            /** Direction */
+            direction?: ("inflow" | "outflow") | null;
             /** Parquet Sha256 */
             parquet_sha256?: string | null;
             /** Published At */

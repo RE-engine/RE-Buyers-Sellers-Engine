@@ -30,7 +30,8 @@ def verify_snapshot(root: Path, snapshot: str) -> ReleaseManifest:
             raise ValueError("Manifest identity mismatch")
         if not re.fullmatch("[a-f0-9]{64}", manifest.sha256):
             raise ValueError("Invalid raw checksum")
-        if manifest.artifact_path != f"raw/{manifest.sha256}.json":
+        extension = "csv" if manifest.source_id == "irs_soi" else "json"
+        if manifest.artifact_path != f"raw/{manifest.sha256}.{extension}":
             raise ValueError("Invalid raw artifact path")
         if digest_file(root / manifest.artifact_path) != manifest.sha256:
             raise ValueError("Raw checksum mismatch")
