@@ -12,7 +12,11 @@ from backend.app.schemas.data import GeographyKey, Observation, ReleaseManifest
 from backend.app.schemas.metrics import METRICS as CATALOG
 from pipelines.common.snapshot import publish
 
-METRICS = {m.source_variable: (m.code, m.unit) for m in CATALOG.values()}
+METRICS = {
+    m.source_variable: (m.code, m.unit)
+    for m in CATALOG.values()
+    if m.source_id == "census_acs5"
+}
 
 
 def source_url(year: int, state: str) -> str:

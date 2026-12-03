@@ -414,7 +414,9 @@
             "enum": [
               "population",
               "households",
-              "housing_units"
+              "housing_units",
+              "migration_inflow",
+              "migration_outflow"
             ],
             "title": "Code",
             "type": "string"
@@ -426,6 +428,11 @@
           "limitation": {
             "default": "ACS five-year survey estimate; overlapping periods are not independent.",
             "title": "Limitation",
+            "type": "string"
+          },
+          "source_id": {
+            "default": "census_acs5",
+            "title": "Source Id",
             "type": "string"
           },
           "source_variable": {
@@ -493,7 +500,9 @@
             "enum": [
               "population",
               "households",
-              "housing_units"
+              "housing_units",
+              "migration_inflow",
+              "migration_outflow"
             ],
             "title": "Metric Code",
             "type": "string"
@@ -514,8 +523,11 @@
             "type": "string"
           },
           "observation_type": {
-            "const": "survey",
             "default": "survey",
+            "enum": [
+              "survey",
+              "administrative"
+            ],
             "title": "Observation Type",
             "type": "string"
           },
@@ -614,6 +626,21 @@
             "default": "publication_date_unverified",
             "title": "Availability Status",
             "type": "string"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "inflow",
+                  "outflow"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
           },
           "parquet_sha256": {
             "anyOf": [
