@@ -4,7 +4,13 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-MetricCode = Literal["population", "households", "housing_units"]
+MetricCode = Literal[
+    "population",
+    "households",
+    "housing_units",
+    "migration_inflow",
+    "migration_outflow",
+]
 Unit = Literal["persons", "households", "housing_units"]
 
 
@@ -14,6 +20,7 @@ class MetricDefinition(BaseModel):
     unit: Unit
     source_variable: str
     universe: str
+    source_id: str = "census_acs5"
     aggregation: Literal["sum_disjoint_same_period"] = "sum_disjoint_same_period"
     limitation: str = "ACS five-year survey estimate; overlapping periods are not independent."
 
@@ -39,5 +46,23 @@ METRICS = {
         unit="housing_units",
         source_variable="B25001_001",
         universe="Housing units",
+    ),
+    "migration_inflow": MetricDefinition(
+        code="migration_inflow",
+        label="County migration inflow (individuals)",
+        unit="persons",
+        source_variable="n2",
+        universe="County-level tax return individuals moving into county",
+        source_id="irs_soi",
+        limitation="IRS SOI county-to-county migration data; suppressed below threshold and excludes non-filers.",
+    ),
+    "migration_outflow": MetricDefinition(
+        code="migration_outflow",
+        label="County migration outflow (individuals)",
+        unit="persons",
+        source_variable="n2",
+        universe="County-level tax return individuals moving out of county",
+        source_id="irs_soi",
+        limitation="IRS SOI county-to-county migration data; suppressed below threshold and excludes non-filers.",
     ),
 }

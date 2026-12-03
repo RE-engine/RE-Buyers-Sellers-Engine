@@ -63,6 +63,8 @@ def test_metric_catalog_and_snapshot_preserving_filtered_pagination(tmp_path):
         "population": "persons",
         "households": "households",
         "housing_units": "housing_units",
+        "migration_inflow": "persons",
+        "migration_outflow": "persons",
     }
     first = client.get("/api/v1/geographies?limit=1").json()
     assert first["next_offset"] == 1
