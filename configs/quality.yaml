@@ -1,0 +1,89 @@
+# M0 source handling and proposed display policy. See the release-scope decision for evidence.
+schema_version: 1
+status: proposed
+
+missing_reasons:
+  - not_published          # geography/period not produced by source (e.g. ACS 1-year < 65k)
+  - not_released           # release skipped (e.g. ACS 1-year 2020)
+  - not_applicable
+  - schema_drift
+  - suppressed_by_source   # source disclosure rule
+  - not_computable         # source reports statistic cannot be computed
+  - zero_denominator
+  - unaggregatable         # e.g. median for a derived geography
+  - incompatible_inputs    # universe/period/vintage mismatch
+  - retrieval_failed
+  - below_display_threshold
+
+source_rules:
+  acs:
+    moe_confidence: 0.90
+    special_values:            # Decode estimate and MOE independently.
+      "-666666666": not_computable
+      "-999999999": suppressed_by_source
+      "-888888888": not_applicable
+      "-222222222": not_computable
+      "-555555555": {moe: 0, flag: moe_controlled}
+      "-333333333": not_computable
+    moe_missing: "Keep a valid estimate when its MOE is unavailable. Record a separate MOE reason. A controlled MOE maps to 0 only for a valid corresponding estimate."
+    annotations: "keep EA/MA annotation codes as quality_flags (e.g. top/bottom-coded medians)"
+    publication_threshold_acs1_population: 65000
+  hmda:
+    disclosure: "public LAR already privacy-modified by source; no record-level API responses"
+    exempt_values: ["Exempt", "NA", null, ""]
+    filters: "Only explicitly qualifying rows enter the base cohort. Exempt 1111 is unknown for the categorical filters; track exclusions. Missing county cannot enter county or metro counts; retain eligible rows for valid higher-level totals."
+    value_coverage: "Publish valid n and eligible n for medians, age and occupancy. An empty valid sample is null. Zero counts require verified complete coverage and zero qualifying rows."
+  irs_soi_migration:
+    releases: ["1819", "1920", "2021", "2122"]
+    verified_file_release: "2122"
+    sample_csv_decoder_for_2122: cp1252  # worked on the supplied artifacts; source declaration unverified
+    endpoint_fields: {origin: [y1_statefips, y1_countyfips], destination: [y2_statefips, y2_countyfips]}
+    focal_endpoint: {inflow: destination, outflow: origin}
+    code_widths: {state: 2, county: 3}
+    measure_fields: {n1: returns, n2: individuals, agi: thousand USD}
+    universe: "Matched individual tax returns classified by filing-address changes. Individuals and AGI use the year-two return in both directions."
+    suppression: "The 2021–2022 IRS guide (§D) requires at least 20 returns for county-to-county cells and 10 for state-to-state cells. Confirm rules for other releases. Undisclosed cells can be omitted or represented in Other Flows subject to disclosure. Never fill an absent detail pair with zero."
+    suppressed_marker: {value: -1, reason: suppressed_by_source}
+    signed_agi: "Preserve legitimate negative AGI. In 2122 a suppression row has -1 for all three measures; use row context for an isolated AGI of -1."
+    row_rules:
+      total_migration: "Use the published counterpart (96,000) US-and-foreign summary for each focal county; use the analogous published state summary from state files."
+      nonmigrants: "Identify the same-origin-and-destination row separately. Same-county address changes can be classified as nonmigration."
+      other_rows: "Separate overlapping summaries, real foreign categories and Other Flows using the release's record layout. Keep summaries, pooled categories and detail mutually exclusive when totaling."
+      missing_total: "An absent or suppressed total yields null; do not infer a source-confirmed zero. Use suppressed_by_source only when disclosure is indicated; otherwise use not_published."
+    metro: "Use disjoint vintage-compatible counties and cross-boundary endpoints only. When unknown or suppressed endpoint membership prevents exact reconciliation, exact flow and dependent net/rate are null. Visible external counts may be shown separately as lower bounds with coverage; never label signed net or AGI a lower bound."
+    state: "Use state files. County totals can exclude cells retained in state files."
+    national: "Only estimate where the release and geography support the exact requested universe; domestic interstate moves are internal and must be excluded for US border flows."
+
+reliability:
+  acs_cv:
+    formula: "CV = (MOE / 1.645) / abs(estimate) * 100"
+    eligibility: "Only for a nonzero estimate with valid MOE."
+    bands:                     # proposed; requires approval
+      reliable: "CV <= 15"
+      use_caution: "15 < CV <= 30"
+      unreliable: "CV > 30"
+    status: proposed
+  derived_moe:
+    confidence: 0.90
+    aggregate_counts: "Prefer published or replicate-based variance. Otherwise sqrt(sum(component_moe^2)) for disjoint components, subject to Census zero-estimate guidance."
+    proportion: "With r = N/D and D > 0, sqrt(MOE_N^2 - r^2 * MOE_D^2)/D. Fall back to the ratio formula for a negative radicand. Multiply by 100 for percentage-point MOE."
+    ratio: "With r = N/D and D > 0, sqrt(MOE_N^2 + r^2 * MOE_D^2)/D."
+    percent_change: "Apply the ratio formula to current and previous counts in comparable non-overlapping periods and multiply the MOE by 100."
+    flags: "Flag approximations moe_approximate. If required MOEs are missing or joint variance is required and unavailable, MOE stays null."
+  derived_values: "Missing required values propagate null and input lineage. Exact aggregates require all required members. A valid zero denominator yields zero_denominator. Non-comparable inputs yield incompatible_inputs."
+
+display_policy:                # all proposed; none active until approved
+  status: proposed
+  acs_unreliable: "show value with prominent 'unreliable' badge; exclude from rankings"
+  hmda_min_loans_for_median: {value: null, note: "owner to choose; display requires approved policy; report valid and eligible n"}
+  hmda_min_loans_for_growth: {value: null, note: "owner to choose"}
+  irs_display: "suppressed pairs shown as 'Suppressed by source', never 0"
+  zero_vs_missing: "true zero renders 0; null renders 'Unavailable' with reason"
+
+comparability_checks:
+  - "acs1 vs acs5 values never compared or charted in one series"
+  - "change metrics across overlapping acs5 windows rejected"
+  - "series not chained across geography vintage changes (e.g. CT 2022)"
+  - "HMDA year pairs crossing reporting-threshold changes flagged threshold_change"
+  - "IRS matching, geography, disclosure or n2 definition changes across releases flagged"
+  - "nominal dollars not compared across years without declared deflator"

@@ -1,0 +1,421 @@
+# Source specifications (Task 1 / M0). Consumed by Task 2 SourceSpec.
+# STATUS: draft. Evidence was collected on 2026-11-30 (see docs/research/feasibility.md §3).
+# Only artifacts listed under `evidence` with status `verified` were observed. Everything else comes from
+# prior knowledge and stays a hypothesis. Never put key values here, only env var names.
+#
+# Status vocabulary (source level `evidence_status` and artifact level `evidence[].status`):
+#   verified    - a payload was retrieved and its schema was inspected (artifact level only means that artifact)
+#   unverified  - documented access is expected but no payload was observed
+#   unavailable - retrieval was attempted and returned no usable payload; bulk fallback not proven
+#   optional    - not needed for P0; inventoried only
+# A source is `verified` only when every artifact its first-slice metrics need is verified.
+# Document-level findings (terms, release dates, user guides, publication indexes) use `status: reported`
+# when only the cross-review agent observed them; they are never counted as verified payloads.
+#
+# Retrieval context for 2026-11-30:
+#   - Payloads were fetched by the run harness (retrievals.json reports failures: [] for all five URLs).
+#     The harness did not record HTTP status codes, response headers, Content-Length, Last-Modified or
+#     redirects, so those fields are `null` (unchecked), not inferred.
+#   - Worker probes (2026-11-30, curl --connect-timeout 15 --max-time 60, HEAD where noted) to api.census.gov,
+#     www2.census.gov, ffiec.cfpb.gov and www.irs.gov all ended curl exit 56 "CONNECT tunnel failed, response
+#     403", http_code 000, 0 bytes: the proxy denied them. effective_url is null for these failed connections.
+#   - Cross-review agent reported (not reproduced here; this worker's re-probes of every URL below on
+#     2026-11-30 were denied by the proxy, curl exit 56): the ACS 2023 5YRData directory lists a B25003
+#     table file at about 26 MB, but a bounded HEAD of that exact file failed DNS (curl exit 6, HTTP 000,
+#     0 bytes). The Census API terms page carries the attribution notice. The ACS 2024 updates page
+#     dates the 2019-2023 5-year release to 2024-12-12. The IRS 2021-2022 migration user guide states
+#     disclosure rules and that state totals come from the state files. The HMDA 2023 publication index
+#     lists a One Year dataset, frozen 2025-05-19, and identifies it as the 2023 Data Browser release.
+#     The HMDA 2023 snapshot page showed no LAR download link. These are recorded as `reported`.
+#   - Recovery samples and measurements supersede the original attempts where documented below.
+#   - The repository holds no local copy or documented local substitute for ACS data rows or HMDA LAR.
+#   - `url` = request URL; `effective_url` = URL after redirects, null when not captured.
+#   - Credential presence: CENSUS_API_KEY, FRED_API_KEY, BLS_API_KEY, BEA_API_KEY, HUD_API_TOKEN all unset.
+schema_version: 1
+status: draft
+evidence_values: [verified, unverified, unavailable, optional]
+evidence_date: "2026-11-30"
+
+sources:
+  acs:
+    name: American Community Survey
+    publisher: U.S. Census Bureau
+    role: first_slice
+    evidence_status: unverified        # B25003 bulk data and metadata verified; other tables and vintages unchecked
+    landing_url: https://www.census.gov/programs-surveys/acs
+    terms_url: https://www.census.gov/data/developers/about/terms-of-service.html   # opened by cross-review only
+    attribution: "This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau."
+    terms_evidence: {status: reported, by: cross_review_agent, url: "https://www.census.gov/data/developers/about/terms-of-service.html", finding: "terms of service with API attribution / non-endorsement notice", verbatim_checked_here: false, worker_reprobe: "curl exit 56, proxy 403"}
+    access:
+      - method: rest_json
+        endpoint: "https://api.census.gov/data/{year}/acs/{product}"   # product: acs1 | acs5
+        metadata: "https://api.census.gov/data/{year}/acs/{product}/groups/{table}.json"
+        key: {required: "observed_for_data_endpoint", env: CENSUS_API_KEY, note: "keyless data request returned a 'Missing Key' HTML page on 2026-11-30; keyless metadata request returned JSON"}
+      - method: bulk_summary_file
+        endpoint: "https://www2.census.gov/programs-surveys/acs/summary_file/{year}/"
+        evidence_status: verified      # B25003 only
+        attempts:
+          - {request_url: "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/", method: HEAD, by: worker, curl_exit: 56, http_status: null, bytes: 0, effective_url: null, outcome: "proxy denied (CONNECT 403)"}
+          - {request_url: "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/", by: cross_review_agent, outcome: "directory listing viewed; B25003 table file listed at ~26 MB (reported, not reproduced)"}
+          - {request_url: null, url_note: "exact file URL not logged by cross-review", method: HEAD, by: cross_review_agent, curl_exit: 6, http_status: null, http_code: "000", bytes: 0, effective_url: null, outcome: "DNS resolution failed (reported, not reproduced)"}
+        listed_artifact:
+          table: B25003
+          release: "2019-2023 acs5"
+          listing_url: "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/"
+          artifact_url: https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b25003.dat
+          listed_size: "26 MB (publisher listing, reported by cross-review)"
+          payload_status: verified
+    releases_selected:
+      acs5: ["2014-2018", "2019-2023"]
+      acs1: ["2017", "2018", "2019", "2021", "2022", "2023"]
+    known_gaps: ["acs1 2020 standard estimates not released (unverified)"]
+    geographies: [nation, state, county, metro, place, tract]
+    release_identity: [product, year]
+    publication_date: "2024-12-12"     # acs5 2019-2023; reported by cross-review, not reproduced
+    publication_evidence: {status: reported, by: cross_review_agent, url: "https://www.census.gov/programs-surveys/acs/news/updates/2024.html", finding: "2019-2023 ACS 5-year estimates released 2024-12-12", worker_reprobe: "curl exit 56, proxy 403"}
+    evidence:
+      - artifact: acs5_2023_B25003_bulk
+        url: "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b25003.dat"
+        effective_url: null
+        status: verified
+        http_status: 200
+        bytes: 26878591
+        sha256: c8d9f1e89343695c6e453216d762c4a856a91556fa32f742dc782935bd7adae6
+        schema_observed: "Pipe-delimited GEO_ID and B25003_E001/M001 through E003/M003."
+      - artifact: acs5_2023_group_B25003_metadata
+        url: "https://api.census.gov/data/2023/acs/acs5/groups/B25003.json"
+        effective_url: null            # redirects not recorded
+        status: verified
+        http_status: null
+        bytes: 201526
+        sha256: d6b275be343197653edbb28c31bb77357fc212392be4e61291f5d3a62f05a003
+        content_type_observed: application/json (parsed)
+        release_label_observed: "path year=2023, product=acs5 (no release label inside payload)"
+        schema_observed:
+          top_level_key: variables
+          variable_count: 14
+          variables: [NAME, GEO_ID, B25003_001E, B25003_001M, B25003_001EA, B25003_001MA, B25003_002E, B25003_002M, B25003_002EA, B25003_002MA, B25003_003E, B25003_003M, B25003_003EA, B25003_003MA]
+          labels:
+            B25003_001E: "Estimate!!Total:"
+            B25003_002E: "Estimate!!Total:!!Owner occupied"
+            B25003_003E: "Estimate!!Total:!!Renter occupied"
+          predicate_types: {E: int, M: int, EA: string, MA: string}
+          concept: Tenure
+        publication_evidence: null
+      - artifact: acs5_2023_B25003_state48_data
+        url: "https://api.census.gov/data/2023/acs/acs5?get=NAME,B25003_001E&for=state:48"
+        effective_url: null
+        status: unavailable            # endpoint returned no data payload without a key
+        http_status: null              # harness recorded no failure; code not captured
+        bytes: 8764
+        sha256: 794e4815f1ffa65f70837dbc050ea4a395266fd417690474caa2ba05c0b4a4ff
+        content_observed: "HTML page, <title>Missing Key</title>, form asking for an API key"
+        blocker: "CENSUS_API_KEY unset; no data rows observed"
+    unchecked: [http_status, response_headers, last_modified, effective_url, terms_text_verbatim_by_worker, data_payload_schema, acs1_availability, cbsa_geography_name]
+    probe: "https://api.census.gov/data/2023/acs/acs5?get=NAME,B25003_001E&for=state:48&key=$CENSUS_API_KEY"
+
+  hmda:
+    name: Home Mortgage Disclosure Act data
+    publisher: FFIEC / CFPB
+    role: first_slice
+    evidence_status: unverified        # aggregate and one county CSV verified; national payload unchecked
+    landing_url: https://ffiec.cfpb.gov/
+    docs_url: https://ffiec.cfpb.gov/documentation/
+    terms_url: null                    # not observed
+    access:
+      - method: rest_csv
+        endpoint: "https://ffiec.cfpb.gov/v2/data-browser-api/view/csv"
+        params: [years, states, counties, msamds, actions_taken, loan_purposes]   # filter limits unverified
+        key: {required: false}
+        evidence_status: verified
+        attempts:
+          - {request_url: "https://ffiec.cfpb.gov/v2/data-browser-api/view/csv?years=2023&counties=48301&actions_taken=1&loan_purposes=1", by: worker, curl_exit: 56, http_status: null, bytes: 0, effective_url: null, outcome: "proxy denied (CONNECT 403)"}
+      - method: rest_json_aggregations
+        endpoint: "https://ffiec.cfpb.gov/v2/data-browser-api/view/aggregations"
+        key: {required: false}         # keyless request returned JSON
+        evidence_status: verified
+        note: "returns count and sum only; medians and filters beyond the query params need loan-level CSV"
+      - method: bulk_lar
+        landing: "https://ffiec.cfpb.gov/data-publication/"
+        listing_url: "https://ffiec.cfpb.gov/data-publication/snapshot-national-loan-level-dataset/2023"
+        artifact_url: null             # national snapshot / one-year LAR URL NOT confirmed on publisher site
+        evidence_status: unavailable   # attempted; no artifact link or payload
+        attempts:
+          - {request_url: "https://ffiec.cfpb.gov/data-publication/snapshot-national-loan-level-dataset/2023", by: worker, curl_exit: 56, http_status: null, bytes: 0, effective_url: null, outcome: "proxy denied (CONNECT 403)"}
+          - {request_url: "https://ffiec.cfpb.gov/data-publication/snapshot-national-loan-level-dataset/2023", by: cross_review_agent, outcome: "page displayed no LAR download link (reported, not reproduced)"}
+        blocker: "exact artifact URL, size and release label missing; Snapshot contents unverified; One Year archive sized separately. Do not use any guessed URL."
+      - method: bulk_lar_one_year
+        publication_index: "https://ffiec.cfpb.gov/data-publication/2023"
+        data_browser_release: "https://ffiec.cfpb.gov/data-browser/data/2023"
+        dataset_type: one_year
+        freeze_date: "2025-05-19"      # reported by cross-review from the publication index; not reproduced
+        note: "publisher identifies One Year as the 2023 Data Browser release, so Data Browser API results for years=2023 carry release identity hmda/2023/one_year (reported)"
+        artifact_url: https://files.ffiec.cfpb.gov/static-data/one-year/2023/2023_public_lar_one_year_csv.zip
+        publisher_page: https://ffiec.cfpb.gov/data-publication/one-year-national-loan-level-dataset/2023
+        content_length: 630258465
+        head_http_status: 200
+        evidence_status: unverified  # archive contents
+        attempts:
+          - {request_url: "https://ffiec.cfpb.gov/data-publication/2023", by: cross_review_agent, outcome: "index lists One Year dataset, freeze date 2025-05-19, identified as the 2023 Data Browser release (reported, not reproduced)"}
+          - {request_url: "https://ffiec.cfpb.gov/data-publication/2023", by: worker, curl_exit: 56, http_status: null, bytes: 0, effective_url: null, outcome: "proxy denied (CONNECT 403)"}
+          - {request_url: "https://ffiec.cfpb.gov/data-browser/data/2023", by: worker, curl_exit: 56, http_status: null, bytes: 0, effective_url: null, outcome: "proxy denied (CONNECT 403)"}
+        blocker: "compressed size exceeds the 200 MB sample limit; national processing budget pending"
+    releases_selected: ["2018", "2019", "2020", "2021", "2022", "2023"]
+    excluded: ["pre-2018 (different schema/source)"]
+    geographies: [nation, state, county, metro_division_or_msa, tract]
+    caveats:
+      - "derived_msa_md is MSA or Metropolitan Division; build CBSA from county_code (unverified field names)"
+      - "reporting thresholds changed 2018-2022; check per year"
+      - "dataset type (snapshot vs one-year vs three-year) is part of release identity; 2023 Data Browser = One Year, frozen 2025-05-19 (reported)"
+    evidence:
+      - artifact: lar_2023_loving
+        url: "https://ffiec.cfpb.gov/v2/data-browser-api/view/csv?years=2023&counties=48301&actions_taken=1&loan_purposes=1"
+        effective_url: null
+        status: verified
+        http_status: 200
+        bytes: 2316
+        sha256: a8c1b2cf7e4896b9a3d533d3498ad28da26335f3d718209bb83232b42d80d809
+        schema_observed: "One 2023 record for 48301, action_taken=1 and loan_purpose=1. Header includes lien_status, occupancy_type, loan_amount, income and applicant_age."
+      - artifact: hmda_agg_2023_county48453_purchase_originated
+        url: "https://ffiec.cfpb.gov/v2/data-browser-api/view/aggregations?years=2023&counties=48453&actions_taken=1&loan_purposes=1"
+        effective_url: null
+        status: verified
+        http_status: null
+        bytes: 183
+        sha256: f6aed9db8ee69a20304338e0ba27255b150275e97e82fd224327771db68db94e
+        payload: '{"parameters":{"county":"48453","actions_taken":"1","loan_purposes":"1"},"aggregations":[{"count":14538,"sum":8.06505E9,"actions_taken":"1","loan_purposes":"1"}],"servedFrom":"cache"}'
+        schema_observed:
+          top_level_keys: [parameters, aggregations, servedFrom]
+          aggregation_fields: [count, sum, actions_taken, loan_purposes]
+          geoid_type: string ("48453", zero-padded)
+        release_label_observed: null   # 'years' is NOT echoed in parameters; release year unconfirmed from payload
+        release_identity_inferred: "hmda/2023/one_year (request years=2023 + publisher statement that the 2023 Data Browser is One Year; reported)"
+        deviations:
+          - "request param 'counties' echoed as 'county'"
+          - "'years' absent from echoed parameters"
+          - "'sum' units not labelled in payload (presumed loan_amount USD, unverified)"
+          - "served from cache; cache date unknown"
+        publication_evidence: null
+    unchecked: [http_status, response_headers, terms_text, release_year_in_payload, sum_units, filter_limits, snapshot_artifact_url, county_code_ct_2022]
+    probe: "https://ffiec.cfpb.gov/v2/data-browser-api/view/csv?years=2023&counties=48301&actions_taken=1&loan_purposes=1"
+
+  irs_soi_migration:
+    name: IRS SOI Migration Data
+    publisher: Internal Revenue Service, Statistics of Income
+    role: first_slice
+    evidence_status: verified          # county in/out 2021-2022 payloads verified; 2021-2022 state sample verified; other years unchecked
+    landing_url: https://www.irs.gov/statistics/soi-tax-stats-migration-data
+    terms_url: null                    # no separate terms page recorded
+    user_guide_url: "https://www.irs.gov/pub/irs-soi/2122inpublicmigdoc.pdf"
+    user_guide_evidence: {status: verified, sections: [B, D], county_min_returns: 20, state_min_returns: 10, state_totals_source: state_files, sha256: 62c18cddaab4dd9d25a13d2db3cfad27ae7813998edab3dee25c2ed114423bcc}
+    access:
+      - method: bulk_csv
+        endpoint: "https://www.irs.gov/pub/irs-soi/{level}{direction}flow{yy1}{yy2}.csv"  # level: county|state, direction: in|out
+        key: {required: false}
+        attempts:
+          - {request_url: "https://www.irs.gov/pub/irs-soi/stateinflow2122.csv", method: HEAD, by: worker, curl_exit: 56, http_status: null, bytes: 0, effective_url: null, outcome: "proxy denied (CONNECT 403)"}
+          - {request_url: "https://www.irs.gov/pub/irs-soi/countyinflow2122.csv", method: HEAD, by: worker, curl_exit: 56, http_status: null, bytes: 0, effective_url: null, outcome: "proxy denied; status/Last-Modified of the verified payload still uncaptured"}
+    state_total_status: "Texas statewide flows from county files are partial (in: 177 of 254 counties have a Different-State row; out: 174). Published state US-and-foreign totals give Texas net +183346 individuals."
+    releases_selected: ["1819", "1920", "2021", "2122"]   # only 2122 county files verified
+    geographies: [state, county]       # metro derived from counties; 12420 conditional on verified CBSA membership, exact flows null (pooled 58 rows)
+    universe: "individual income tax returns; not total population"
+    schema_observed:
+      inflow_header: [y2_statefips, y2_countyfips, y1_statefips, y1_countyfips, y1_state, y1_countyname, n1, n2, agi]
+      outflow_header: [y1_statefips, y1_countyfips, y2_statefips, y2_countyfips, y2_state, y2_countyname, n1, n2, agi]
+      fips_encoding: "unpadded integers (e.g. 9,110 and 1,1); loader must zero-pad to string GEOIDs SS and SSCCC"
+      encoding: "decoded as cp1252 (and latin-1) without error; declared encoding unverified"
+      summary_codes:
+        "96": "Total Migration-US and Foreign"
+        "97/0": "Total Migration-US"
+        "97/1": "Total Migration-Same State"
+        "97/3": "Total Migration-Different State"
+        "98": "Total Migration-Foreign"
+        "57": "Foreign - Other flows"
+        "58": "Other flows - Same State"
+        "59": "Other flows - Different State, by region (countyfips 1..7, e.g. 5=South, 7=West)"
+        self_pair: "origin == destination row = Non-migrants"
+      suppressed_marker: "-1 in n1, n2 and agi"
+      rows_with_minus1: {inflow: 5826, outflow: 6292}   # rows with n1, n2 and agi all -1; corrected 2026-11-30
+      negative_agi_not_suppressed: {inflow: 31, outflow: 34}   # legitimate negative AGI with n1 != -1
+      destination_geographies: 3144
+      ct_geography_2122: "planning regions 09110-09190; legacy counties 09001-09015 absent"
+      state_rows_in_county_file: none
+    evidence:
+      - artifact: stateoutflow2122
+        url: "https://www.irs.gov/pub/irs-soi/stateoutflow2122.csv"
+        effective_url: null
+        status: verified
+        http_status: 200
+        bytes: 100795
+        sha256: 6b60b07e3359b33b2795fa96352fa0fb9db140faeeffe56255ab9c96998d733b
+        schema_observed: "y1_statefips,y2_statefips,y2_state,y2_state_name,n1,n2,AGI"
+      - artifact: stateinflow2122
+        url: "https://www.irs.gov/pub/irs-soi/stateinflow2122.csv"
+        effective_url: null
+        status: verified
+        http_status: 200
+        bytes: 100808
+        sha256: 4f3924b115ad605b6b91eef2b394ad7ebfed23bc441b13fef9d167113e1c7e42
+        schema_observed: "y2_statefips,y1_statefips,y1_state,y1_state_name,n1,n2,AGI"
+      - artifact: countyinflow2122
+        url: "https://www.irs.gov/pub/irs-soi/countyinflow2122.csv"
+        effective_url: null
+        status: verified
+        http_status: null
+        bytes: 4482703
+        data_rows: 90498
+        sha256: 9c0778ed91553866820301bf1b9352c135c21cb27c2a73db0caac60502383f92
+        release_label_observed: "filename 2122 (filing years 2021-2022); no label in payload"
+        publication_evidence: null
+      - artifact: countyoutflow2122
+        url: "https://www.irs.gov/pub/irs-soi/countyoutflow2122.csv"
+        effective_url: null
+        status: verified
+        http_status: null
+        bytes: 4468798
+        data_rows: 90409
+        sha256: 51b988a3b170e37a45f1598bfbe18e136ef3236dcda7227b458e6714cf0535e4
+        release_label_observed: "filename 2122"
+        publication_evidence: null
+    unchecked: [http_status, response_headers, last_modified, releases_1819_1920_2021, newer_release_2223, n2_definition_by_release]
+    probe: "https://www.irs.gov/pub/irs-soi/stateinflow2122.csv"
+
+  population_estimates:
+    name: Population Estimates Program
+    publisher: U.S. Census Bureau
+    role: expansion
+    evidence_status: unverified        # not probed
+    landing_url: https://www.census.gov/programs-surveys/popest.html
+    terms_url: https://www.census.gov/data/developers/about/terms-of-service.html
+    access:
+      - method: bulk_csv
+        endpoint: "https://www2.census.gov/programs-surveys/popest/datasets/"
+      - method: rest_json
+        endpoint: "https://api.census.gov/data/{year}/pep/..."
+        note: "API may not carry recent vintages; keyless data requests may hit the same key gate as ACS"
+    release_identity: [vintage]
+    probe: "https://www2.census.gov/programs-surveys/popest/datasets/"
+
+  tiger:
+    name: TIGER/Line and Cartographic Boundary Files
+    publisher: U.S. Census Bureau
+    role: infrastructure
+    evidence_status: unverified        # not probed
+    landing_url: https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
+    access:
+      - method: bulk_zip
+        endpoint: "https://www2.census.gov/geo/tiger/GENZ{year}/shp/cb_{year}_us_{layer}_500k.zip"   # layer: state|county|cbsa
+      - method: bulk_zip
+        endpoint: "https://www2.census.gov/geo/tiger/TIGER{year}/"
+    releases_selected: ["2018", "2021", "2023"]
+    note: "also the needed source for verifying 2023 CBSA membership used in the 12420 derivation"
+    probe: "https://www2.census.gov/geo/tiger/GENZ2023/shp/"
+
+  bls:
+    name: Bureau of Labor Statistics (LAUS, QCEW)
+    publisher: U.S. Bureau of Labor Statistics
+    role: expansion
+    evidence_status: unverified        # not probed
+    landing_url: https://www.bls.gov/developers/
+    terms_url: https://www.bls.gov/developers/termsOfService.htm
+    access:
+      - method: rest_json
+        endpoint: "https://api.bls.gov/publicAPI/v2/timeseries/data/"
+        key: {required: false, env: BLS_API_KEY, note: "higher quota with key"}
+      - method: bulk_csv
+        endpoint: "https://data.bls.gov/cew/data/api/{year}/{qtr}/area/{area}.csv"
+    probe: "https://data.bls.gov/cew/data/api/2023/a/area/48453.csv"
+
+  fhfa_hpi:
+    name: FHFA House Price Index
+    publisher: Federal Housing Finance Agency
+    role: expansion
+    evidence_status: unverified        # not probed
+    landing_url: https://www.fhfa.gov/data/hpi
+    access:
+      - method: bulk_csv
+        endpoint: "listed on landing page (state, CBSA, county developmental, ZIP)"
+    probe: "https://www.fhfa.gov/data/hpi"
+
+  fred_alfred:
+    name: FRED / ALFRED
+    publisher: Federal Reserve Bank of St. Louis
+    role: optional_context
+    evidence_status: unverified        # not probed; FRED_API_KEY unset
+    landing_url: https://fred.stlouisfed.org/
+    terms_url: https://fred.stlouisfed.org/docs/api/terms_of_use.html
+    access:
+      - method: rest_json
+        endpoint: "https://api.stlouisfed.org/fred/series/observations"
+        key: {required: true, env: FRED_API_KEY}
+    caveats: ["third-party series may restrict redistribution"]
+
+  hud:
+    name: HUD USER datasets (FMR, Income Limits, CHAS)
+    publisher: U.S. Department of Housing and Urban Development
+    role: optional
+    evidence_status: optional
+    landing_url: https://www.huduser.gov/portal/datasets/set.html
+    access:
+      - method: rest_json
+        endpoint: "https://www.huduser.gov/hudapi/public/"
+        key: {required: true, env: HUD_API_TOKEN}
+      - method: bulk_xlsx
+        endpoint: "per-dataset download pages"
+
+  bea:
+    name: BEA Regional Accounts
+    publisher: U.S. Bureau of Economic Analysis
+    role: optional
+    evidence_status: optional
+    landing_url: https://www.bea.gov/data
+    access:
+      - method: rest_json
+        endpoint: "https://apps.bea.gov/api/data"
+        key: {required: true, env: BEA_API_KEY}
+
+  building_permits:
+    name: Building Permits Survey
+    publisher: U.S. Census Bureau
+    role: expansion_supply
+    evidence_status: unverified        # not probed
+    landing_url: https://www.census.gov/construction/bps/
+    access:
+      - method: bulk_text
+        endpoint: "https://www2.census.gov/econ/bps/"
+    probe: "https://www2.census.gov/econ/bps/County/"
+
+  decennial:
+    name: Decennial Census
+    publisher: U.S. Census Bureau
+    role: optional
+    evidence_status: optional
+    landing_url: https://www.census.gov/data/developers.html
+    access:
+      - method: rest_json
+        endpoint: "https://api.census.gov/data/2020/dec/dhc"
+
+  pums:
+    name: ACS Public Use Microdata Sample
+    publisher: U.S. Census Bureau
+    role: optional_p2
+    evidence_status: optional
+    access:
+      - method: rest_json
+        endpoint: "https://api.census.gov/data/{year}/acs/acs1/pums"
+    caveats: ["record-level; state/PUMA only; owner ruling on 'no personal records' required"]
+
+  ahs:
+    name: American Housing Survey
+    publisher: U.S. Census Bureau / HUD
+    role: optional
+    evidence_status: optional
+    landing_url: https://www.census.gov/programs-surveys/ahs.html
+
+  cps:
+    name: Current Population Survey (ASEC, HVS)
+    publisher: U.S. Census Bureau / BLS
+    role: optional_p2
+    evidence_status: optional
+    landing_url: https://www.census.gov/programs-surveys/cps.html
+    caveats: ["HVS homeownership for largest MSAs is a P2 homeownership candidate"]
