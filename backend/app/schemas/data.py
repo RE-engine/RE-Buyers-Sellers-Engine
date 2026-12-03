@@ -28,7 +28,7 @@ class Observation(BaseModel):
     release_id: str
     published_at: date | None = None
     retrieved_at: datetime
-    observation_type: Literal["survey"] = "survey"
+    observation_type: Literal["survey", "administrative"] = "survey"
     quality_flags: list[str]
     missing_reason: str | None = None
     synthetic: bool
@@ -56,4 +56,5 @@ class ReleaseManifest(BaseModel):
     artifact_path: str
     terms_url: str | None = None
     parquet_sha256: str | None = None
+    direction: Literal["inflow", "outflow"] | None = None
     synthetic: bool
