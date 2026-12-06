@@ -1,0 +1,37 @@
+"""Release validation. A quarantined release is kept on disk unchanged but can never be promoted."""
+import csv
+from datetime import datetime, timezone
+from pathlib import Path
+
+from backend.app.schemas.data import ReleaseManifest
+from pipelines.common.manifest import SourceSpec, ValidationReport, report_path, sha256_file, write_atomic
+
+
+def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path) -> ValidationReport:
+    errors: list[str] = []
+    path = data_dir / manifest.artifact_path
+    if (manifest.source_id, manifest.release_id) != (spec.source_id, spec.release_id):
+        errors.append("manifest does not match spec")
+    if not path.is_file():
+        errors.append("artifact missing")
+    else:
+        if sha256_file(path) != manifest.sha256:
+            errors.append("artifact hash differs from manifest")
+        if spec.expected_sha256 and manifest.sha256 != spec.expected_sha256:
+            errors.append(f"payload differs from pinned sha256 {spec.expected_sha256}")
+        if spec.expected_columns is not None:
+            with open(path, "rb") as f:  # headers are ASCII; bodies may be cp1252 (sources.yaml)
+                first = f.readline().decode("utf-8-sig", errors="replace")
+            header = [c.strip() for c in next(csv.reader([first], delimiter=spec.delimiter), [])]
+            if header != spec.expected_columns:
+                errors.append(f"schema drift: header {header} != expected {spec.expected_columns}")
+    report = ValidationReport(
+        source_id=manifest.source_id,
+        release_id=manifest.release_id,
+        sha256=manifest.sha256,
+        status="quarantined" if errors else "valid",
+        errors=errors,
+        checked_at=datetime.now(timezone.utc),
+    )
+    write_atomic(report_path(data_dir, manifest), report.model_dump_json(indent=2))
+    return report

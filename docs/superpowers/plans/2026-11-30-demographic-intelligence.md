@@ -89,11 +89,11 @@ A database migration/schema task must encode uniqueness for geography + period +
 
 **Interfaces:** `fetch_release(spec: SourceSpec) -> ReleaseManifest`; `validate_release(manifest: ReleaseManifest) -> ValidationReport`; `promote_snapshot(manifests: list[ReleaseManifest]) -> str`. Define `SourceSpec`/`ValidationReport` in `pipelines/common/manifest.py`. Failed validation cannot promote a snapshot.
 
-- [ ] Write tests `test_repeat_ingest_preserves_hash`, `test_interrupted_download_never_promotes`, `test_schema_drift_quarantines`, `test_unknown_publication_excluded_as_of`, and `test_last_valid_snapshot_survives_failure`; assert no partial artifact becomes current and originals are unchanged.
-- [ ] Run `uv run pytest backend/tests/test_ingestion.py -q`; confirm failures originate from missing behavior.
-- [ ] Implement verified HTTPS downloads, bounded retries/timeouts, temporary files, content hashes, release manifests, validation logs and atomic promotion. Keep one writer; persist run/job state in SQLite. Install using a locked environment.
-- [ ] Rerun the same tests, then ingest the selected real sample twice; demonstrate identical release identity and no duplicate observations. Record logs and disk/memory cost.
-- [ ] Commit code, lockfile and tests; exclude generated data and secrets.
+- [x] Write tests `test_repeat_ingest_preserves_hash`, `test_interrupted_download_never_promotes`, `test_schema_drift_quarantines`, `test_unknown_publication_excluded_as_of`, and `test_last_valid_snapshot_survives_failure`; assert no partial artifact becomes current and originals are unchanged.
+- [x] Run `uv run pytest backend/tests/test_ingestion.py -q`; confirm failures originate from missing behavior.
+- [x] Implement verified HTTPS downloads, bounded retries/timeouts, temporary files, content hashes, release manifests, validation logs and atomic promotion. Keep one writer; persist run/job state in SQLite. Install using a locked environment.
+- [x] Rerun the same tests, then ingest the selected real sample twice; demonstrate identical release identity and no duplicate observations. Record logs and disk/memory cost.
+- [x] Commit code, lockfile and tests; exclude generated data and secrets.
 
 ## Task 3: Versioned geography and local boundaries
 
