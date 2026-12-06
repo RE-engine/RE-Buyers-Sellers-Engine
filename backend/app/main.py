@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.app.api import forecasts
 from backend.app.api.v1 import ApiError, router
 from backend.app.services.store import Store
 
@@ -27,6 +28,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     )
     app.state.store = Store((data_dir or Path(os.environ.get("RE_DATA_DIR", ROOT / "data"))).resolve())
     app.include_router(router)
+    app.include_router(forecasts.router)
 
     @app.exception_handler(ApiError)
     async def api_error(_: Request, e: ApiError):

@@ -63,7 +63,8 @@ def check_geo(geo_type: str, geo_id: str) -> str:
 def rows(cur, sql: str, params: list) -> list[dict]:
     res = cur.execute(sql, params)
     cols = [d[0] for d in res.description]
-    return [dict(zip(cols, r)) for r in res.fetchall()]
+    # NaN is not valid JSON and never stands in for missing here: report it as null.
+    return [{k: None if isinstance(v, float) and v != v else v for k, v in zip(cols, r)} for r in res.fetchall()]
 
 
 def attributions(source_ids) -> list[str]:

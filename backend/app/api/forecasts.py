@@ -1,0 +1,98 @@
+"""Forecast routes. Every forecast travels with its validation status, evaluation evidence and caveats."""
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Query
+
+from backend.app.api.v1 import GEO_TYPES, ApiError, Limit, Offset, Snap, check_geo, rows
+from backend.app.forecasting.backtest import STATUS_TEXT
+from backend.app.forecasting.targets import TARGETS
+from backend.app.schemas.api import Envelope, Page
+from backend.app.services.store import ATTRIBUTION
+
+router = APIRouter(prefix="/api/v1", tags=["forecasts"])
+
+SOURCE = {"fhfa_hpi_po_sa": "fhfa_hpi", "fhfa_hpi_at_nsa": "fhfa_hpi", "pep_population": "population_estimates"}
+NOTES = [
+    "Forecasts are experimental statistical extrapolations, not appraisals, price guarantees or investment advice. "
+    "No target has owner approval for production use (decision 0001).",
+    "Values are cumulative growth from the origin level as a proportion; intervals are empirical 80% ranges from past "
+    "out-of-sample errors and can miss sudden market changes.",
+    "revised_vintage_values: backtests used today's revised FHFA history with first-publication timing, which flatters accuracy.",
+]
+Target = Annotated[str | None, Query(pattern=r"^[a-z_]{1,64}$")]
+
+
+def _need(snap):
+    if not (snap.has("forecasts") and snap.has("forecast_evaluations")):
+        raise ApiError(404, "no_forecasts", f"snapshot {snap.snapshot_id} has no forecasts; run `uv run python -m backend.app.forecasting.run`")
+
+
+def _check_target(target):
+    if target is not None and target not in TARGETS:
+        raise ApiError(404, "unknown_target", f"forecast target {target!r} is not defined", {"targets": sorted(TARGETS)})
+
+
+TEST_METRICS = """LEFT JOIN forecast_evaluations e ON e.target = f.target AND e.horizon = f.horizon AND e.model = f.model
+                  AND e.split = 'test' AND e.slice = 'all'"""
+TEST_COLS = """e.n AS test_cases, e.n_origins AS test_origins, e.mae AS test_mae, e.rmse AS test_rmse, e.mase AS test_mase,
+               e.skill_vs_naive AS test_skill_vs_naive, e.interval_coverage AS test_interval_coverage"""
+
+
+@router.get("/forecasts/targets")
+def forecast_targets(snap: Snap):
+    """Each target and horizon: the published model, its status and its out-of-sample test metrics."""
+    _need(snap)
+    data = rows(snap.cursor(), f"""SELECT f.target, f.metric_code, f.horizon, f.horizon_unit, f.model, f.validation_status,
+                                   f.evaluation_id, count(*) AS geographies, max(f.origin_period) AS origin_period,
+                                   max(f.months_ahead) AS max_months_ahead, any_value(f.flags) AS flags, {TEST_COLS}
+                                   FROM forecasts f {TEST_METRICS} WHERE f.role = 'published' GROUP BY ALL ORDER BY 1, 3""", [])
+    for r in data:
+        r["status_meaning"] = STATUS_TEXT.get(r["validation_status"])
+    return Envelope(snapshot_id=snap.snapshot_id, data=data, notes=NOTES,
+                    attribution=sorted({ATTRIBUTION[SOURCE[r["metric_code"]]] for r in data if r["metric_code"] in SOURCE}))
+
+
+@router.get("/geographies/{geo_type}/{geo_id}/forecasts")
+def geography_forecasts(snap: Snap, geo_type: GEO_TYPES, geo_id: str, target: Target = None,
+                        role: Literal["published", "baseline", "all"] = "published"):
+    _need(snap)
+    _check_target(target)
+    geo_id = check_geo(geo_type, geo_id)
+    where, params = "f.geo_type = ? AND f.geo_id = ?", [geo_type, geo_id]
+    if target:
+        where += " AND f.target = ?"
+        params.append(target)
+    if role != "all":
+        where += " AND f.role = ?"
+        params.append(role)
+    data = rows(snap.cursor(), f"SELECT f.*, {TEST_COLS} FROM forecasts f {TEST_METRICS} WHERE {where} ORDER BY f.target, f.horizon, f.role DESC", params)
+    if not data:
+        raise ApiError(404, "no_forecasts", f"no forecasts for {geo_type} {geo_id}" + (f" and target {target}" if target else ""))
+    for r in data:
+        r["status_meaning"] = STATUS_TEXT.get(r["validation_status"])
+    return Envelope(snapshot_id=snap.snapshot_id, data=data, notes=NOTES,
+                    attribution=sorted({ATTRIBUTION[SOURCE[r["metric_code"]]] for r in data if r["metric_code"] in SOURCE}))
+
+
+@router.get("/forecasts/evaluations")
+def forecast_evaluations(snap: Snap, target: Target = None, horizon: Annotated[int | None, Query(ge=1, le=12)] = None,
+                         split: Literal["selection", "test"] | None = None, slice: Annotated[str | None, Query(max_length=60)] = None,
+                         model: Annotated[str | None, Query(pattern=r"^[a-z_]{1,40}$")] = None, limit: Limit = 200, offset: Offset = 0):
+    """Walk-forward metrics by model, horizon, window (selection = model choice, test = out of sample) and slice."""
+    _need(snap)
+    _check_target(target)
+    where, params = ["1=1"], []
+    for col, val in (("target", target), ("horizon", horizon), ("split", split), ("slice", slice), ("model", model)):
+        if val is not None:
+            where.append(f"{col} = ?")
+            params.append(val)
+    w = " AND ".join(where)
+    cur = snap.cursor()
+    total = cur.execute(f"SELECT count(*) FROM forecast_evaluations WHERE {w}", params).fetchone()[0]
+    data = rows(cur, f"""SELECT * FROM forecast_evaluations WHERE {w} ORDER BY target, horizon, split, slice, model
+                         LIMIT ? OFFSET ?""", params + [limit, offset])
+    return Envelope(snapshot_id=snap.snapshot_id, data=data, page=Page(limit=limit, offset=offset, total=total), notes=[
+        "Errors are in growth units (proportions). skill_vs_naive = 1 - MAE / naive MAE on the same cases.",
+        "MASE divides by the in-sample mean absolute h-period change; mase_undefined gives the reason when it cannot be computed.",
+        "ridge_geo_holdout is evaluated only: it predicts each geography with a model that never saw it.",
+    ])
