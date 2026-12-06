@@ -55,16 +55,17 @@ def derive(series: dict[tuple[str, str], dict[str, dict[tuple[int, int], float |
         for parent, divs in sorted(parents.items()):
             if (parent, metric, freq) in published:
                 continue  # FHFA publishes the parent itself: never replaced by a derivation
+            key = f"{parent}:{metric}:{freq}"  # one derivation per metric and frequency
             if parent not in weights:
-                skipped[f"{parent}:{metric}"] = "no_acs5_weights"
+                skipped[key] = "no_acs5_weights"
                 continue
             if not set(divs) <= set(by_div):
-                skipped[f"{parent}:{metric}"] = "division_not_published"
+                skipped[key] = "division_not_published"
                 continue
             share, rel = weights[parent]
             common = sorted(set.intersection(*[{k for k, v in by_div[d].items() if v and v > 0} for d in divs]))
             if not common:
-                skipped[f"{parent}:{metric}"] = "no_common_period"
+                skipped[key] = "no_common_period"
                 continue
             run = [common[-1]]  # the latest unbroken run of periods in which every division is published
             for k in reversed(common[:-1]):
@@ -72,7 +73,7 @@ def derive(series: dict[tuple[str, str], dict[str, dict[tuple[int, int], float |
                     break
                 run.insert(0, k)
             if len(run) < 2:
-                skipped[f"{parent}:{metric}"] = "no_common_run"
+                skipped[key] = "no_common_run"
                 continue
             level = sum(share[d] * math.log(by_div[d][run[0]]) for d in divs)  # FHFA's base period, not a new one
             for i, k in enumerate(run):
@@ -84,7 +85,7 @@ def derive(series: dict[tuple[str, str], dict[str, dict[tuple[int, int], float |
                       period_start=start, period_end=end, period_label=label, value=round(math.exp(level), 6), unit="index",
                       observation_type="derived", first_available_from=end + lag,
                       flags=["revised_vintage_values", "derived_from_metropolitan_divisions", f"division_weights:{rel}"])
-            derived[f"{parent}:{metric}"] = {"divisions": len(divs), "from": periods[(*run[0], freq)][2],
+            derived[key] = {"divisions": len(divs), "from": periods[(*run[0], freq)][2],
                                              "to": periods[(*run[-1], freq)][2], "weights_release": rel,
                                              "weights": {d: round(s, 4) for d, s in sorted(share.items())}}
     return {"derived": derived, "not_derived": skipped}

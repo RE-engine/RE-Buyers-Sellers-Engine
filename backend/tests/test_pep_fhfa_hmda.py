@@ -146,9 +146,9 @@ def test_fhfa_parent_metro_derived_from_its_divisions(tmp_path, mk):
                            collect["published"])
     w2.close()
     load_observations(con, tmp_path / "derived.tsv", append=True)
-    assert out["not_derived"] == {"88888:fhfa_hpi_at_nsa": "division_not_published"}
-    assert "12420:fhfa_hpi_at_nsa" not in out["derived"]  # published by FHFA: left alone
-    d = out["derived"]["19100:fhfa_hpi_at_nsa"]
+    assert out["not_derived"] == {"88888:fhfa_hpi_at_nsa:quarterly": "division_not_published"}
+    assert "12420:fhfa_hpi_at_nsa:quarterly" not in out["derived"]  # published by FHFA: left alone
+    d = out["derived"]["19100:fhfa_hpi_at_nsa:quarterly"]
     assert (d["from"], d["to"], d["weights_release"]) == ("2024Q1", "2024Q4", "acs5_2019p")
     vals = [v for (v,) in con.execute("SELECT value FROM observations WHERE geo_id='19100' ORDER BY period_end").fetchall()]
     step = 0.75 * math.log(1.02) + 0.25 * math.log(1.01)
@@ -194,6 +194,28 @@ def test_division_derivation_skip_reasons(tmp_path):
     out = divisions.derive(series, parents, weights, periods, timedelta(days=63), prov, w)
     w.close()
     assert out["derived"] == {}
-    assert out["not_derived"] == {"A:fhfa_hpi_at_nsa": "no_common_period", "B:fhfa_hpi_at_nsa": "no_common_run",
-                                  "C:fhfa_hpi_at_nsa": "no_acs5_weights"}
+    assert out["not_derived"] == {"A:fhfa_hpi_at_nsa:quarterly": "no_common_period", "B:fhfa_hpi_at_nsa:quarterly": "no_common_run",
+                                  "C:fhfa_hpi_at_nsa:quarterly": "no_acs5_weights"}
     assert divisions._step((2024, 4), "quarterly") == (2025, 1) and divisions._step((2024, 12), "monthly") == (2025, 1)
+
+
+def test_division_summary_keys_carry_the_frequency(tmp_path):
+    """Two frequencies of one metric are separate derivations; the build summary must not merge them."""
+    from datetime import date, timedelta
+
+    from backend.tests.conftest import make_manifest
+    from pipelines.common.observations import ObservationWriter, Provenance
+    from pipelines.fhfa import divisions
+
+    periods = {(2024, q, "quarterly"): (date(2024, 3 * q - 2, 1), date(2024, 3 * q, 28), f"2024Q{q}") for q in (1, 2)}
+    periods |= {(2024, m, "monthly"): (date(2024, m, 1), date(2024, m, 28), f"2024-{m:02d}") for m in (1, 2)}
+    s = {"d1": {(2024, 1): 100.0, (2024, 2): 101.0}, "d2": {(2024, 1): 100.0, (2024, 2): 102.0}}
+    series = {("fhfa_hpi_po_sa", "quarterly"): s, ("fhfa_hpi_po_sa", "monthly"): s,
+              ("fhfa_hpi_at_nsa", "quarterly"): {"d1": {(2024, 1): 100.0}}}  # d2 missing: not derived
+    prov = Provenance.of([make_manifest(tmp_path, "fhfa_hpi", "hpi_master", "x")], "hpi_master", "fhfa_hpi")
+    w = ObservationWriter(tmp_path / "d.tsv")
+    out = divisions.derive(series, {"P": {"d1": set(), "d2": set()}}, {"P": ({"d1": 0.5, "d2": 0.5}, "r")}, periods,
+                           timedelta(days=63), prov, w)
+    w.close()
+    assert set(out["derived"]) == {"P:fhfa_hpi_po_sa:quarterly", "P:fhfa_hpi_po_sa:monthly"}
+    assert out["not_derived"] == {"P:fhfa_hpi_at_nsa:quarterly": "division_not_published"}
