@@ -32,6 +32,8 @@ const HOUSING = ["acs_housing_units", "acs_vacancy_rate", "acs_households", "hou
   "acs_renter_cost_burden_share", "acs_households_with_children_share", "acs_unemployment_rate", "acs_population", "pep_population",
   "pep_population_growth_rate"];
 const HPI = ["fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"];
+// BLS LAUS: latest month (often preliminary) next to the last full-year average.
+const LABOR: [string, string][] = [["bls_unemployment_rate", "monthly"], ["bls_unemployment_rate", ""], ["bls_labor_force", "monthly"], ["bls_employed", "monthly"]];
 
 export default function ExplorePage() {
   const sel = useSelection();
@@ -181,6 +183,17 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
               return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
             })}
           </div>
+          {LABOR.some(([c, cat]) => pick(c, cat)) && (
+            <section aria-label="Labor market" className="space-y-2">
+              <h2 className="text-sm font-semibold">Labor market (BLS, not seasonally adjusted)</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {LABOR.map(([c, cat]) => {
+                  const o = pick(c, cat);
+                  return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)}${cat ? ", latest month" : ", annual average"}`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
         </div>
       );
     case "migration":
@@ -369,7 +382,7 @@ function SignalsTab({ geo, names }: { geo: GeoRef; names: (c: string) => string 
 
 function TrendsTab({ geo, profile, names }: { geo: GeoRef; profile: Observation[]; names: (c: string) => string }) {
   const sel = useSelection();
-  const options = [...new Map(profile.filter((o) => o.category === "" || o.category === "quarterly").map((o) => [`${o.metric_code}|${o.category}`, o])).values()]
+  const options = [...new Map(profile.filter((o) => o.category === "" || o.category === "quarterly" || o.category === "monthly").map((o) => [`${o.metric_code}|${o.category}`, o])).values()]
     .sort((a, b) => names(a.metric_code).localeCompare(names(b.metric_code)));
   const chosen = sel.get("metric") ?? "pep_population";
   const opt = options.find((o) => `${o.metric_code}|${o.category}` === chosen || o.metric_code === chosen) ?? options[0];

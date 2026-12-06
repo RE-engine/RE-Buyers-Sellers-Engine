@@ -18,6 +18,7 @@ from pathlib import Path
 
 import duckdb
 
+from pipelines.bls import laus
 from pipelines.census import acs, pep
 from pipelines.common.observations import ObservationWriter, load_observations
 from pipelines.common.snapshot import current_snapshot, snapshot_releases
@@ -65,6 +66,7 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
             ("pep", lambda: pep.transform(manifests, data_dir, w, names, metros)),
             ("fhfa", lambda: hpi.transform(manifests, data_dir, w, names, titles)),
             ("hmda", lambda: lar.transform(manifests, data_dir, w, metros)),
+            ("bls", lambda: laus.transform(manifests, data_dir, w, titles)),
         ):
             t = time.perf_counter()
             summary[name] = fn()

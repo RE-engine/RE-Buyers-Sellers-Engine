@@ -415,6 +415,13 @@ metrics:
   fhfa_hpi_po_sa: {source: fhfa_hpi, variant: "traditional purchase-only, seasonally adjusted", unit: index, frequencies: [quarterly, monthly], geographies: [nation, state, metro], observation_type: observed, aggregation: none, caveat: "100 largest MSAs only; every release revises history", priority: P0}
   fhfa_hpi_at_nsa: {source: fhfa_hpi, variant: "traditional all-transactions, not seasonally adjusted (includes refinance appraisals)", unit: index, frequencies: [quarterly], geographies: [nation, state, metro], observation_type: observed, aggregation: none, priority: P0}
 
+  # BLS LAUS (not seasonally adjusted). Category "" is the annual average (M13); "monthly" holds M01-M12.
+  # The latest months are preliminary and every release revises the previous year: one release label per retrieval.
+  bls_unemployment_rate: {source: bls_laus, universe: civilian labor force, unit: percent, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: ratio, caveat: "not seasonally adjusted; model-based estimates for substate areas; BLS metro definitions", priority: P1}
+  bls_unemployed: {source: bls_laus, universe: civilian labor force, unit: persons, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: sum, priority: P1}
+  bls_employed: {source: bls_laus, universe: civilian labor force, unit: persons, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: sum, priority: P1}
+  bls_labor_force: {source: bls_laus, universe: civilian noninstitutional population 16 and over, unit: persons, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: sum, priority: P1}
+
 # Display names for the UI and exports. Every metric needs one (backend/tests/test_api.py).
 display_names:
   pep_population: "Population (PEP estimate)"
@@ -470,6 +477,10 @@ display_names:
   pep_natural_change: "Natural change (PEP)"
   fhfa_hpi_po_sa: "FHFA purchase-only house price index"
   fhfa_hpi_at_nsa: "FHFA all-transactions house price index"
+  bls_unemployment_rate: "Unemployment rate (BLS LAUS)"
+  bls_unemployed: "Unemployed persons (BLS LAUS)"
+  bls_employed: "Employed persons (BLS LAUS)"
+  bls_labor_force: "Civilian labor force (BLS LAUS)"
 
 forecast_targets:
   # P0 growth targets are cumulative percent changes over h calendar years from the origin level.

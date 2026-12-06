@@ -22,11 +22,12 @@ class NotModified(Exception):
     pass
 
 
-def _download_to_temp(client: httpx.Client, url: str, tmp_dir: Path, headers: dict | None = None) -> tuple[Path, str, int, datetime | None]:
+def _download_to_temp(client: httpx.Client, url: str, tmp_dir: Path, headers: dict | None = None, method: str = "GET",
+                      body: dict | None = None) -> tuple[Path, str, int, datetime | None]:
     fd, tmp = tempfile.mkstemp(dir=tmp_dir, prefix=".part-")
     h, n = hashlib.sha256(), 0
     try:
-        with os.fdopen(fd, "wb") as f, client.stream("GET", url, headers=headers or {}) as r:
+        with os.fdopen(fd, "wb") as f, client.stream(method, url, headers=headers or {}, json=body) as r:
             if r.status_code == 304:
                 raise NotModified()
             r.raise_for_status()
@@ -71,11 +72,17 @@ def fetch_release(
     release_dir.mkdir(parents=True, exist_ok=True)
     prior = _latest_manifest(data_dir, spec)
     headers = {"If-Modified-Since": format_datetime(prior.last_modified, usegmt=True)} if prior and prior.last_modified else {}
+    body = None
+    if spec.method == "POST":
+        headers = {}  # POST responses are not cached by date; the payload hash decides whether anything changed
+        body = dict(spec.body or {})
+        if spec.key_env and spec.key_field and os.environ.get(spec.key_env):
+            body[spec.key_field] = os.environ[spec.key_env]
     try:
         tmp, last = None, None
         for attempt in range(retries):
             try:
-                tmp, sha, n, last_modified = _download_to_temp(client, spec.url, release_dir, headers)
+                tmp, sha, n, last_modified = _download_to_temp(client, spec.url, release_dir, headers, spec.method, body)
                 break
             except NotModified:
                 stored = data_dir / prior.artifact_path
