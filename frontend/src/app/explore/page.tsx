@@ -34,6 +34,7 @@ const HOUSING = ["acs_housing_units", "acs_vacancy_rate", "acs_households", "hou
   "acs_renter_cost_burden_share", "acs_households_with_children_share", "acs_unemployment_rate", "acs_population", "pep_population",
   "pep_population_growth_rate"];
 const HPI = ["fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"];
+const COUNTY_HPI = ["fhfa_hpi_county_annual_change", "fhfa_hpi_county_2000_base"];
 // BLS LAUS: latest month (often preliminary) next to the last full-year average.
 const LABOR: [string, string][] = [["bls_unemployment_rate", "monthly"], ["bls_unemployment_rate", ""], ["bls_labor_force", "monthly"], ["bls_employed", "monthly"]];
 
@@ -185,6 +186,10 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {HPI.map((c) => {
               const o = pick(c, "quarterly");
+              return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+            })}
+            {COUNTY_HPI.map((c) => {
+              const o = pick(c);
               return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
             })}
           </div>

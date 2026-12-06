@@ -39,8 +39,11 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
                         errors.append(f"archive missing members {missing}")
                     elif (bad := z.testzip()) is not None:
                         errors.append(f"archive member {bad} is corrupt")
-            except zipfile.BadZipFile:
-                errors.append("not a valid zip archive")
+            except (zipfile.BadZipFile, OSError, EOFError, ValueError) as e:  # a corrupt archive quarantines, never crashes
+                errors.append(f"not a valid zip archive ({type(e).__name__})")
+    if path.is_file() and spec.attributes.get("kind") == "fhfa_county_annual" and not errors:
+        from pipelines.fhfa.county import payload_errors as county_errors
+        errors += county_errors(path)
     if path.is_file() and spec.attributes.get("kind") == "bls_laus_api":
         from pipelines.bls.laus import payload_errors
         errors += payload_errors(path, str(spec.attributes.get("series") or "").split(","))

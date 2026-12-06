@@ -415,6 +415,10 @@ metrics:
   fhfa_hpi_po_sa: {source: fhfa_hpi, variant: "traditional purchase-only, seasonally adjusted", unit: index, frequencies: [quarterly, monthly], geographies: [nation, state, metro], observation_type: observed, aggregation: none, caveat: "100 largest MSAs only; every release revises history", priority: P0}
   fhfa_hpi_at_nsa: {source: fhfa_hpi, variant: "traditional all-transactions, not seasonally adjusted (includes refinance appraisals)", unit: index, frequencies: [quarterly], geographies: [nation, state, metro], observation_type: observed, aggregation: none, priority: P0}
 
+  # FHFA annual county HPI (developmental, all-transactions, NSA). The change is comparable across counties; the index
+  # level compares a county only with itself. Every release revises history.
+  fhfa_hpi_county_annual_change: {source: fhfa_hpi, variant: "annual all-transactions county index, developmental, NSA", unit: percent, frequencies: [annual], geographies: [county], observation_type: observed, aggregation: none, caveat: "developmental index; small counties suppressed; revised every release", priority: P1}
+  fhfa_hpi_county_2000_base: {source: fhfa_hpi, variant: "annual all-transactions county index, 2000 = 100, developmental, NSA", unit: index, frequencies: [annual], geographies: [county], observation_type: observed, aggregation: none, caveat: "levels compare a county with itself over time, not with other counties", priority: P1}
   # BLS LAUS (not seasonally adjusted). Category "" is the annual average (M13); "monthly" holds M01-M12.
   # The latest months are preliminary and every release revises the previous year: one release label per retrieval.
   bls_unemployment_rate: {source: bls_laus, universe: civilian labor force, unit: percent, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: ratio, caveat: "not seasonally adjusted; model-based estimates for substate areas; BLS metro definitions", priority: P1}
@@ -477,6 +481,8 @@ display_names:
   pep_natural_change: "Natural change (PEP)"
   fhfa_hpi_po_sa: "FHFA purchase-only house price index"
   fhfa_hpi_at_nsa: "FHFA all-transactions house price index"
+  fhfa_hpi_county_annual_change: "FHFA county house price change (annual)"
+  fhfa_hpi_county_2000_base: "FHFA county house price index (2000 = 100)"
   bls_unemployment_rate: "Unemployment rate (BLS LAUS)"
   bls_unemployed: "Unemployed persons (BLS LAUS)"
   bls_employed: "Employed persons (BLS LAUS)"

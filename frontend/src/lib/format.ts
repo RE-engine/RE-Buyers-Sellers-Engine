@@ -73,6 +73,7 @@ const PRODUCTS: Record<string, string> = {
   hmda_lar: "HMDA",
   fhfa_hpi: "FHFA HPI",
   bls_laus: "BLS LAUS",
+  fhfa_hpi_county: "FHFA county HPI (annual)",
 };
 
 export function productName(p: string): string {
@@ -128,6 +129,8 @@ const FLAG_TEXT: Record<string, string> = {
   preliminary: "Preliminary; BLS revises it",
   bls_metro_delineation: "BLS metro definition",
   available_from_retrieval: "Available-from date is our retrieval date",
+  available_from_source_stated: "Available-from date as stated by the source",
+  developmental_index: "Developmental index (FHFA)",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */
