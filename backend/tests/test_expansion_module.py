@@ -129,6 +129,11 @@ def test_advanced_event_study_statistical_rigor_and_no_leakage():
     assert abs(null_res["mean_abnormal"]) < 0.015
     assert null_res["p_value"] > 0.05
     assert null_res["pre_trend_p_value"] > 0.05
+    # Calendar-clustered p uses Student t with G - 1 df (12 event periods here), not the normal reference.
+    from backend.app.forecasting.backtest import t_sf
+    g = null_res["calendar_clusters"]
+    z = null_res["mean_abnormal"] / null_res["calendar_clustered_se"]
+    assert g == 12 and abs(null_res["calendar_clustered_p_value"] - round(2 * t_sf(abs(z), g - 1), 4)) <= 2e-4
 
     # Monte Carlo null size check: false-positive rate stays well-calibrated across draws
     fp = 0
