@@ -1,0 +1,160 @@
+"""Evaluate forecast targets on a built snapshot and publish experimental forecasts beside its processed data.
+
+Writes into data/processed/<snapshot>/v<T>/: forecast_backtests.parquet (every walk-forward prediction),
+forecast_evaluations.parquet (metrics by window and slice), forecasts.parquet (latest-origin forecasts) and
+forecast_run.json. Each file is written under a temporary name and renamed into place.
+
+Usage: uv run python -m backend.app.forecasting.run [--snapshot snap-...] [--target CODE ...]
+"""
+import argparse
+import json
+import os
+import sys
+import time
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+import duckdb
+import numpy as np
+
+from backend.app.forecasting.backtest import Cases, empirical_intervals, metrics, select_model, status, walk_forward
+from backend.app.forecasting.targets import TARGETS, Target, build_cases
+from pipelines.build import output_dir
+from pipelines.common.snapshot import current_snapshot
+
+FORECAST_VERSION = "1"
+LEVEL = 0.8
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def evaluate(c: Cases, t: Target) -> tuple[dict, list[dict], dict, dict]:
+    preds = walk_forward(c, list(t.ridge_cols), seasonal=t.season is not None)
+    intervals = {m: empirical_intervals(c, p, LEVEL, t.residual_window) for m, p in preds.items()}
+    test_from = np.datetime64(t.test_from)
+    windows = {"selection": c.origin_period < test_from, "test": c.origin_period >= test_from}
+    evals, selected, statuses = [], {}, {}
+    slices = {"all": np.ones(len(c), bool)}
+    slices |= {f"geo_type={g}": c.geo_type == g for g in np.unique(c.geo_type)}
+    slices |= {f"stratum={s}": c.stratum == s for s in np.unique(c.stratum)}
+    for h in t.horizons:
+        H = c.h == h
+        selected[h] = select_model(c, preds, H & windows["selection"])
+        for name, p in preds.items():
+            lo, hi = intervals[name]
+            for w, W in windows.items():
+                for sl, S in slices.items():
+                    m = metrics(c, p, preds["naive"], lo, hi, H & W & S)
+                    if m.n:
+                        evals.append({"model": name, "horizon": h, "split": w, "slice": sl, "selected": name == selected[h],
+                                      **{k: v for k, v in asdict(m).items() if k != "extra"}, "extra": json.dumps(m.extra)})
+        test = metrics(c, preds[selected[h]], preds["naive"], *intervals[selected[h]], H & windows["test"] & np.isfinite(c.y))
+        statuses[h] = status(selected[h], test, LEVEL, revised="revised_vintage_values" in t.flags)
+    return preds, evals, intervals, {"selected": selected, "status": statuses}
+
+
+def _write(con, rel: str, cols: dict, path: Path) -> None:
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    con.register(rel, cols)
+    con.execute(f"COPY (SELECT * FROM {rel}) TO '{tmp}' (FORMAT parquet, COMPRESSION zstd)")
+    con.unregister(rel)
+    os.replace(tmp, path)
+
+
+def _dt(a: np.ndarray) -> np.ndarray:
+    return a.astype("datetime64[us]")
+
+
+def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> dict:
+    out = output_dir(data_dir, snapshot_id)
+    if not (out / "build.json").is_file():
+        raise FileNotFoundError(f"snapshot {snapshot_id} is not built")
+    con = duckdb.connect(config={"memory_limit": "1GB"})
+    con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet('{(out / 'observations.parquet').as_posix()}')")
+    backtests, evals, forecasts, summary = [], [], [], {}
+    for code in targets or list(TARGETS):
+        t = TARGETS[code]
+        t0 = time.perf_counter()
+        c = build_cases(con, t)
+        if not len(c):
+            summary[code] = {"cases": 0, "status": "no_data"}
+            continue
+        preds, ev, intervals, choice = evaluate(c, t)
+        eval_id = f"{code}@{snapshot_id}/f{FORECAST_VERSION}"
+        for e in ev:
+            evals.append({"evaluation_id": eval_id, "target": code, "metric_code": t.metric, "nominal_level": LEVEL, **e})
+        for name, p in preds.items():
+            lo, hi = intervals[name]
+            keep = np.isfinite(p)
+            backtests.append({"evaluation_id": np.full(keep.sum(), eval_id, object), "target": np.full(keep.sum(), code, object),
+                              "model": np.full(keep.sum(), name, object), "geo": c.geo[keep], "origin_period": _dt(c.origin_period[keep]),
+                              "target_period": _dt(c.target_period[keep]), "horizon": c.h[keep], "pred_log": p[keep],
+                              "lower_log": lo[keep], "upper_log": hi[keep], "actual_log": c.y[keep], "level0": c.level0[keep]})
+        latest = c.origin_t == c.origin_t.max()  # geographies whose data stopped earlier get no forecast
+        for h in t.horizons:
+            st = choice["status"][h]
+            model = "naive" if st in ("baseline_only", "insufficient_history", "insufficient_test_origins") else choice["selected"][h]
+            for role, name in [("published", model)] + ([("baseline", "naive")] if model != "naive" else []):
+                r = latest & (c.h == h) & np.isfinite(preds[name])
+                lo, hi = intervals[name]
+                n = int(r.sum())
+                gt, gid, gv = (np.array([g.split(":")[i] for g in c.geo[r]], object) for i in range(3))
+                forecasts.append({
+                    "target": np.full(n, code, object), "metric_code": np.full(n, t.metric, object), "geo_type": gt, "geo_id": gid,
+                    "geo_vintage": gv, "origin_period": _dt(c.origin_period[r]), "origin_date": _dt(c.origin_date[r]),
+                    "target_period": _dt(c.target_period[r]), "horizon": c.h[r], "horizon_unit": np.full(n, t.horizon_unit, object),
+                    "months_ahead": ((c.target_period[r] - c.origin_date[r]).astype(float) / 30.4375).round(1),
+                    "model": np.full(n, name, object), "role": np.full(n, role, object),
+                    "point": np.expm1(preds[name][r]), "lower": np.expm1(lo[r]), "upper": np.expm1(hi[r]),
+                    "interval_level": np.full(n, LEVEL), "unit": np.full(n, "proportion", object), "origin_level": c.level0[r],
+                    "point_level": c.level0[r] * np.exp(preds[name][r]), "lower_level": c.level0[r] * np.exp(lo[r]),
+                    "upper_level": c.level0[r] * np.exp(hi[r]), "validation_status": np.full(n, st, object),
+                    "evaluation_id": np.full(n, eval_id, object), "training_snapshot": np.full(n, snapshot_id, object),
+                    "flags": c.flags[r], "forecast_version": np.full(n, FORECAST_VERSION, object),
+                })
+        if t.horizon_unit == "quarter":
+            months = [f["months_ahead"] for f in forecasts if f["target"].size and f["target"][0] == code]
+            assert all((m < 12).all() for m in months if m.size), "property-value horizons must stay below 12 months"
+        summary[code] = {"cases": len(c), "labeled": int(np.isfinite(c.y).sum()), "seconds": round(time.perf_counter() - t0, 1),
+                         "selected": {str(k): v for k, v in choice["selected"].items()},
+                         "status": {str(k): v for k, v in choice["status"].items()}}
+
+    def cat(parts):
+        return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]} if parts else {}
+
+    _write(con, "bt", cat(backtests), out / "forecast_backtests.parquet")
+    _write(con, "fc", cat(forecasts), out / "forecasts.parquet")
+    ev_cols = {}
+    for k in evals[0]:
+        vals = [e[k] for e in evals]
+        if any(isinstance(v, float) for v in vals):
+            ev_cols[k] = np.array([np.nan if v is None else v for v in vals], dtype=float)
+        else:
+            ev_cols[k] = np.array(vals, dtype=object if any(isinstance(v, str) for v in vals) else None)
+    _write(con, "ev", ev_cols, out / "forecast_evaluations.parquet")
+    report = {"snapshot_id": snapshot_id, "forecast_version": FORECAST_VERSION, "interval_level": LEVEL,
+              "built_at": datetime.now(timezone.utc).isoformat(), "targets": summary}
+    tmp = out / f".forecast_run.json.{os.getpid()}.tmp"
+    tmp.write_text(json.dumps(report, indent=2))
+    os.replace(tmp, out / "forecast_run.json")
+    con.close()
+    return report
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--snapshot")
+    ap.add_argument("--data-dir", type=Path, default=Path(os.environ.get("RE_DATA_DIR", ROOT / "data")))
+    ap.add_argument("--target", action="append", choices=sorted(TARGETS))
+    a = ap.parse_args()
+    data = a.data_dir.resolve()
+    snap = a.snapshot or current_snapshot(data)
+    if not snap:
+        print("no current snapshot", file=sys.stderr)
+        return 2
+    print(json.dumps(run(snap, data, a.target), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

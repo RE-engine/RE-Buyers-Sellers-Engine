@@ -430,3 +430,4 @@ forecast_targets:
   housing_turnover: {priority: conditional, horizons_years: [1, 2, 3], decision: no_go, reason: "no observed turnover labels"}
   # Requested 2026-12-05: property-value change with horizons strictly below 12 months.
   property_value_change: {metric: fhfa_hpi_po_sa, priority: P1, horizons_quarters: [1, 2, 3], decision: evaluation_only, note: "FHFA HPI; final-vintage values with first-publication timing (revision look-ahead disclosed)"}
+  property_value_change_all_transactions: {metric: fhfa_hpi_at_nsa, priority: P1, horizons_quarters: [1, 2, 3], decision: evaluation_only, note: "FHFA all-transactions (not seasonally adjusted) for metros without a purchase-only index; same caveats"}
