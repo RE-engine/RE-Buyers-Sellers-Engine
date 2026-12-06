@@ -1,0 +1,140 @@
+"""Build processed, queryable outputs for one promoted snapshot.
+
+data/processed/<snapshot_id>/v<TRANSFORM_VERSION>/
+  observations.parquet, geographies.parquet, metro_members.parquet, series_breaks.parquet, boundaries/*.geojson, build.json
+The output directory is written under a temporary name and renamed into place, so a failed build never
+replaces a good one, and a finished build for the same snapshot and transform version is reused as is.
+
+Usage: uv run python -m pipelines.build [--snapshot snap-...] [--data-dir data] [--force]
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import duckdb
+
+from pipelines.census import acs, pep
+from pipelines.common.observations import ObservationWriter, load_observations
+from pipelines.common.snapshot import current_snapshot, snapshot_releases
+from pipelines.fhfa import hpi
+from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
+from pipelines.geography.reference import parse_delineation, series_breaks
+from pipelines.hmda import lar
+from pipelines.irs import migration
+
+TRANSFORM_VERSION = "1"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def output_dir(data_dir: Path, snapshot_id: str) -> Path:
+    return data_dir / "processed" / snapshot_id / f"v{TRANSFORM_VERSION}"
+
+
+def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
+    out = output_dir(data_dir, snapshot_id)
+    if (out / "build.json").is_file() and not force:
+        return out
+    manifests = snapshot_releases(snapshot_id, data_dir)
+    tmp = out.parent / f".tmp-v{TRANSFORM_VERSION}-{os.getpid()}"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    timings, summary = {}, {}
+    try:
+        t0 = time.perf_counter()
+        geo = {m.attributes.get("kind"): m for m in manifests if m.source_id == "geography"}
+        cbsas = parse_delineation(data_dir / geo["delineation_2023"].artifact_path) if "delineation_2023" in geo else {}
+        metros = {c.code: set(c.counties) for c in cbsas.values() if c.kind == "metro"}
+        titles = {c.code: c.title for c in cbsas.values() if c.kind == "metro"}
+        names: dict[tuple[str, str, str], str] = {("metro", c, "cbsa2023"): t for c, t in titles.items()}
+        boundaries = {}
+        for kind, gt in (("cb_state", "state"), ("cb_county", "county"), ("cb_cbsa", "metro")):
+            if kind in geo:
+                keep = set(metros) if gt == "metro" else None  # micropolitan areas are not a supported type
+                boundaries[gt] = shapefile_zip_to_geojson(data_dir / geo[kind].artifact_path, tmp / "boundaries" / f"{gt}.geojson", gt, keep=keep)
+        timings["geography"] = time.perf_counter() - t0
+
+        w = ObservationWriter(tmp / "observations.tsv")
+        for name, fn in (
+            ("acs", lambda: acs.transform(manifests, data_dir, w, names)),
+            ("irs", lambda: migration.transform(manifests, data_dir, w, metros)),
+            ("pep", lambda: pep.transform(manifests, data_dir, w, names, metros)),
+            ("fhfa", lambda: hpi.transform(manifests, data_dir, w, names, titles)),
+            ("hmda", lambda: lar.transform(manifests, data_dir, w, metros)),
+        ):
+            t = time.perf_counter()
+            summary[name] = fn()
+            timings[name] = time.perf_counter() - t
+        w.close()
+
+        t = time.perf_counter()
+        con = duckdb.connect(config={"memory_limit": "1GB", "temp_directory": str(tmp / "spill")})
+        load_observations(con, tmp / "observations.tsv")
+        con.execute("CREATE TABLE geographies (geo_type VARCHAR, geo_id VARCHAR, geo_vintage VARCHAR, name VARCHAR)")
+        if names:
+            con.executemany("INSERT INTO geographies VALUES (?, ?, ?, ?)", [(*k, v) for k, v in sorted(names.items())])
+        # Geographies that have observations but no name source keep a null name rather than being dropped.
+        con.execute("""INSERT INTO geographies SELECT DISTINCT o.geo_type, o.geo_id, o.geo_vintage, NULL FROM observations o
+                       ANTI JOIN geographies g USING (geo_type, geo_id, geo_vintage)""")
+        con.execute("CREATE TABLE metro_members (cbsa VARCHAR, county VARCHAR, geo_vintage VARCHAR, central_outlying VARCHAR, cbsa_title VARCHAR)")
+        members = [(c.code, cty, role, c.title) for c in cbsas.values() if c.kind == "metro" for cty, role in sorted(c.counties.items())]
+        if members:
+            con.executemany("INSERT INTO metro_members VALUES (?, ?, 'cbsa2023', ?, ?)", members)
+        ids = {}
+        for rel, gid in con.execute("""SELECT release_id, geo_id FROM observations WHERE geo_type = 'county'
+                                       AND metric_code IN ('acs_population', 'pep_population')""").fetchall():
+            ids.setdefault(rel, set()).add(gid)
+        breaks = []
+        # ACS 1-year is excluded: counties enter and leave it at the 65,000 publication threshold, not on code changes.
+        for family in ("acs5_", "pep_v"):
+            fam = {r: s for r, s in ids.items() if r.startswith(family)}
+            breaks += [{**b, "family": family.rstrip("_")} for b in series_breaks(fam)] if len(fam) > 1 else []
+        con.execute("CREATE TABLE series_breaks (geo_id VARCHAR, event VARCHAR, after VARCHAR, before VARCHAR, family VARCHAR)")
+        if breaks:
+            con.executemany("INSERT INTO series_breaks VALUES (?, ?, ?, ?, ?)", [(b["geo_id"], b["event"], b["after"], b["before"], b["family"]) for b in breaks])
+        for table in ("observations", "geographies", "metro_members", "series_breaks"):
+            order = " ORDER BY geo_type, geo_id, metric_code, period_end" if table == "observations" else ""
+            con.execute(f"COPY (SELECT * FROM {table}{order}) TO '{tmp / (table + '.parquet')}' (FORMAT parquet, COMPRESSION zstd)")
+        counts = dict(con.execute("SELECT source_id, count(*) FROM observations GROUP BY 1").fetchall())
+        con.close()
+        (tmp / "observations.tsv").unlink()
+        shutil.rmtree(tmp / "spill", ignore_errors=True)
+        timings["load"] = time.perf_counter() - t
+        report = {
+            "snapshot_id": snapshot_id, "transform_version": TRANSFORM_VERSION,
+            "built_at": datetime.now(timezone.utc).isoformat(), "rows_by_source": counts,
+            "boundaries": boundaries, "boundary_attribution": ATTRIBUTION, "series_breaks": len(breaks),
+            "timings_seconds": {k: round(v, 2) for k, v in timings.items()}, "transforms": summary,
+        }
+        (tmp / "build.json").write_text(json.dumps(report, indent=2, default=str))
+        if out.exists():
+            shutil.rmtree(out)
+        tmp.rename(out)
+        return out
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--snapshot")
+    ap.add_argument("--data-dir", type=Path, default=Path(os.environ.get("RE_DATA_DIR", ROOT / "data")))
+    ap.add_argument("--force", action="store_true")
+    a = ap.parse_args()
+    data = a.data_dir.resolve()
+    snap = a.snapshot or current_snapshot(data)
+    if not snap:
+        print("no current snapshot; run scripts/ingest.py first", file=sys.stderr)
+        return 2
+    out = build(snap, data, a.force)
+    print(json.dumps(json.loads((out / "build.json").read_text()), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

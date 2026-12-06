@@ -342,6 +342,79 @@ metrics:
     reason: "Mixed universe and period mismatch. Owner must approve a population denominator and alignment before definition or use."
     priority: P0
 
+  # ---------- Added in M1 implementation (2026-12-05); proposed, same conventions ----------
+  acs_moved_from_different_state_rate:
+    source: acs
+    table: B07001
+    numerator: [B07001_065E]
+    denominator: B07001_001E
+    moe_method: proportion
+    universe: population 1 year and over in the United States
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    label: inferred_proxy
+    priority: P0
+  acs_moved_from_abroad_rate:
+    source: acs
+    table: B07001
+    numerator: [B07001_081E]
+    denominator: B07001_001E
+    moe_method: proportion
+    universe: population 1 year and over in the United States
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "international in-movers resident one year later; excludes emigration"
+    priority: P0
+  acs_household_income_distribution:
+    source: acs
+    table: B19001
+    bins: [B19001_002E, B19001_003E, B19001_004E, B19001_005E, B19001_006E, B19001_007E, B19001_008E, B19001_009E, B19001_010E, B19001_011E, B19001_012E, B19001_013E, B19001_014E, B19001_015E, B19001_016E, B19001_017E]
+    universe: households
+    unit: households
+    dollar_basis: inflation-adjusted to final survey year of the release
+    observation_type: survey
+    aggregation: sum
+    priority: P0
+  acs_unemployment_rate:
+    source: acs
+    table: B23025
+    numerator: [B23025_005E]
+    denominator: B23025_003E
+    moe_method: proportion
+    universe: civilian labor force 16 years and over
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    priority: P1
+  acs_households_with_children_share:
+    source: acs
+    table: B11005
+    numerator: [B11005_002E]
+    denominator: B11005_001E
+    moe_method: proportion
+    universe: households
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "context for school-district analysis; not a measure of school demand or quality"
+    priority: P1
+  irs_domestic_inflow_individuals: {source: irs_soi_migration, direction: inflow, row: "97/000", field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
+  irs_domestic_outflow_individuals: {source: irs_soi_migration, direction: outflow, row: "97/000", field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
+  irs_foreign_inflow_individuals: {source: irs_soi_migration, direction: inflow, row: "98/000", field: n2, unit: individuals, observation_type: observed, aggregation: sum, caveat: "filers whose prior address was abroad; filer universe", priority: P0}
+  irs_foreign_outflow_individuals: {source: irs_soi_migration, direction: outflow, row: "98/000", field: n2, unit: individuals, observation_type: observed, aggregation: sum, priority: P0}
+  irs_net_domestic_migration_individuals: {source: irs_soi_migration, formula: "domestic inflow - domestic outflow", unit: individuals, observation_type: derived, aggregation: recompute, priority: P0}
+  irs_net_international_migration_individuals: {source: irs_soi_migration, formula: "foreign inflow - foreign outflow", unit: individuals, observation_type: derived, aggregation: sum, priority: P0}
+  irs_nonmigrant_individuals: {source: irs_soi_migration, row: "focal = focal", field: n2, unit: individuals, observation_type: observed, aggregation: sum, priority: P0}
+  pep_population_growth_rate: {source: population_estimates, formula: "growth_rate of consecutive July 1 estimates within one vintage", unit: percent, observation_type: derived, aggregation: ratio, priority: P0}
+  pep_international_migration: {source: population_estimates, universe: resident population, unit: persons, period: "July 1 to June 30", observation_type: observed, aggregation: sum, priority: P0}
+  pep_domestic_migration: {source: population_estimates, universe: resident population, unit: persons, period: "July 1 to June 30", observation_type: observed, aggregation: sum, priority: P0}
+  pep_net_migration: {source: population_estimates, unit: persons, observation_type: observed, aggregation: sum, priority: P0}
+  pep_natural_change: {source: population_estimates, unit: persons, observation_type: observed, aggregation: sum, priority: P1}
+  fhfa_hpi_po_sa: {source: fhfa_hpi, variant: "traditional purchase-only, seasonally adjusted", unit: index, frequencies: [quarterly, monthly], geographies: [nation, state, metro], observation_type: observed, aggregation: none, caveat: "100 largest MSAs only; every release revises history", priority: P0}
+  fhfa_hpi_at_nsa: {source: fhfa_hpi, variant: "traditional all-transactions, not seasonally adjusted (includes refinance appraisals)", unit: index, frequencies: [quarterly], geographies: [nation, state, metro], observation_type: observed, aggregation: none, priority: P0}
+
 forecast_targets:
   # P0 growth targets are cumulative percent changes over h calendar years from the origin level.
   # HMDA targets the annual origination growth rate at t+h; other P1 targets forecast their metric at t+h.
@@ -355,3 +428,5 @@ forecast_targets:
   demand_pressure: {metric: demand_pressure, priority: P1, horizons_years: [1, 2, 3, 4, 5], decision: conditional}
   homeownership: {metric: acs_homeownership_rate, priority: P2, decision: deferred}
   housing_turnover: {priority: conditional, horizons_years: [1, 2, 3], decision: no_go, reason: "no observed turnover labels"}
+  # Requested 2026-12-05: property-value change with horizons strictly below 12 months.
+  property_value_change: {metric: fhfa_hpi_po_sa, priority: P1, horizons_quarters: [1, 2, 3], decision: evaluation_only, note: "FHFA HPI; final-vintage values with first-publication timing (revision look-ahead disclosed)"}

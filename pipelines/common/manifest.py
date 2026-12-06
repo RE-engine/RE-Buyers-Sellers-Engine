@@ -25,10 +25,14 @@ class SourceSpec(BaseModel):
     url: str
     terms_url: str | None = None
     published_at: date | None = None
+    publication_evidence: str | None = None
     schema_version: str = "1"
-    expected_columns: list[str] | None = None  # pinned header; None = header not checked
+    expected_columns: list[str] | None = None  # pinned exact header; None = header not checked
+    required_columns: list[str] | None = None  # case-insensitive subset of the header the transforms need
+    required_members: list[str] | None = None  # zip archives: members that must exist
     delimiter: str = ","
     expected_sha256: str | None = None  # pinned payload; a revised payload is quarantined, not promoted
+    attributes: dict[str, str | int | bool | None] = {}
 
 
 class ValidationReport(BaseModel):
