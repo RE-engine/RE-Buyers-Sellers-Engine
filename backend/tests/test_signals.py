@@ -1,0 +1,73 @@
+"""Descriptive signals over the synthetic API fixture (invented values)."""
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.app.main import create_app
+from backend.tests.api_fixture import build_fixture
+
+API = "/api/v1"
+
+
+def _extra(w):
+    from backend.tests.conftest import make_manifest
+    from pipelines.common.observations import Provenance
+    data_dir = w.path.parents[3]
+    pm = make_manifest(data_dir, "population_estimates", "co_est2025", "pep", published_at=date(2026, 3, 26))
+    prov = Provenance.of([pm], "pep_v2025", "pep")
+    hm = make_manifest(data_dir, "hmda", "lar_2025_48453", "hmda", published_at=date(2026, 3, 31))
+    hprov = Provenance.of([hm], "hmda_2025", "hmda_lar")
+    for i in range(12):
+        gid = f"{48001 + 2 * i:05d}" if i else "48453"
+        for y, g in ((2024, 1.0 + i / 10), (2025, 2.0 + i / 10 if i else 9.9)):
+            w.add(prov, geo_type="county", geo_id=gid, geo_vintage="census", metric_code="pep_population_growth_rate",
+                  period_start=date(y - 1, 7, 1), period_end=date(y, 7, 1), period_label=f"{y - 1}->{y}", value=g, unit="percent",
+                  observation_type="derived")
+        w.add(prov, geo_type="county", geo_id=gid, geo_vintage="census", metric_code="pep_population", period_start=date(2024, 7, 1),
+              period_end=date(2024, 7, 1), period_label="2024-07-01", value=100_000, unit="persons", observation_type="estimate")
+        w.add(prov, geo_type="county", geo_id=gid, geo_vintage="census", metric_code="pep_international_migration",
+              period_start=date(2024, 7, 1), period_end=date(2025, 6, 30), period_label="2024-07-01..2025-06-30",
+              value=100 * (i + 1), unit="persons", observation_type="estimate")
+    w.add(hprov, geo_type="county", geo_id="48453", geo_vintage="census", metric_code="hmda_purchase_origination_growth",
+          period_start=date(2024, 1, 1), period_end=date(2025, 12, 31), period_label="2024->2025", value=-7.0, unit="percent",
+          observation_type="derived")
+
+
+@pytest.fixture
+def client(tmp_path):
+    build_fixture(tmp_path, extra=_extra)
+    return TestClient(create_app(tmp_path))
+
+
+def test_acs_change_uses_margins_of_error(client):
+    d = client.get(f"{API}/geographies/county/48453/signals").json()["data"]
+    a = next(s for s in d["acs_changes"] if s["metric_code"] == "acs_homeownership_rate")
+    assert (a["previous"]["period_label"], a["latest"]["period_label"]) == ("2023", "2024")
+    assert a["significant_90"] is True and a["direction"] == "up" and a["method"] == "consecutive 1-year estimates"
+    d = client.get(f"{API}/geographies/county/48491/signals").json()["data"]
+    a = next(s for s in d["acs_changes"] if s["metric_code"] == "acs_homeownership_rate")
+    assert a["significant_90"] is False and a["direction"] == "no_significant_change"  # 0.01 change inside the MOEs
+
+
+def test_as_of_hides_later_releases(client):
+    r = client.get(f"{API}/geographies/county/48453/signals", params={"as_of": "2025-01-01"})
+    assert r.status_code == 404  # only the 2023 ACS was available: nothing to compare yet
+    d = client.get(f"{API}/geographies/county/48453/signals", params={"as_of": "2026-01-01"}).json()["data"]
+    assert d["trends"] == [] and d["acs_changes"]  # PEP 2025 (available 2026-03-26) is excluded
+
+
+def test_trend_percentile_and_small_peer_groups(client):
+    d = client.get(f"{API}/geographies/county/48453/signals").json()["data"]
+    pop = next(s for s in d["trends"] if s["signal"] == "population_momentum")
+    assert pop["latest"]["value"] == 9.9 and pop["change"] == pytest.approx(8.9)
+    assert pop["percentile"] == 100.0 and pop["peers"] == 12
+    hm = next(s for s in d["trends"] if s["signal"] == "purchase_mortgage_activity")
+    assert hm["percentile"] is None and hm["peers"] == 1 and "fewer than" in hm["percentile_withheld"]
+    im = d["international_migration"]
+    assert im["latest"]["per_1000"] == pytest.approx(1.0) and im["percentile"] == 0.0 and im["peers"] == 12
+
+
+def test_signals_unknown_inputs(client):
+    r = client.get(f"{API}/geographies/state/06/signals")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "no_data"

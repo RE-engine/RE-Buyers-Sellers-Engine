@@ -393,3 +393,24 @@ def boundaries(snap: Snap, geo_type: Literal["state", "county", "metro"]):
     if not f.is_file():
         raise ApiError(404, "no_boundaries", f"no {geo_type} boundaries in snapshot {snap.snapshot_id}")
     return FileResponse(f, media_type="application/geo+json")
+
+
+@router.get("/geographies/{geo_type}/{geo_id}/signals", tags=["profiles"])
+def signals(snap: Snap, geo_type: GEO_TYPES, geo_id: str, as_of: AsOf = None):
+    """Descriptive change and peer-rank signals. Not a score, a prediction or a causal finding."""
+    from backend.app.analytics.signals import market_signals
+    geo_id = check_geo(geo_type, geo_id)
+    data = market_signals(snap.cursor(), geo_type, geo_id, as_of)
+    if not any(data.values()):
+        raise ApiError(404, "no_data", f"no signal inputs for {geo_type} {geo_id}" + (f" available by {as_of}" if as_of else ""))
+    for k in ("trends", "acs_changes"):  # NaN never reaches JSON
+        for s in data[k]:
+            for side in ("latest", "previous"):
+                if s.get(side) and isinstance(s[side].get("value"), float) and s[side]["value"] != s[side]["value"]:
+                    s[side]["value"] = None
+    return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of,
+                    attribution=attributions(["acs", "population_estimates", "irs_soi_migration", "fhfa_hpi", "hmda"]), data=data,
+                    notes=["Signals describe measured change and rank among peers of the same geography type; they do not rate a market or imply cause.",
+                           "significant_90 uses the Census test on published or approximated margins of error; null means it cannot be tested.",
+                           "A percentile ranks the value among peers (100 = highest); a high rank is not inherently good or bad.",
+                           "Dollar changes are nominal; flags show approximations, prototype releases and revisions."])
