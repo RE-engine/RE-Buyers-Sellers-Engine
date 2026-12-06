@@ -40,7 +40,9 @@ def _run(snap, as_of) -> dict:
     if not (p.is_file() and snap.has("segments")):
         raise ApiError(404, "no_segments", f"snapshot {snap.snapshot_id} has no segments; run `uv run python -m backend.app.analytics.segments`")
     run = json.loads(p.read_text())
-    if as_of and run.get("available_from") and str(as_of) < run["available_from"]:
+    if as_of and not run.get("available_from"):  # an unknown date never satisfies an as-of cutoff (methodology)
+        raise ApiError(404, "no_data", f"segments use ACS release {run['release_id']}, whose availability date is unknown")
+    if as_of and str(as_of) < run["available_from"]:
         raise ApiError(404, "no_data", f"segments use ACS release {run['release_id']}, available from {run['available_from']}")
     return run
 

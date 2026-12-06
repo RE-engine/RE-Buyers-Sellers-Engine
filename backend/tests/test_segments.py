@@ -110,6 +110,18 @@ def test_segment_step_and_routes(api):
     assert c.get(f"{API}/segments", params={"geo_type": "state"}).status_code == 422
 
 
+def test_segments_with_unknown_availability_are_hidden_for_any_as_of(api):
+    import json
+    c, _ = api
+    run_path = next(c.app.state.store.data_dir.glob("processed/*/v1/segments_run.json"))
+    run = json.loads(run_path.read_text())
+    run["available_from"] = None
+    run_path.write_text(json.dumps(run))
+    assert c.get(f"{API}/segments").status_code == 200
+    r = c.get(f"{API}/segments", params={"as_of": "2099-01-01"})
+    assert r.status_code == 404 and "unknown" in r.json()["error"]["message"]
+
+
 def test_segments_are_reproducible(api, tmp_path):
     _, rep = api
     from backend.app.analytics.segments import run
