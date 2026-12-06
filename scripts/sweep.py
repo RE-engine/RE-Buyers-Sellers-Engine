@@ -117,6 +117,11 @@ def main() -> int:
                 print(json.dumps({"path": path, "as_of": as_of, "status": r.status_code, "code": code, "problems": probs}))
             if probs:
                 failures.append((path, as_of, probs))
+    # Every metric the build produced has a catalog entry; the API serves only catalogued metrics.
+    uncatalogued = [m for (m,) in snap.cursor().execute("SELECT DISTINCT metric_code FROM observations_by_metric ORDER BY 1").fetchall()
+                    if m not in store.metric_catalog]
+    if uncatalogued:
+        failures.append(("configs/metrics.yaml", None, [f"metrics without a catalog entry: {uncatalogued}"]))
     summary = {"snapshot_id": snap.snapshot_id, "requests": n, "status": dict(sorted(status.items())),
                "geographies": [f"{t}:{g}" for t, g in geos], "as_of": [x or "none" for x in AS_OF], "failures": failures,
                "checked_on": str(date.today())}

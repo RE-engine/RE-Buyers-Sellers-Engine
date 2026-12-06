@@ -27,10 +27,10 @@ def build_fixture(data_dir: Path, extra=None) -> str:
                   metric_code="acs_homeownership_rate", period_start=date(year, 1, 1), period_end=date(year, 12, 31),
                   period_label=str(year), value=v, moe=moe, unit="proportion", observation_type="estimate")
     prov = Provenance.of([irs], "irs_2122", "irs_soi_migration")
-    w.add(prov, geo_type="county", geo_id="48453", geo_vintage="census", metric_code="irs_net_migration_filer",
+    w.add(prov, geo_type="county", geo_id="48453", geo_vintage="census", metric_code="irs_net_migration_individuals",
           period_start=date(2021, 1, 1), period_end=date(2022, 12, 31), period_label="2021-2022", value=-9351, unit="persons",
           observation_type="count")
-    w.add(prov, geo_type="county", geo_id="48301", geo_vintage="census", metric_code="irs_net_migration_filer",
+    w.add(prov, geo_type="county", geo_id="48301", geo_vintage="census", metric_code="irs_net_migration_individuals",
           period_start=date(2021, 1, 1), period_end=date(2022, 12, 31), period_label="2021-2022", value=None, unit="persons",
           observation_type="count", missing_reason="not_published")
     if extra:

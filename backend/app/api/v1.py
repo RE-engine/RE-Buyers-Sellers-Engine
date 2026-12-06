@@ -219,10 +219,10 @@ def _validate_metric(store: Store, metric: str | None, snap: Snapshot):
         return
     if not METRIC_RE.fullmatch(metric):
         raise ApiError(422, "invalid_metric", "metric codes are lower-case letters, digits and underscores")
-    if metric not in store.metric_catalog and not snap.cursor().execute(
-            "SELECT 1 FROM observations_by_metric WHERE metric_code = ? LIMIT 1", [metric]).fetchone():
+    # Only catalogued metrics are served: a code without a definition has no status gate, unit or caveat to show.
+    if metric not in store.metric_catalog:
         raise ApiError(404, "unknown_metric", f"metric {metric!r} is not defined", {"see": "/api/v1/metrics"})
-    d = store.metric_catalog.get(metric, {})
+    d = store.metric_catalog[metric]
     if d.get("status") == "blocked_pending_owner_decision":
         raise ApiError(422, "metric_blocked", f"{metric} is blocked pending an owner decision", {"reason": d.get("reason")})
 
@@ -477,7 +477,10 @@ def _release_filters(as_of, product, state) -> tuple[str, list]:
 
 
 def _latest_release(cur, metric, geo_type, category, extra, params, release_id=None):
-    """One release and one period: a multi-year release (PEP vintage) is used at its latest period."""
+    """One release and one period: a multi-year release (PEP vintage) is used at its latest period. Precedence is a
+    total order: latest period, then latest availability, then release_id. ACS 1- and 5-year releases share a period
+    end but not a release date (September and December), so without `product` the latest available one is used, at
+    its own coverage; the UI always passes `product`. On equal dates release_id decides, so acs5 wins over acs1."""
     pick = " AND o.release_id = ?" if release_id else ""
     return cur.execute(f"""SELECT o.release_id, o.period_end, o.product FROM observations_by_metric o WHERE o.metric_code = ? AND o.geo_type = ?
                            AND o.category = ? AND o.value IS NOT NULL {extra}{pick} ORDER BY o.period_end DESC,
