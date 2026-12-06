@@ -28,7 +28,7 @@ M1–M3 now have a working UI over the real backend and a passing release valida
 
 **Before the merge.**
 - `alex/development` was at `84a0dd4` and `alex/agy-intelligence` at `d52195c`, both from base `4234fb5`. Both working trees were clean. Antigravity's worktree is `/Users/alexpark/Projects/RE-Engine-AGY`; it was not modified.
-- Recovery branches: `backup/pre-integration-dev-84a0dd4` and `backup/pre-integration-agy-d52195c`.
+- Recovery branches: `backup/pre-integration-dev-84a0dd4` and `backup/pre-integration-agy-d52195c`. Before the second merge: `backup/pre-integration-dev-44f3b6a` and `backup/pre-integration-agy-846c20d`.
 - The three Antigravity commits match its integration guide. A dry-run merge showed no conflicts. `main.py` and `Shell.tsx` carry both sides' changes.
 
 **Merge and integration commits.**
@@ -41,6 +41,7 @@ M1–M3 now have a working UI over the real backend and a passing release valida
 | `5c56288` | Columnar school district export (13.5 s → 0.13 s for 13k districts); clearer as-of answer |
 | `295b347` | Segment, report and intelligence routes in `scripts/benchmark.py` |
 | `95e35e9` | `validate.sh` honors `RE_DATA_DIR` (found by the clean-clone check) |
+| `829afbf` | Merge of Antigravity's later `846c20d`. It had the same panel fix plus a schema test. Conflicts were in one test file and two intelligence docs; both sides were kept |
 
 **Found in review and fixed.**
 - **D5 bypass.** The expansion page and navigation exposed event-study output while D5 (UI exposure) is open. The API now refuses every expansion route with 403 `owner_approval_pending` unless the operator sets `RE_RESEARCH_PREVIEW=1`. The page then shows the pending decisions.
@@ -225,7 +226,7 @@ All are additive. No field was removed or renamed, and existing clients keep wor
 
 | Release check ([checklist](release-checklist.md)) | State |
 |---|---|
-| `validate.sh --audit` | Passes. 204 backend tests; 21 unit tests; 49 browser tests on real data with 1 skipped (performance, run by `benchmark.sh`); pip-audit and npm audit clean |
+| `validate.sh --audit` | Passes at `829afbf` in 76 s. 205 backend tests; 21 unit tests; 49 browser tests on real data with 1 skipped (performance, run by `benchmark.sh`); pip-audit and npm audit clean |
 | Clean clone install | Passes in 114 s with empty caches (commit `95e35e9`) |
 | Runtimes | Python 3.12 (pinned), 3.13 and 3.14 run 204 tests. Node 22.22.2 (pinned) and 24 run typecheck, unit tests and the build |
 | PRD performance targets | Met. Pages under 250 ms cold, the county map 1.2 s (target 3 s), standard queries under 150 ms, the expansion event study about 0.5 s, serving memory 195 MB (target 4 GB) |

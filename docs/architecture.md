@@ -1,6 +1,6 @@
 # Architecture
 
-One machine, loopback only, $0 of paid services. Everything is aggregate public data. Updated 2026-12-05 after the intelligence modules were merged (merge `d121174`).
+One machine, loopback only, $0 of paid services. Everything is aggregate public data. Updated 2026-12-05 after the intelligence modules were merged (merges `d121174` and `829afbf`).
 
 ```
 public sources ──► ingest (scripts/ingest.py, pipelines/common)          configs/catalog.yaml
