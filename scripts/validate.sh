@@ -26,10 +26,10 @@ step "frontend unit tests" npm --prefix frontend test -- --run
 step "frontend build" npm --prefix frontend run --silent build
 if [ "$E2E" = 1 ]; then
   if uv run python -c "import sys; from backend.app.services.store import Store; from pathlib import Path; \
-s=Store(Path('data').resolve()); s.get(); sys.exit(0)" 2>/dev/null; then
+import os; s=Store(Path(os.environ.get('RE_DATA_DIR', 'data')).resolve()); s.get(); sys.exit(0)" 2>/dev/null; then
     step "end-to-end journey (real snapshot)" npm --prefix frontend run test:e2e
   else
-    echo "==> end-to-end journey skipped: no built snapshot under data/ (run ingest and build, or pass --no-e2e)"
+    echo "==> end-to-end journey skipped: no built snapshot under ${RE_DATA_DIR:-data/} (run ingest and build, or pass --no-e2e)"
     failed+=("end-to-end journey (no data)")
   fi
 fi
