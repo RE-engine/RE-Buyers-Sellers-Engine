@@ -280,7 +280,7 @@ def test_flag_is_unknown_without_inputs_and_detail_respects_as_of(tmp_path):
     url = "/api/v1/intelligence/school-districts/school_district_unified/4800001/detail"
     assert client.get(url).status_code == 200
     r = client.get(url, params={"as_of": "2000-01-01"})  # nothing was available then
-    assert r.status_code == 404 and r.json()["error"]["code"] == "geography_not_found"
+    assert r.status_code == 404 and r.json()["error"]["code"] == "no_data"
 
 
 def test_nces_sources_are_not_fetched_until_approved_and_the_build_hook_uses_them(tmp_path):
