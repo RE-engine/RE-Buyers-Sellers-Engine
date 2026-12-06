@@ -113,6 +113,47 @@ def test_selection_prefers_simpler_model_without_clear_gain():
     assert select_model(c, preds, rows) == "naive"
 
 
+def test_selection_window_sees_no_outcome_from_the_test_period():
+    """A case whose origin precedes the test window but whose truth falls inside it must not inform the choice of model
+    or interval method; it is in neither window."""
+    from backend.app.forecasting.run import split_windows
+    t = TARGETS["property_value_change"]
+    rows = []
+    for oi in range(_qi(t.test_from) - 4, _qi(t.test_from) + 2):
+        for h in t.horizons:
+            f = features(np.linspace(0, 0.1, 30), h, t.short, t.long, t.season)
+            rows.append({"geo": "metro:1:x", "geo_type": "metro", "stratum": "metro", "origin_t": oi, "h": h, "y": 0.01,
+                         "level0": 1.0, **f, "scale": 1.0, "origin_period": _qend(oi), "target_period": _qend(oi + h),
+                         "origin_date": _qend(oi), "flags": ""})
+    c = Cases.from_rows(rows)
+    w = split_windows(c, t)
+    test_from = np.datetime64(t.test_from)
+    assert (c.target_period[w["selection"]] < test_from).all()
+    assert (c.origin_period[w["test"]] >= test_from).all()
+    assert not (w["selection"] & w["test"]).any()
+    gap = ~w["selection"] & ~w["test"]
+    assert gap.any() and (c.origin_period[gap] < test_from).all() and (c.target_period[gap] >= test_from).all()
+
+
+def test_coverage_se_reflects_shared_shocks_within_origins():
+    from backend.app.forecasting.backtest import coverage_se
+    rng = np.random.default_rng(3)
+    origin = np.repeat(np.arange(40), 50)
+    indep = rng.random(len(origin)) < 0.8
+    se_indep = coverage_se(origin, indep, 1)
+    binom = math.sqrt(0.8 * 0.2 / len(origin))
+    assert 0.6 * binom < se_indep < 1.6 * binom
+    shared = np.repeat(rng.random(40) < 0.8, 50)  # every case at an origin hits or misses together
+    se_shared = coverage_se(origin, shared, 1)
+    assert se_shared > 4 * se_indep  # about sqrt(50) times the binomial error
+    assert coverage_se(origin[:100], shared[:100], 1) is None  # two origins: no estimate
+    assert coverage_se(origin, shared, 3) > 0
+
+
+def _qi(d: date) -> int:
+    return d.year * 4 + (d.month - 1) // 3
+
+
 def test_status_rules():
     from backend.app.forecasting.backtest import Metrics
     ok = Metrics(n=100, n_origins=10, skill_vs_naive=0.2, interval_coverage=0.78)

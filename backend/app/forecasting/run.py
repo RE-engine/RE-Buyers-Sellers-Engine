@@ -28,17 +28,26 @@ from pipelines.common.snapshot import current_snapshot
 
 # 2: per-horizon choice between empirical and adaptive conformal intervals.
 # 3: Diebold-Mariano significance gate on skill; known structural breaks kept out of selection, calibration and status.
-FORECAST_VERSION = "4"
+# 4: break-aware calibration (boundary changes), hash-verified ledger.
+# 5: the selection window holds only cases whose truth period ends before the test window starts.
+FORECAST_VERSION = "5"
 LEVEL = 0.8
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def split_windows(c: Cases, t: Target) -> dict[str, np.ndarray]:
+    """Selection and test windows. The test window holds origins on or after test_from. The selection window holds
+    cases whose truth period ends before test_from, so the choice of model and interval method never sees an outcome
+    from the test period. Cases with an earlier origin but a later truth are in neither window."""
+    test_from = np.datetime64(t.test_from)
+    return {"selection": c.target_period < test_from, "test": c.origin_period >= test_from}
+
+
 def evaluate(c: Cases, t: Target) -> tuple[dict, list[dict], dict, dict]:
     preds = walk_forward(c, list(t.ridge_cols), seasonal=t.season is not None)
-    test_from = np.datetime64(t.test_from)
     brk = np.array([any(f in fl.split(";") for f in t.regime_flags) for fl in c.flags], bool) if t.regime_flags else np.zeros(len(c), bool)
     reg = ~brk  # cases that may select, calibrate and decide status
-    windows = {"selection": c.origin_period < test_from, "test": c.origin_period >= test_from}
+    windows = split_windows(c, t)
     methods = {"empirical": {m: empirical_intervals(c, p, LEVEL, t.residual_window, pool_ok=reg) for m, p in preds.items()}}
     for g in ACI_GAMMAS:
         methods[f"adaptive_g{g:g}"] = {m: adaptive_intervals(c, p, LEVEL, t.residual_window, gamma=g, pool_ok=reg) for m, p in preds.items()}

@@ -50,7 +50,8 @@ Each target is the cumulative growth from the origin level, expressed as a propo
 **Geographic leakage.** `ridge_geo_holdout` is evaluated only. It predicts each geography with a model fitted without that geography, using five folds by stable hash. Its skill matches pooled ridge to within 0.02 on every horizon, so the pooled model does not depend on memorizing a geography's own past.
 
 **Splits.**
-- *Selection window:* FHFA origins 2000–2014; PEP vintages 2013–2018. The model is chosen here.
+- *Selection window:* cases whose truth period ends before the test window starts: FHFA targets through 2014Q4, PEP truths through vintage 2018. The model and the interval method are chosen here.
+  - Before forecast version 5 the window was defined by origin, so origins just before the test window (for example 2014Q4 at three quarters) were scored on truths from inside it. Version 5 leaves those cases out of both windows. No selected model, interval method or status changed on `snap-18ef46a8de0ed31f`.
 - *Test window:* FHFA origins from 2015 onward (44–46 origins); PEP vintages from 2019 onward. Status is judged on this window only.
 - Selection compares eligible models on their common cases. A model is eligible only if it scores at least 80% of the cases naive scores. A more complex model must beat the simpler incumbent's skill by 0.01.
 
@@ -74,6 +75,7 @@ Each target is the cumulative growth from the origin level, expressed as a propo
 - *WAPE* is computed on levels.
 - *Directional accuracy* covers cases where both the forecast and the outcome moved.
 - *Coverage* and mean interval width are reported for the intervals.
+- *Coverage standard error* (`interval_coverage_se`, version 5; `test_interval_coverage_se` in the API). Cases at one origin share shocks, so a binomial error would be far too small. The error is clustered by origin, with Bartlett-weighted autocovariances to lag h − 1 for overlapping horizons. It needs three origins. It is reported only; the status rule is unchanged.
 
 **Significance of skill.** A positive skill can be luck: all geographies at one origin share the same shocks, so thousands of cases may carry the information of a few dozen origins. The engine tests skill with a one-sided Diebold–Mariano test that the model's absolute error is lower than naive's:
 - The test runs on the per-origin mean loss differential.
@@ -92,17 +94,17 @@ The p-value is in every evaluation row (`dm_pvalue_vs_naive`) and in the API as 
 
 ## Results (test window, cases that decide the status)
 
-Snapshot `snap-18ef46a8de0ed31f`, forecast version 4 (identical to version 3 at this precision). For FHFA every test case counts. For population, cases spanning the estimates-base change are excluded here and reported below.
+Snapshot `snap-18ef46a8de0ed31f`, forecast version 5 (identical to versions 3 and 4 at this precision). For FHFA every test case counts. For population, cases spanning the estimates-base change are excluded here and reported below.
 
-| Target | h | Model | Cases / origins | MAE (pp) | Skill vs naive | DM p | MASE | Direction | 80% coverage | Width (pp) | Geo-holdout skill | Status |
+| Target | h | Model | Cases / origins | MAE (pp) | Skill vs naive | DM p | MASE | Direction | 80% coverage ± SE | Width (pp) | Geo-holdout skill | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| property value (PO SA) | 1q | ridge | 5,474 / 46 | 1.15 | 0.396 | < 0.001 | 0.70 | 0.85 | 0.798 | 4.3 | 0.396 | passes (retrospective) |
-| | 2q | ridge | 5,355 / 45 | 1.90 | 0.466 | < 0.001 | 0.64 | 0.89 | 0.755 | 6.1 | 0.465 | passes (retrospective) |
-| | 3q | drift_short | 5,236 / 44 | 2.85 | 0.465 | 0.006 | 0.63 | 0.92 | 0.753 | 9.5 | 0.469 | passes (retrospective) |
-| property value (AT NSA) | 1q | drift_short | 19,534 / 46 | 1.58 | 0.236 | 0.001 | 0.85 | 0.80 | 0.775 | 5.2 | 0.248 | passes (retrospective) |
-| | 2q | drift_short | 19,109 / 45 | 2.30 | 0.353 | 0.006 | 0.78 | 0.87 | 0.782 | 7.5 | 0.367 | passes (retrospective) |
-| | 3q | drift_short | 18,684 / 44 | 3.07 | 0.399 | 0.005 | 0.75 | 0.91 | 0.764 | 9.7 | 0.408 | passes (retrospective) |
-| population | 1y | drift_short | 10,741 / 3 | 0.80 | 0.195 | 0.021 | 1.17 | 0.72 | 0.740 | 2.1 | 0.221 | passes (thin: 3 origins) |
+| property value (PO SA) | 1q | ridge | 5,474 / 46 | 1.15 | 0.396 | < 0.001 | 0.70 | 0.85 | 0.798 ± 0.024 | 4.3 | 0.396 | passes (retrospective) |
+| | 2q | ridge | 5,355 / 45 | 1.90 | 0.466 | < 0.001 | 0.64 | 0.89 | 0.755 ± 0.047 | 6.1 | 0.465 | passes (retrospective) |
+| | 3q | drift_short | 5,236 / 44 | 2.85 | 0.465 | 0.006 | 0.63 | 0.92 | 0.753 ± 0.075 | 9.5 | 0.469 | passes (retrospective) |
+| property value (AT NSA) | 1q | drift_short | 19,534 / 46 | 1.58 | 0.236 | 0.001 | 0.85 | 0.80 | 0.775 ± 0.027 | 5.2 | 0.248 | passes (retrospective) |
+| | 2q | drift_short | 19,109 / 45 | 2.30 | 0.353 | 0.006 | 0.78 | 0.87 | 0.782 ± 0.048 | 7.5 | 0.367 | passes (retrospective) |
+| | 3q | drift_short | 18,684 / 44 | 3.07 | 0.399 | 0.005 | 0.75 | 0.91 | 0.764 ± 0.068 | 9.7 | 0.408 | passes (retrospective) |
+| population | 1y | drift_short | 10,741 / 3 | 0.80 | 0.195 | 0.021 | 1.17 | 0.72 | 0.740 ± 0.047 | 2.1 | 0.221 | passes (thin: 3 origins) |
 | | 2y | drift_short | 3,583 / 1 | 1.39 | 0.188 | — | 1.49 | 0.72 | 0.693 | 3.5 | 0.267 | insufficient test origins |
 | | 3–5y | — | 0 regular test cases | — | — | — | — | — | — | — | — | insufficient history |
 
@@ -112,7 +114,9 @@ Snapshot `snap-18ef46a8de0ed31f`, forecast version 4 (identical to version 3 at 
 
 The version 2 table, which mixed these cases in, showed 0.67 and 0.57 coverage and `poor_calibration`.
 
-(pp = percentage points of cumulative growth.)
+(pp = percentage points of cumulative growth. ± is the coverage standard error clustered by origin.)
+
+**Calibration reading (version 5).** FHFA coverage at two and three quarters is 0.75–0.78, below the nominal 0.80 but within about one clustered standard error of it. Adaptive intervals with γ = 0.05, 0.25 and 0.5 were rechecked. At one quarter γ = 0.25 still scores best on the selection window. At two and three quarters the selection window prefers the empirical method, and the test window agrees: adaptive intervals there cover 0.75–0.80 but, because their feedback arrives h quarters late, they widen enough to raise the mean interval score by 7–59%. The empirical method stays. Population at one year covers 0.74 ± 0.05 on 3 origins.
 
 The "Geo-holdout skill" column is for ridge. Where drift was selected, ridge is shown for comparison.
 
@@ -134,4 +138,4 @@ The "Geo-holdout skill" column is for ridge. Where drift was selected, ridge is 
 
 ## Performance
 
-The full run takes 25 s wall time with 1.63 GB peak RSS on an Apple M2 (version 4, three targets, three interval methods, the Diebold–Mariano tests and ledger scoring). It produces 407k cases. Forecast API responses take 5–55 ms against the real snapshot.
+The full run takes 25 s wall time with 1.63 GB peak RSS on an Apple M2 (version 5, three targets, three interval methods, the Diebold–Mariano tests and ledger scoring). It produces 407k cases. Forecast API responses take 5–55 ms against the real snapshot.
