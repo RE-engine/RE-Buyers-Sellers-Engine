@@ -15,6 +15,8 @@ const PAGES: [string, string, (p: Page) => Promise<void>][] = [
   ["forecasts", "/forecasts/?geo=metro:12420", (p) => p.getByTestId("forecast-targets").waitFor()],
   ["scenarios", "/scenarios/?geo=county:48453&rate_pct=6.5", (p) => p.getByTestId("scenario-result").waitFor()],
   ["data", "/data/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
+  ["expansion (research preview)", "/expansion/", (p) => p.getByRole("region", { name: "Event study" }).getByRole("img").first().waitFor()],
+  ["school districts", "/school-districts/", (p) => p.getByRole("region", { name: "District rankings" }).getByRole("row").nth(1).waitFor()],
 ];
 
 for (const [name, url, ready] of PAGES) {

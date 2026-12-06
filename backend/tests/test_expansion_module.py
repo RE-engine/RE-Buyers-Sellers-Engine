@@ -1,6 +1,6 @@
 """Tests for corporate expansion collection, normalization, deduplication, event study and API."""
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
@@ -192,12 +192,19 @@ def _panel_fixture(w):
                 pend = date(yr, q * 3, 28)
                 w.add(prov, geo_type="metro", geo_id=cbsa, geo_vintage="cbsa2023", metric_code="fhfa_hpi_at_nsa",
                       category="quarterly", period_start=date(yr, (q - 1) * 3 + 1, 1), period_end=pend,
-                      period_label=f"{yr}Q{q}", value=round(level, 2), unit="index", observation_type="observed")
+                      period_label=f"{yr}Q{q}", value=round(level, 2), unit="index", observation_type="observed",
+                      first_available_from=pend + timedelta(days=63))
 
 
-def test_expansion_api_endpoints(tmp_path):
+def test_expansion_api_endpoints(tmp_path, monkeypatch):
     sid = build_fixture(tmp_path, _panel_fixture)
     client = TestClient(create_app(tmp_path))
+    # Owner decision D5: without the operator's research preview every route refuses.
+    monkeypatch.delenv("RE_RESEARCH_PREVIEW", raising=False)
+    for route in ("events", "summary", "event-study", "power", "events/x"):
+        r = client.get(f"/api/v1/intelligence/expansion/{route}")
+        assert r.status_code == 403 and r.json()["error"]["code"] == "owner_approval_pending", route
+    monkeypatch.setenv("RE_RESEARCH_PREVIEW", "1")
 
     r = client.get("/api/v1/intelligence/expansion/events", params={"international_only": True, "limit": 20})
     assert r.status_code == 200
@@ -231,3 +238,27 @@ def test_expansion_api_endpoints(tmp_path):
     # Power route (labeled simulation)
     pw = client.get("/api/v1/intelligence/expansion/power", params={"trials": 10})
     assert pw.status_code == 200 and pw.json()["data"]["kind"] == "simulation_synthetic_effects_only"
+
+
+def test_event_study_as_of_uses_only_outcomes_available_then(tmp_path, monkeypatch):
+    build_fixture(tmp_path, _panel_fixture)
+    client = TestClient(create_app(tmp_path))
+    monkeypatch.setenv("RE_RESEARCH_PREVIEW", "1")
+    full = client.get("/api/v1/intelligence/expansion/event-study", params={"scope": "all"}).json()["data"]
+    past = client.get("/api/v1/intelligence/expansion/event-study", params={"scope": "all", "as_of": "2022-01-01"}).json()["data"]
+    assert full["panel_periods"][-1] == "2026Q3"
+    # 2021Q3 ends 2021-09-28 and is first available 63 days later; 2021Q4 is not yet published on 2022-01-01.
+    assert past["panel_periods"][-1] == "2021Q3"
+
+
+@pytest.mark.parametrize("url,specific", [
+    ("https://www.toyota.com/usa/news", False),
+    ("https://www.intel.com/content/www/us/en/newsroom/home.html", False),
+    ("https://www.infosys.com/newsroom/press-releases.html", False),
+    ("https://gov.georgia.gov/press-releases", False),
+    ("https://www.example.com/news/2023/05/company-opens-new-plant-in-ohio.html", True),
+    ("https://www.example.com/news-details.html?id=167150", True),
+])
+def test_evidence_link_specificity(url, specific):
+    from backend.app.api.expansion import _specific
+    assert _specific(url) is specific

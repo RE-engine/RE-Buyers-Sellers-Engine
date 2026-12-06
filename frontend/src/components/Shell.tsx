@@ -18,7 +18,7 @@ const NAV = [
   ["/segments/", "Segments"],
   ["/forecasts/", "Forecasts"],
   ["/scenarios/", "Scenarios"],
-  ["/expansion/", "Expansion (Research)"],
+  ["/expansion/", "Expansion (research)"],
   ["/school-districts/", "School districts"],
   ["/data/", "Data & methods"],
 ] as const;
