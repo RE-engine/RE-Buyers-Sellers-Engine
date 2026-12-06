@@ -164,3 +164,19 @@ def test_release_without_geography_list_is_skipped(tmp_path, mk):
     ms = [m for m in release(mk, "acs1_2024", "acs1", 2024, base_values()) if m.attributes["kind"] != "acs_geos"]
     con = run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
     assert one(con, "SELECT count(*) FROM observations") == (0,)
+
+
+def test_home_value_codes_from_2025_and_unknown_codes_block_the_ratio(tmp_path, mk):
+    assert acs.censoring("B25077", 3000001) == acs.censoring("B25077", 2000001) == "top_coded"
+    assert acs.censoring("B25077", 2894800) is None  # real values above the old top code exist from 2025
+    assert acs.censoring("B25077", 4000001) == "unrecognized_censoring_code"  # off the $100 grid: a code, never a value
+    assert acs.censoring("B19013", 180402) is None  # income medians are not rounded, so no grid check
+    v = base_values()
+    v["B25077"] = {"0500000US48453": [(3000001, "-222222222")], "0400000US48": [(4000001, "-222222222")]}
+    v["B19013"]["0400000US48"] = [(70000, 500)]
+    ms = release(mk, "acs1_2025", "acs1", 2025, v)
+    con = run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
+    q = "SELECT quality_flags FROM observations WHERE metric_code='acs_median_home_value' AND geo_id=?"
+    assert "top_coded" in one(con, q, "48453")[0] and "unrecognized_censoring_code" in one(con, q, "48")[0]
+    for g in ("48453", "48"):
+        assert one(con, "SELECT value, quality_flags FROM observations WHERE metric_code='acs_price_to_income' AND geo_id=?", g) == (None, ["censored_input"])

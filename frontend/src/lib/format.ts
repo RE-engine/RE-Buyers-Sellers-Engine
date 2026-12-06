@@ -109,6 +109,7 @@ const FLAG_TEXT: Record<string, string> = {
   moe_unavailable: "No margin of error available",
   top_coded: "Top-coded by the source",
   bottom_coded: "Bottom-coded by the source",
+  unrecognized_censoring_code: "Open-ended value in an unrecognized source code",
   prototype_summary_file: "Prototype release",
   revised_each_release: "Revised in every release",
   revised_vintage_values: "History is the latest revision, not as first published",

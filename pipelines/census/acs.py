@@ -22,7 +22,21 @@ SPECIAL = {  # quality.yaml source_rules.acs.special_values (estimate side)
 }
 MOE_CONTROLLED = "-555555555"
 # Summary-file encodings of open-ended medians (table-based SF). Flagged, never treated as exact values.
-CENSORED = {"B19013": {250001: "top_coded", 2499: "bottom_coded"}, "B25077": {2000001: "top_coded", 9999: "bottom_coded"}}
+# The home-value top code rose from 2,000,001 to 3,000,001 with the 2025 ACS. Both are kept for every year: a published
+# home-value median is rounded to $100, so neither can be a real value.
+CENSORED = {"B19013": {250001: "top_coded", 2499: "bottom_coded"},
+            "B25077": {3000001: "top_coded", 2000001: "top_coded", 9999: "bottom_coded"}}
+ROUNDED_TO = {"B25077": 100}  # a value off this grid is an encoding this module does not know yet
+
+
+def censoring(table: str, est: float | None) -> str | None:
+    if est is None:
+        return None
+    known = CENSORED.get(table, {}).get(int(est))
+    if known:
+        return known
+    step = ROUNDED_TO.get(table)
+    return "unrecognized_censoring_code" if step and est % step else None
 
 
 @dataclass(frozen=True)
@@ -272,7 +286,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
                 for metric, (_, ln, unit, _) in simple.items():
                     c = row[ln]
                     flags = list(c.flags)
-                    cens = CENSORED.get(t, {}).get(int(c.est)) if c.est is not None else None
+                    cens = censoring(t, c.est)
                     if cens:
                         flags.append(cens)
                     if metric in bad:

@@ -49,7 +49,10 @@ Date 2026-12-05. **Implemented; reversible technical decisions.** None of these 
   - This revises the M0 coverage note that left Austin's net and rate null. That note applied the gross-flow rule to the net.
   - Reproduced values: Travis County 2021–2022 net −9,351 and filer rate −0.954%. Austin metro net is +18,016 in 2021–2022.
 - **PEP metro and nation values** are sums of complete member counties or states. For all 387 complete metros, vintage 2025 metro populations match the Census published CBSA estimates exactly.
-- **Open-ended ACS medians.** These are flagged `top_coded` or `bottom_coded` using the table-based summary-file codes: B19013 250001 and 2499, B25077 2000001 and 9999. They block the price-to-income ratio. The codes come from the summary-file convention and should be confirmed against the technical documentation.
+- **Open-ended ACS medians.** These are flagged `top_coded` or `bottom_coded` using the table-based summary-file codes: B19013 250001 and 2499, B25077 2000001 and 9999, plus 3000001 from the 2025 ACS. They block the price-to-income ratio.
+  - **Checked against the data (2026-12-05).** Every release from 2018 through 2025 was checked. Income medians reach exactly 250001 and 2499 and never exceed them.
+  - The 2025 1-year release publishes home values up to 2,894,800 as real values and codes Palo Alto Unified as 3000001. The top code therefore rose in 2025. Before this fix, that one value went unflagged and fed a price-to-income ratio of 13.6.
+  - All of the about 76,000 published home-value medians are multiples of $100. Any home-value median off that grid is flagged `unrecognized_censoring_code` and also blocks the ratio, so a future change of code cannot pass silently.
 - **HMDA.** Only aggregates are produced. Race, ethnicity and sex fields are never read.
   - Rows with Exempt or unknown values in a cohort filter are excluded and counted (`excluded_unknown_filters`).
   - Medians report `valid_n` and `eligible_n`.
