@@ -57,7 +57,8 @@ Walk-forward evaluation against naive baselines, residual-based intervals, and t
 - **Outcome on `snap-2708c92ed9b76105`.**
   - Adaptive intervals won only for property-value change at one quarter ahead. Test coverage there rose from 0.78 to 0.80, and the mean width from 0.039 to 0.043.
   - Everywhere else the empirical method scored better.
-  - Population growth still under-covers in the test window, at 0.57–0.67 against a nominal 0.80 for one to two years ahead. The selection window covered near nominal, so the post-2020 shift was not visible before the test window. The target stays `poor_calibration`, and no correction tuned on test data is applied.
+  - Population growth under-covered in the test window, at 0.57–0.67 against a nominal 0.80 for one to two years ahead. Forecast version 3 traced this to cases spanning the 2020 estimates-base change. Origin 2020 at one year covered 0.30, while clean origins on both sides covered 0.74–0.82. Those cases are now a reported slice that does not calibrate or decide status (see [model evaluation](research/model-evaluation.md)). The rule was fixed from the vintages' documented bases, not tuned on test outcomes.
+- **Significance.** A model replaces the naive forecast only if a one-sided Diebold–Mariano test across forecast origins finds its gain significant (p < 0.05). Otherwise the status is `skill_not_significant` and naive is published.
 
 - Property-value change horizons are 1–3 quarters, always under 12 months.
 - Every forecast is experimental until an owner approves its target.
@@ -71,6 +72,7 @@ Walk-forward evaluation against naive baselines, residual-based intervals, and t
 **Real-time record (forecast ledger).**
 - **Recording.** Each forecast run writes its published and baseline forecasts once to `data/metadata/forecast_ledger/`, one immutable file per snapshot, forecast version and target. A rerun never rewrites an existing file.
 - **Scoring.** Later runs score entries issued by earlier snapshots whose truth has since been observed. They use the backtests' own truth definitions and count only the first issue of each forecast.
-- **Output.** The scores are interval coverage, MAE in log change, and skill against the naive forecast issued alongside.
+- **Output.** The scores are interval coverage, MAE in log change, and skill against the naive forecast issued alongside. Once three origins have matured, a Diebold–Mariano p-value is added. The output also shows what is pending: the count, and the earliest target period.
+- **Integrity.** `index.jsonl` records each file's sha256 when it is written (append only). A file that changed, disappeared or was never indexed is reported (`integrity_problems` in the API and `ledger_integrity_problems` in `forecast_run.json`) and is not scored. Files written before the index existed were adopted at first sight.
 - **Status.** This is the real-time evaluation that revised FHFA history cannot provide. The ledger started with `snap-2708c92ed9b76105` on 2026-12-05, so nothing has matured yet. Ledger results never feed model fitting or selection.
 

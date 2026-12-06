@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, model_validator
 
-ValidationStatus = Literal["insufficient_history", "insufficient_test_origins", "baseline_only", "poor_calibration",
+ValidationStatus = Literal["insufficient_history", "insufficient_test_origins", "baseline_only", "skill_not_significant", "poor_calibration",
                            "passes_backtest_pending_approval", "passes_retrospective_backtest_pending_approval"]
 
 

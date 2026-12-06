@@ -116,11 +116,13 @@ def test_selection_prefers_simpler_model_without_clear_gain():
 def test_status_rules():
     from backend.app.forecasting.backtest import Metrics
     ok = Metrics(n=100, n_origins=10, skill_vs_naive=0.2, interval_coverage=0.78)
-    assert status("ridge", ok, 0.8) == "passes_backtest_pending_approval"
-    assert status("ridge", ok, 0.8, revised=True) == "passes_retrospective_backtest_pending_approval"
+    assert status("ridge", ok, 0.8, dm_pvalue=0.01) == "passes_backtest_pending_approval"
+    assert status("ridge", ok, 0.8, revised=True, dm_pvalue=0.01) == "passes_retrospective_backtest_pending_approval"
+    assert status("ridge", ok, 0.8, dm_pvalue=0.2) == "skill_not_significant"
+    assert status("ridge", ok, 0.8) == "skill_not_significant"  # no test result is no evidence
     assert status("naive", ok, 0.8) == "baseline_only"
-    assert status("ridge", Metrics(n=100, n_origins=10, skill_vs_naive=-0.1, interval_coverage=0.8), 0.8) == "baseline_only"
-    assert status("ridge", Metrics(n=100, n_origins=10, skill_vs_naive=0.2, interval_coverage=0.6), 0.8) == "poor_calibration"
+    assert status("ridge", Metrics(n=100, n_origins=10, skill_vs_naive=-0.1, interval_coverage=0.8), 0.8, dm_pvalue=0.01) == "baseline_only"
+    assert status("ridge", Metrics(n=100, n_origins=10, skill_vs_naive=0.2, interval_coverage=0.6), 0.8, dm_pvalue=0.01) == "poor_calibration"
     assert status("ridge", Metrics(n=100, n_origins=2, skill_vs_naive=0.2, interval_coverage=0.8), 0.8) == "insufficient_test_origins"
     assert status("ridge", Metrics(n=0, n_origins=0), 0.8) == "insufficient_history"
 
@@ -159,6 +161,8 @@ def test_population_truth_is_first_published_vintage():
     r2 = (c.origin_t == 2021) & (c.h == 1)
     assert c.y[r2][0] == pytest.approx(math.log(140 / 121))
     assert math.isnan(c.X[(c.origin_t == 2021) & (c.h == 1)][0, 1])  # vintage 2021 has one change: no 3-year drift
+    # Vintage 2020 is the last 2010-based series: its forecasts of 2021+ cross the estimates base change.
+    assert "estimates_base_change" in c.flags[r][0] and "estimates_base_change" not in c.flags[r2][0]
 
 
 def _fixture_series(w):
@@ -211,6 +215,13 @@ def test_end_to_end_forecasts_and_api(tmp_path):
     c = TestClient(create_app(tmp_path))  # a new process picks up the forecast files
     t = c.get("/api/v1/forecasts/targets").json()
     assert t["snapshot_id"] == sid and all(r["status_meaning"] for r in t["data"])
+    assert all("test_dm_pvalue_vs_naive" in r for r in t["data"])
+    # Published models carry a significant gain; the naive baseline has no test against itself.
+    for r in t["data"]:
+        if r["model"] != "naive" and r["validation_status"].startswith("passes"):
+            assert r["test_dm_pvalue_vs_naive"] < 0.05
+    sb = c.get("/api/v1/forecasts/evaluations", params={"slice": "status_basis", "split": "test"}).json()
+    assert sb["page"]["total"] > 0
     g = c.get("/api/v1/geographies/metro/10000/forecasts", params={"target": "property_value_change", "role": "all"}).json()
     assert {r["role"] for r in g["data"]} <= {"published", "baseline"} and g["data"][0]["test_mae"] is not None
     assert c.get("/api/v1/geographies/metro/10000/forecasts", params={"target": "nope"}).json()["error"]["code"] == "unknown_target"
@@ -265,21 +276,51 @@ def test_interval_score_is_width_plus_miss_penalty():
 
 
 def test_ledger_scores_first_issue_against_later_truth():
+    from datetime import date as d
     from backend.app.forecasting import ledger
     g = "metro:10000:cbsa2023"
-    entries = [  # (geo, origin, h, role, point, lower, upper, issued_at)
-        (g, "2025-03-31", 1, "published", 0.02, 0.00, 0.04, "2025-06-01"),
-        (g, "2025-03-31", 1, "baseline", 0.00, -0.03, 0.03, "2025-06-01"),
-        (g, "2025-06-30", 1, "published", 0.01, 0.00, 0.02, "2025-09-01"),
-        (g, "2025-06-30", 1, "baseline", 0.01, -0.02, 0.04, "2025-09-01"),
-        (g, "2025-09-30", 1, "published", 0.01, 0.00, 0.02, "2025-12-01"),  # truth not yet observed
+    entries = [  # (geo, origin, h, role, point, lower, upper, issued_at, target_period, origin date)
+        (g, "2025-03-31", 1, "published", 0.02, 0.00, 0.04, "2025-06-01", "2025-06-30", d(2025, 3, 31)),
+        (g, "2025-03-31", 1, "baseline", 0.00, -0.03, 0.03, "2025-06-01", "2025-06-30", d(2025, 3, 31)),
+        (g, "2025-06-30", 1, "published", 0.01, 0.00, 0.02, "2025-09-01", "2025-09-30", d(2025, 6, 30)),
+        (g, "2025-06-30", 1, "baseline", 0.01, -0.02, 0.04, "2025-09-01", "2025-09-30", d(2025, 6, 30)),
+        (g, "2025-09-30", 1, "published", 0.01, 0.00, 0.02, "2025-12-01", "2025-12-31", d(2025, 9, 30)),  # not yet observed
     ]
     truth = {(g, "2025-03-31", 1): 0.03, (g, "2025-06-30", 1): 0.05}
     (h1,) = ledger.score(entries, truth)
     assert h1["matured"] == 2 and h1["interval_coverage"] == 0.5
     assert h1["mae_log"] == pytest.approx((0.01 + 0.04) / 2)
     assert h1["skill_vs_naive"] == pytest.approx(1 - 0.025 / 0.035)
-    assert ledger.score(entries, {}) == []
+    assert h1["pending"] == 1 and h1["next_target_period"] == "2025-12-31"
+    assert h1["matured_origins"] == 2 and h1["dm_pvalue_vs_naive"] is None  # fewer than three origins: no test
+    (none,) = ledger.score(entries, {})
+    assert none["matured"] == 0 and none["pending"] == 3 and none["mae_log"] is None and none["next_target_period"] == "2025-06-30"
+
+
+def test_ledger_detects_rewritten_and_missing_files(tmp_path):
+    from backend.app.forecasting import ledger
+    from backend.app.forecasting.run import run
+    from backend.tests.api_fixture import build_fixture
+    sid = build_fixture(tmp_path, extra=_fixture_series)
+    run(sid, tmp_path)
+    ok, problems = ledger.verify(tmp_path)
+    assert ok and problems == []
+    s = ledger.summary(tmp_path)
+    assert s["first_snapshot"] == sid and s["integrity_problems"] == [] and s["ledger_files"] == len(ok)
+    # A rewritten file is reported and no longer scored; a deleted one is reported as missing.
+    f, gone = ok[0], ok[1]
+    data = f.read_bytes()
+    f.write_bytes(data[:-8] + bytes(8))
+    gone.unlink()
+    ok2, problems = ledger.verify(tmp_path)
+    assert f not in ok2 and {p["problem"] for p in problems} == {"hash_mismatch", "missing"}
+    assert ledger.load(tmp_path, "population_growth", "snap-other", files=[]) == []
+    # A file nobody indexed is adopted once (trust on first use) and verified from then on.
+    stray = f.with_name("snap-0000000000000000-f3-population_growth.parquet")
+    stray.write_bytes(data)
+    assert stray in ledger.verify(tmp_path)[0]
+    assert {e["file"] for e in map(__import__("json").loads, (ledger.ledger_dir(tmp_path) / "index.jsonl").read_text().splitlines())} >= {stray.name}
+    assert not any(p["problem"] == "not_indexed" for p in ledger.verify(tmp_path, adopt=False)[1])
 
 
 def test_ledger_is_written_once_and_excludes_its_own_snapshot(tmp_path):
@@ -296,3 +337,49 @@ def test_ledger_is_written_once_and_excludes_its_own_snapshot(tmp_path):
     assert all(v == [] for v in report["prospective"].values())
     assert ledger.load(tmp_path, "property_value_change", sid) == []
     assert ledger.load(tmp_path, "property_value_change", "snap-other")  # another snapshot would score them
+
+
+def _dm_cases(n_origins=20, n_geo=40, seed=0):
+    from backend.app.forecasting.backtest import Cases
+    rng = np.random.default_rng(seed)
+    o = np.repeat(np.arange(n_origins), n_geo)
+    shock = rng.normal(0, 0.02, n_origins)[o]  # common shock per origin: cases within an origin are not independent
+    y = 0.01 + shock + rng.normal(0, 0.01, len(o))
+    nan = np.full(len(o), np.nan)
+    c = Cases(geo=np.array([f"county:{g}:census" for g in np.tile(np.arange(n_geo), n_origins)], object), geo_type=np.full(len(o), "county", object),
+              stratum=np.full(len(o), "s", object), origin_t=o.astype(np.int64), h=np.ones(len(o), np.int64), y=y, level0=np.ones(len(o)),
+              X=np.zeros((len(o), 4)), scale=np.ones(len(o)), mase_scale=np.ones(len(o)), origin_period=nan.astype("datetime64[D]"),
+              target_period=nan.astype("datetime64[D]"), origin_date=nan.astype("datetime64[D]"), flags=np.full(len(o), "", object))
+    return c, shock
+
+
+def test_diebold_mariano_works_on_origins_and_detects_real_gains_only():
+    from backend.app.forecasting.backtest import diebold_mariano
+    c, shock = _dm_cases()
+    allrows = np.ones(len(c), bool)
+    naive = np.zeros(len(c))
+    good = 0.01 + shock  # sees each origin's common movement: clearly better than no change
+    st, p, n = diebold_mariano(c, good, naive, allrows, 1)
+    assert n == 20 and st > 2 and p < 0.01
+    _, p_mean, _ = diebold_mariano(c, np.full(len(c), 0.01), naive, allrows, 1)
+    assert p_mean > p  # knowing only the mean is a much weaker gain against large common shocks
+    st, p, _ = diebold_mariano(c, naive, naive, allrows, 1)
+    assert p is None or p >= 0.5  # identical forecasts: no evidence
+    # A model that only helps in a few origins is not significant even with many cases per origin.
+    lucky = np.where(c.origin_t < 2, c.y, 0.0)
+    _, p, _ = diebold_mariano(c, lucky, naive, allrows, 1)
+    assert p > 0.05
+    assert diebold_mariano(c, good, naive, c.origin_t < 2, 1)[:2] == (None, None)  # under 3 origins: no test
+
+
+def test_interval_pools_can_exclude_break_cases():
+    from backend.app.forecasting.backtest import empirical_intervals
+    c, _ = _dm_cases(n_origins=12, n_geo=60, seed=2)
+    pred = np.full(len(c), 0.01)
+    brk = c.origin_t == 3
+    c.y[brk] += 0.5  # a one-off break: huge residuals at one origin
+    lo_all, hi_all = empirical_intervals(c, pred, 0.8)
+    lo_reg, hi_reg = empirical_intervals(c, pred, 0.8, pool_ok=~brk)
+    later = c.origin_t == 11
+    assert (hi_reg[later] - lo_reg[later]).mean() < (hi_all[later] - lo_all[later]).mean()
+    assert np.isfinite(lo_reg[brk]).all() or np.isnan(lo_reg[brk]).all()  # break cases still get (or lack) intervals like any case

@@ -24,6 +24,10 @@ class Target:
     test_from: date  # origins on or after this date form the out-of-sample test window
     residual_window: int | None
     flags: tuple[str, ...] = ()
+    # Case flags marking a known, scheduled structural break. Such cases are still forecast and scored (reported as
+    # the slice regime=break), but they neither choose the model, nor calibrate intervals, nor decide the status:
+    # the published forecasts do not cross a break, so those errors describe a different situation.
+    regime_flags: tuple[str, ...] = ()
 
 
 TARGETS = {
@@ -37,7 +41,8 @@ TARGETS = {
     # Population: vintage-aware. Origin = PEP vintage V (its own series through July 1 of V); the truth for year
     # V+h is its first published estimate, in vintage V+h.
     "population_growth": Target("population_growth", "pep_population", "", (1, 2, 3, 4, 5), "year",
-                                3, 5, None, (0, 1), date(2013, 1, 1), date(2019, 1, 1), None),
+                                3, 5, None, (0, 1), date(2013, 1, 1), date(2019, 1, 1), None,
+                                regime_flags=("estimates_base_change",)),
 }
 
 
@@ -112,8 +117,8 @@ def population_cases(con, t: Target) -> Cases:
                 truth = by_v.get(V + h, {}).get(V + h)
                 f = features(ll, h, t.short, t.long, t.season)
                 flags = list(t.flags)
-                if V <= 2019 and V + h >= 2021:
-                    flags.append("estimates_base_change")  # 2010-based origin, 2020-based truth
+                if V <= 2020 and V + h >= 2021:
+                    flags.append("estimates_base_change")  # 2010-based origin (through vintage 2020), 2020-based truth
                 if V <= 2015:
                     flags.append("availability_reposted")  # vintage files re-posted in 2016
                 out.append({

@@ -285,6 +285,8 @@ export interface ForecastTarget {
   test_mase: number | null;
   test_skill_vs_naive: number | null;
   test_interval_coverage: number | null;
+  /** One-sided Diebold-Mariano p-value against the naive baseline; null for the baseline itself and for snapshots forecast before version 3. */
+  test_dm_pvalue_vs_naive?: number | null;
 }
 
 export interface ForecastRecord extends ForecastTarget {

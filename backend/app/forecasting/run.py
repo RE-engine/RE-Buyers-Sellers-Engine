@@ -20,12 +20,15 @@ import duckdb
 import numpy as np
 
 from backend.app.forecasting import ledger
-from backend.app.forecasting.backtest import ACI_GAMMAS, Cases, adaptive_intervals, empirical_intervals, interval_score, metrics, select_model, status, walk_forward
+from backend.app.forecasting.backtest import (ACI_GAMMAS, Cases, adaptive_intervals, diebold_mariano, empirical_intervals, interval_score,
+                                              metrics, select_model, status, walk_forward)
 from backend.app.forecasting.targets import TARGETS, Target, build_cases
 from pipelines.build import output_dir
 from pipelines.common.snapshot import current_snapshot
 
-FORECAST_VERSION = "2"  # 2: per-horizon choice between empirical and adaptive conformal intervals
+# 2: per-horizon choice between empirical and adaptive conformal intervals.
+# 3: Diebold-Mariano significance gate on skill; known structural breaks kept out of selection, calibration and status.
+FORECAST_VERSION = "3"
 LEVEL = 0.8
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -33,10 +36,12 @@ ROOT = Path(__file__).resolve().parents[3]
 def evaluate(c: Cases, t: Target) -> tuple[dict, list[dict], dict, dict]:
     preds = walk_forward(c, list(t.ridge_cols), seasonal=t.season is not None)
     test_from = np.datetime64(t.test_from)
+    brk = np.array([any(f in fl.split(";") for f in t.regime_flags) for fl in c.flags], bool) if t.regime_flags else np.zeros(len(c), bool)
+    reg = ~brk  # cases that may select, calibrate and decide status
     windows = {"selection": c.origin_period < test_from, "test": c.origin_period >= test_from}
-    methods = {"empirical": {m: empirical_intervals(c, p, LEVEL, t.residual_window) for m, p in preds.items()}}
+    methods = {"empirical": {m: empirical_intervals(c, p, LEVEL, t.residual_window, pool_ok=reg) for m, p in preds.items()}}
     for g in ACI_GAMMAS:
-        methods[f"adaptive_g{g:g}"] = {m: adaptive_intervals(c, p, LEVEL, t.residual_window, gamma=g) for m, p in preds.items()}
+        methods[f"adaptive_g{g:g}"] = {m: adaptive_intervals(c, p, LEVEL, t.residual_window, gamma=g, pool_ok=reg) for m, p in preds.items()}
     # Interval method per horizon: the lowest mean interval score (width plus miss penalties) for the selected model
     # on the selection window only; ties keep the simpler empirical method. The test window stays untouched for the
     # status below.
@@ -44,8 +49,8 @@ def evaluate(c: Cases, t: Target) -> tuple[dict, list[dict], dict, dict]:
     intervals = {m: (np.full(len(c), np.nan), np.full(len(c), np.nan)) for m in preds}
     for h in t.horizons:
         H = c.h == h
-        sel = select_model(c, preds, H & windows["selection"])
-        score = {k: interval_score(c.y, *iv[sel], LEVEL, H & windows["selection"]) for k, iv in methods.items()}
+        sel = select_model(c, preds, H & windows["selection"] & reg)
+        score = {k: interval_score(c.y, *iv[sel], LEVEL, H & windows["selection"] & reg) for k, iv in methods.items()}
         score = {k: math.inf if v is None else v for k, v in score.items()}
         interval_method[h] = min(methods, key=lambda k: (score[k], k != "empirical"))
         for m in preds:
@@ -55,22 +60,31 @@ def evaluate(c: Cases, t: Target) -> tuple[dict, list[dict], dict, dict]:
     slices = {"all": np.ones(len(c), bool)}
     slices |= {f"geo_type={g}": c.geo_type == g for g in np.unique(c.geo_type)}
     slices |= {f"stratum={s}": c.stratum == s for s in np.unique(c.stratum)}
+    if brk.any():
+        slices |= {"regime=regular": reg, "regime=break": brk}
+    slices["status_basis"] = reg  # exactly the cases that decide the status (all cases when a target has no breaks)
+    dm = {}
     for h in t.horizons:
         H = c.h == h
-        selected[h] = select_model(c, preds, H & windows["selection"])
+        selected[h] = select_model(c, preds, H & windows["selection"] & reg)
         for name, p in preds.items():
             lo, hi = intervals[name]
             for w, W in windows.items():
                 for sl, S in slices.items():
                     m = metrics(c, p, preds["naive"], lo, hi, H & W & S)
                     if m.n:
+                        st, pv, _ = diebold_mariano(c, p, preds["naive"], H & W & S, h) if name != "naive" else (None, None, 0)
                         evals.append({"model": name, "horizon": h, "split": w, "slice": sl, "selected": name == selected[h],
                                       "interval_method": interval_method[h],
                                       "interval_score": interval_score(c.y, lo, hi, LEVEL, H & W & S),
+                                      "dm_stat_vs_naive": st, "dm_pvalue_vs_naive": pv,
                                       **{k: v for k, v in asdict(m).items() if k != "extra"}, "extra": json.dumps(m.extra)})
-        test = metrics(c, preds[selected[h]], preds["naive"], *intervals[selected[h]], H & windows["test"] & np.isfinite(c.y))
-        statuses[h] = status(selected[h], test, LEVEL, revised="revised_vintage_values" in t.flags)
-    return preds, evals, intervals, {"selected": selected, "status": statuses, "interval_method": interval_method}
+        rows = H & windows["test"] & np.isfinite(c.y) & reg
+        test = metrics(c, preds[selected[h]], preds["naive"], *intervals[selected[h]], rows)
+        dm[h] = diebold_mariano(c, preds[selected[h]], preds["naive"], rows, h)[:2] if selected[h] != "naive" else (None, None)
+        statuses[h] = status(selected[h], test, LEVEL, revised="revised_vintage_values" in t.flags, dm_pvalue=dm[h][1])
+    return preds, evals, intervals, {"selected": selected, "status": statuses, "interval_method": interval_method, "dm": dm,
+                                     "break_cases": int(brk.sum())}
 
 
 def _write(con, rel: str, cols: dict, path: Path) -> None:
@@ -92,6 +106,7 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
     con = duckdb.connect(config={"memory_limit": "1GB"})
     con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet('{(out / 'observations.parquet').as_posix()}')")
     backtests, evals, forecasts, summary, prospective = [], [], [], {}, {}
+    ledger_ok, ledger_problems = ledger.verify(data_dir)  # once per run: unchanged files only are scored
     for code in targets or list(TARGETS):
         t = TARGETS[code]
         t0 = time.perf_counter()
@@ -101,7 +116,7 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
             continue
         preds, ev, intervals, choice = evaluate(c, t)
         truth = {(c.geo[i], str(c.origin_period[i])[:10], int(c.h[i])): float(c.y[i]) for i in np.flatnonzero(np.isfinite(c.y))}
-        prospective[code] = ledger.score(ledger.load(data_dir, code, snapshot_id), truth)
+        prospective[code] = ledger.score(ledger.load(data_dir, code, snapshot_id, ledger_ok), truth)
         eval_id = f"{code}@{snapshot_id}/f{FORECAST_VERSION}"
         for e in ev:
             evals.append({"evaluation_id": eval_id, "target": code, "metric_code": t.metric, "nominal_level": LEVEL, **e})
@@ -115,7 +130,8 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
         latest = c.origin_t == c.origin_t.max()  # geographies whose data stopped earlier get no forecast
         for h in t.horizons:
             st = choice["status"][h]
-            model = "naive" if st in ("baseline_only", "insufficient_history", "insufficient_test_origins") else choice["selected"][h]
+            model = "naive" if st in ("baseline_only", "skill_not_significant", "insufficient_history", "insufficient_test_origins") \
+                else choice["selected"][h]
             for role, name in [("published", model)] + ([("baseline", "naive")] if model != "naive" else []):
                 r = latest & (c.h == h) & np.isfinite(preds[name])
                 lo, hi = intervals[name]
@@ -140,7 +156,9 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
         summary[code] = {"cases": len(c), "labeled": int(np.isfinite(c.y).sum()), "seconds": round(time.perf_counter() - t0, 1),
                          "selected": {str(k): v for k, v in choice["selected"].items()},
                          "status": {str(k): v for k, v in choice["status"].items()},
-                         "interval_method": {str(k): v for k, v in choice["interval_method"].items()}}
+                         "interval_method": {str(k): v for k, v in choice["interval_method"].items()},
+                         "dm_vs_naive": {str(k): {"stat": v[0], "p_value": v[1]} for k, v in choice["dm"].items()},
+                         "break_cases": choice["break_cases"]}
 
     def cat(parts):
         return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]} if parts else {}
@@ -173,7 +191,7 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
             ev_cols[k] = np.array(vals, dtype=object if any(isinstance(v, str) for v in vals) else None)
     _write(con, "ev", ev_cols, out / "forecast_evaluations.parquet")
     report = {"snapshot_id": snapshot_id, "forecast_version": FORECAST_VERSION, "interval_level": LEVEL,
-              "built_at": built_at, "targets": summary, "prospective": prospective}
+              "built_at": built_at, "targets": summary, "prospective": prospective, "ledger_integrity_problems": ledger_problems}
     tmp = out / f".forecast_run.json.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(report, indent=2))
     os.replace(tmp, out / "forecast_run.json")

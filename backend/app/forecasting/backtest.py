@@ -98,11 +98,12 @@ def walk_forward(c: Cases, ridge_cols: list[int], seasonal: bool) -> dict[str, n
 
 
 def empirical_intervals(c: Cases, pred: np.ndarray, level: float = 0.8, window: int | None = None,
-                        min_n: int = 50) -> tuple[np.ndarray, np.ndarray]:
-    """Interval at origin t from quantiles of scaled residuals whose truth was observable by t (same h, stratum)."""
+                        min_n: int = 50, pool_ok: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Interval at origin t from quantiles of scaled residuals whose truth was observable by t (same h, stratum).
+    pool_ok limits which past cases may calibrate (e.g. not those crossing a known structural break)."""
     lo, hi = np.full(len(c), np.nan), np.full(len(c), np.nan)
     z = (c.y - pred) / c.scale
-    have = np.isfinite(z)
+    have = np.isfinite(z) & (True if pool_ok is None else pool_ok)
     truth_t = c.truth_t
     q = [(1 - level) / 2, 1 - (1 - level) / 2]
     for h in np.unique(c.h):
@@ -127,7 +128,7 @@ ACI_ALPHA_BOUNDS = (0.01, 0.5)
 
 
 def adaptive_intervals(c: Cases, pred: np.ndarray, level: float = 0.8, window: int | None = None, min_n: int = 50,
-                       gamma: float = ACI_GAMMA) -> tuple[np.ndarray, np.ndarray]:
+                       gamma: float = ACI_GAMMA, pool_ok: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Adaptive conformal intervals (Gibbs and Candes, 2021) on the same residual pools as empirical_intervals.
 
     At origin t the miscoverage level is alpha_t = alpha + gamma * sum(alpha - miss_s) over earlier origins s whose
@@ -138,7 +139,7 @@ def adaptive_intervals(c: Cases, pred: np.ndarray, level: float = 0.8, window: i
     """
     lo, hi = np.full(len(c), np.nan), np.full(len(c), np.nan)
     z = (c.y - pred) / c.scale
-    have = np.isfinite(z)
+    have = np.isfinite(z) & (True if pool_ok is None else pool_ok)  # also limits the misses ACI learns from
     truth_t = c.truth_t  # computed property: read once
     alpha0 = 1 - level
     for h in np.unique(c.h):
@@ -261,13 +262,15 @@ STATUS_TEXT = {
     "insufficient_history": "No out-of-sample test cases exist for this horizon.",
     "insufficient_test_origins": "Fewer than three out-of-sample forecast origins; the evidence is too thin to judge.",
     "baseline_only": "No model beat the naive (no-change) baseline out of sample; the published forecast is that baseline.",
+    "skill_not_significant": "The selected model's out-of-sample gain over the naive baseline is not statistically significant (one-sided Diebold-Mariano test across forecast origins, p >= 0.05); the published forecast is the naive baseline.",
     "poor_calibration": "Point forecasts beat the naive baseline out of sample, but interval coverage missed the nominal level by more than 10 points: treat the intervals as unreliable.",
     "passes_backtest_pending_approval": "Beat the naive baseline out of sample on point-in-time vintages with intervals near nominal coverage. Experimental until an owner approves the target.",
     "passes_retrospective_backtest_pending_approval": "Beat the naive baseline out of sample with intervals near nominal coverage, but on revised (final-vintage) history, so real-time accuracy may be lower. Experimental until an owner approves the target.",
 }
 
 
-def status(selected: str, test: Metrics, level: float, tolerance: float = 0.1, min_origins: int = 3, revised: bool = False) -> str:
+def status(selected: str, test: Metrics, level: float, tolerance: float = 0.1, min_origins: int = 3, revised: bool = False,
+           dm_pvalue: float | None = None, alpha: float = 0.05) -> str:
     """Status labels never claim production validity: owner approval is required (decision 0001)."""
     if test.n == 0:
         return "insufficient_history"
@@ -275,6 +278,85 @@ def status(selected: str, test: Metrics, level: float, tolerance: float = 0.1, m
         return "insufficient_test_origins"
     if selected == "naive" or test.skill_vs_naive is None or test.skill_vs_naive <= 0:
         return "baseline_only"
+    if dm_pvalue is None or dm_pvalue >= alpha:
+        return "skill_not_significant"
     if test.interval_coverage is None or abs(test.interval_coverage - level) > tolerance:
         return "poor_calibration"
     return "passes_retrospective_backtest_pending_approval" if revised else "passes_backtest_pending_approval"
+
+
+def _betacf(a: float, b: float, x: float) -> float:
+    """Continued fraction for the regularized incomplete beta function (Lentz's method)."""
+    tiny, qab, qap, qam = 1e-300, a + b, a + 1, a - 1
+    c, d = 1.0, 1 - qab * x / qap
+    d = 1 / (d if abs(d) > tiny else tiny)
+    h = d
+    for m in range(1, 300):
+        m2 = 2 * m
+        for aa in (m * (b - m) * x / ((qam + m2) * (a + m2)), -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))):
+            d = 1 + aa * d
+            d = 1 / (d if abs(d) > tiny else tiny)
+            c = 1 + aa / c
+            c = c if abs(c) > tiny else tiny
+            h *= d * c
+        if abs(d * c - 1) < 1e-14:
+            break
+    return h
+
+
+def betainc(a: float, b: float, x: float) -> float:
+    """Regularized incomplete beta I_x(a, b) (Numerical Recipes 6.4)."""
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log1p(-x))
+    if x < (a + 1) / (a + b + 2):
+        return front * _betacf(a, b, x) / a
+    return 1 - front * _betacf(b, a, 1 - x) / b
+
+
+def t_sf(t: float, df: float) -> float:
+    """P(T > t) for Student's t with df degrees of freedom (no SciPy)."""
+    two_sided = betainc(df / 2, 0.5, df / (df + t * t))  # P(|T| > |t|)
+    return two_sided / 2 if t >= 0 else 1 - two_sided / 2
+
+
+def diebold_mariano(c: Cases, pred: np.ndarray, naive: np.ndarray, rows: np.ndarray, h: int) -> tuple[float | None, float | None, int]:
+    """One-sided test that `pred` has lower absolute error than `naive` (Diebold and Mariano, 1995, with the small-sample
+    correction of Harvey, Leybourne and Newbold, 1997). -> (statistic, p-value, origins).
+
+    The unit is the forecast origin, not the case: all geographies at one origin share the same shocks, so the loss
+    differential is averaged within each origin first and the test runs on that time series. Forecasts h periods
+    ahead overlap, so autocovariances up to lag h-1 enter the variance (truncated uniform kernel, falling back to
+    Bartlett weights if that estimate is not positive). Errors are in growth units, as in `metrics`.
+    """
+    r = rows & np.isfinite(pred) & np.isfinite(naive) & np.isfinite(c.y)
+    if not r.any():
+        return None, None, 0
+    d = np.abs(np.expm1(naive[r]) - np.expm1(c.y[r])) - np.abs(np.expm1(pred[r]) - np.expm1(c.y[r]))
+    return dm_test(c.origin_t[r], d, h)
+
+
+def dm_test(origin: np.ndarray, d: np.ndarray, h: int) -> tuple[float | None, float | None, int]:
+    """Diebold-Mariano core on loss differentials d (baseline loss minus model loss) grouped by origin, which must
+    sort in time order. See diebold_mariano."""
+    if len(d) == 0:
+        return None, None, 0
+    origins, inv = np.unique(origin, return_inverse=True)
+    dt = np.bincount(inv, weights=d) / np.bincount(inv)
+    n = len(dt)
+    if n < 3:
+        return None, None, n
+    dc = dt - dt.mean()
+    gam = [float(dc[k:] @ dc[:n - k]) / n for k in range(min(h, n))]
+    var = gam[0] + 2 * sum(gam[1:])
+    if var <= 0:
+        var = gam[0] + 2 * sum((1 - k / len(gam)) * g for k, g in enumerate(gam[1:], 1))
+    if var <= 0:
+        return None, None, n
+    stat = float(dt.mean() / math.sqrt(var / n))
+    corr = (n + 1 - 2 * h + h * (h - 1) / n) / n
+    if corr > 0:
+        stat *= math.sqrt(corr)
+    return stat, t_sf(stat, n - 1), n
