@@ -11,6 +11,7 @@ A local application for aggregate residential real estate demographic research, 
 - Decisions: [0001 release scope](docs/decisions/0001-release-scope.md) (owner gates open), [0002 data infrastructure](docs/decisions/0002-data-infrastructure.md), [0003 frontend stack](docs/decisions/0003-frontend-stack.md) and [0004 proposals for the blocked work](docs/decisions/0004-blocked-work-proposals.md).
 - [Architecture](docs/architecture.md): layers, data flow, the rules each layer enforces and the merged intelligence modules.
 - [Progress and audit](docs/progress.md): status by milestone, benchmarks, real-data validation, security review and open owner decisions.
+- [Outstanding owner decisions](docs/owner-decisions.md), the [release checklist](docs/release-checklist.md) and the [demonstration workflow](docs/demo.md).
 
 ## Quick start
 
@@ -23,7 +24,7 @@ uv run python -m pipelines.build                 # processed Parquet for the cur
 uv run python -m backend.app.forecasting.run     # walk-forward evaluation + experimental forecasts (~24 s)
 uv run python -m backend.app.analytics.segments  # market segments and peers
 bash scripts/dev.sh                              # UI + API on http://127.0.0.1:8000/ (API docs at /api/v1/docs)
-bash scripts/validate.sh                         # all tests, typecheck, build and the browser journey
+bash scripts/validate.sh                         # all tests, typecheck, build, the real-data route sweep and the browser journey
 bash scripts/benchmark.sh                        # API latency, memory, page and map load times
 ```
 

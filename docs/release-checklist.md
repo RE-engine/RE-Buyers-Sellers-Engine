@@ -1,20 +1,34 @@
 # Release checklist
 
-Run on the declared hardware. Record the output in `docs/progress.md`.
+Run on the declared hardware. Record the output in `docs/progress.md`. Owner decisions are summarized in [owner-decisions.md](owner-decisions.md); the stakeholder walkthrough is [demo.md](demo.md).
 
-- [x] `bash scripts/validate.sh --audit` passes (2026-12-05, at `829afbf`: 205 backend, 21 unit, 49 browser tests on real data, audits clean). It covers the lockfile, the backend suite including end-to-end ingest → build → API, typecheck, unit tests, the static build, the browser journey on real data, and both dependency audits.
-- [x] `bash scripts/benchmark.sh` meets the PRD targets (2026-12-05, Apple M2; see progress.md) on recorded hardware: cached dashboard < 2 s, standard query < 1 s, map < 3 s, cached forecast < 1 s, serving memory < 4 GB.
-- [ ] Fresh install from a clean clone follows `docs/installation.md` exactly, including ingest and build. Done with empty caches against existing data, in 114 s (commit `95e35e9`); a full re-download (about 2.1 GB) has not been repeated since the national HMDA file was added.
-- [ ] The PRD §27 journey works by hand: select a market; view buyer, homeowner, housing and migration data; compare three markets; inspect forecasts and their validation; export a CSV.
-- [ ] Security review in `docs/progress.md` is current:
+## Engineering checks
+
+- [x] `bash scripts/validate.sh --audit` passes (2026-12-06, at `bf8b4e4`: 214 backend tests, 22 unit tests, the real-data route sweep, 49 browser tests on real data with 1 skipped, audits clean). It covers the lockfile, the backend suite including end-to-end ingest → build → API, typecheck, unit tests, the static build, the route sweep and browser journey on real data, and both dependency audits.
+- [x] Real-data route sweep (`uv run python scripts/sweep.py`, also run by `validate.sh`): every GET route for 7 geographies at 3 as-of settings, no 5xx, no `available_from` after `as_of`, every property-value horizon under 12 months, every forecast response labeled experimental (2026-12-06: 200 requests, no failures).
+- [ ] `bash scripts/benchmark.sh` meets the PRD targets on recorded hardware: cached dashboard < 2 s, standard query < 1 s, map < 3 s, cached forecast < 1 s, serving memory < 4 GB. Rerun after the 2026-12-06 performance change and record it in progress.md.
+- [ ] Fresh install from a clean clone follows `docs/installation.md` exactly, with empty uv and npm caches and a full re-download (about 2.1 GB), then build, forecasts, segments and `validate.sh --audit`. Record the times in installation.md.
+- [ ] The PRD §27 journey works by hand: run [demo.md](demo.md) steps 2–8 and 13 (select a market; view buyer, homeowner, housing and migration data; compare three markets; inspect forecasts and their validation; export a CSV).
+- [x] Security review in `docs/progress.md` is current (2026-12-06):
   - loopback bind and Host allow-list;
   - no CORS, and a CSP on UI pages;
-  - parameterized SQL;
+  - parameterized SQL, including the new comparison overlap lookup;
   - no mutation routes without authorization;
   - CSV formula neutralization;
   - dependency scan results.
-- [ ] Every forecast shown is labeled experimental unless an owner approved its target (decision 0001). Property-value horizons stay under 12 months.
+
+## Statistical and scope checks
+
+- [x] Every forecast shown is labeled experimental unless an owner approved its target (decision 0001). Property-value horizons stay under 12 months (checked by the sweep, the forecast run's assertion and the record validator).
+- [x] Model and interval-method selection use only truths observed before the test window (forecast version 5).
+- [x] As-of views show no value from a later release, FHFA revisions included (signals fixed 2026-12-06; the sweep checks every route).
+- [x] Significance tests are not applied to overlapping geographies in comparisons.
+- [x] HMDA national aggregates reconcile: each metro equals the sum of its member counties, the nation equals the states plus loans without a state, age distributions add up to the eligible count, and the sample-county extracts match exactly.
+- [ ] Research modules stay behind their gates until the owner decides. Corporate expansion routes answer 403 `owner_approval_pending` without `RE_RESEARCH_PREVIEW=1` (P1 D5). The school district premium study answers 403 `out_of_approved_scope`. NCES sources stay `approved: false` (P2 D1). Never ship with `RE_RESEARCH_PREVIEW=1` set. (Verified by the sweep on 2026-12-06; tick at release time on the release machine.)
+
+## Owner gates (not engineering)
+
 - [ ] Owner gates in decision 0001 are recorded as approved or still open. No release claims approval it does not have.
-- [ ] Research modules stay behind their gates until the owner decides. Corporate expansion routes answer 403 `owner_approval_pending` without `RE_RESEARCH_PREVIEW=1` (P1 D5). The school district premium study answers 403 `out_of_approved_scope`. NCES sources stay `approved: false` (P2 D1). Never ship with `RE_RESEARCH_PREVIEW=1` set.
+- [ ] The forecast targets to show are approved, or stay labeled "pending approval".
 - [ ] The corporate expansion register is analyst-verified (specific release per event) before any D5 decision.
-- [x] Real-data sweep of every GET route at three as-of dates: no 5xx errors, no look-ahead, every property-value horizon under 12 months (progress.md, Real-data validation).
+- [ ] Merge of `alex/development` into `main` approved by the owner. Nothing is pushed or merged without it.
