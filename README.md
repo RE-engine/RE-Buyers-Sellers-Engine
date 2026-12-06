@@ -53,3 +53,26 @@ bash scripts/benchmark.sh                        # API latency, memory, page and
 | Corporate expansion | `backend/app/intelligence/expansion.py`, `backend/app/api/expansion.py`, `pipelines/intelligence/`, `/expansion/`, [spec](docs/specs/international-corporate-expansion.md), [module notes](docs/intelligence/corporate-expansion-progress.md) | Event contract and lifecycle, dedup pipeline, event study with placebo inference, power analysis, dashboard. **Research-only:** the API answers 403 until the owner decides D1–D5; set `RE_RESEARCH_PREVIEW=1` to review locally. The 76-event register is an unreviewed draft |
 | School districts | `backend/app/intelligence/school_districts.py`, `backend/app/api/school_districts.py`, `/school-districts/`, [spec](docs/specs/school-district-migration.md), [module notes](docs/intelligence/school-districts-progress.md) | ACS district profiles, rankings and detail with as-of; NCES crosswalk and enrollment parsers with an approval-gated catalog entry and build hook (P2 D1); institutional flag shown as not assessed until D2; no school quality or home-value premium output (spec, steering risk) |
 
+## Proposed expansion: forward-looking housing demand intelligence
+
+The engine will explore two additional research modules to identify potential housing demand catalysts and quantify their relationship with residential property values. These are proposed extensions, not implemented features.
+
+Research-only first slices of both now exist (the *Corporate expansion* and *School districts* rows above). The scope below is the broader direction; anything beyond those rows is still proposed, and school outcome data and home-value premiums stay out of scope under the school-district [spec](docs/specs/school-district-migration.md) until owner decision D3.
+
+### Corporate expansion and news intelligence
+
+- Monitor public news, corporate announcements, government releases and economic development records for international corporate deals, foreign direct investment, headquarters relocations, manufacturing facilities and major expansions.
+- Extract event location, announcement date, expected opening date, investment size, projected employment, compensation estimates, source reliability and project status where available.
+- Geocode events and estimate potential changes in aggregate employment, migration, household formation, housing demand and supply constraints in affected markets.
+- Use historical event studies and out-of-sample backtesting to evaluate whether announcements provide incremental predictive value for property appreciation over one-, three- and five-year horizons. Account for cancellations, delays, confounding market trends and information already reflected in prices.
+
+### Educational demand and residential premium intelligence
+
+- Analyze public school attendance boundaries, enrollment rules, academic indicators, available aggregated university admission outcomes, housing transactions and household migration to estimate school-related residential demand and price premiums.
+- Compare otherwise similar properties across school boundaries and evaluate the incremental cost of access to competitive public high schools, including financing, taxes, transaction costs, resale value and alternative educational options.
+- Explore whether the additional housing cost is economically justified relative to measurable educational opportunities. Where reliable data exists, report observed differences in selective university admission outcomes and the housing premium per percentage point of that observed difference.
+- Distinguish association from causation: school-level admission statistics do not establish an individual student's probability of admission to Stanford or another selective university. Account for selection effects, socioeconomic confounders, academic competition, boundary changes and missing data. Do not fabricate admission probabilities.
+
+### Research and validation requirements
+
+Combine these signals with existing aggregate demographic and housing market research. Report uncertainty, source provenance, data coverage and historical validation results; avoid guaranteed price or educational outcomes. Prioritize free public data consistent with the current project baseline, and review data licensing, privacy and fair housing compliance before deployment. Outputs must remain aggregate market research rather than individual buyer targeting, housing steering, lending eligibility decisions or property underwriting.
