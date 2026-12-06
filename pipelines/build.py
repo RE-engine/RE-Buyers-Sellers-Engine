@@ -23,7 +23,7 @@ from pipelines.bls import laus
 from pipelines.census import acs, pep
 from pipelines.common.observations import ObservationWriter, load_observations
 from pipelines.common.snapshot import current_snapshot, snapshot_releases
-from pipelines.fhfa import county, hpi
+from pipelines.fhfa import county, divisions, hpi
 from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
 from pipelines.geography.reference import parse_delineation, series_breaks
 from pipelines.hmda import lar
@@ -64,12 +64,16 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
                 boundaries[gt] = shapefile_zip_to_geojson(data_dir / geo[kind].artifact_path, tmp / "boundaries" / f"{gt}.geojson", gt, keep=keep)
         timings["geography"] = time.perf_counter() - t0
 
+        # Metropolitan divisions of 2023 metros: FHFA publishes these instead of the parent (pipelines/fhfa/divisions.py).
+        parents = {c.code: {d: cs for d, (_, cs) in c.divisions.items()} for c in cbsas.values() if c.kind == "metro" and c.divisions}
+        division_titles = {d: t for c in cbsas.values() if c.kind == "metro" for d, (t, _) in c.divisions.items()}
+        fhfa_divisions: dict = {}
         w = ObservationWriter(tmp / "observations.tsv")
         for name, fn in (
             ("acs", lambda: acs.transform(manifests, data_dir, w, names)),
             ("irs", lambda: migration.transform(manifests, data_dir, w, metros)),
             ("pep", lambda: pep.transform(manifests, data_dir, w, names, metros)),
-            ("fhfa", lambda: hpi.transform(manifests, data_dir, w, names, titles)),
+            ("fhfa", lambda: hpi.transform(manifests, data_dir, w, names, titles, division_titles, fhfa_divisions)),
             ("hmda", lambda: lar.transform(manifests, data_dir, w, metros)),
             ("bls", lambda: laus.transform(manifests, data_dir, w, titles)),
             ("fhfa_county", lambda: county.transform(manifests, data_dir, w)),
@@ -82,6 +86,15 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         t = time.perf_counter()
         con = duckdb.connect(config={"memory_limit": "1GB", "temp_directory": str(tmp / "spill")})
         load_observations(con, tmp / "observations.tsv")
+        if fhfa_divisions.get("series"):
+            w2 = ObservationWriter(tmp / "derived.tsv")
+            summary["fhfa"]["division_parents"] = divisions.derive(
+                fhfa_divisions["series"], parents,
+                divisions.owner_unit_weights(con, parents), fhfa_divisions["periods"], fhfa_divisions["lag"],
+                fhfa_divisions["provenance"], w2, fhfa_divisions.get("published", set()))
+            w2.close()
+            load_observations(con, tmp / "derived.tsv", append=True)
+            (tmp / "derived.tsv").unlink()
         con.execute("CREATE TABLE geographies (geo_type VARCHAR, geo_id VARCHAR, geo_vintage VARCHAR, name VARCHAR)")
         if names:
             con.executemany("INSERT INTO geographies VALUES (?, ?, ?, ?)", [(*k, v) for k, v in sorted(names.items())])

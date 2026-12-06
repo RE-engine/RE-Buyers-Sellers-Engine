@@ -30,7 +30,11 @@ def _period(freq: str, yr: int, p: int) -> tuple[date, date, str]:
 
 
 def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWriter, names: dict,
-              cbsa_titles: dict[str, str]) -> dict:
+              cbsa_titles: dict[str, str], divisions: dict[str, str] | None = None, collect: dict | None = None) -> dict:
+    """divisions: 2023 metropolitan division code -> title. Series of those divisions (FHFA title "<title> (MSAD)")
+    are not written; they go into `collect` for `divisions.derive`, which builds the parent metro after the load:
+    collect["series"][(metric, frequency)][division][(year, period)] = index, collect["periods"][(year, period,
+    frequency)] = (start, end, label) and collect["lag"]."""
     ms = [m for m in manifests if m.attributes.get("kind") == "fhfa_master"]
     if not ms:
         return {}
@@ -61,6 +65,14 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
                 # Only codes whose FHFA title matches the 2023 OMB title are treated as 2023 CBSAs; metropolitan
                 # divisions and renamed or redefined areas are excluded rather than mapped by code alone.
                 if cbsa_titles.get(pid) != name:
+                    if collect is not None and divisions and name == f"{divisions.get(pid)} (MSAD)":
+                        yr, p = int(r["yr"]), int(r["period"])
+                        raw = r[col].strip()
+                        collect.setdefault("series", {}).setdefault((metric, r["frequency"]), {}).setdefault(pid, {})[(yr, p)] = \
+                            float(raw) if raw else None
+                        collect.setdefault("periods", {})[(yr, p, r["frequency"])] = _period(r["frequency"], yr, p)
+                        excluded["metropolitan_division_for_parent"] = excluded.get("metropolitan_division_for_parent", 0) + 1
+                        continue
                     excluded["msa_not_2023_cbsa"] = excluded.get("msa_not_2023_cbsa", 0) + 1
                     continue
                 gt, gid, gv = "metro", pid, "cbsa2023"
@@ -74,8 +86,12 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
                 raise ValueError(f"duplicate FHFA row {k}")
             seen.add(k)
             names.setdefault((gt, gid, gv), name)
+            if collect is not None and gt == "metro":
+                collect.setdefault("published", set()).add((gid, metric, r["frequency"]))
             w.add(prov, geo_type=gt, geo_id=gid, geo_vintage=gv, metric_code=metric, category=r["frequency"],
                   period_start=start, period_end=end, period_label=label, value=float(raw) if raw else None,
                   unit="index", observation_type="observed", missing_reason=None if raw else "not_published",
                   first_available_from=end + lag, flags=["revised_vintage_values"])
+    if collect is not None:
+        collect["lag"], collect["provenance"] = lag, prov
     return {"rows": w.rows - n0, "excluded": excluded}

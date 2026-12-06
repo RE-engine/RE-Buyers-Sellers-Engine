@@ -49,6 +49,7 @@ class Cbsa:
     title: str
     kind: str  # metro | micro
     counties: dict[str, str] = field(default_factory=dict)  # county GEOID -> Central | Outlying
+    divisions: dict[str, tuple[str, set[str]]] = field(default_factory=dict)  # metropolitan division code -> (title, counties)
 
 
 def parse_delineation(path: Path) -> dict[str, Cbsa]:
@@ -67,6 +68,9 @@ def parse_delineation(path: Path) -> dict[str, Cbsa]:
         if geoid in c.counties:
             raise ValueError(f"duplicate county {geoid} in CBSA {code}")
         c.counties[geoid] = r[ix["Central/Outlying County"]].strip()
+        div = r[ix["Metropolitan Division Code"]].strip() if "Metropolitan Division Code" in ix else ""
+        if div:
+            c.divisions.setdefault(normalize_geoid("metro", div), (r[ix["Metropolitan Division Title"]].strip(), set()))[1].add(geoid)
     seen: dict[str, str] = {}
     for c in out.values():
         for g in c.counties:

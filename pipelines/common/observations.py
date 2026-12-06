@@ -94,11 +94,11 @@ class ObservationWriter:
         self._f.close()
 
 
-def load_observations(con, tsv: Path) -> None:
-    """Load into table `observations`, rejecting duplicate keys (never silently de-duplicated)."""
+def load_observations(con, tsv: Path, append: bool = False) -> None:
+    """Load into table `observations` (or append to it), rejecting duplicate keys (never silently de-duplicated)."""
     cols = ", ".join(f"'{k}': '{v}'" for k, v in COLUMNS.items())
     con.execute(f"""
-        CREATE OR REPLACE TABLE observations AS
+        {'INSERT INTO observations' if append else 'CREATE OR REPLACE TABLE observations AS'}
         SELECT * REPLACE (CASE WHEN quality_flags IS NULL OR quality_flags = '' THEN []::VARCHAR[]
                                ELSE string_split(quality_flags, ';') END AS quality_flags,
                           coalesce(category, '') AS category)

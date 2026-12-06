@@ -103,3 +103,72 @@ def test_hmda_rejects_rows_outside_request(tmp_path, mk):
     m = mk("hmda", "lar_2023_48001", LAR_HDR + "\n" + lar_row("48003") + "\n", {"kind": "hmda_lar_county", "year": 2023, "county": "48001"})
     with pytest.raises(ValueError, match="outside"):
         run_transform(tmp_path, lambda w: lar.transform([m], tmp_path, w, {}))
+
+
+def test_fhfa_parent_metro_derived_from_its_divisions(tmp_path, mk):
+    """Synthetic: FHFA publishes metro 19100 only as two divisions. The parent chains the owner-unit-weighted mean of
+    the divisions' log changes from 100; a parent missing a division, or published by FHFA itself, is not derived."""
+    import math
+
+    import duckdb
+
+    from pipelines.common.observations import ObservationWriter, load_observations
+    from pipelines.fhfa import divisions
+    import csv
+    import io
+    div_titles = {"19124": "Dallas-Plano-Irving, TX", "23104": "Fort Worth-Arlington-Grapevine, TX", "99994": "Lonely, TX"}
+    buf = io.StringIO()
+    out_csv = csv.writer(buf, lineterminator="\n")
+    for q in range(1, 5):
+        for name, pid, v in (("Dallas-Plano-Irving, TX (MSAD)", "19124", 100 * 1.02 ** q),
+                             ("Fort Worth-Arlington-Grapevine, TX (MSAD)", "23104", 200 * 1.01 ** q),
+                             ("Austin-Round Rock-San Marcos, TX", "12420", 300)):
+            out_csv.writerow(["traditional", "all-transactions", "quarterly", "MSA", name, pid, 2024, q, v, "", "", ""])
+    out_csv.writerow(["traditional", "all-transactions", "quarterly", "MSA", "Lonely, TX (MSAD)", "99994", 2024, 1, 100, "", "", ""])
+    csv_rows = buf.getvalue().splitlines()
+    m = mk("fhfa_hpi", "hpi_master", HPI_HDR + "\n" + "\n".join(csv_rows) + "\n",
+           {"kind": "fhfa_master", "release_lag_days": 63, "release_lag_evidence": "x"})
+    collect: dict = {}
+    w = ObservationWriter(tmp_path / "obs.tsv")
+    summary = hpi.transform([m], tmp_path, w, {}, {"12420": "Austin-Round Rock-San Marcos, TX"}, div_titles, collect)
+    w.close()
+    con = duckdb.connect()
+    load_observations(con, tmp_path / "obs.tsv")
+    assert summary["excluded"]["metropolitan_division_for_parent"] == 9
+    assert set(collect["series"][("fhfa_hpi_at_nsa", "quarterly")]) == {"19124", "23104", "99994"}
+    assert ("12420", "fhfa_hpi_at_nsa", "quarterly") in collect["published"]
+    parents = {"19100": {"19124": {"48113"}, "23104": {"48439"}}, "88888": {"99994": {"48001"}, "99995": {"48003"}},
+               "12420": {"12421": {"48453"}}}
+    weights = {"19100": ({"19124": 0.75, "23104": 0.25}, "acs5_2019p"), "88888": ({"99994": 0.5, "99995": 0.5}, "acs5_2019p"),
+               "12420": ({"12421": 1.0}, "acs5_2019p")}
+    w2 = ObservationWriter(tmp_path / "derived.tsv")
+    out = divisions.derive(collect["series"], parents, weights, collect["periods"], collect["lag"], collect["provenance"], w2,
+                           collect["published"])
+    w2.close()
+    load_observations(con, tmp_path / "derived.tsv", append=True)
+    assert out["not_derived"] == {"88888:fhfa_hpi_at_nsa": "division_not_published"}
+    assert "12420:fhfa_hpi_at_nsa" not in out["derived"]  # published by FHFA: left alone
+    d = out["derived"]["19100:fhfa_hpi_at_nsa"]
+    assert (d["from"], d["to"], d["weights_release"]) == ("2024Q1", "2024Q4", "acs5_2019p")
+    vals = [v for (v,) in con.execute("SELECT value FROM observations WHERE geo_id='19100' ORDER BY period_end").fetchall()]
+    step = 0.75 * math.log(1.02) + 0.25 * math.log(1.01)
+    assert vals[0] == 100 and all(abs(math.log(b / a) - step) < 1e-7 for a, b in zip(vals, vals[1:]))  # values are rounded to 6 decimals
+    t, flags, fa = one(con, "SELECT observation_type, quality_flags, first_available_from FROM observations WHERE geo_id='19100' AND period_label='2024Q4'")
+    assert t == "derived" and {"derived_from_metropolitan_divisions", "division_weights:acs5_2019p", "revised_vintage_values"} <= set(flags)
+    assert str(fa) == "2025-03-04"  # same first-publication lag as published series
+
+
+def test_division_weights_use_the_earliest_acs5_release_covering_every_county():
+    import duckdb
+
+    from pipelines.fhfa import divisions
+    con = duckdb.connect()
+    con.execute("CREATE TABLE observations (geo_type VARCHAR, geo_id VARCHAR, release_id VARCHAR, product VARCHAR, metric_code VARCHAR, "
+                "category VARCHAR, value DOUBLE)")
+    for rel, data in (("acs5_2019p", {"48113": (100, 50.0), "48439": (100, 70.0)}), ("acs5_2024", {"48113": (300, 50.0), "48439": (100, 70.0)}),
+                      ("acs5_2015", {"48113": (100, 50.0)})):  # 2015 lacks a county: not usable
+        for g, (hh, rate) in data.items():
+            con.execute("INSERT INTO observations VALUES ('county', ?, ?, 'acs5', 'acs_households', '', ?)", [g, rel, hh])
+            con.execute("INSERT INTO observations VALUES ('county', ?, ?, 'acs5', 'acs_homeownership_rate', '', ?)", [g, rel, rate])
+    share, rel = divisions.owner_unit_weights(con, {"19100": {"19124": {"48113"}, "23104": {"48439"}}})["19100"]
+    assert rel == "acs5_2019p" and abs(share["19124"] - 50 / 120) < 1e-12 and abs(share["23104"] - 70 / 120) < 1e-12
