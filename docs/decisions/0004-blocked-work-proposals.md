@@ -6,7 +6,7 @@ Date 2026-12-05. **Proposals for owner decision; nothing here is approved.** Eve
 |---|---|---|---|
 | P1 | Corporate expansion event source (spec D1–D5) | Curated international-HQ events from public primary sources, research-only output | Expansion events and event-study results |
 | P2 | School district sources and display (spec D1–D3) | Approve NCES CCD and Census relationship files; flag rather than exclude institutional districts; keep outcomes out | District change over time, enrollment, market rollups |
-| P3 | National HMDA | Pinned national public LAR extract, one year first | HMDA beyond the sample counties |
+| P3 | National HMDA | Pinned national public LAR extract, one year first (**2024 done**) | HMDA beyond the sample counties |
 | P4 | BLS API key | Register a free key under a project address | LAUS for every county and metro |
 | P5 | Index and scoring policy | No composite score; keep descriptive signals, peers and segments | Closes Task 10 indices |
 | P6 | Frontend stack | Approve decision 0003 as the working stack | Formal close of Task 7 |
@@ -90,6 +90,12 @@ Spread of the estimate under no effect (SD, percent): 10 events 0.30, 20 events 
 - **(c)** Stay with the sample counties.
 
 **Recommendation.** (a). It proves the schema checks and the memory bound on one release before committing about 5 GB.
+
+**Status (2026-12-05).** Option (a) was carried out on the session request that assigned it. The publisher's 2024 One Year file is pinned (sha256 `f1bc3e58…`, 666,476,625 bytes).
+- **Coverage.** Every county (3,223), state, the nation, and 392 of 393 metros for 2024.
+- **Cost.** 68 s and 380 MB for the one-time extraction.
+- **Reconciliation.** The extraction matches the sample-county extracts exactly.
+- **Other years.** Still pending, one file at a time, as above.
 
 ## P4. BLS API key
 

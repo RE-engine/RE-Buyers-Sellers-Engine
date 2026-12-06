@@ -1,6 +1,6 @@
 # National coverage report
 
-Snapshot `snap-91d89872f4c90d81`, built 2026-12-06. Counts are distinct geographies with at least one observation.
+Snapshot `snap-18ef46a8de0ed31f`, built 2026-12-06 (HMDA rows; other sources unchanged from `snap-91d89872f4c90d81`). Counts are distinct geographies with at least one observation.
 The geography table holds 52 states (50, DC and Puerto Rico), 3,234 counties, 410 metros (OMB 2023) and 13,552 school
 districts.
 
@@ -12,7 +12,8 @@ districts.
 | FHFA HPI | 51 | — | 373 | 1975–2026 Q3 | FHFA publishes metro indexes for 2023 CBSAs; 12,116 rows for retired MSA codes are excluded |
 | FHFA annual county HPI (developmental) | — | 2,612 in 2025 | — | 1975–2025 | National. Small counties are suppressed by FHFA and shown as unavailable. Available from the workbook's stated update date |
 | BLS LAUS | 52 | 7 | 2 | 2017-01 to 2026-10 | **Sample**: every state, the sample counties and metros |
-| HMDA LAR aggregates | — | 7 | 1 | 2018–2025 | **Sample**: the Austin metro members, Loving County and legacy Hartford County |
+| HMDA LAR aggregates, 2024 | 54 (incl. PR, GU, VI) | 3,223 | 392 of 393 | 2024 | **National** from the pinned 2024 One Year file. Nation total 3,054,134 eligible purchase originations. Kahului-Wailuku (27980) has no value: member Kalawao County (15005) never appears in HMDA |
+| HMDA LAR aggregates, other years | — | 7 | 1 | 2018–2023, 2025 | **Sample**: the Austin metro members, Loving County and legacy Hartford County (Data Browser county extracts) |
 
 ## Gaps and what closes them
 
@@ -20,7 +21,7 @@ districts.
 |---|---|---|
 | BLS LAUS counties and metros | Anonymous API use allows 25 series per request and 25 requests a day. National coverage is about 14,700 series, or roughly 294 keyed requests | Register a free BLS API key (decision 0001 credential gate), set `BLS_API_KEY` and run `scripts/refresh.py --source bls_laus --force`. The catalog switches to every area in `configs/bls_laus_areas.json` automatically |
 | BLS flat files | BLS refuses automated downloads without a contact User-Agent | Owner decision on which contact to send; not needed once the API key is registered |
-| HMDA national | Decision 0001 requires a pinned public LAR extract with per-year schema checks. The national files are about 630 MB per year (8 years ≈ 5 GB). The Data Browser aggregates endpoint is small, but it cannot apply the metric's occupancy, reverse-mortgage, open-end and business-purpose filters, so its counts would be a different metric | Owner decision; see the proposal in [0004](../decisions/0004-blocked-work-proposals.md) |
+| HMDA national, years other than 2024 | Each year is a separate pinned file of about 0.63–0.67 GB, and each needs its own schema check. 2024 shows why: the national file differs from the Data Browser extracts in one column name and in state codes. The Data Browser aggregates endpoint cannot apply the metric's filters, so its counts would be a different metric | Add a year under `hmda.national` in `configs/catalog.yaml` after checking its header and an extract against the sample counties (see [operations](../operations.md#hmda-national-files)) |
 | Connecticut | Legacy counties (09001–09015) have no BLS series after 2022; PEP and ACS use planning regions (09110–09190) from 2022 | No splice. Values keep their own geography vintage; an approved crosswalk is still pending |
 | Metros not in OMB 2023 | FHFA and older IRS files use retired MSA codes | Excluded, not remapped; counted in each build's `build.json` |
 

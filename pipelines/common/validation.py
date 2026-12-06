@@ -44,6 +44,9 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
     if path.is_file() and spec.attributes.get("kind") == "fhfa_county_annual" and not errors:
         from pipelines.fhfa.county import payload_errors as county_errors
         errors += county_errors(path)
+    if path.is_file() and spec.attributes.get("kind") == "hmda_lar_national" and not errors:
+        from pipelines.hmda.national import payload_errors as lar_errors
+        errors += lar_errors(path, str(spec.attributes["member"]), int(spec.attributes["year"]))
     if path.is_file() and spec.attributes.get("kind") == "bls_laus_api":
         from pipelines.bls.laus import payload_errors
         errors += payload_errors(path, str(spec.attributes.get("series") or "").split(","))
