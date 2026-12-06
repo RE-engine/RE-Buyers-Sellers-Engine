@@ -262,3 +262,11 @@ def test_event_study_as_of_uses_only_outcomes_available_then(tmp_path, monkeypat
 def test_evidence_link_specificity(url, specific):
     from backend.app.api.expansion import _specific
     assert _specific(url) is specific
+
+
+def test_panel_specs_match_production_observation_schema():
+    from backend.app.api.expansion import PANEL_SPECS
+    assert PANEL_SPECS["fhfa_county_annual"][0:4] == ("fhfa_hpi_county_2000_base", "county", "", None)
+    assert PANEL_SPECS["pep_metro_v2025"][0:4] == ("pep_population", "metro", "", "pep_v2025")
+    assert PANEL_SPECS["pep_metro_v2019"][0:4] == ("pep_population", "metro", "", "pep_v2019")
+    assert PANEL_SPECS["fhfa_metro_quarterly"][0:4] == ("fhfa_hpi_at_nsa", "metro", "quarterly", None)
