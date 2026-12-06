@@ -17,6 +17,8 @@ export default function SegmentsPage() {
   const sel = useSelection();
   const metrics = useMetrics();
   const geoType = sel.get("seg_geo") === "metro" ? "metro" : "county";
+  // Medians over every member, or over the members that formed the groups (no estimate with CV above 30%).
+  const fittedOnly = sel.get("seg_medians") === "fitted";
   const r = useApi<Envelope<Segments>>(apiUrl("/segments", { geo_type: geoType, ...sel.apiParams }));
   const control = "rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink";
 
@@ -28,6 +30,13 @@ export default function SegmentsPage() {
         <select className={control} value={geoType} onChange={(e) => sel.update({ seg_geo: e.target.value })}>
           <option value="county">Counties</option>
           <option value="metro">Metros</option>
+        </select>
+      </label>
+      <label className="flex w-fit flex-col gap-1 text-xs text-ink-2">
+        Medians over
+        <select className={control} value={fittedOnly ? "fitted" : "all"} onChange={(e) => sel.update({ seg_medians: e.target.value === "fitted" ? "fitted" : null })}>
+          <option value="all">All member markets</option>
+          <option value="fitted">Markets that formed the groups</option>
         </select>
       </label>
       <Async state={r} empty="No segments in this snapshot.">
@@ -44,14 +53,16 @@ export default function SegmentsPage() {
               </Notice>
               <div className="overflow-x-auto">
                 <table className="data" aria-label="Segment medians">
-                  <caption className="text-left text-sm font-semibold">Median of member markets</caption>
+                  <caption className="text-left text-sm font-semibold">{fittedOnly ? "Median of the markets that formed each group" : "Median of member markets"}</caption>
                   <thead>
                     <tr>
                       <th scope="col">Measure</th>
                       {d.segments.map((s) => (
                         <th key={s.segment} scope="col" className="num">
                           Segment {s.segment}
-                          <span className="block font-normal text-ink-2">{s.members.toLocaleString()} markets</span>
+                          <span className="block font-normal text-ink-2">
+                            {s.members.toLocaleString()} markets, {s.fitted_members.toLocaleString()} formed the group
+                          </span>
                         </th>
                       ))}
                     </tr>
@@ -70,7 +81,7 @@ export default function SegmentsPage() {
                         <th scope="row">{metrics.name(f)}</th>
                         {d.segments.map((s) => (
                           <td key={s.segment} className="num">
-                            {formatValue(s.medians[f] ?? null, UNITS[f] ?? "percent")}
+                            {formatValue((fittedOnly ? s.fitted_medians : s.medians)?.[f] ?? null, UNITS[f] ?? "percent")}
                           </td>
                         ))}
                       </tr>

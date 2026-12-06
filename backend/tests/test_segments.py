@@ -98,6 +98,12 @@ def test_segment_step_and_routes(api):
     assert county["k"] == 3 and county["stable"] and county["n_without_segment"] == 1 and county["n_assigned_low_reliability"] == 1
     values = [s["medians"]["acs_median_home_value"] for s in county["segments"]]
     assert values == sorted(values)  # numbered by home value, lowest first
+    # fitted_medians cover only the members the groups were fitted on; the low-reliability member is in exactly one segment.
+    assert sum(s["members"] - s["fitted_members"] for s in county["segments"]) == 1
+    for s in county["segments"]:
+        assert s["fitted_medians"].keys() == s["medians"].keys()
+        if s["members"] == s["fitted_members"]:
+            assert s["fitted_medians"] == s["medians"]
     s = c.get(f"{API}/segments", params={"geo_type": "county"}).json()
     assert s["data"]["k"] == 3 and s["data"]["structure"] in ("strong", "reasonable") and s["attribution"]
     assert any("not a rating" in n for n in s["notes"])

@@ -23,7 +23,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
-SEGMENTS_VERSION = "2"  # 2: per-feature standard errors (z scale) for peer robustness
+SEGMENTS_VERSION = "3"  # 2: per-feature standard errors (z scale) for peer robustness; 3: fitted_medians
 SEED = 20261205
 K_RANGE = range(3, 9)
 N_INIT = 10
@@ -234,7 +234,10 @@ def segment_type(con, geo_type: str, release_id: str, seed: int = SEED, k_range=
         segs.append({"segment": s + 1, "members": int(m.sum()), "fitted_members": int((m & fit).sum()),
                      "description": _describe(C[s]),
                      "centroid_z": {f: round(float(C[s, j]), 3) for j, (f, _) in enumerate(FEATURES)},
-                     "medians": {f: float(np.median(V[m, j])) for j, (f, _) in enumerate(FEATURES)} if m.any() else {}})
+                     "medians": {f: float(np.median(V[m, j])) for j, (f, _) in enumerate(FEATURES)} if m.any() else {},
+                     # Over the members the centroids were fitted on (no feature with CV > 30%), as the centroids are.
+                     "fitted_medians": {f: float(np.median(V[m & fit, j])) for j, (f, _) in enumerate(FEATURES)}
+                     if (m & fit).any() else {}})
     rows = {"geo_type": [], "geo_id": [], "geo_vintage": [], "segment": [], "fitted": [], "distance": [], "margin": []}
     zcols = {f"z_{f}": [] for f, _ in FEATURES} | {f"se_{f}": [] for f, _ in FEATURES}
     for i, (gid, gv) in enumerate(keys):
