@@ -245,10 +245,13 @@ def test_event_study_as_of_uses_only_outcomes_available_then(tmp_path, monkeypat
     client = TestClient(create_app(tmp_path))
     monkeypatch.setenv("RE_RESEARCH_PREVIEW", "1")
     full = client.get("/api/v1/intelligence/expansion/event-study", params={"scope": "all"}).json()["data"]
-    past = client.get("/api/v1/intelligence/expansion/event-study", params={"scope": "all", "as_of": "2022-01-01"}).json()["data"]
     assert full["panel_periods"][-1] == "2026Q3"
-    # 2021Q3 ends 2021-09-28 and is first available 63 days later; 2021Q4 is not yet published on 2022-01-01.
-    assert past["panel_periods"][-1] == "2021Q3"
+    # The only release is published on 2026-11-01 and revises every quarter. As of 2022 its 2021 values are later
+    # revisions, so nothing is available then, although 2021Q3 was first published in late 2021.
+    past = client.get("/api/v1/intelligence/expansion/event-study", params={"scope": "all", "as_of": "2022-01-01"})
+    assert past.status_code == 404 and past.json()["error"]["code"] == "no_panel_data"
+    after = client.get("/api/v1/intelligence/expansion/event-study", params={"scope": "all", "as_of": "2026-11-01"}).json()["data"]
+    assert after["panel_periods"][-1] == "2026Q3"
 
 
 @pytest.mark.parametrize("url,specific", [
