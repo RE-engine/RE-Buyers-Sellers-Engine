@@ -77,6 +77,180 @@ describe("Dashboard guardrails", () => {
     expect(screen.getByText(/deferred pending formal scope approval/i)).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
+  it("distinguishes announced vs realized figures and provenance metadata on ExpansionDashboard", async () => {
+    const summaryPayload = {
+      snapshot_id: "snap-1111222233334444",
+      available_as_of: null,
+      attribution: [],
+      notes: [],
+      data: {
+        research_only: true,
+        scope: "all",
+        evidence_specific_events: 1,
+        evidence_accessible_events: 1,
+        events_in_scope: 1,
+        owner_decisions_pending: {},
+        summary: {
+          total_events: 1,
+          international_events: 1,
+          domestic_events: 0,
+          by_status: { confirmed: 1 },
+          by_event_type: { closure: 1 },
+          by_headquarters_country: { KR: 1 },
+          by_state: { "26": 1 },
+          unique_metros: 1,
+          unique_counties: 1,
+          revised_events: 0,
+          delayed_or_cancelled_history_count: 0,
+          jobs_announced_total: 140,
+          jobs_announced_reported_count: 1,
+          jobs_announced_disclaimer: "company_announced_unverified",
+          jobs_realized_total: 140,
+          jobs_realized_verified_count: 1,
+          closure_events: 1,
+          investment_usd_total: 0,
+          investment_usd_reported_count: 0,
+          median_days_to_construction: null,
+          median_days_to_operational: null,
+          observations_with_construction_date: 0,
+          observations_with_operational_date: 0,
+        },
+      },
+    };
+    const eventsPayload = {
+      snapshot_id: "snap-1111222233334444",
+      available_as_of: null,
+      attribution: [],
+      notes: [],
+      data: {
+        research_only: true,
+        pipeline: { raw_count: 1, valid_count: 1, quarantined_count: 0, deduped_count: 1 },
+        events: [
+          {
+            event_id: "sk-siltron-bay-city-closure-2026",
+            organization: "SK Siltron CSS",
+            headquarters_country: "KR",
+            international: true,
+            event_type: "closure",
+            sector: "Semiconductor Materials",
+            announced_on: "2026-07-15",
+            date_precision: "month",
+            expected_start: null,
+            construction_started_on: null,
+            opened_on: null,
+            operational_on: null,
+            delayed_on: null,
+            revised_on: null,
+            cancelled_on: null,
+            delay_reason: null,
+            revision_notes: null,
+            jobs_announced: 140,
+            investment_usd: null,
+            initial_jobs_announced: null,
+            initial_investment_usd: null,
+            jobs_label: "company_announced_unverified",
+            verification_status: "secondary_verified",
+            verified_on: "2026-12-06",
+            jobs_realized: 140,
+            investment_realized_usd: null,
+            realized_as_of: "2026-09-15",
+            realized_source: "MI Q3 2026 WARN notice",
+            evidence_specific: true,
+            evidence_accessible: true,
+            state: "26",
+            county: "26017",
+            metro: "13020",
+            metro_title: "Bay City, MI",
+            municipality: "Bay City",
+            status: "confirmed",
+            status_history: [],
+            evidence: [
+              {
+                source_type: "regulatory_filing",
+                url: "https://www.upjohn.org/research-highlights/michigan-layoff-tracker-2899-jobs-affected-warn-notices-third-quarter-2026",
+                published_on: "2026-10-01",
+                retrieved_on: "2026-12-06",
+                publisher_name: "W.E. Upjohn Institute",
+                url_granularity: "primary_article",
+                accessibility_status: "accessible",
+                http_status: 200,
+              },
+            ],
+            supersedes: null,
+            project_notes: "Facility closure",
+            research_only: true,
+          },
+        ],
+      },
+    };
+    const studyPayload = {
+      snapshot_id: "snap-1111222233334444",
+      available_as_of: null,
+      attribution: [],
+      notes: [],
+      data: {
+        kind: "empirical_research_only",
+        panel_name: "fhfa_metro_quarterly",
+        metric_code: "fhfa_hpi_at_nsa",
+        geo_type: "metro",
+        period_unit: "quarters",
+        panel_periods: ["2000Q1", "2026Q3"],
+        panel_geographies: 373,
+        scope: "international",
+        anchor: "announced_on",
+        exclude_cancelled: true,
+        matching: "multi_pre_covariate",
+        exclude_same_state: false,
+        pre: 4,
+        post: 4,
+        n_events: 48,
+        mean_abnormal: 0.00869,
+        mean_abnormal_pct: 0.869,
+        se: 0.0038,
+        ci_90: [0.0024, 0.015],
+        ci_95: [0.0012, 0.016],
+        p_value: 0.024,
+        calendar_clustered_se: 0.0041,
+        calendar_clustered_p_value: 0.035,
+        calendar_clusters: 18,
+        contaminated_controls_filtered: 1394,
+        geo_not_in_panel_count: 9,
+        mean_pre_gap: 0.004,
+        pre_trend_p_value: 0.021,
+        mde_80_pct: 1.06,
+        leave_one_out_range: [0.006, 0.011],
+        dynamic_profile: [],
+        predictive_usefulness: {
+          evaluated_events: 30,
+          baseline_mae: 0.02,
+          event_model_mae: 0.024,
+          baseline_rmse: 0.03,
+          event_model_rmse: 0.035,
+          mae_improvement_pct: -19.82,
+          verdict: "no_out_of_sample_gain",
+        },
+        excluded: [],
+        warnings: ["association only"],
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const u = String(input);
+        const payload = u.includes("/summary") ? summaryPayload : u.includes("/event-study") ? studyPayload : eventsPayload;
+        return Promise.resolve(new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } }));
+      }),
+    );
+    render(<ExpansionDashboard />);
+    expect(await screen.findByText(/Specific release/)).toBeInTheDocument();
+    expect(screen.getByText(/Cluster p=0.0350/)).toBeInTheDocument();
+    expect(screen.getByText(/Blocked control pairs: 1,394/)).toBeInTheDocument();
+    expect(screen.getByText(/Unmatched panel geos \(MD-split CBSAs\): 9/)).toBeInTheDocument();
+    expect(screen.getByText(/140 \(unverified\)/)).toBeInTheDocument();
+    expect(screen.getByText(/140 \(2026-09-15\)/)).toBeInTheDocument();
+    expect(screen.getAllByText(/HTTP 200/).length).toBeGreaterThanOrEqual(2);
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("Expansion page owner gate", () => {

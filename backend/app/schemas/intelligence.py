@@ -40,6 +40,12 @@ class EventEvidence(BaseModel):
     published_on: date
     retrieved_on: date
     publisher_name: str | None = Field(default=None, max_length=160)
+    url_granularity: Literal["primary_article", "official_project_page", "news_index", "unknown"] = "unknown"
+    accessibility_status: Literal[
+        "accessible", "bot_blocked_or_403", "paywall_or_auth", "not_found", "timeout_or_error", "unchecked"
+    ] = "unchecked"
+    http_status: int | None = Field(default=None, ge=100, le=599)
+    verified_on: date | None = None
 
 
 class ExpansionEvent(BaseModel):
@@ -69,6 +75,12 @@ class ExpansionEvent(BaseModel):
     municipality: str | None = Field(default=None, max_length=120)
     status: EventStatus = "reported"
     status_history: list[tuple[EventStatus, date]] = []
+    verification_status: Literal["primary_verified", "secondary_verified", "partially_verified", "unverified"] = "unverified"
+    verified_on: date | None = None
+    jobs_realized: int | None = Field(default=None, ge=0)
+    investment_realized_usd: int | None = Field(default=None, ge=0)
+    realized_as_of: date | None = None
+    realized_source: str | None = Field(default=None, max_length=200)
     evidence: list[EventEvidence] = Field(min_length=1)
     supersedes: str | None = None
     project_notes: str | None = Field(default=None, max_length=400)
