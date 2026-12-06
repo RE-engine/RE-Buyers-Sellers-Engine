@@ -9,19 +9,23 @@ sources:
     publisher: National Center for Education Statistics (U.S. Department of Education)
     file_code: ccd_lea_029
     portal_url: https://nces.ed.gov/ccd/ccddata.asp
+    directory_index_url: https://nces.ed.gov/ccd/pubagency.asp
+    historical_coverage: "SY 1986-87 through SY 2023-24+ (agency CSV zips starting SY 2015-16)."
     terms_and_license: "U.S. Government public domain work (17 U.S.C. 105); free public download, no key required; cite NCES CCD."
-    reporting_date_rule: "Annual school year directory (SY YYYY-YYYY, typically aligned to Oct 1 school opening)."
+    reporting_date_rule: "Annual school year directory (SY YYYY-YYYY, aligned to October 1 school opening / NCES nonfiscal reporting window)."
     geographic_coverage: "All U.S. public school districts / LEAs (7-digit NCES LEAID: SS + 5-digit district code)."
-    key_columns: [SCHOOL_YEAR, FIPST, STATENAME, LEAID, LEA_NAME, LEA_TYPE, SY_STATUS, UNION]
+    key_columns: [SCHOOL_YEAR, FIPST, STATENAME, LEAID, LEA_NAME, LEA_TYPE, SY_STATUS, GSLO, GSHI, UNION]
 
   nces_ccd_membership:
     name: NCES Common Core of Data (CCD) LEA Student Membership
     publisher: National Center for Education Statistics (U.S. Department of Education)
     file_code: ccd_lea_052
     portal_url: https://nces.ed.gov/ccd/ccddata.asp
+    directory_index_url: https://nces.ed.gov/ccd/pubagency.asp
     api_mirror_url: https://educationdata.urban.org/api/v1/school-districts/ccd/enrollment/
+    historical_coverage: "SY 1986-87 through recent published school years (Urban API mirror and NCES ZIP downloads; fall snapshot counts)."
     terms_and_license: "U.S. Government public domain data; Urban Institute Education Data Portal is free, unauthenticated REST JSON (10,000 rows/page)."
-    reporting_date_rule: "Annual fall student membership count as of October 1 of the school year."
+    reporting_date_rule: "Annual fall student membership count as of October 1 of the school year (typical public release lag 12-16 months)."
     suppression_codes:
       "-1": suppressed_or_missing
       "-2": not_applicable
@@ -33,20 +37,40 @@ sources:
     publisher: NCES Education Demographic and Geographic Estimates / U.S. Census Bureau
     portal_url: https://nces.ed.gov/programs/edge/Geographic/RelationshipFiles
     download_base: https://nces.ed.gov/programs/edge/data/
+    techdoc_url: https://nces.ed.gov/programs/edge/Docs/EDGE_SDGRF_TECHDOC.pdf
+    archive_pattern: "GRF13.zip through GRF25.zip (verified live HTTP 200 for GRF18-GRF25; ~45-59 MB/zip; internal members are .xlsx and .sas7bdat tables, not .csv)."
+    historical_coverage: "2013 through 2025 annual TIGER vintages (GRF13-GRF25)."
     terms_and_license: "U.S. Government public domain spatial relationship tables; no key required."
-    reporting_date_rule: "Annual TIGER/School District boundary vintage (e.g., GRF20, GRF21, GRF22, GRF23, GRF24)."
-    geographic_coverage: "Maps 7-digit LEAID to Counties (STATEFP+COUNTYFP), CBSAs (CBSA), ZCTAs, and Tracts with LANDAREA and WATERAREA."
-    key_columns: [LEAID, NAME_LEA, STATEFP, COUNTYFP, CBSA, LANDAREA, WATERAREA, COUNT]
+    reporting_date_rule: "Legal boundaries effective January 1 of the identified year, reflecting TIGER database updates through May of that year."
+    geographic_coverage: "Maps 7-digit LEAID to Counties (grfxx_lea_county via STCOUNTY), CBSAs (grfxx_lea_cbsa via CBSA), CSAs, ZCTAs, Places, and Tracts with LANDAREA and WATERAREA."
+    key_columns: [LEAID, NAME_LEAXX, STCOUNTY, NAME_COUNTYXX, CBSA, NAME_CBSAXX, COUNT, LANDAREA, WATERAREA]
 
   census_sdrp:
     name: U.S. Census Bureau School District Review Program (SDRP) & TIGER/Line Boundaries
     publisher: U.S. Census Bureau
     portal_url: https://www.census.gov/programs-surveys/sdrp.html
     tiger_url: https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
+    tiger_ftp_subdirs: "https://www2.census.gov/geo/tiger/TIGER{YYYY}/{UNSD,ELSD,SCSD}/ (verified live through TIGER2026)."
     saipe_guidance_url: https://www2.census.gov/programs-surveys/saipe/guidance-geographies/districts-counties/
     terms_and_license: "U.S. Government public domain geographic boundary and relationship records."
-    reporting_date_rule: "Annual January 1 boundary reference effective for the following school year."
+    reporting_date_rule: "Annual January 1 boundary reference submitted by state education officials and effective for the following school year."
     geographic_coverage: "Unified (970), Elementary (950), and Secondary (960) school districts nationwide (~13,380 ACS districts)."
+
+  nces_edge_sabs_attendance_zones:
+    name: NCES EDGE School Attendance Boundary Survey (SABS) — Discontinued / Archival Gap (B3)
+    publisher: NCES Education Demographic and Geographic Estimates
+    portal_url: https://nces.ed.gov/programs/edge/sabs
+    techdoc_url: https://nces.ed.gov/programs/edge/docs/EDGE_SABS_2015_2016_TECHDOC.pdf
+    historical_coverage: "Experimental collections ONLY for SY 2013-14 (SABS_1314.zip) and SY 2015-16 (SABS_1516.zip); earlier pilots ACS0610-SAA & SAA1011."
+    terms_and_license: "U.S. Government public domain archival experimental files."
+    current_status: "discontinued_experimental_no_2017_plus_national_collection"
+    policy_note: "B3 attendance-zone gap: no unified public national school catchment dataset exists after SY 2015-16. Synthetic catchment inference or parcel-level scraping is strictly prohibited."
+
+reproducible_ingestion_checklist:
+  approval_gate: "configs/catalog.yaml school_districts.approved MUST stay false until owner decides P2 D1."
+  step_1_fetch_with_sha256: "Download official GRF{YY}.zip, ccd_lea_029, and ccd_lea_052 archives into local raw storage and record SHA-256 digests."
+  step_2_build_tables: "uv run python -m pipelines.intelligence.school_districts --prior-grf-county GRF24.zip --prior-vintage sd2024 --grf-county GRF25.zip --grf-vintage sd2025 --ccd-directory ccd_lea_029.zip --ccd-membership ccd_lea_052.zip"
+  step_3_verify_comparability: "Inspect school_district_pipeline_report.json comparability breakdown before attaching Parquet artifacts to any immutable snapshot."
 
   acs_group_quarters_and_military:
     name: Census ACS Group Quarters (B26001) and Armed Forces (B23025)

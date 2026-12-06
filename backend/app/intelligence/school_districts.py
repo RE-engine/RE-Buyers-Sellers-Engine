@@ -289,6 +289,29 @@ def _hc1_se(X: np.ndarray, resid: np.ndarray, w: np.ndarray) -> np.ndarray:
     return np.sqrt(np.maximum(0.0, np.diag(cov)))
 
 
+def _cluster_se(X: np.ndarray, resid: np.ndarray, w: np.ndarray, groups: list[str]) -> np.ndarray:
+    """Market-clustered CR1 standard errors accounting for within-market error correlation."""
+    n, k = X.shape
+    Xw = X * w[:, None]
+    XtWX = Xw.T @ X
+    XtWX_inv = np.linalg.pinv(XtWX)
+    by_g: dict[str, list[int]] = {}
+    for idx, g in enumerate(groups):
+        by_g.setdefault(g, []).append(idx)
+    G = len(by_g)
+    if G < 2:
+        return _hc1_se(X, resid, w)
+    meat = np.zeros((k, k), dtype=float)
+    scores = Xw * resid[:, None]
+    for idxs in by_g.values():
+        sg = scores[idxs].sum(axis=0)
+        meat += np.outer(sg, sg)
+    dof = max(1, n - G - k)
+    scale = (G / (G - 1)) * ((n - 1) / dof)
+    cov = scale * (XtWX_inv @ meat @ XtWX_inv)
+    return np.sqrt(np.maximum(0.0, np.diag(cov)))
+
+
 def _fit_within_market_fe(
     rows: list[dict[str, Any]],
     market_col: str,
@@ -340,6 +363,7 @@ def _fit_within_market_fe(
     beta, *_ = np.linalg.lstsq(Xw, yw, rcond=None)
     resid_dm = y_dm - X_dm @ beta
     se = _hc1_se(X_dm, resid_dm, w)
+    cse = _cluster_se(X_dm, resid_dm, w, [str(r[market_col]) for r in rows])
 
     # Compute within-R^2 and predictions (market FE + X @ beta).
     sst_within = float(np.sum(w * (y_dm ** 2)))
@@ -349,17 +373,23 @@ def _fit_within_market_fe(
     preds = np.array([mkt_means_y[r[market_col]] + float((X_raw[i] - mkt_means_X[r[market_col]]) @ beta) for i, r in enumerate(rows)])
     residuals = y_raw - preds
     rmse_log = float(np.sqrt(np.mean(residuals ** 2)))
+    dof_fe = max(1, len(rows) - len(by_mkt) - len(covariates))
+    dof_rmse_log = float(np.sqrt(np.sum(residuals ** 2) / dof_fe))
 
     coefs = []
     for j, name in enumerate(covariates):
         b = float(beta[j])
         s = float(se[j])
+        cs = float(cse[j])
         t_stat = b / s if s > 0 else None
+        ct_stat = b / cs if cs > 0 else None
         coefs.append({
             "feature": name,
             "coef": round(b, 5),
             "robust_se": round(s, 5),
             "t_stat": round(t_stat, 2) if t_stat is not None else None,
+            "cluster_se": round(cs, 5),
+            "cluster_t_stat": round(ct_stat, 2) if ct_stat is not None else None,
         })
 
     return {
@@ -367,6 +397,7 @@ def _fit_within_market_fe(
         "coefs": coefs,
         "within_r2": round(within_r2, 4),
         "rmse_log": round(rmse_log, 4),
+        "dof_adjusted_rmse_log": round(dof_rmse_log, 4),
         "predictions_log": preds,
         "residuals_log": residuals,
         "residual_se_log": rmse_log,
@@ -522,6 +553,9 @@ def investigate_housing_premium(
         "wls_within_r2": wls["within_r2"],
         "ols_within_r2": ols["within_r2"],
         "wls_rmse_log": wls["rmse_log"],
+        "wls_dof_adjusted_rmse_log": wls["dof_adjusted_rmse_log"],
+        "within_market_clustered_se": True,
+        "acs_top_code_thresholds": {"home_value_2023": 2000001, "home_value_2025": 3000001, "income": 250001},
         "wls_vs_ols_max_coef_diff": round(max_diff, 4),
         "wls_coefficients": wls["coefs"],
         "ols_coefficients": ols["coefs"],
