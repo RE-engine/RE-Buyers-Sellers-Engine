@@ -479,3 +479,17 @@ def test_in_market_elem_flags_detail_product_passthrough_and_cluster_se(tmp_path
     assert prem["within_market_clustered_se"] is True
     assert "cluster_se" in prem["wls_coefficients"][0]
 
+
+
+def test_ccd_membership_zip_selects_the_052_table(tmp_path):
+    """Audit finding: the membership parser selected ZIP members with the EDGE hint "_lea_county", so a CCD 052
+    archive holding its CSV beside a documentation table failed, or read the wrong member."""
+    import zipfile
+    body = ("SCHOOL_YEAR,LEAID,GRADE,RACE_ETHNICITY,SEX,STUDENT_COUNT,TOTAL_INDICATOR\n"
+            "2023-2024,4800001,TOTAL,Not Specified,Not Specified,6000,Education Unit Total\n")
+    z = tmp_path / "ccd_lea_052_2324_l_1a_073124.zip"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.writestr("Readme_ccd_lea_2324.txt", "LEAID,NOTE\n4899999,documentation only\n")
+        zf.writestr("ccd_lea_052_2324_l_1a_073124.csv", body)
+    recs = parse_ccd_membership_csv(z)
+    assert [(r.geo_id, r.total_enrollment) for r in recs] == [("4800001", 6000)]
