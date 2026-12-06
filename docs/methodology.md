@@ -31,13 +31,14 @@ These rules hold across the API, the UI and exports. Definitions live in `config
   - ACS 1-year and ACS 5-year are never joined.
   - A metro re-delineated in 2023 starts a new segment.
   - For releases that revise history (PEP vintages, FHFA), only the latest release is drawn. Splicing PEP's 2010-based and 2020-based estimates is an open owner decision.
+- **Metros FHFA publishes only as divisions.** For the 13 metros the 2023 delineation splits into metropolitan divisions (Atlanta, Boston, Chicago, Dallas, Detroit, Los Angeles, Miami, New York, Philadelphia, San Francisco, Seattle, Tampa and Washington; listed in `build.json` under `transforms.fhfa.division_parents`), FHFA publishes one index per division and none for the metro. The metro index is derived (`observation_type = derived`, flagged `derived_from_metropolitan_divisions`): each quarter's log change is the mean of its divisions' log changes, weighted by fixed shares of owner-occupied units from the earliest ACS 5-year release covering every member county (2015–2019). With fixed weights the chain is the weighted geometric mean of the division indexes, so it sits on FHFA's own base period and is comparable with published metros. It is never built from a partial set of divisions: the purchase-only index is not derived for Boston, Chicago and San Francisco, where a division lacks it. The 2015–2019 weights carry information later than the early quarters they weight, a look-ahead in the weights only, of the same kind as FHFA's revised history.
 - **Overlapping ACS 5-year windows** share sample years. Change is tested only between non-overlapping windows.
 - **Dollar values** are nominal unless a flag says otherwise.
 
 ## Point in time
 
 - **As-of cutoff.** `as_of` (the UI's "Data available as of") keeps only releases whose `available_from` is on or before the date. Releases with no known date are excluded. The availability rules are in decision 0002.
-- **Revision look-ahead.** FHFA history is the latest revision. Backtests on it are flagged `revised_vintage_values` because they flatter accuracy.
+- **Revision look-ahead.** FHFA history is the latest revision. Backtests on it are flagged `revised_vintage_values` because they flatter accuracy. Historical views never show it: signals, peers and the expansion event study use the strict `available_from` cutoff, not first-publication dates (`first_available_from`), which would show today's revision of an old quarter as if known then.
 
 ## Migration universes
 

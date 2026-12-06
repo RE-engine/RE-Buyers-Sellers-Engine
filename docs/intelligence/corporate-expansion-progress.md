@@ -81,3 +81,30 @@ Merged into `alex/development` by `d121174`, with follow-ups `8527d0a`, `d6fe86f
 - **Econometric Fixes & Re-Evaluation (`snap-18ef46a8de0ed31f`):**
   - Added strictly pre-treatment cumulative pre-trend matching inside `_pre_feature_vector()`, control-pool contamination blocking (`contaminated_controls_filtered`: 1,394–2,562 blocked control pairs across panels), `geo_not_in_panel` separation (isolating 9 events dropped due to `pipelines/fhfa/hpi.py:63` excluding Metropolitan Division CBSAs), and `calendar_clustered_p_value`.
   - Audited real-snapshot FHFA metro results (`n=48` international): `+0.869%` (`p=0.024`, `cal_p=0.035`, `pre_p=0.021`, leave-future-out MAE `-19.82%`) under `multi_pre_covariate`; `+1.121%` (`p=0.041`, `cal_p=0.023`, `pre_p=0.656`, MAE `-12.35%`) under `pre_trend`. Both retain `"no_out_of_sample_gain"` verdicts — descriptive associations only, research-only 403 gate preserved.
+
+## 7. Re-evaluation after the FHFA coverage fix (`alex/development`, 2026-12-06)
+
+FHFA publishes no index for the 13 metros the 2023 delineation splits into metropolitan divisions; transform version 2 derives them from their divisions (`pipelines/fhfa/divisions.py`, [methodology](../methodology.md)). The metro panel grows from 373 to 386 metros, and the 9 `geo_not_in_panel` events now enter the study. Same code, same register (87 events), same seeds; v1 is the earlier build of the same snapshot, `snap-18ef46a8de0ed31f`. The calendar-clustered p-value now uses Student t with G − 1 degrees of freedom (it used the normal reference).
+
+| Specification (FHFA metro, quarterly) | Build | Events | Mean abnormal | Placebo p | Calendar-clustered p | Pre-trend p | MDE (80%) | Leave-future-out MAE |
+|---|---|---|---|---|---|---|---|---|
+| International, multi-pre-covariate (default) | v1 | 48 | +0.87% | 0.024 | 0.035 (normal) | 0.021 | 1.08% | −19.8% |
+| | **v2** | **57** | **+0.64%** | **0.087** | **0.085** | **0.025** | 1.03% | −14.9% |
+| International, pre-trend matching | v1 | 48 | +1.12% | 0.041 | 0.023 (normal) | 0.656 | 1.49% | −12.4% |
+| | **v2** | **57** | **+0.84%** | **0.087** | **0.089** | 0.657 | 1.36% | −10.4% |
+| International, controls outside the state | v2 | 57 | +0.66% | 0.071 | 0.066 | 0.030 | 1.02% | −13.1% |
+| All events (domestic included) | v2 | 62 | +0.92% | 0.008 | 0.015 | 0.098 | 0.97% | −16.6% |
+| Operational date as anchor | v2 | 17 | +0.10% | 0.863 | 0.708 | 0.245 | 1.62% | −7.9% |
+| FHFA county, annual (unchanged by the fix) | v2 | 45 | +1.09% | 0.112 | 0.063 (8 clusters) | 0.678 | 1.96% | −1.5% |
+
+What changed and what it means:
+
+- The 9 added events (Dallas, Atlanta, Detroit, Washington and Los Angeles) average −0.23%; the other 48 average +0.80%. The v1 association was partly a product of leaving out the largest markets.
+- On the full panel no international specification reaches p < 0.05 under either test, and every estimate is below its minimum detectable effect. With the default matching the pre-trend test fails (p = 0.025), so parallel trends are not supported; pre-trend matching passes it but gives p = 0.087.
+- Every specification has the verdict `no_out_of_sample_gain`: adding the historical mean abnormal change to the matched-control prediction makes later events' predictions worse (MAE 8–17% higher).
+- The all-events result (p = 0.008) mixes domestic relocations into a study scoped to international investment (recommended D3), and it is one of several specifications tried. It is not a finding.
+- `as_of` event studies now use strict release availability. FHFA's availability date is unknown (owner decision 9), so an as-of study answers 404 `no_panel_data` rather than reading 2026 revisions as if known earlier.
+
+Conclusion: no evidence that announced international investment is followed by a detectable change in metro house prices at this sample size. The register needs analyst verification (owner decision 14) and probably several times as many events before the question can be answered. The module stays research-only behind the D5 gate.
+
+Methodology checks done independently: pre-treatment-only matching features (`_pre_feature_vector` reads indices ≤ base; note that `cum_pre` is the sum of the step features, so the cumulative trend has extra weight in the distance — a choice, not an error); contamination blocking of controls with any event within ±(pre + post) periods; placebo inference from leave-one-control-out differences; CR1 calendar clustering (correct for a mean; clustering by exact event period ignores correlation between adjacent periods whose windows overlap, so it is a lower bound on the uncertainty); leave-future-out evaluation uses only events whose post window ended before the evaluated event's base period.
