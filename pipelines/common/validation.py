@@ -1,5 +1,6 @@
 """Release validation. A quarantined release is kept on disk unchanged but can never be promoted."""
 import csv
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,12 +20,27 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
             errors.append("artifact hash differs from manifest")
         if spec.expected_sha256 and manifest.sha256 != spec.expected_sha256:
             errors.append(f"payload differs from pinned sha256 {spec.expected_sha256}")
-        if spec.expected_columns is not None:
+        if spec.expected_columns is not None or spec.required_columns is not None:
             with open(path, "rb") as f:  # headers are ASCII; bodies may be cp1252 (sources.yaml)
                 first = f.readline().decode("utf-8-sig", errors="replace")
-            header = [c.strip() for c in next(csv.reader([first], delimiter=spec.delimiter), [])]
-            if header != spec.expected_columns:
+            delim = "|" if spec.delimiter == "," and "|" in first and "," not in first else spec.delimiter
+            header = [c.strip() for c in next(csv.reader([first], delimiter=delim), [])]
+            if spec.expected_columns is not None and header != spec.expected_columns:
                 errors.append(f"schema drift: header {header} != expected {spec.expected_columns}")
+            if spec.required_columns is not None:
+                missing = sorted({c.lower() for c in spec.required_columns} - {c.lower() for c in header})
+                if missing:
+                    errors.append(f"schema drift: missing required columns {missing}")
+        if spec.required_members is not None:
+            try:
+                with zipfile.ZipFile(path) as z:
+                    missing = sorted(set(spec.required_members) - set(z.namelist()))
+                    if missing:
+                        errors.append(f"archive missing members {missing}")
+                    elif (bad := z.testzip()) is not None:
+                        errors.append(f"archive member {bad} is corrupt")
+            except zipfile.BadZipFile:
+                errors.append("not a valid zip archive")
     report = ValidationReport(
         source_id=manifest.source_id,
         release_id=manifest.release_id,

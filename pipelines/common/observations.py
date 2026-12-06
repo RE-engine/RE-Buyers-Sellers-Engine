@@ -1,0 +1,109 @@
+"""Processed observation rows: streamed to TSV by transforms, loaded and checked in DuckDB, written to Parquet."""
+import csv
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+
+from backend.app.schemas.data import ReleaseManifest
+from pipelines.common.snapshot import available_from
+
+COLUMNS: dict[str, str] = {
+    "geo_type": "VARCHAR", "geo_id": "VARCHAR", "geo_vintage": "VARCHAR", "metric_code": "VARCHAR",
+    "category": "VARCHAR", "period_start": "DATE", "period_end": "DATE", "period_label": "VARCHAR",
+    "value": "DOUBLE", "moe": "DOUBLE", "unit": "VARCHAR", "source_id": "VARCHAR", "release_id": "VARCHAR",
+    "product": "VARCHAR", "published_at": "DATE", "available_from": "DATE", "first_available_from": "DATE",
+    "retrieved_at": "TIMESTAMP", "observation_type": "VARCHAR", "quality_flags": "VARCHAR",
+    "missing_reason": "VARCHAR", "lineage": "VARCHAR",
+}
+KEY = ["geo_type", "geo_id", "geo_vintage", "metric_code", "category", "period_start", "period_end", "source_id", "release_id"]
+NULL = r"\N"
+
+
+@dataclass
+class Provenance:
+    """Release-level fields shared by all observations from the same input artifacts."""
+    source_id: str
+    release_id: str
+    product: str
+    published_at: date | None
+    available_from: date | None
+    retrieved_at: datetime
+    lineage: str
+    flags: list[str] = field(default_factory=list)
+
+    @classmethod
+    def of(cls, manifests: list[ReleaseManifest], release_id: str, product: str, flags: list[str] | None = None) -> "Provenance":
+        """Combine artifacts: availability is the latest input availability (unknown if any input is unknown)."""
+        avail = [available_from(m) for m in manifests]
+        pubs = [m.published_at for m in manifests]
+        return cls(
+            source_id=manifests[0].source_id,
+            release_id=release_id,
+            product=product,
+            published_at=None if None in pubs else max(pubs),
+            available_from=None if None in avail else max(avail),
+            retrieved_at=max(m.retrieved_at for m in manifests),
+            lineage=";".join(sorted(f"{m.release_id}@{m.sha256[:12]}" for m in manifests)),
+            flags=list(flags or []),
+        )
+
+
+def _fmt(v) -> str:
+    if v is None:
+        return NULL
+    if isinstance(v, float):
+        return repr(v)
+    if isinstance(v, (date, datetime)):
+        return v.isoformat()
+    s = str(v)
+    if "\t" in s or "\n" in s or s == NULL:
+        raise ValueError(f"unsafe text in observation field: {s!r}")
+    return s
+
+
+class ObservationWriter:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = path
+        self._f = open(path, "w", newline="")
+        self._w = csv.writer(self._f, delimiter="\t", quoting=csv.QUOTE_NONE, escapechar=None, lineterminator="\n")
+        self._w.writerow(COLUMNS)
+        self.rows = 0
+
+    def add(self, prov: Provenance, *, geo_type: str, geo_id: str, geo_vintage: str, metric_code: str,
+            period_start: date, period_end: date, period_label: str, value: float | None, unit: str,
+            observation_type: str, moe: float | None = None, category: str = "", flags: list[str] | None = None,
+            missing_reason: str | None = None, first_available_from: date | None = None,
+            available_from: date | None = None) -> None:
+        if value is None and missing_reason is None:
+            raise ValueError(f"{metric_code} {geo_type}:{geo_id}: null value needs a missing_reason")
+        if value is not None and missing_reason is not None:
+            raise ValueError(f"{metric_code}: value with missing_reason")
+        if value is not None and value != value:  # NaN must never stand in for missing
+            raise ValueError(f"{metric_code}: NaN value")
+        all_flags = sorted(set(prov.flags + (flags or [])))
+        self._w.writerow([_fmt(x) for x in (
+            geo_type, geo_id, geo_vintage, metric_code, category, period_start, period_end, period_label,
+            None if value is None else float(value), None if moe is None else float(moe), unit, prov.source_id,
+            prov.release_id, prov.product, prov.published_at, available_from or prov.available_from,
+            first_available_from, prov.retrieved_at, observation_type, ";".join(all_flags), missing_reason, prov.lineage,
+        )])
+        self.rows += 1
+
+    def close(self) -> None:
+        self._f.close()
+
+
+def load_observations(con, tsv: Path) -> None:
+    """Load into table `observations`, rejecting duplicate keys (never silently de-duplicated)."""
+    cols = ", ".join(f"'{k}': '{v}'" for k, v in COLUMNS.items())
+    con.execute(f"""
+        CREATE OR REPLACE TABLE observations AS
+        SELECT * REPLACE (CASE WHEN quality_flags IS NULL OR quality_flags = '' THEN []::VARCHAR[]
+                               ELSE string_split(quality_flags, ';') END AS quality_flags,
+                          coalesce(category, '') AS category)
+        FROM read_csv(?, delim='\t', header=true, nullstr='\\N', quote='', escape='', columns={{{cols}}})
+    """, [str(tsv)])
+    dup = con.execute(f"SELECT {', '.join(KEY)}, count(*) n FROM observations GROUP BY ALL HAVING n > 1 LIMIT 5").fetchall()
+    if dup:
+        raise ValueError(f"duplicate observation keys: {dup}")

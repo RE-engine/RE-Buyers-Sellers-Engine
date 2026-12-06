@@ -1,0 +1,105 @@
+"""PEP, FHFA HPI and HMDA transforms on synthetic fixtures."""
+from datetime import date, timedelta
+
+import pytest
+
+from backend.tests.conftest import one, run_transform
+from pipelines.census import pep
+from pipelines.fhfa import hpi
+from pipelines.hmda import lar
+
+
+def pep_file(mk, vintage, rows, lower=False):
+    years = list(range(2020 if vintage > 2020 else 2010, vintage + 1))
+    cols = ["SUMLEV", "STATE", "COUNTY", "STNAME", "CTYNAME"] + [f"POPESTIMATE{y}" for y in years] + \
+           [f"{c}{y}" for c in ("INTERNATIONALMIG", "DOMESTICMIG", "NETMIG", "NATURALCHG") for y in years]
+    hdr = ",".join(c.lower() if lower else c for c in cols)
+    body = []
+    for lvl, st, co, name, pops in rows:
+        comps = [str(10 * (i + 1)) for _ in range(4) for i, _ in enumerate(years)]
+        body.append(",".join([lvl, st, co, "Texas", name] + [str(p) for p in pops] + comps))
+    return mk("population_estimates", f"co_est{vintage}", hdr + "\n" + "\n".join(body) + "\n", {"kind": "pep_county", "vintage": vintage})
+
+
+def test_pep_vintages_nation_and_metro(tmp_path, mk):
+    states = [("040", f"{s:02d}", "000", f"S{s}", [100, 110]) for s in [1, 2, 4, 5, 6, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+                                                                         26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46,
+                                                                         47, 48, 49, 50, 51, 53, 54, 55, 56]]
+    counties = [("050", "48", "001", "A County", [60, 66]), ("050", "48", "3", "B County", [40, 44])]
+    m21 = pep_file(mk, 2021, states + counties, lower=True)
+    con = run_transform(tmp_path, lambda w: pep.transform([m21], tmp_path, w, {}, {"99999": {"48001", "48003"}, "88888": {"48001", "48099"}}))
+    assert one(con, "SELECT value FROM observations WHERE metric_code='pep_population' AND geo_type='nation' AND period_label='2021-07-01'") == (110.0 * 51,)
+    assert one(con, "SELECT value FROM observations WHERE metric_code='pep_population' AND geo_type='metro' AND period_label='2021-07-01'") == (110.0,)
+    assert one(con, "SELECT count(*) FROM observations WHERE geo_id='88888'") == (0,)  # incomplete metro not derived
+    assert one(con, "SELECT value FROM observations WHERE metric_code='pep_population_growth_rate' AND geo_id='48001'")[0] == pytest.approx(10.0)
+    flags, start = one(con, "SELECT quality_flags, period_start FROM observations WHERE metric_code='pep_international_migration' AND geo_id='48001' AND period_label='2020-04-01..2020-06-30'")
+    assert "partial_period" in flags and start == date(2020, 4, 1)
+    assert one(con, "SELECT release_id FROM observations WHERE geo_id='48003' LIMIT 1") == ("pep_v2021",)
+
+
+def test_pep_rejects_vintage_mismatch(tmp_path, mk):
+    m = pep_file(mk, 2021, [("050", "48", "001", "A", [1, 2])])
+    m = m.model_copy(update={"attributes": {"kind": "pep_county", "vintage": 2022}})
+    with pytest.raises(ValueError, match="vintage"):
+        run_transform(tmp_path, lambda w: pep.transform([m], tmp_path, w, {}, {}))
+
+
+HPI_HDR = "hpi_type,hpi_flavor,frequency,level,place_name,place_id,yr,period,index_nsa,index_sa,rstderr,note"
+
+
+def test_fhfa_periods_lag_and_exclusions(tmp_path, mk):
+    rows = ["traditional,purchase-only,quarterly,MSA,\"Austin-Round Rock-San Marcos, TX\",12420,2026,2,692.56,679.56,,",
+            "traditional,purchase-only,quarterly,MSA,\"Dallas-Plano-Irving, TX (MSAD)\",19124,2026,2,500,501,,",
+            "traditional,purchase-only,quarterly,State,Texas,TX,2026,3,400,401,,",
+            "traditional,purchase-only,monthly,USA or Census Division,United States,USA,2026,9,450,449,,",
+            "traditional,purchase-only,monthly,USA or Census Division,East North Central Division,DV_ENC,2026,9,1,1,,",
+            "traditional,all-transactions,quarterly,State,Texas,TX,2026,3,300,,,"]
+    m = mk("fhfa_hpi", "hpi_master", HPI_HDR + "\n" + "\n".join(rows) + "\n", {"kind": "fhfa_master", "release_lag_days": 63, "release_lag_evidence": "x"})
+    summary = {}
+    con = run_transform(tmp_path, lambda w: summary.update(hpi.transform([m], tmp_path, w, {}, {"12420": "Austin-Round Rock-San Marcos, TX"})))
+    v, end, first = one(con, "SELECT value, period_end, first_available_from FROM observations WHERE geo_type='metro'")
+    assert v == 679.56 and end == date(2026, 6, 30) and first == end + timedelta(days=63)
+    assert one(con, "SELECT geo_id, value FROM observations WHERE geo_type='state' AND metric_code='fhfa_hpi_po_sa'") == ("48", 401.0)
+    assert one(con, "SELECT period_label, period_end FROM observations WHERE geo_type='nation'") == ("2026-09", date(2026, 9, 30))
+    assert one(con, "SELECT value FROM observations WHERE metric_code='fhfa_hpi_at_nsa'") == (300.0,)
+    assert summary["excluded"] == {"msa_not_2023_cbsa": 1, "census_division": 1}
+
+
+LAR_HDR = ("activity_year,lei,state_code,county_code,derived_dwelling_category,derived_race,derived_sex,action_taken,loan_purpose,lien_status,"
+           "reverse_mortgage,open-end_line_of_credit,business_or_commercial_purpose,loan_amount,occupancy_type,income,applicant_age,applicant_race-1")
+SF = "Single Family (1-4 Units):Site-Built"
+
+
+def lar_row(county, year=2023, income="100", amount="305000", occ="1", age="35-44", lien="1", dwelling=SF):
+    return f"{year},LEI,{county[:2]},{county},{dwelling},White,Female,1,1,{lien},2,2,2,{amount},{occ},{income},{age},5"
+
+
+def test_hmda_filters_medians_and_metro(tmp_path, mk):
+    a = [lar_row("48001", income="100"), lar_row("48001", income="NA", occ="3"), lar_row("48001", lien="2"),
+         lar_row("48001", lien="1111"), lar_row("48001", dwelling="Multifamily:Site-Built"), lar_row("48001", income="-5", age="8888")]
+    b = [lar_row("48003", income="200", amount="405000", occ="2", age="<25")]
+    prev = [lar_row("48001", year=2022), lar_row("48001", year=2022)]
+    ms = [mk("hmda", "lar_2023_48001", LAR_HDR + "\n" + "\n".join(a) + "\n", {"kind": "hmda_lar_county", "year": 2023, "county": "48001"}),
+          mk("hmda", "lar_2023_48003", LAR_HDR + "\n" + "\n".join(b) + "\n", {"kind": "hmda_lar_county", "year": 2023, "county": "48003"}),
+          mk("hmda", "lar_2022_48001", LAR_HDR + "\n" + "\n".join(prev) + "\n", {"kind": "hmda_lar_county", "year": 2022, "county": "48001"})]
+    con = run_transform(tmp_path, lambda w: lar.transform(ms, tmp_path, w, {"99999": {"48001", "48003"}}))
+    q = lambda m, gt="county", g="48001", y="2023": one(con, "SELECT value, quality_flags FROM observations WHERE metric_code=? AND geo_type=? AND geo_id=? AND period_label=? AND category=''", m, gt, g, y)
+    v, flags = q("hmda_purchase_originations")
+    assert v == 3.0 and "excluded_unknown_filters:1" in flags  # lien 2 and multifamily excluded; exempt counted
+    assert q("hmda_median_applicant_income")[0] == pytest.approx(47.5)  # median of 100 and -5; NA excluded
+    assert q("hmda_owner_occupied_share")[0] == pytest.approx(200 / 3)
+    assert q("hmda_purchase_originations", "metro", "99999")[0] == 4.0
+    assert q("hmda_median_loan_amount", "metro", "99999")[0] == 305000.0
+    assert one(con, "SELECT value FROM observations WHERE metric_code='hmda_applicant_age_distribution' AND geo_id='48001' AND category='35-44' AND period_label='2023'") == (2.0,)
+    g, flags = one(con, "SELECT value, quality_flags FROM observations WHERE metric_code='hmda_purchase_origination_growth' AND geo_id='48001'")
+    assert g == pytest.approx(50.0) and flags == []
+    # metro 2022 lacks member 48003: no metro row rather than a partial sum
+    assert one(con, "SELECT count(*) FROM observations WHERE geo_type='metro' AND period_label='2022'") == (0,)
+    # protected characteristics never reach outputs
+    assert one(con, "SELECT count(*) FROM observations WHERE category ILIKE '%white%' OR category ILIKE '%female%' OR metric_code ILIKE '%race%' OR metric_code ILIKE '%sex%'") == (0,)
+
+
+def test_hmda_rejects_rows_outside_request(tmp_path, mk):
+    m = mk("hmda", "lar_2023_48001", LAR_HDR + "\n" + lar_row("48003") + "\n", {"kind": "hmda_lar_county", "year": 2023, "county": "48001"})
+    with pytest.raises(ValueError, match="outside"):
+        run_transform(tmp_path, lambda w: lar.transform([m], tmp_path, w, {}))

@@ -5,10 +5,16 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 
+GeographyType = Literal[
+    "nation", "state", "county", "metro", "tract", "place", "zcta", "block_group",
+    "school_district_unified", "school_district_elementary", "school_district_secondary",
+]
+
+
 class GeographyKey(BaseModel):
     model_config = ConfigDict(frozen=True)
     id: str  # string GEOID; leading zeros are significant
-    type: Literal["nation", "state", "county", "metro", "tract", "place", "zcta", "block_group"]
+    type: GeographyType
     vintage: str
 
 
@@ -25,6 +31,9 @@ class ReleaseManifest(BaseModel):
     artifact_path: str  # relative to the data root
     terms_url: str | None = None
     bytes: int
+    last_modified: datetime | None = None  # server Last-Modified of the retrieved bytes
+    publication_evidence: str | None = None  # URL or citation supporting published_at
+    attributes: dict[str, str | int | bool | None] = {}  # catalog metadata the transforms rely on
 
 
 class Observation(BaseModel):
