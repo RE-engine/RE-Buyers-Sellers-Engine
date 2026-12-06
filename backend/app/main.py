@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.app.api import admin, forecasts, reports, scenarios, segments
+from backend.app.api import admin, expansion, forecasts, reports, scenarios, school_districts, segments
 from backend.app.api.v1 import ApiError, router
 from backend.app.services.refresh import RefreshRunner
 from backend.app.services.store import Store
@@ -47,6 +47,8 @@ def create_app(data_dir: Path | None = None, ui_dir: Path | None = None) -> Fast
     app.include_router(segments.router)
     app.include_router(reports.router)
     app.include_router(admin.router)
+    app.include_router(expansion.router)
+    app.include_router(school_districts.router)
     app.state.refresh = RefreshRunner(app.state.store.data_dir)
 
     @app.exception_handler(ApiError)
