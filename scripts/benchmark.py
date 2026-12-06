@@ -34,6 +34,13 @@ ROUTES = [
     "/api/v1/metrics",
     "/api/v1/geographies/metro/12420/series?metric=fhfa_hpi_po_sa&category=quarterly",
     "/api/v1/map/county?metric=acs_median_home_value&product=acs5",
+    "/api/v1/geographies/county/48453/segment",
+    "/api/v1/reports/market/metro/12420?format=html",
+    # Intelligence modules. Expansion routes need RE_RESEARCH_PREVIEW=1 (owner decision D5); this script sets it.
+    "/api/v1/intelligence/expansion/events?limit=50",
+    "/api/v1/intelligence/expansion/event-study",
+    "/api/v1/intelligence/school-districts/rankings?state=48",
+    "/api/v1/intelligence/school-districts/school_district_unified/4808940/detail",
 ]
 
 
@@ -43,6 +50,7 @@ def main() -> int:
     ap.add_argument("--data-dir", type=Path, default=Path(os.environ.get("RE_DATA_DIR", Path(__file__).resolve().parents[1] / "data")))
     a = ap.parse_args()
     t = time.perf_counter()
+    os.environ.setdefault("RE_RESEARCH_PREVIEW", "1")  # benchmark only; the served app keeps the owner gate
     c = TestClient(create_app(a.data_dir.resolve()))
     first = c.get(ROUTES[0])
     print(f"# {platform.platform()} {platform.machine()} python {platform.python_version()}; cold start {1000 * (time.perf_counter() - t):.0f} ms;"
