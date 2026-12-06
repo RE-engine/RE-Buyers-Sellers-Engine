@@ -30,6 +30,7 @@ from backend.app.schemas.school_districts import (
     DistrictGeoType,
     DistrictMarketLink,
 )
+from pipelines.common.sql import path_literal
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -684,8 +685,7 @@ def export_school_district_artifacts(
         ])
 
     for tbl in ("school_district_crosswalk", "school_district_comparability", "school_district_enrollment"):
-        pq = (out_dir / (tbl + ".parquet")).as_posix().replace("'", "''")
-        con.execute(f"COPY {tbl} TO '{pq}' (FORMAT parquet, COMPRESSION zstd)")
+        con.execute(f"COPY {tbl} TO {path_literal(out_dir / (tbl + '.parquet'))} (FORMAT parquet, COMPRESSION zstd)")
     con.close()
 
     report = {

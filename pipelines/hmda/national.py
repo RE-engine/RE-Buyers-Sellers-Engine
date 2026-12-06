@@ -21,6 +21,7 @@ from pathlib import Path
 
 import duckdb
 
+from pipelines.common.sql import path_literal
 from pipelines.geography.keys import STATE_FIPS
 from pipelines.hmda.lar import AGES, DWELLING, EXEMPT, FILTERS, READ_COLUMNS, Summary
 
@@ -157,7 +158,7 @@ def extract(path: Path, sha256: str, member: str, year: int, data_dir: Path) -> 
             raise ValueError(f"national LAR {year}: {ragged} rows do not have {width} fields")
         con = duckdb.connect(config={"memory_limit": "1GB", "threads": 2})
         con.execute(f"COPY (SELECT * FROM read_csv(?, header=false, delim=',', quote='\"', nullstr='', columns={COLUMNS!r}, "
-                    "auto_detect=false)) TO '" + str(tmp).replace("'", "''") + "' (FORMAT parquet, COMPRESSION zstd)", [str(slim)])
+                    f"auto_detect=false)) TO {path_literal(tmp)} (FORMAT parquet, COMPRESSION zstd)", [str(slim)])
         n = con.execute("SELECT count(*) FROM read_parquet(?)", [str(tmp)]).fetchall()[0][0]
         con.close()
         if n != eligible:

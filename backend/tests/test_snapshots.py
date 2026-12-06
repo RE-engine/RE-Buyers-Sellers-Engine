@@ -184,3 +184,11 @@ def test_data_directory_with_an_apostrophe(tmp_path):
     out = data / "w.parquet"
     forecast_run._write(duckdb.connect(), "t", {"a": np.array([1, 2])}, out)  # COPY ... TO under the quoted path
     assert duckdb.connect().execute("SELECT sum(a) FROM read_parquet(?)", [str(out)]).fetchone()[0] == 3
+
+
+def test_school_district_export_under_a_quoted_path(tmp_path):
+    from pipelines.intelligence.school_districts import export_school_district_artifacts
+    out = tmp_path / "o'brien data"
+    out.mkdir()
+    export_school_district_artifacts(out, [], [], [])
+    assert (out / "school_district_crosswalk.parquet").is_file()
