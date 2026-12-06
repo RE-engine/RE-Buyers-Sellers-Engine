@@ -56,7 +56,13 @@ Each target is the cumulative growth from the origin level, expressed as a propo
 
 **Intervals.** Empirical 80% intervals come from quantiles of past residuals whose truth was observable at the origin.
 - FHFA residuals are scaled by the 20-quarter volatility times √h, grouped as metro or state/nation, using a rolling window of 40 quarters.
-- PEP residuals are grouped into three size strata: under 50k, 50k–500k and 500k or more.
+- PEP residuals are grouped into three size strata: under 50k, 50k–500k and 500k or more. Scaling them by each county's own volatility was tried and rejected: it lowered test coverage at one year from 0.67 to 0.54.
+- **Known structural breaks.** Population cases that span the Census estimates-base change carry `estimates_base_change`. These are cases with an origin in vintage 2020 or earlier, which is 2010-based, and a truth in vintage 2021 or later, which is 2020-based.
+  - Such cases are still forecast and scored, and are reported as the slice `regime=break`.
+  - They do not choose the model, calibrate intervals or decide the status (forecast version 3).
+  - The reason: the published forecasts start from vintage 2025 and cross no base change until the 2030-based vintages, so those errors describe a different situation.
+  - Before version 3 the flag also missed vintage 2020 (the last 2010-based series). That was a bug.
+  - Coverage by origin shows the effect. Origins 2014–2019 at one year cover 0.75–0.82 and origins 2023–2024 cover 0.74–0.81, but origin 2020 covers 0.30.
 
 **Metrics.** MAE and RMSE are in growth units.
 - *Skill* = 1 − MAE / naive MAE, computed on the same cases.
@@ -65,27 +71,42 @@ Each target is the cumulative growth from the origin level, expressed as a propo
 - *Directional accuracy* covers cases where both the forecast and the outcome moved.
 - *Coverage* and mean interval width are reported for the intervals.
 
-**Status.** Status is assigned by these rules:
-- `insufficient_test_origins` if the test window has fewer than 3 origins.
+**Significance of skill.** A positive skill can be luck: all geographies at one origin share the same shocks, so thousands of cases may carry the information of a few dozen origins. The engine tests skill with a one-sided Diebold–Mariano test that the model's absolute error is lower than naive's:
+- The test runs on the per-origin mean loss differential.
+- The variance uses autocovariances to lag h − 1, because h-step forecasts overlap.
+- It applies the Harvey–Leybourne–Newbold small-sample correction and a Student t reference with (origins − 1) degrees of freedom.
+- It is implemented without SciPy and checked against tabulated quantiles.
+
+The p-value is in every evaluation row (`dm_pvalue_vs_naive`) and in the API as `test_dm_pvalue_vs_naive`.
+
+**Status.** Status is assigned by these rules, on the test window's regular cases (the evaluation slice `status_basis`):
+- `insufficient_history` if there are no test cases, and `insufficient_test_origins` if the test window has fewer than 3 origins.
 - `baseline_only` if no model beats naive out of sample. The naive forecast is then the one published.
+- `skill_not_significant` if the gain is positive but the Diebold–Mariano p-value is 0.05 or more (forecast version 3). The naive forecast is published.
 - `poor_calibration` if coverage is more than 10 points from nominal.
 - Otherwise `passes_…_pending_approval`.
 
-## Results (test window, all geographies)
+## Results (test window, cases that decide the status)
 
-| Target | h | Model | Cases / origins | MAE (pp) | Skill vs naive | MASE | Direction | 80% coverage | Width (pp) | Geo-holdout skill | Status |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| property value (PO SA) | 1q | ridge | 5,474 / 46 | 1.15 | 0.396 | 0.70 | 0.85 | 0.780 | 3.8 | 0.396 | passes (retrospective) |
-| | 2q | ridge | 5,355 / 45 | 1.90 | 0.466 | 0.64 | 0.89 | 0.755 | 6.1 | 0.465 | passes (retrospective) |
-| | 3q | drift_short | 5,236 / 44 | 2.85 | 0.465 | 0.63 | 0.92 | 0.753 | 9.5 | 0.469 | passes (retrospective) |
-| property value (AT NSA) | 1q | drift_short | 19,534 / 46 | 1.58 | 0.236 | 0.85 | 0.80 | 0.775 | 5.2 | 0.248 | passes (retrospective) |
-| | 2q | drift_short | 19,109 / 45 | 2.30 | 0.353 | 0.78 | 0.87 | 0.782 | 7.5 | 0.367 | passes (retrospective) |
-| | 3q | drift_short | 18,684 / 44 | 3.07 | 0.399 | 0.75 | 0.91 | 0.764 | 9.7 | 0.408 | passes (retrospective) |
-| population | 1y | drift_short | 14,318 / 4 | 1.28 | 0.107 | 1.89 | 0.68 | 0.667 | 2.3 | 0.124 | poor calibration |
-| | 2y | drift_short | 10,727 / 3 | 2.39 | 0.102 | 2.22 | 0.67 | 0.570 | 3.9 | 0.125 | poor calibration |
-| | 3y | drift_short | 7,136 / 2 | 3.15 | 0.144 | 2.09 | 0.69 | 0.563 | 5.2 | 0.146 | insufficient test origins |
-| | 4y | drift_short | 7,136 / 2 | 3.50 | 0.181 | 1.93 | 0.70 | 0.643 | 7.0 | 0.181 | insufficient test origins |
-| | 5y | drift_short | 7,136 / 2 | 3.84 | 0.207 | 1.86 | 0.71 | 0.705 | 9.0 | 0.209 | insufficient test origins |
+Snapshot `snap-18ef46a8de0ed31f`, forecast version 3. For FHFA every test case counts. For population, cases spanning the estimates-base change are excluded here and reported below.
+
+| Target | h | Model | Cases / origins | MAE (pp) | Skill vs naive | DM p | MASE | Direction | 80% coverage | Width (pp) | Geo-holdout skill | Status |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| property value (PO SA) | 1q | ridge | 5,474 / 46 | 1.15 | 0.396 | < 0.001 | 0.70 | 0.85 | 0.798 | 4.3 | 0.396 | passes (retrospective) |
+| | 2q | ridge | 5,355 / 45 | 1.90 | 0.466 | < 0.001 | 0.64 | 0.89 | 0.755 | 6.1 | 0.465 | passes (retrospective) |
+| | 3q | drift_short | 5,236 / 44 | 2.85 | 0.465 | 0.006 | 0.63 | 0.92 | 0.753 | 9.5 | 0.469 | passes (retrospective) |
+| property value (AT NSA) | 1q | drift_short | 19,534 / 46 | 1.58 | 0.236 | 0.001 | 0.85 | 0.80 | 0.775 | 5.2 | 0.248 | passes (retrospective) |
+| | 2q | drift_short | 19,109 / 45 | 2.30 | 0.353 | 0.006 | 0.78 | 0.87 | 0.782 | 7.5 | 0.367 | passes (retrospective) |
+| | 3q | drift_short | 18,684 / 44 | 3.07 | 0.399 | 0.005 | 0.75 | 0.91 | 0.764 | 9.7 | 0.408 | passes (retrospective) |
+| population | 1y | drift_short | 10,741 / 3 | 0.80 | 0.195 | 0.021 | 1.17 | 0.72 | 0.740 | 2.1 | 0.221 | passes (thin: 3 origins) |
+| | 2y | drift_short | 3,583 / 1 | 1.39 | 0.188 | — | 1.49 | 0.72 | 0.693 | 3.5 | 0.267 | insufficient test origins |
+| | 3–5y | — | 0 regular test cases | — | — | — | — | — | — | — | — | insufficient history |
+
+**Population cases across the base change** (slice `regime=break`, test window). These are reported, not used for status:
+- At one year: coverage 0.30 and skill 0.01, from 3,577 cases at 1 origin.
+- At two years: coverage 0.45 and skill 0.08, from 7,144 cases at 2 origins.
+
+The version 2 table, which mixed these cases in, showed 0.67 and 0.57 coverage and `poor_calibration`.
 
 (pp = percentage points of cumulative growth.)
 
@@ -100,12 +121,13 @@ The "Geo-holdout skill" column is for ridge. Where drift was selected, ridge is 
 - **FHFA results are retrospective.** They use revised history. Real-time accuracy needs archived FHFA vintages, which are not collected.
   - The test window includes the 2020–2022 surge and the 2022–2023 rate shock. These are the regimes in which momentum models fail, and the intervals' 75–78% coverage reflects them.
   - The models know nothing about mortgage rates, supply or local economic shocks.
-- **Population test evidence is thin.** 2020-based vintages start in 2020, so 3-year drift exists only from vintage 2023. Test origins are therefore 2–4, and the test window is dominated by the 2020 base change and pandemic-era migration.
-  - Intervals under-cover by 10–25 points, so they must not be read as 80% ranges.
+- **Population test evidence is thin.** 2020-based vintages start in 2020, so 3-year drift exists only from vintage 2023.
+  - The one-year pass rests on 3 regular test origins (2019, 2023 and 2024). With 2 degrees of freedom the test is weak, so the pass should be read as "not contradicted", not as "established".
+  - The two-to-five-year horizons have one or no regular test origin, and stay unjudged until later vintages arrive.
   - Splicing the 2010-based and 2020-based series, for example with Census intercensal estimates, would lengthen the history. That is an owner decision because it changes the estimates base.
 - **Household growth is not evaluated.** It is conditional per decision 0001: ACS 1-year has a 2020 gap and too few comparable annual observations for walk-forward evaluation.
 - **No causal claims.** These are statistical extrapolations of a series' own history. They are not appraisals, property-level valuations or investment advice, and no protected characteristic or individual-level data is used.
 
 ## Performance
 
-The full run takes 15.8 s wall time with 1.58 GB peak RSS on an Apple-silicon Mac. It produces 407k cases and 45 MB of backtests. Forecast API responses take 5–55 ms against the real snapshot.
+The full run takes 25 s wall time with 1.63 GB peak RSS on an Apple M2 (version 3, three targets, three interval methods, the Diebold–Mariano tests and ledger scoring). It produces 407k cases. Forecast API responses take 5–55 ms against the real snapshot.

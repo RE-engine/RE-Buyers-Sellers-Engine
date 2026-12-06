@@ -122,7 +122,14 @@ test("forecasts are withheld for an as-of date before the data they use", async 
   await expect(page.getByTestId("forecast-table")).toHaveCount(0);
 });
 
-test("the real-time record says plainly that no forecast has matured yet", async ({ page }) => {
+test("the real-time record says plainly that no forecast has matured yet and when the first one will", async ({ page }) => {
   await page.goto("/forecasts/");
-  await expect(page.getByRole("region", { name: "Real-time record" })).toContainText(/No forecast has matured yet|Matured/);
+  const rec = page.getByRole("region", { name: "Real-time record" });
+  await expect(rec.getByTestId("prospective-empty")).toContainText("No forecast has matured yet");
+  await expect(rec.getByTestId("prospective-table")).toContainText("Pending");
+  await expect(rec.getByTestId("prospective-table")).toContainText(/\d{4}-\d{2}-\d{2}/);
+  await expect(rec.getByTestId("ledger-integrity")).toHaveCount(0);
+  // Published models state the significance of their gain over the naive baseline.
+  await expect(page.getByTestId("forecast-targets")).toContainText("p-value");
+  await expect(page.getByTestId("forecast-targets")).toContainText("< 0.001");
 });

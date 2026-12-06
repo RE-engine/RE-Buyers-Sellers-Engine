@@ -10,11 +10,15 @@ import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, ForecastRecord, ForecastTarget, GeoType, Series } from "@/types/api";
 
 const STATUS_LABEL: Record<string, string> = {
+  passes_backtest_pending_approval: "Passed backtest · pending approval",
   passes_retrospective_backtest_pending_approval: "Passed retrospective backtest · pending approval",
   poor_calibration: "Beats baseline · intervals unreliable",
+  skill_not_significant: "Gain over baseline not significant",
+  baseline_only: "No skill over naive baseline",
   insufficient_test_origins: "Too little test evidence",
-  no_skill: "No skill over naive baseline",
+  insufficient_history: "No test evidence",
 };
+const pval = (p: number | null | undefined) => (p === null || p === undefined ? "—" : p < 0.001 ? "< 0.001" : p.toFixed(3));
 const CATEGORY: Record<string, string> = { fhfa_hpi_po_sa: "quarterly", fhfa_hpi_at_nsa: "quarterly" };
 const FORECAST_GEOS: GeoType[] = ["nation", "state", "metro", "county"];
 const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(1)}%`);
@@ -46,6 +50,9 @@ export default function ForecastsPage() {
                     <th scope="col">Validation status</th>
                     <th scope="col" className="num">Test MAE</th>
                     <th scope="col" className="num">Skill vs naive</th>
+                    <th scope="col" className="num">
+                      <abbr title="One-sided Diebold-Mariano test across forecast origins that the model beats the naive baseline">p-value</abbr>
+                    </th>
                     <th scope="col" className="num">80% interval coverage</th>
                     <th scope="col" className="num">Test origins</th>
                     <th scope="col" className="num">Geographies</th>
@@ -60,6 +67,7 @@ export default function ForecastsPage() {
                       <td title={t.status_meaning ?? undefined}>{STATUS_LABEL[t.validation_status] ?? t.validation_status}</td>
                       <td className="num">{pct(t.test_mae)}</td>
                       <td className="num">{t.test_skill_vs_naive === null ? "—" : `${(t.test_skill_vs_naive * 100).toFixed(0)}%`}</td>
+                      <td className="num">{pval(t.test_dm_pvalue_vs_naive)}</td>
                       <td className="num">{pct(t.test_interval_coverage)}</td>
                       <td className="num">{t.test_origins ?? "—"}</td>
                       <td className="num">{t.geographies.toLocaleString()}</td>
@@ -179,48 +187,78 @@ function TargetForecast({ geo, target, recs }: { geo: GeoRef; target: string; re
   );
 }
 
+type ProspectiveRow = {
+  horizon: number;
+  matured: number;
+  matured_origins?: number;
+  interval_coverage: number | null;
+  skill_vs_naive: number | null;
+  dm_pvalue_vs_naive?: number | null;
+  pending?: number;
+  next_target_period?: string | null;
+};
+type ProspectiveData = {
+  targets: Record<string, ProspectiveRow[]>;
+  ledger_files: number;
+  first_snapshot: string | null;
+  integrity_problems?: { file: string; problem: string }[];
+};
+
 function Prospective() {
   const sel = useSelection();
-  const r = useApi<Envelope<{ targets: Record<string, { horizon: number; matured: number; mae_log: number; interval_coverage: number | null; skill_vs_naive: number | null }[]>; ledger_files: number; first_snapshot: string | null }>>(
-    sel.asOf ? null : apiUrl("/forecasts/prospective", { snapshot_id: sel.snapshot }),
-  );
+  const r = useApi<Envelope<ProspectiveData>>(sel.asOf ? null : apiUrl("/forecasts/prospective", { snapshot_id: sel.snapshot }));
   if (sel.asOf) return null;
   return (
     <Async state={r} empty="">
       {(env) => {
         const rows = Object.entries(env.data.targets).flatMap(([t, hs]) => hs.map((h) => ({ target: t, ...h })));
+        const matured = rows.reduce((n, x) => n + x.matured, 0);
+        const problems = env.data.integrity_problems ?? [];
         return (
           <section aria-label="Real-time record" className="space-y-2">
             <h2 className="text-sm font-semibold">Real-time record</h2>
+            {problems.length ? (
+              <p role="alert" className="text-sm" data-testid="ledger-integrity">
+                {problems.length} ledger file{problems.length === 1 ? "" : "s"} failed the integrity check and {problems.length === 1 ? "is" : "are"} not
+                scored: {problems.map((p) => `${p.file} (${p.problem.replaceAll("_", " ")})`).join(", ")}.
+              </p>
+            ) : null}
+            {matured === 0 ? (
+              <p className="text-sm text-ink-2" data-testid="prospective-empty">
+                No forecast has matured yet. The ledger has recorded {env.data.ledger_files.toLocaleString()} issue{env.data.ledger_files === 1 ? "" : "s"}
+                {env.data.first_snapshot ? <> since snapshot <code>{env.data.first_snapshot}</code></> : null}; each is scored once its outcome is published.
+              </p>
+            ) : null}
             {rows.length ? (
-              <table className="data bg-surface">
+              <table className="data bg-surface" data-testid="prospective-table">
                 <thead>
                   <tr>
                     <th scope="col">Target</th>
                     <th scope="col" className="num">Horizon</th>
                     <th scope="col" className="num">Matured</th>
+                    <th scope="col" className="num">Pending</th>
+                    <th scope="col">Next target period</th>
                     <th scope="col" className="num">80% interval coverage</th>
                     <th scope="col" className="num">Skill vs naive</th>
+                    <th scope="col" className="num">p-value</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((x) => (
                     <tr key={`${x.target}-${x.horizon}`}>
-                      <td>{x.target}</td>
+                      <td>{x.target.replaceAll("_", " ")}</td>
                       <td className="num">{x.horizon}</td>
                       <td className="num">{x.matured.toLocaleString()}</td>
+                      <td className="num">{(x.pending ?? 0).toLocaleString()}</td>
+                      <td>{x.next_target_period ?? "—"}</td>
                       <td className="num">{pct(x.interval_coverage)}</td>
                       <td className="num">{pct(x.skill_vs_naive)}</td>
+                      <td className="num">{pval(x.dm_pvalue_vs_naive)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            ) : (
-              <p className="text-sm text-ink-2" data-testid="prospective-empty">
-                No forecast has matured yet. The ledger has recorded {env.data.ledger_files.toLocaleString()} issue{env.data.ledger_files === 1 ? "" : "s"}
-                {env.data.first_snapshot ? <> since snapshot <code>{env.data.first_snapshot}</code></> : null}; each is scored once its outcome is published.
-              </p>
-            )}
+            ) : null}
             <ul className="list-disc pl-5 text-xs text-ink-2">
               {env.notes.map((n) => (
                 <li key={n}>{n}</li>

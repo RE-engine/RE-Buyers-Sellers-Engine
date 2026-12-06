@@ -19,6 +19,10 @@ NOTES = [
     "out-of-sample errors (empirical, or adaptive conformal where that scored better before the test window; see "
     "interval_method in the evaluations) and can miss sudden market changes.",
     "revised_vintage_values: backtests used today's revised FHFA history with first-publication timing, which flatters accuracy.",
+    "A model is published only when its out-of-sample gain over the naive baseline is significant across forecast origins "
+    "(one-sided Diebold-Mariano test, p < 0.05, test_dm_pvalue_vs_naive); test_* metrics cover the cases that decided the status.",
+    "estimates_base_change: population cases spanning the Census estimates-base change (vintage 2020 to 2021) are scored "
+    "separately (slice regime=break) and do not select models, calibrate intervals or decide the status.",
 ]
 Target = Annotated[str | None, Query(pattern=r"^[a-z_]{1,64}$")]
 
@@ -44,10 +48,19 @@ def _check_target(target):
         raise ApiError(404, "unknown_target", f"forecast target {target!r} is not defined", {"targets": sorted(TARGETS)})
 
 
-TEST_METRICS = """LEFT JOIN forecast_evaluations e ON e.target = f.target AND e.horizon = f.horizon AND e.model = f.model
-                  AND e.split = 'test' AND e.slice = 'all'"""
-TEST_COLS = """e.n AS test_cases, e.n_origins AS test_origins, e.mae AS test_mae, e.rmse AS test_rmse, e.mase AS test_mase,
-               e.skill_vs_naive AS test_skill_vs_naive, e.interval_coverage AS test_interval_coverage"""
+def _test_join(snap) -> tuple[str, str]:
+    """Join each forecast to the test-window metrics of the cases that decided its status (slice status_basis, from
+    forecast version 3). Snapshots forecast with version 2 or earlier have only the slice 'all' and no test p-value."""
+    cur = snap.cursor()
+    cols = {r[0] for r in cur.execute("DESCRIBE forecast_evaluations").fetchall()}
+    basis = "status_basis" if cur.execute("SELECT 1 FROM forecast_evaluations WHERE slice = 'status_basis' LIMIT 1").fetchone() else "all"
+    join = f"""LEFT JOIN forecast_evaluations e ON e.target = f.target AND e.horizon = f.horizon AND e.model = f.model
+               AND e.split = 'test' AND e.slice = '{basis}'"""
+    dm = "e.dm_pvalue_vs_naive" if "dm_pvalue_vs_naive" in cols else "CAST(NULL AS DOUBLE)"
+    cols_sql = f"""e.n AS test_cases, e.n_origins AS test_origins, e.mae AS test_mae, e.rmse AS test_rmse, e.mase AS test_mase,
+                   e.skill_vs_naive AS test_skill_vs_naive, e.interval_coverage AS test_interval_coverage,
+                   {dm} AS test_dm_pvalue_vs_naive"""
+    return join, cols_sql
 
 
 @router.get("/forecasts/targets")
@@ -55,10 +68,11 @@ def forecast_targets(snap: Snap, as_of: AsOf = None):
     """Each target and horizon: the published model, its status and its out-of-sample test metrics."""
     _need(snap)
     _as_of_gate(snap, as_of)
+    join, cols = _test_join(snap)
     data = rows(snap.cursor(), f"""SELECT f.target, f.metric_code, f.horizon, f.horizon_unit, f.model, f.validation_status,
                                    f.evaluation_id, count(*) AS geographies, max(f.origin_period) AS origin_period,
-                                   max(f.months_ahead) AS max_months_ahead, any_value(f.flags) AS flags, {TEST_COLS}
-                                   FROM forecasts f {TEST_METRICS} WHERE f.role = 'published' GROUP BY ALL ORDER BY 1, 3""", [])
+                                   max(f.months_ahead) AS max_months_ahead, any_value(f.flags) AS flags, {cols}
+                                   FROM forecasts f {join} WHERE f.role = 'published' GROUP BY ALL ORDER BY 1, 3""", [])
     for r in data:
         r["status_meaning"] = STATUS_TEXT.get(r["validation_status"])
     return Envelope(snapshot_id=snap.snapshot_id, data=data, notes=NOTES,
@@ -79,7 +93,8 @@ def geography_forecasts(snap: Snap, geo_type: GEO_TYPES, geo_id: str, target: Ta
     if role != "all":
         where += " AND f.role = ?"
         params.append(role)
-    data = rows(snap.cursor(), f"SELECT f.*, {TEST_COLS} FROM forecasts f {TEST_METRICS} WHERE {where} ORDER BY f.target, f.horizon, f.role DESC", params)
+    join, cols = _test_join(snap)
+    data = rows(snap.cursor(), f"SELECT f.*, {cols} FROM forecasts f {join} WHERE {where} ORDER BY f.target, f.horizon, f.role DESC", params)
     if not data:
         raise ApiError(404, "no_forecasts", f"no forecasts for {geo_type} {geo_id}" + (f" and target {target}" if target else ""))
     for r in data:
@@ -117,12 +132,11 @@ def forecast_prospective(snap: Snap):
     """Real-time record: forecasts as first issued by earlier snapshots, scored against truth observed since."""
     import json
 
-    from backend.app.forecasting.ledger import ledger_dir
+    from backend.app.forecasting.ledger import summary
     _need(snap)
     run = json.loads((snap.path / "forecast_run.json").read_text())
-    files = sorted(ledger_dir(snap.path.parents[2]).glob("*.parquet"))
-    first = min((f.name[:21] for f in files), default=None)
-    data = {"targets": run.get("prospective", {}), "ledger_files": len(files), "first_snapshot": first}
+    data = {"targets": run.get("prospective", {}), **summary(snap.path.parents[2])}
     return Envelope(snapshot_id=snap.snapshot_id, data=data, notes=[
         "Each forecast counts once, as first issued, and is scored only after its truth is observed; nothing here was used to fit or choose models.",
-        "Until forecasts mature this record is empty: property-value forecasts mature one to three quarters after issue, population forecasts after one to five years."])
+        "Until forecasts mature this record is empty: property-value forecasts mature one to three quarters after issue, population forecasts after one to five years.",
+        "Ledger files are checked against the sha256 recorded when each was written; a changed or unindexed file is reported in integrity_problems and not scored."])
