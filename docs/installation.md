@@ -10,7 +10,7 @@ Everything runs on one machine, bound to loopback. No account, key or paid servi
 | Python | 3.12 (3.13 and 3.14 also supported) | `.python-version`; uv installs it if missing. `requires-python = ">=3.12,<3.15"` |
 | Node.js | 22.22.2 LTS (24 also supported) | `frontend/.nvmrc` (`nvm use` in `frontend/`); `engines` `>=22.22.2 <25` |
 | Chrome | any current | Only for the Playwright journey. Elsewhere set `PW_CHANNEL=chromium` and run `npx playwright install chromium`. |
-| Disk | about 2.5 GB | 2.1 GB raw downloads (0.67 GB of it the national HMDA file), a 14 MB HMDA extract cache, about 75 MB processed per snapshot (forecasts and segments included) |
+| Disk | about 2.5 GB | 2.1 GB raw downloads (0.67 GB of it the national HMDA file), a 14 MB HMDA extract cache, about 100 MB processed per snapshot and transform version (forecasts and segments included) |
 | Memory | 4 GB | The build and the forecast run peak near 1.6 GB; the API serves in about 160–250 MB |
 
 ## Install
@@ -26,6 +26,7 @@ npm --prefix frontend ci                # frontend dependencies from package-loc
 uv run python scripts/ingest.py                 # downloads public files, validates them, promotes a snapshot
 uv run python -m pipelines.build                # builds processed Parquet for the current snapshot (~145 s; ~76 s once the HMDA extract is cached)
 uv run python -m backend.app.forecasting.run    # optional: experimental forecasts and backtests (~25 s)
+uv run python -m backend.app.analytics.segments # optional: market segments and peers (~4 s)
 ```
 
 `scripts/ingest.py --list` shows what will be downloaded. A failed or partial download never replaces the current snapshot.
@@ -37,6 +38,8 @@ uv run python scripts/ingest.py --source acs --source fhfa_hpi --source geograph
     --source irs_soi_migration --source population_estimates
 uv run python scripts/ingest.py --source bls_laus      # the next day, or with BLS_API_KEY set
 ```
+
+**Upgrading an existing install.** When a release raises the transform version (version 2, 2026-12-06, adds metro FHFA indexes derived from metropolitan divisions), the API looks for `data/processed/<snapshot>/v<T>/` and reports the snapshot as not built until it exists. Run the build, forecast and segment commands above again; no download is needed. The earlier `v1/` directory is left as it was and can be deleted to save about 75 MB.
 
 ## Start
 
@@ -66,8 +69,8 @@ The pinned versions are what development, `validate.sh` and the benchmarks use. 
 | Runtime | Version | Checks that passed |
 |---|---|---|
 | Python | 3.12.x (pinned) | Full `validate.sh --audit` |
-| Python | 3.13.18 | 214 backend tests (2026-12-06; `uv run --python 3.13 pytest -q`) |
-| Python | 3.14.0 | 214 backend tests (2026-12-06) |
+| Python | 3.13.18 | 227 backend tests (2026-12-06, after the integration; `uv run --python 3.13 pytest -q`) |
+| Python | 3.14.0 | 227 backend tests (2026-12-06, after the integration) |
 | Node.js | 22.22.2 (pinned) | Full `validate.sh --audit` |
 | Node.js | 24.14.1 | `npm ci`, typecheck, unit tests, static build |
 

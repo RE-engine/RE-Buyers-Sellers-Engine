@@ -46,7 +46,7 @@ public sources ──► ingest (scripts/ingest.py, pipelines/common)          c
 
 | Module | Code | State |
 |---|---|---|
-| Corporate expansion | `backend/app/intelligence/expansion.py`, `backend/app/api/expansion.py`, `pipelines/intelligence/expansion.py`, `configs/intelligence/corporate_expansion_events.json` | Event contract, lifecycle, dedup pipeline, event study with placebo inference and power analysis. **Research-only:** every route returns 403 `owner_approval_pending` unless `RE_RESEARCH_PREVIEW=1` (decision 0004 P1, D1–D5 open). The 76-event register is an unreviewed draft; 4 events cite the specific release |
+| Corporate expansion | `backend/app/intelligence/expansion.py`, `backend/app/api/expansion.py`, `pipelines/intelligence/expansion.py`, `configs/intelligence/corporate_expansion_events.json` | Event contract, lifecycle, dedup pipeline, event study with placebo inference and power analysis. **Research-only:** every route returns 403 `owner_approval_pending` unless `RE_RESEARCH_PREVIEW=1` (decision 0004 P1, D1–D5 open). The 87-event register cites a specific release for every event but has not been verified by an analyst |
 | School districts | `backend/app/intelligence/school_districts.py`, `backend/app/api/school_districts.py`, `pipelines/intelligence/school_districts.py`, `configs/intelligence/school_district_sources.yaml` | ACS rankings and detail with as-of, NCES crosswalk/enrollment parsers and a build hook. The NCES sources are in `configs/catalog.yaml` as `approved: false` (P2 D1). The institutional flag is "not assessed" until B26001 is added (D2). The home-value premium study is disabled (outside the spec: steering risk) |
 
 ## Interfaces between the two codebases
