@@ -47,6 +47,18 @@ IRS SOI counts people on matched tax returns, PEP counts residents, and ACS coun
 
 Walk-forward evaluation against naive baselines, residual-based intervals, and the status rules are described in [research/model-evaluation.md](research/model-evaluation.md).
 
+**Interval calibration (forecast version 2).**
+- Three interval methods are computed for every model:
+  - the empirical quantiles of past scaled residuals;
+  - adaptive conformal intervals (Gibbs and Candès, 2021) with γ = 0.05;
+  - the same with γ = 0.25.
+- **Adaptive update.** The adaptive method moves each origin's miscoverage level by the misses of earlier origins, using only origins whose truths were observable by then.
+- **Choice of method.** For each target and horizon the engine keeps the method with the lowest mean Winkler interval score for the selected model, measured on the selection window only. The Winkler score is a proper scoring rule: it adds the interval width to 2/α times each miss. Ties keep the empirical method, and the test window is never used.
+- **Outcome on `snap-2708c92ed9b76105`.**
+  - Adaptive intervals won only for property-value change at one quarter ahead. Test coverage there rose from 0.78 to 0.80, and the mean width from 0.039 to 0.043.
+  - Everywhere else the empirical method scored better.
+  - Population growth still under-covers in the test window, at 0.57–0.67 against a nominal 0.80 for one to two years ahead. The selection window covered near nominal, so the post-2020 shift was not visible before the test window. The target stays `poor_calibration`, and no correction tuned on test data is applied.
+
 - Property-value change horizons are 1–3 quarters, always under 12 months.
 - Every forecast is experimental until an owner approves its target.
 

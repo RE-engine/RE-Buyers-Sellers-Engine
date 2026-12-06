@@ -121,6 +121,63 @@ def empirical_intervals(c: Cases, pred: np.ndarray, level: float = 0.8, window: 
     return lo, hi
 
 
+ACI_GAMMA = 0.25
+ACI_GAMMAS = (0.05, 0.25)  # candidates fixed in advance; chosen on the selection window, never on the test window
+ACI_ALPHA_BOUNDS = (0.01, 0.5)
+
+
+def adaptive_intervals(c: Cases, pred: np.ndarray, level: float = 0.8, window: int | None = None, min_n: int = 50,
+                       gamma: float = ACI_GAMMA) -> tuple[np.ndarray, np.ndarray]:
+    """Adaptive conformal intervals (Gibbs and Candes, 2021) on the same residual pools as empirical_intervals.
+
+    At origin t the miscoverage level is alpha_t = alpha + gamma * sum(alpha - miss_s) over earlier origins s whose
+    truth was observable by t, where miss_s is the share of origin s outside its own interval. Residuals at one origin
+    share common shocks (a recession year moves every county), so a pooled quantile alone under-covers after a regime
+    change; the update widens or narrows later intervals by what earlier ones actually achieved. No unobserved truth
+    is used: miss_s enters only once every truth of origin s is observable.
+    """
+    lo, hi = np.full(len(c), np.nan), np.full(len(c), np.nan)
+    z = (c.y - pred) / c.scale
+    have = np.isfinite(z)
+    truth_t = c.truth_t  # computed property: read once
+    alpha0 = 1 - level
+    for h in np.unique(c.h):
+        for s in np.unique(c.stratum[c.h == h]):
+            G = (c.h == h) & (c.stratum == s)
+            miss: dict[int, float] = {}
+            seen_by: dict[int, int] = {}  # origin -> period when all its truths are observable
+            for t in np.unique(c.origin_t[G]):
+                at = G & (c.origin_t == t)
+                seen_by[int(t)] = int(truth_t[at].max())
+                pool = G & have & (truth_t <= t)
+                if window:
+                    pool &= truth_t > t - window
+                rows = at & np.isfinite(pred) & np.isfinite(c.scale)
+                if pool.sum() < min_n or not rows.any():
+                    continue
+                past = [m for o, m in miss.items() if seen_by[o] <= t]
+                alpha = float(np.clip(alpha0 + gamma * sum(alpha0 - m for m in past), *ACI_ALPHA_BOUNDS))
+                ql, qh = np.quantile(z[pool], [alpha / 2, 1 - alpha / 2])
+                lo[rows] = pred[rows] + ql * c.scale[rows]
+                hi[rows] = pred[rows] + qh * c.scale[rows]
+                judged = rows & have
+                if judged.any():  # read only at a later origin, once these truths are observable
+                    miss[int(t)] = float(((c.y[judged] < lo[judged]) | (c.y[judged] > hi[judged])).mean())
+    return lo, hi
+
+
+def interval_score(y: np.ndarray, lo: np.ndarray, hi: np.ndarray, level: float, mask: np.ndarray) -> float | None:
+    """Mean Winkler interval score (Gneiting and Raftery, 2007) in log units: width plus 2/alpha times each miss.
+
+    A proper scoring rule for central intervals, so it rewards narrow intervals only when they still cover."""
+    m = mask & np.isfinite(y) & np.isfinite(lo) & np.isfinite(hi)
+    if not m.any():
+        return None
+    a = 1 - level
+    yy, l, u = y[m], lo[m], hi[m]
+    return float(np.mean((u - l) + 2 / a * np.clip(l - yy, 0, None) + 2 / a * np.clip(yy - u, 0, None)))
+
+
 @dataclass
 class Metrics:
     n: int

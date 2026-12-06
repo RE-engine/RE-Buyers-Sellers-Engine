@@ -229,3 +229,30 @@ def test_forecast_run_is_reproducible(tmp_path):
     first = digest()
     run(sid, tmp_path)
     assert digest() == first
+
+
+def test_adaptive_intervals_use_no_future_truth_and_react_to_a_shift():
+    from backend.app.forecasting.backtest import adaptive_intervals, interval_score
+    c = synthetic_cases(n_geo=60, n_t=80, horizons=(1,))
+    p = c.h * c.X[:, 1]
+    lo, hi = adaptive_intervals(c, p, level=0.8, min_n=50)
+    cutoff = 50
+    shocked = c.truth_t > cutoff
+    c.y[shocked] += 0.03 * c.h[shocked]  # a common shock to every geography after the cutoff
+    lo2, hi2 = adaptive_intervals(c, p, level=0.8, min_n=50)
+    past = c.origin_t <= cutoff
+    np.testing.assert_array_equal(lo[past], lo2[past])  # nothing after the cutoff reaches earlier intervals
+    late = c.origin_t > cutoff + 5
+    assert np.nanmean(hi2[late] - lo2[late]) > np.nanmean(hi[late] - lo[late])  # misses observed after the shock widen
+    lo_e, hi_e = empirical_intervals(c, p, level=0.8, min_n=50)
+    m = late & np.isfinite(lo_e) & np.isfinite(lo2)
+    assert interval_score(c.y, lo2, hi2, 0.8, m) < interval_score(c.y, lo_e, hi_e, 0.8, m)
+
+
+def test_interval_score_is_width_plus_miss_penalty():
+    from backend.app.forecasting.backtest import interval_score
+    y = np.array([0.0, 2.0, -1.0, np.nan])
+    lo, hi = np.full(4, -0.5), np.full(4, 0.5)
+    # widths 1 each; misses of 1.5 and 0.5 cost 2/0.2 = 10 per unit; the NaN truth is ignored
+    assert interval_score(y, lo, hi, 0.8, np.ones(4, bool)) == pytest.approx((3 + 10 * 1.5 + 10 * 0.5) / 3)
+    assert interval_score(y, lo, hi, 0.8, np.zeros(4, bool)) is None
