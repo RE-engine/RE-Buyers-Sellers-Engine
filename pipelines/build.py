@@ -110,6 +110,20 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         con.execute("CREATE TABLE series_breaks (geo_id VARCHAR, event VARCHAR, after VARCHAR, before VARCHAR, family VARCHAR)")
         if breaks:
             con.executemany("INSERT INTO series_breaks VALUES (?, ?, ?, ?, ?)", [(b["geo_id"], b["event"], b["after"], b["before"], b["family"]) for b in breaks])
+        # School district crosswalk and enrollment (intelligence module), only from approved NCES releases in the
+        # snapshot (catalog school_districts, 0004 P2 D1). Absent releases leave the module's no-crosswalk state.
+        sd = [m for m in manifests if m.source_id == "school_districts"]
+        if sd:
+            t = time.perf_counter()
+            from pipelines.intelligence import school_districts as sdi
+            links = [x for m in sd if m.attributes.get("kind") == "nces_edge_grf_county"
+                     for x in sdi.parse_edge_grf_county(data_dir / m.artifact_path, m.attributes["vintage"], metro_members=metros,
+                                                        metro_titles=titles)]
+            enrollment = [x for m in sd if m.attributes.get("kind") == "nces_ccd_membership"
+                          for x in sdi.parse_ccd_membership_csv(data_dir / m.artifact_path, source_release=m.release_id,
+                                                                available_from=m.published_at)]
+            summary["school_districts"] = sdi.export_school_district_artifacts(tmp, links, [], enrollment)
+            timings["school_districts"] = time.perf_counter() - t
         for table in ("observations", "geographies", "metro_members", "series_breaks"):
             order = " ORDER BY geo_type, geo_id, metric_code, period_end" if table == "observations" else ""
             con.execute(f"COPY (SELECT * FROM {table}{order}) TO '{tmp / (table + '.parquet')}' (FORMAT parquet, COMPRESSION zstd)")

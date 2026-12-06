@@ -104,3 +104,15 @@ bls_laus:
   # Hartford County, 09003, in 2022; LAUS has no series for the legacy county).
   sample_counties: ["48021", "48055", "48209", "48453", "48491", "48301", "09110"]
   sample_metros: ["12420", "25540"]
+
+school_districts:
+  # NCES EDGE school district relationship files and CCD LEA membership (configs/intelligence/school_district_sources.yaml).
+  # Not fetched: the sources await owner decision 0004 P2 D1. To enable, the owner sets approved: true and each release
+  # pins one public file (URL, and sha256 once verified). The build then writes school_district_crosswalk and
+  # school_district_enrollment tables for /api/v1/intelligence/school-districts. Example entries (not live):
+  #   - {release_id: grf_county_2024, kind: edge_grf_county, vintage: sd2024, url: "https://nces.ed.gov/programs/edge/data/<file>.zip", member: "<file>.csv"}
+  #   - {release_id: ccd_lea_052_2324, kind: ccd_membership, school_year: "2023-2024", url: "https://nces.ed.gov/ccd/Data/zip/<file>.zip", member: "<file>.csv"}
+  approved: false
+  decision: "0004 P2 D1"
+  terms_url: https://nces.ed.gov/ccd/ccddata.asp
+  releases: []

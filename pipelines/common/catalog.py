@@ -129,8 +129,25 @@ def _bls(cfg: dict) -> list[SourceSpec]:
     return laus.build_specs(chosen, "national" if keyed else "sample", keyed, date.today())
 
 
+def _school_districts(cfg: dict) -> list[SourceSpec]:
+    """NCES EDGE relationship files and CCD membership. Nothing is fetched until the owner approves the sources
+    (0004 P2 D1) by setting approved: true; each release must then pin its file URL."""
+    if cfg.get("approved") is not True:
+        return []
+    kinds = {"edge_grf_county": "nces_edge_grf_county", "ccd_membership": "nces_ccd_membership"}
+    out = []
+    for r in cfg.get("releases") or []:
+        out.append(SourceSpec(source_id="school_districts", release_id=r["release_id"], url=r["url"],
+                              terms_url=cfg.get("terms_url"), expected_sha256=r.get("sha256"),
+                              required_members=[r["member"]] if r.get("member") else None,
+                              attributes={"kind": kinds[r["kind"]], "vintage": r.get("vintage"),
+                                          "school_year": r.get("school_year"), "member": r.get("member")}))
+    return out
+
+
 BUILDERS = {"acs": _acs, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
-            "geography": _geography, "hmda": _hmda, "bls_laus": _bls}
+            "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
+            "school_districts": _school_districts}
 
 
 def catalog_specs(path: Path = ROOT / "configs" / "catalog.yaml") -> list[SourceSpec]:
