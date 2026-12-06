@@ -488,7 +488,7 @@ def parse_ccd_membership_csv(
     Aggregates only total and grade-band student counts; demographic race/ethnicity/sex breakdowns are
     deliberately ignored. NCES suppression markers (-1, -2, -9) become null with missing_reason.
     """
-    rows = _open_csv_rows(path, member_hint="_lea_county")
+    rows = _open_csv_rows(path, member_hint="052")  # ccd_lea_052_*: the membership table, not documentation members
     grouped: dict[tuple[str, str], dict[str, Any]] = {}
     for r in rows:
         leaid = normalize_leaid(_col(r, "LEAID"))
