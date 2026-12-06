@@ -414,3 +414,58 @@ def signals(snap: Snap, geo_type: GEO_TYPES, geo_id: str, as_of: AsOf = None):
                            "significant_90 uses the Census test on published or approximated margins of error; null means it cannot be tested.",
                            "A percentile ranks the value among peers (100 = highest); a high rank is not inherently good or bad.",
                            "Dollar changes are nominal; flags show approximations, prototype releases and revisions."])
+
+
+STATE_SCOPED = ("county", "school_district_unified", "school_district_elementary", "school_district_secondary")
+
+
+@router.get("/rankings", tags=["profiles"])
+def rankings(store: Annotated[Store, Depends(store)], snap: Snap, metric: str, geo_type: GEO_TYPES = "county",
+             state: Annotated[str | None, Query(pattern=r"^\d{2}$", description="State FIPS; county and school district types")] = None,
+             product: Annotated[str | None, Query(pattern=r"^[a-z0-9_]{1,20}$")] = None,
+             release_id: Annotated[str | None, Query(pattern=r"^[a-z0-9_.]{1,60}$")] = None,
+             category: Annotated[str, Query(max_length=200)] = "", order: Literal["desc", "asc"] = "desc",
+             include_unreliable: bool = False, as_of: AsOf = None, limit: Limit = 50, offset: Offset = 0):
+    """Rank geographies of one type on one metric within a single release. ACS values with CV > 30% are excluded
+    unless include_unreliable=true (quality.yaml, proposed policy)."""
+    _validate_metric(store, metric, snap)
+    if state and geo_type not in STATE_SCOPED:
+        raise ApiError(422, "invalid_filter", f"state applies only to {', '.join(STATE_SCOPED)}")
+    extra, params = as_of_clause(as_of)
+    if product:
+        extra += " AND o.product = ?"
+        params.append(product)
+    if state:
+        extra += " AND starts_with(o.geo_id, ?)"
+        params.append(state)
+    cur = snap.cursor()
+    # One release and one period: a multi-year release (PEP vintage) is ranked on its latest period.
+    pick = " AND o.release_id = ?" if release_id else ""
+    latest = cur.execute(f"""SELECT o.release_id, o.period_end FROM observations o WHERE o.metric_code = ? AND o.geo_type = ?
+                             AND o.category = ? AND o.value IS NOT NULL {extra}{pick} ORDER BY o.period_end DESC,
+                             o.available_from DESC NULLS LAST, o.release_id DESC LIMIT 1""",
+                         [metric, geo_type, category] + params + ([release_id] if release_id else [])).fetchone()
+    if latest is None:
+        raise ApiError(404, "no_data", f"no {metric} values for {geo_type}" + (f" in state {state}" if state else ""))
+    release_id, period_end = latest
+    base = f"""SELECT o.geo_id, o.geo_vintage, g.name, o.period_label, o.value, o.moe, o.unit, o.quality_flags,
+                      CASE WHEN o.moe IS NULL OR o.value = 0 THEN NULL ELSE o.moe / 1.645 / abs(o.value) * 100 END AS cv
+               FROM observations o {JOIN_NAMES} WHERE o.metric_code = ? AND o.geo_type = ? AND o.category = ? AND o.release_id = ?
+               AND o.period_end = ? AND o.value IS NOT NULL {extra}"""
+    graded = f"""SELECT *, CASE WHEN cv IS NULL THEN NULL WHEN cv <= 15 THEN 'reliable' WHEN cv <= 30 THEN 'use_caution'
+                 ELSE 'unreliable' END AS reliability FROM ({base})"""
+    keep = "" if include_unreliable else "WHERE reliability IS DISTINCT FROM 'unreliable'"
+    p = [metric, geo_type, category, release_id, period_end] + params
+    counts = cur.execute(f"SELECT count(*), count(*) FILTER (WHERE reliability = 'unreliable') FROM ({graded})", p).fetchone()
+    data = rows(cur, f"""SELECT *, rank() OVER (ORDER BY value {order.upper()}) AS rank,
+                         round(100 * percent_rank() OVER (ORDER BY value), 1) AS percentile FROM ({graded}) {keep}
+                         ORDER BY rank, geo_id LIMIT ? OFFSET ?""", p + [limit, offset])
+    ranked = counts[0] - (0 if include_unreliable else counts[1])
+    src = cur.execute("SELECT DISTINCT source_id FROM observations WHERE release_id = ? LIMIT 1", [release_id]).fetchone()
+    return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions([src[0]] if src else []),
+                    data={"metric": metric, "geo_type": geo_type, "state": state, "release_id": release_id, "period_end": period_end,
+                          "excluded_unreliable": 0 if include_unreliable else counts[1], "rows": data},
+                    page=Page(limit=limit, offset=offset, total=ranked),
+                    notes=["One release only; geographies without a published value are absent, not zero.",
+                           "Ranks among overlapping MOEs are not statistically distinguishable; use /compare for tests.",
+                           "School district values are ACS estimates for the district's residents, not school enrollment or performance."])

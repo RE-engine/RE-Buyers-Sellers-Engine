@@ -66,7 +66,7 @@ def _direction(change, significant):
 
 def acs_changes(cur, geo_type, geo_id, as_of=None) -> list[dict]:
     extra, params = _avail(as_of)
-    obs = _rows(cur, f"""SELECT metric_code, product, period_label, period_start, period_end, value, moe, release_id, available_from,
+    obs = _rows(cur, f"""SELECT metric_code, geo_vintage, product, period_label, period_start, period_end, value, moe, release_id, available_from,
                          quality_flags, category FROM observations WHERE geo_type = ? AND geo_id = ? AND source_id = 'acs'
                          AND metric_code IN ({', '.join('?' * len(ACS_CHANGE))}) AND value IS NOT NULL {extra}
                          ORDER BY metric_code, product, period_end DESC""", [geo_type, geo_id, *ACS_CHANGE, *params])
@@ -77,7 +77,8 @@ def acs_changes(cur, geo_type, geo_id, as_of=None) -> list[dict]:
             continue
         seen.add(key)
         step = 1 if r["product"] == "acs1" else 5
-        prev = next((o for o in obs if (o["metric_code"], o["product"]) == key
+        # Same geography vintage only (decision 0002): re-delineated metros and re-drawn districts are not compared.
+        prev = next((o for o in obs if (o["metric_code"], o["product"]) == key and o["geo_vintage"] == r["geo_vintage"]
                      and o["period_end"].year == r["period_end"].year - step), None)
         if prev is None:
             continue

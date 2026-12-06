@@ -29,6 +29,14 @@ def _extra(w):
         w.add(prov, geo_type="county", geo_id=gid, geo_vintage="census", metric_code="pep_international_migration",
               period_start=date(2024, 7, 1), period_end=date(2025, 6, 30), period_label="2024-07-01..2025-06-30",
               value=100 * (i + 1), unit="persons", observation_type="estimate")
+    am = make_manifest(data_dir, "acs", "acs1_2022_B25003", "acs22", published_at=date(2023, 9, 14))
+    w.add(Provenance.of([am], "acs1_2022", "acs1"), geo_type="metro", geo_id="12420", geo_vintage="cbsa2020",
+          metric_code="acs_homeownership_rate", period_start=date(2022, 1, 1), period_end=date(2022, 12, 31), period_label="2022",
+          value=0.40, moe=0.005, unit="proportion", observation_type="estimate")
+    vprov = Provenance.of([make_manifest(data_dir, "acs", "acs1_2024_B25002", "vac", published_at=date(2025, 9, 11))], "acs1_2024", "acs1")
+    for gid, v, moe in (("48453", 5.0, 0.5), ("48491", 7.0, 4.0), ("06001", 9.0, 0.9)):  # 48491: CV ~ 35%, unreliable
+        w.add(vprov, geo_type="county", geo_id=gid, geo_vintage="census", metric_code="acs_vacancy_rate", period_start=date(2024, 1, 1),
+              period_end=date(2024, 12, 31), period_label="2024", value=v, moe=moe, unit="percent", observation_type="estimate")
     w.add(hprov, geo_type="county", geo_id="48453", geo_vintage="census", metric_code="hmda_purchase_origination_growth",
           period_start=date(2024, 1, 1), period_end=date(2025, 12, 31), period_label="2024->2025", value=-7.0, unit="percent",
           observation_type="derived")
@@ -71,3 +79,22 @@ def test_trend_percentile_and_small_peer_groups(client):
 def test_signals_unknown_inputs(client):
     r = client.get(f"{API}/geographies/state/06/signals")
     assert r.status_code == 404 and r.json()["error"]["code"] == "no_data"
+
+
+def test_acs_change_never_crosses_geography_vintages(client):
+    r = client.get(f"{API}/geographies/metro/12420/signals")  # 2022 (cbsa2020) vs 2023 (cbsa2023) is not a comparison
+    assert r.status_code == 404 and r.json()["error"]["code"] == "no_data"
+
+
+def test_rankings_single_period_reliability_and_state(client):
+    r = client.get(f"{API}/rankings", params={"metric": "acs_vacancy_rate"}).json()
+    assert [x["geo_id"] for x in r["data"]["rows"]] == ["06001", "48453"] and r["data"]["excluded_unreliable"] == 1
+    assert r["data"]["rows"][0]["reliability"] == "reliable" and r["page"]["total"] == 2
+    r = client.get(f"{API}/rankings", params={"metric": "acs_vacancy_rate", "state": "48", "include_unreliable": "true", "order": "asc"}).json()
+    assert [(x["geo_id"], x["rank"]) for x in r["data"]["rows"]] == [("48453", 1), ("48491", 2)]
+    assert r["data"]["rows"][1]["reliability"] == "unreliable"
+    r = client.get(f"{API}/rankings", params={"metric": "pep_population_growth_rate"}).json()
+    assert r["data"]["period_end"] == "2025-07-01" and r["page"]["total"] == 12  # one period of a multi-year vintage
+    e = client.get(f"{API}/rankings", params={"metric": "acs_vacancy_rate", "geo_type": "metro", "state": "48"})
+    assert e.status_code == 422 and e.json()["error"]["code"] == "invalid_filter"
+    assert client.get(f"{API}/rankings", params={"metric": "acs_vacancy_rate", "state": "99"}).status_code == 404
