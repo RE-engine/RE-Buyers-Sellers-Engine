@@ -1,5 +1,6 @@
 """Read access to processed snapshots (DuckDB views over Parquet). One read-only connection per snapshot."""
 import json
+import os
 import re
 import threading
 from dataclasses import dataclass
@@ -75,7 +76,7 @@ class Store:
             path = output_dir(self.data_dir, sid)
             if not (path / "build.json").is_file():
                 raise SnapshotNotBuilt(f"snapshot {sid} has not been built; run `uv run python -m pipelines.build --snapshot {sid}`")
-            con = duckdb.connect(config={"memory_limit": "1GB"})
+            con = duckdb.connect(config={"memory_limit": "1GB", "threads": int(os.environ.get("RE_DUCKDB_THREADS", "2"))})
             for name in ("observations", "geographies", "metro_members", "series_breaks", "forecasts", "forecast_evaluations"):
                 f = path / f"{name}.parquet"
                 if f.is_file():
