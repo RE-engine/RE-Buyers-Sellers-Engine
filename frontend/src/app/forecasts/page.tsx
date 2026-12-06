@@ -28,10 +28,10 @@ export default function ForecastsPage() {
       <h1 className="text-xl font-semibold">Forecasts</h1>
       <Notice kind="experimental" title="Not approved for decisions">
         These are statistical extrapolations checked by walk-forward backtests. No target has owner approval. Property-value horizons stop at
-        three quarters (under 12 months). Intervals are empirical 80% ranges and can miss sudden market changes. This is not an appraisal or a
+        three quarters (under 12 months). Intervals are 80% ranges from past out-of-sample errors and can miss sudden market changes. This is not an appraisal or a
         price guarantee.
       </Notice>
-      {sel.asOf && <Notice kind="info">Forecasts come from the whole snapshot; the “available as of” date does not apply on this page.</Notice>}
+      {sel.asOf && <Notice kind="info">Forecasts are fitted on the whole snapshot, so they are withheld for dates before the newest data they use.</Notice>}
       <Async state={targets} empty="This snapshot has no forecasts. Run `uv run python -m backend.app.forecasting.run`.">
         {(env) => (
           <section>
@@ -75,6 +75,7 @@ export default function ForecastsPage() {
           </section>
         )}
       </Async>
+      <Prospective />
       <section className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
           <GeoSearch snapshot={sel.snapshot} label="Forecasts for a market" geoTypes={FORECAST_GEOS} onSelect={(h) => sel.update({ geo: `${h.geo_type}:${h.geo_id}` })} />
@@ -175,5 +176,59 @@ function TargetForecast({ geo, target, recs }: { geo: GeoRef; target: string; re
         </tbody>
       </table>
     </article>
+  );
+}
+
+function Prospective() {
+  const sel = useSelection();
+  const r = useApi<Envelope<{ targets: Record<string, { horizon: number; matured: number; mae_log: number; interval_coverage: number | null; skill_vs_naive: number | null }[]>; ledger_files: number; first_snapshot: string | null }>>(
+    sel.asOf ? null : apiUrl("/forecasts/prospective", { snapshot_id: sel.snapshot }),
+  );
+  if (sel.asOf) return null;
+  return (
+    <Async state={r} empty="">
+      {(env) => {
+        const rows = Object.entries(env.data.targets).flatMap(([t, hs]) => hs.map((h) => ({ target: t, ...h })));
+        return (
+          <section aria-label="Real-time record" className="space-y-2">
+            <h2 className="text-sm font-semibold">Real-time record</h2>
+            {rows.length ? (
+              <table className="data bg-surface">
+                <thead>
+                  <tr>
+                    <th scope="col">Target</th>
+                    <th scope="col" className="num">Horizon</th>
+                    <th scope="col" className="num">Matured</th>
+                    <th scope="col" className="num">80% interval coverage</th>
+                    <th scope="col" className="num">Skill vs naive</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x) => (
+                    <tr key={`${x.target}-${x.horizon}`}>
+                      <td>{x.target}</td>
+                      <td className="num">{x.horizon}</td>
+                      <td className="num">{x.matured.toLocaleString()}</td>
+                      <td className="num">{pct(x.interval_coverage)}</td>
+                      <td className="num">{pct(x.skill_vs_naive)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-sm text-ink-2" data-testid="prospective-empty">
+                No forecast has matured yet. The ledger has recorded {env.data.ledger_files.toLocaleString()} issue{env.data.ledger_files === 1 ? "" : "s"}
+                {env.data.first_snapshot ? <> since snapshot <code>{env.data.first_snapshot}</code></> : null}; each is scored once its outcome is published.
+              </p>
+            )}
+            <ul className="list-disc pl-5 text-xs text-ink-2">
+              {env.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          </section>
+        );
+      }}
+    </Async>
   );
 }

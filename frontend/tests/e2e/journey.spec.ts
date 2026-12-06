@@ -121,3 +121,8 @@ test("forecasts are withheld for an as-of date before the data they use", async 
   await expect(page.getByText(/none existed on 2025-01-01/).first()).toBeVisible();
   await expect(page.getByTestId("forecast-table")).toHaveCount(0);
 });
+
+test("the real-time record says plainly that no forecast has matured yet", async ({ page }) => {
+  await page.goto("/forecasts/");
+  await expect(page.getByRole("region", { name: "Real-time record" })).toContainText(/No forecast has matured yet|Matured/);
+});

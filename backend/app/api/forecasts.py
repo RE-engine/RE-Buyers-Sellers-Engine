@@ -110,3 +110,19 @@ def forecast_evaluations(snap: Snap, target: Target = None, horizon: Annotated[i
         "MASE divides by the in-sample mean absolute h-period change; mase_undefined gives the reason when it cannot be computed.",
         "ridge_geo_holdout is evaluated only: it predicts each geography with a model that never saw it.",
     ])
+
+
+@router.get("/forecasts/prospective")
+def forecast_prospective(snap: Snap):
+    """Real-time record: forecasts as first issued by earlier snapshots, scored against truth observed since."""
+    import json
+
+    from backend.app.forecasting.ledger import ledger_dir
+    _need(snap)
+    run = json.loads((snap.path / "forecast_run.json").read_text())
+    files = sorted(ledger_dir(snap.path.parents[2]).glob("*.parquet"))
+    first = min((f.name[:21] for f in files), default=None)
+    data = {"targets": run.get("prospective", {}), "ledger_files": len(files), "first_snapshot": first}
+    return Envelope(snapshot_id=snap.snapshot_id, data=data, notes=[
+        "Each forecast counts once, as first issued, and is scored only after its truth is observed; nothing here was used to fit or choose models.",
+        "Until forecasts mature this record is empty: property-value forecasts mature one to three quarters after issue, population forecasts after one to five years."])

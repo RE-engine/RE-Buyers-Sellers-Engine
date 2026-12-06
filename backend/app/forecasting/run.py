@@ -19,6 +19,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
+from backend.app.forecasting import ledger
 from backend.app.forecasting.backtest import ACI_GAMMAS, Cases, adaptive_intervals, empirical_intervals, interval_score, metrics, select_model, status, walk_forward
 from backend.app.forecasting.targets import TARGETS, Target, build_cases
 from pipelines.build import output_dir
@@ -90,7 +91,7 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
         raise FileNotFoundError(f"snapshot {snapshot_id} is not built")
     con = duckdb.connect(config={"memory_limit": "1GB"})
     con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet('{(out / 'observations.parquet').as_posix()}')")
-    backtests, evals, forecasts, summary = [], [], [], {}
+    backtests, evals, forecasts, summary, prospective = [], [], [], {}, {}
     for code in targets or list(TARGETS):
         t = TARGETS[code]
         t0 = time.perf_counter()
@@ -99,6 +100,8 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
             summary[code] = {"cases": 0, "status": "no_data"}
             continue
         preds, ev, intervals, choice = evaluate(c, t)
+        truth = {(c.geo[i], str(c.origin_period[i])[:10], int(c.h[i])): float(c.y[i]) for i in np.flatnonzero(np.isfinite(c.y))}
+        prospective[code] = ledger.score(ledger.load(data_dir, code, snapshot_id), truth)
         eval_id = f"{code}@{snapshot_id}/f{FORECAST_VERSION}"
         for e in ev:
             evals.append({"evaluation_id": eval_id, "target": code, "metric_code": t.metric, "nominal_level": LEVEL, **e})
@@ -152,6 +155,15 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
         return report
     _write(con, "bt", cat(backtests), out / "forecast_backtests.parquet")
     _write(con, "fc", cat(forecasts), out / "forecasts.parquet")
+    built_at = datetime.now(timezone.utc).isoformat()
+    fc = cat(forecasts)
+    ledger.write(data_dir, snapshot_id, FORECAST_VERSION, {
+        "target": fc["target"], "geo": np.array([f"{a}:{b}:{v}" for a, b, v in zip(fc["geo_type"], fc["geo_id"], fc["geo_vintage"])], object),
+        "origin_period": fc["origin_period"], "target_period": fc["target_period"], "horizon": fc["horizon"], "model": fc["model"],
+        "role": fc["role"], "point_log": np.log1p(fc["point"]), "lower_log": np.log1p(fc["lower"]), "upper_log": np.log1p(fc["upper"]),
+        "interval_level": fc["interval_level"], "validation_status": fc["validation_status"],
+        "training_snapshot": fc["training_snapshot"], "forecast_version": fc["forecast_version"],
+        "issued_at": np.full(len(fc["target"]), built_at, object)})
     ev_cols = {}
     for k in evals[0]:
         vals = [e[k] for e in evals]
@@ -161,7 +173,7 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
             ev_cols[k] = np.array(vals, dtype=object if any(isinstance(v, str) for v in vals) else None)
     _write(con, "ev", ev_cols, out / "forecast_evaluations.parquet")
     report = {"snapshot_id": snapshot_id, "forecast_version": FORECAST_VERSION, "interval_level": LEVEL,
-              "built_at": datetime.now(timezone.utc).isoformat(), "targets": summary}
+              "built_at": built_at, "targets": summary, "prospective": prospective}
     tmp = out / f".forecast_run.json.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(report, indent=2))
     os.replace(tmp, out / "forecast_run.json")
