@@ -127,3 +127,32 @@ def test_price_momentum_as_of_never_shows_later_revisions(tmp_path):
     assert r.status_code == 404 or r.json()["data"]["home_price_momentum"] is None
     later = c.get(f"{API}/geographies/metro/12420/signals", params={"as_of": "2026-12-01"}).json()["data"]["home_price_momentum"]
     assert later["period_end"] == "2019-12-31"
+
+
+def test_price_momentum_peers_obey_as_of(tmp_path):
+    """Peers come from the same available set as the subject: a metro whose index is in a release published after
+    as_of is not counted as a peer."""
+    from datetime import timedelta
+
+    from backend.tests.conftest import make_manifest
+    from pipelines.common.observations import Provenance
+
+    def extra(w):
+        data_dir = w.path.parents[3]
+        early = make_manifest(data_dir, "fhfa_hpi", "fhfa_hpi_master", "fhfa-a", published_at=date(2026, 11, 25))
+        late = make_manifest(data_dir, "fhfa_hpi", "fhfa_hpi_late", "fhfa-b", published_at=date(2026, 12, 3))
+        for m, gid in ((early, "12420"), (late, "26420")):
+            prov = Provenance.of([m], m.release_id, "fhfa_hpi", ["revised_each_release"])
+            for q in range(8):
+                y, qq = 2018 + q // 4, q % 4 + 1
+                end = date(y + (qq == 4), (3 * qq) % 12 + 1, 1) - timedelta(days=1)
+                w.add(prov, geo_type="metro", geo_id=gid, geo_vintage="cbsa2023", metric_code="fhfa_hpi_po_sa", category="quarterly",
+                      period_start=date(y, 3 * qq - 2, 1), period_end=end, period_label=f"{y}Q{qq}", value=100 + q, unit="index",
+                      observation_type="index", first_available_from=end + timedelta(days=63))
+
+    build_fixture(tmp_path, extra=extra)
+    c = TestClient(create_app(tmp_path))
+    now = c.get(f"{API}/geographies/metro/12420/signals").json()["data"]["home_price_momentum"]
+    assert now["peers"] == 2
+    then = c.get(f"{API}/geographies/metro/12420/signals", params={"as_of": "2026-12-01"}).json()["data"]["home_price_momentum"]
+    assert then["peers"] == 1  # 26420's index was published on 2026-12-03
