@@ -30,6 +30,14 @@ uv run python -m backend.app.forecasting.run    # optional: experimental forecas
 
 `scripts/ingest.py --list` shows what will be downloaded. A failed or partial download never replaces the current snapshot.
 
+**If BLS refuses the first ingest.** Without `BLS_API_KEY`, BLS allows 25 requests a day per address and one LAUS download uses 10. If that quota is already used (another checkout on the same network, or a second ingest the same day), the BLS batches are quarantined with `BLS limited the request` and, because a snapshot is promoted only when every selected release validates, the first ingest promotes nothing. Ingest the other sources now and add BLS on a later day; the second run promotes on top of the first:
+
+```sh
+uv run python scripts/ingest.py --source acs --source fhfa_hpi --source geography --source hmda \
+    --source irs_soi_migration --source population_estimates
+uv run python scripts/ingest.py --source bls_laus      # the next day, or with BLS_API_KEY set
+```
+
 ## Start
 
 ```sh
@@ -53,17 +61,19 @@ bash scripts/benchmark.sh           # API latency, serving memory, page and map 
 
 ## Supported runtimes
 
-The pinned versions are what development, `validate.sh` and the benchmarks use. The newer versions run the same checks in CI (`.github/workflows/ci.yml` matrix) and were verified locally on 2026-12-05.
+The pinned versions are what development, `validate.sh` and the benchmarks use. The newer versions run the same checks in CI (`.github/workflows/ci.yml` matrix) and were verified locally on 2026-12-06.
 
 | Runtime | Version | Checks that passed |
 |---|---|---|
 | Python | 3.12.x (pinned) | Full `validate.sh --audit` |
-| Python | 3.13.18 | 204 backend tests after the merge (`uv run --python 3.13 pytest -q`) |
-| Python | 3.14.0 | 204 backend tests after the merge |
+| Python | 3.13.18 | 214 backend tests (2026-12-06; `uv run --python 3.13 pytest -q`) |
+| Python | 3.14.0 | 214 backend tests (2026-12-06) |
 | Node.js | 22.22.2 (pinned) | Full `validate.sh --audit` |
 | Node.js | 24.14.1 | `npm ci`, typecheck, unit tests, static build |
 
 Python 3.15 and Node 25 are outside the declared ranges until they are tested. Package versions are the same for every Python version: `uv.lock` resolves one set.
+
+Clean-environment check with a full re-download (2026-12-06, commit bf8b4e4): a fresh clone with empty uv and npm caches and a new data directory. `uv sync --frozen` took 4 s and `npm --prefix frontend ci` 24 s. The first `scripts/ingest.py` downloaded and validated 236 of 245 releases in 405 s, but BLS refused 9 of its 10 batches because the keyless daily quota had already been used from this address, so nothing was promoted (as designed). Ingesting the other sources (59 s, reusing the downloaded files), then the build (152 s, 1.31 GB peak, extraction uncached), forecasts (26 s) and segments (5 s) succeeded. `validate.sh --audit` then passed every step except one: 214 backend tests, 22 unit tests, the route sweep and both audits passed. The browser journey's BLS assertion failed for lack of BLS data, so the 9 later tests in that file did not run; on the main data directory, with BLS, all 49 passed the same day.
 
 Clean-environment check after the intelligence merge (2026-12-05, commit 95e35e9): a fresh clone with empty uv and npm caches, `uv sync --frozen`, `npm --prefix frontend ci` and `RE_DATA_DIR=<existing data> bash scripts/validate.sh --audit` passed every step in 114 s: 204 backend tests, 21 unit tests, and 49 browser tests passed with 1 skipped. Both audits found no known vulnerabilities.
 
