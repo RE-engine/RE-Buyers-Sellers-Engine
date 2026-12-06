@@ -70,3 +70,14 @@ describe("helpers", () => {
     ]);
   });
 });
+
+import { zText } from "@/components/SegmentPeers";
+
+describe("zText", () => {
+  it("describes standardized positions without judging them", () => {
+    expect(zText(0.1)).toBe("about average");
+    expect(zText(-0.5)).toBe("somewhat below average");
+    expect(zText(1.2)).toBe("well above average");
+    expect(zText(-2)).toBe("far below average");
+  });
+});

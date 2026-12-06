@@ -94,6 +94,7 @@ def ingest(specs: list[SourceSpec], data: Path, base: str | None, job_id: int | 
 def refresh(data: Path, specs: list[SourceSpec], intervals: dict[str, float], job_id: int | None = None,
             client: httpx.Client | None = None) -> dict:
     """Ingest what is due, then build and forecast the resulting CURRENT snapshot if that has not been done yet."""
+    from backend.app.analytics.segments import run as run_segments
     from backend.app.forecasting.run import run as run_forecasts
     from pipelines.build import build, output_dir
 
@@ -117,6 +118,9 @@ def refresh(data: Path, specs: list[SourceSpec], intervals: dict[str, float], jo
                 out["forecast"] = not (built / "forecast_run.json").is_file()
                 if out["forecast"]:
                     run_forecasts(snap, data)
+                out["segments"] = not (built / "segments_run.json").is_file()
+                if out["segments"]:
+                    run_segments(snap, data)
             job = js.succeed(job_id, snap)
         except Exception as e:  # CURRENT now names an unbuilt or forecast-less snapshot; the API reports that state
             job = js.fail(job_id, f"{type(e).__name__}: {e}")
