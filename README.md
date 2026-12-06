@@ -13,27 +13,26 @@ A local application for aggregate residential real estate demographic research, 
 
 ## Quick start
 
+Needs uv and Node 22.22.2 (`frontend/.nvmrc`). The full guide is [docs/installation.md](docs/installation.md).
+
 ```sh
-uv sync                                          # Python >= 3.12, locked by uv.lock
-uv run pytest -q                                 # synthetic-fixture tests, no network
+uv sync --frozen && npm --prefix frontend ci     # Python 3.12 (.python-version) and frontend, from lockfiles
 uv run python scripts/ingest.py                  # download, validate, promote a snapshot (~1.6 GB raw)
 uv run python -m pipelines.build                 # processed Parquet for the current snapshot (~70 s, ~1.4 GB peak)
 uv run python -m backend.app.forecasting.run     # walk-forward evaluation + experimental forecasts (~16 s)
-uv run python -m backend.app.main                # API on http://127.0.0.1:8000/api/v1/docs
-uv run python scripts/benchmark.py               # per-route latency and peak RSS
+bash scripts/dev.sh                              # UI + API on http://127.0.0.1:8000/ (API docs at /api/v1/docs)
+bash scripts/validate.sh                         # all tests, typecheck, build and the browser journey
+bash scripts/benchmark.sh                        # API latency, memory, page and map load times
 ```
 
-**Configuration.**
-- `RE_DATA_DIR` sets the data directory.
-- `RE_HOST` and `RE_PORT` set the bind address; the default is loopback only.
-- `RE_ALLOWED_HOSTS` sets the accepted Host headers.
-- `RE_DUCKDB_THREADS` sets DuckDB threads per open snapshot; the default is 2.
+**Configuration.** The environment variables are listed in [docs/installation.md](docs/installation.md#configuration). The server binds to loopback only by default.
 
 **Data and snapshots.**
 - Everything under `data/` is git-ignored.
 - Raw downloads are content-addressed and immutable.
 - A snapshot is promoted atomically only when every release in it validates.
 - Each processed snapshot is written to `data/processed/<snapshot>/v1/`.
+- Operating procedures are in [docs/operations.md](docs/operations.md) and the rules for values, uncertainty and comparability in [docs/methodology.md](docs/methodology.md).
 
 ## What exists
 
@@ -42,9 +41,10 @@ uv run python scripts/benchmark.py               # per-route latency and peak RS
 | Ingestion and snapshots | `scripts/ingest.py`, `pipelines/common/` | Conditional requests, hash and schema validation, quarantine, atomic incremental promotion, point-in-time availability |
 | Geography | `pipelines/geography/` | Type + GEOID + vintage keys; OMB 2023 metros; series-break detection; approval-gated crosswalks; local GeoJSON boundaries |
 | Transforms | `pipelines/{census,irs,fhfa,hmda}/`, `pipelines/build.py` | About 4.16M observations with MOE, quality flags, missing reasons and lineage |
-| Read API | `backend/app/api/` | Search, profiles, observations, comparisons, migration, signals, rankings, coverage, CSV export, boundaries, snapshots and releases, forecasts and evaluations |
+| Read API | `backend/app/api/` | Search, profiles, observations, segmented series, comparisons, migration, signals, rankings, map values, coverage, CSV export, boundaries, snapshots and releases, forecasts and evaluations |
+| Web UI | `frontend/`, [decision 0003](docs/decisions/0003-frontend-stack.md) | Next.js static export served by the API. Covers profiles, a MapLibre choropleth, comparisons, rankings, forecasts, and data dates and coverage. No external tiles. |
+| Release checks | `scripts/{dev,validate,benchmark}.sh`, `.github/workflows/ci.yml` | Lockfile check, about 100 backend tests, frontend unit tests and build, Playwright journey on real data, dependency audits |
 | Forecasting | `backend/app/forecasting/` | Property-value change at 1–3 quarters (under 12 months); population growth at 1–5 years. See [evaluation](docs/research/model-evaluation.md). Experimental; not approved. |
 | Corporate expansion | `backend/app/intelligence/`, [spec](docs/specs/international-corporate-expansion.md) | Contracts, lifecycle and event-study harness; no approved event source |
 | School districts | [spec](docs/specs/school-district-migration.md) | ACS district profiles and rankings live; change over time, enrollment and attendance zones blocked |
 
-There is no UI yet (plan Task 7).

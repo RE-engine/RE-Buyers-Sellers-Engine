@@ -1,0 +1,57 @@
+# Methodology
+
+These rules hold across the API, the UI and exports. Definitions live in `configs/metrics.yaml`; all are *proposed* until approved under decision 0001.
+
+## Values and missingness
+
+- **A missing value is null with a `missing_reason`, never zero.** The reasons are:
+  - `not_published`: absent from the source;
+  - `suppressed_by_source`;
+  - `unaggregatable`: cannot be derived for this geography;
+  - `incomplete_members`;
+  - `not_computable`;
+  - `zero_denominator`.
+- **Absent and published-null are different.** A geography that is absent from a release (for example, ACS 1-year below 65,000 people) is not published. A published null keeps its reason. The UI shows both as "Unavailable", and the reason appears on hover or in the table.
+- **Every value carries its provenance:** source, release, product, geography vintage, period, publication date, the date it became available, quality flags and the snapshot id.
+
+## Uncertainty and reliability
+
+- **Margins of error.** ACS estimates carry published 90% margins of error. Derived ratios and shares use Census approximation formulas and are flagged `moe_approximate`.
+- **Reliability grades (proposed policy).** The grade uses CV = MOE / 1.645 / |estimate|:
+  - CV ≤ 15%: reliable;
+  - 15–30%: use with caution;
+  - over 30%: unreliable.
+- **Rankings** exclude unreliable estimates by default.
+- **Differences** (comparisons and change signals) use the Census test at 90% confidence. When either value has no margin of error, the test is reported as not possible rather than as a pass.
+
+## Comparability
+
+- **Comparisons** use one release and one period for every geography. When no single release covers them all, the API says so instead of mixing releases.
+- **Time series** are split into segments that share one product and one geography vintage:
+  - ACS 1-year and ACS 5-year are never joined.
+  - A metro re-delineated in 2023 starts a new segment.
+  - For releases that revise history (PEP vintages, FHFA), only the latest release is drawn. Splicing PEP's 2010-based and 2020-based estimates is an open owner decision.
+- **Overlapping ACS 5-year windows** share sample years. Change is tested only between non-overlapping windows.
+- **Dollar values** are nominal unless a flag says otherwise.
+
+## Point in time
+
+- **As-of cutoff.** `as_of` (the UI's "Data available as of") keeps only releases whose `available_from` is on or before the date. Releases with no known date are excluded. The availability rules are in decision 0002.
+- **Revision look-ahead.** FHFA history is the latest revision. Backtests on it are flagged `revised_vintage_values` because they flatter accuracy.
+
+## Migration universes
+
+IRS SOI counts people on matched tax returns, PEP counts residents, and ACS counts people who moved in the past year. They are reported side by side and never summed or used as one another's denominators.
+
+## Forecasts
+
+Walk-forward evaluation against naive baselines, residual-based intervals, and the status rules are described in [research/model-evaluation.md](research/model-evaluation.md).
+
+- Property-value change horizons are 1–3 quarters, always under 12 months.
+- Every forecast is experimental until an owner approves its target.
+
+## Out of scope by design
+
+- No individual records, seller propensity, protected-class fields, lending eligibility or appraisal.
+- HMDA race, ethnicity and sex fields are never read.
+- School district values describe residents (ACS), not school enrollment or quality.

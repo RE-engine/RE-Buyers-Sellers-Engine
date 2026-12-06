@@ -31,6 +31,9 @@ ROUTES = [
     "/api/v1/geographies/metro/12420/forecasts",
     "/api/v1/export.csv?geo_type=metro&geo_id=12420",
     "/api/v1/boundaries/county",
+    "/api/v1/metrics",
+    "/api/v1/geographies/metro/12420/series?metric=fhfa_hpi_po_sa&category=quarterly",
+    "/api/v1/map/county?metric=acs_median_home_value&product=acs5",
 ]
 
 
