@@ -172,3 +172,28 @@ def test_division_weights_use_the_earliest_acs5_release_covering_every_county():
             con.execute("INSERT INTO observations VALUES ('county', ?, ?, 'acs5', 'acs_homeownership_rate', '', ?)", [g, rel, rate])
     share, rel = divisions.owner_unit_weights(con, {"19100": {"19124": {"48113"}, "23104": {"48439"}}})["19100"]
     assert rel == "acs5_2019p" and abs(share["19124"] - 50 / 120) < 1e-12 and abs(share["23104"] - 70 / 120) < 1e-12
+
+
+def test_division_derivation_skip_reasons(tmp_path):
+    """A parent is never derived from a partial or broken set: each reason is recorded."""
+    from datetime import date, timedelta
+
+    from pipelines.common.observations import ObservationWriter, Provenance
+    from pipelines.fhfa import divisions
+
+    periods = {(2024, q, "quarterly"): (date(2024, 3 * q - 2, 1), date(2024, 3 * q, 28), f"2024Q{q}") for q in range(1, 5)}
+    series = {("fhfa_hpi_at_nsa", "quarterly"): {
+        "a1": {(2024, 1): 100.0, (2024, 2): 101.0}, "a2": {(2024, 3): 100.0, (2024, 4): 101.0},  # no common quarter
+        "b1": {(2024, 1): 100.0, (2024, 3): 102.0}, "b2": {(2024, 1): 100.0, (2024, 3): 103.0},  # common, never consecutive
+        "c1": {(2024, 1): 100.0, (2024, 2): 101.0}}}
+    parents = {"A": {"a1": set(), "a2": set()}, "B": {"b1": set(), "b2": set()}, "C": {"c1": set()}}
+    weights = {"A": ({"a1": 0.5, "a2": 0.5}, "r"), "B": ({"b1": 0.5, "b2": 0.5}, "r")}
+    w = ObservationWriter(tmp_path / "d.tsv")
+    from backend.tests.conftest import make_manifest
+    prov = Provenance.of([make_manifest(tmp_path, "fhfa_hpi", "hpi_master", "x")], "hpi_master", "fhfa_hpi")
+    out = divisions.derive(series, parents, weights, periods, timedelta(days=63), prov, w)
+    w.close()
+    assert out["derived"] == {}
+    assert out["not_derived"] == {"A:fhfa_hpi_at_nsa": "no_common_period", "B:fhfa_hpi_at_nsa": "no_common_run",
+                                  "C:fhfa_hpi_at_nsa": "no_acs5_weights"}
+    assert divisions._step((2024, 4), "quarterly") == (2025, 1) and divisions._step((2024, 12), "monthly") == (2025, 1)
