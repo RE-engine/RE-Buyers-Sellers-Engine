@@ -69,8 +69,8 @@ The pinned versions are what development, `validate.sh` and the benchmarks use. 
 | Runtime | Version | Checks that passed |
 |---|---|---|
 | Python | 3.12.x (pinned) | Full `validate.sh --audit` |
-| Python | 3.13.18 | 227 backend tests (2026-12-06, after the integration; `uv run --python 3.13 pytest -q`) |
-| Python | 3.14.0 | 227 backend tests (2026-12-06, after the integration) |
+| Python | 3.13.18 | 234 backend tests (2026-12-06, at `de6774d`; `uv run --python 3.13 pytest -q`) |
+| Python | 3.14.0 | 234 backend tests (2026-12-06, at `de6774d`) |
 | Node.js | 22.22.2 (pinned) | Full `validate.sh --audit` |
 | Node.js | 24.14.1 | `npm ci`, typecheck, unit tests, static build |
 
