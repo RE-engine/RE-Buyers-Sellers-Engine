@@ -85,14 +85,20 @@ export function CompareResult({ env, metricName, unit }: { env: Envelope<Compari
                   {name(p.a)} − {name(p.b)}
                 </td>
                 <td className="num">{formatValue(p.difference, unit === "percent" ? "percentage points" : unit)}</td>
-                <td>{SIG(p.significant_90)}</td>
+                <td>{p.overlap ? "Not tested (areas overlap)" : SIG(p.significant_90)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {d.differences.some((p) => p.significant_90 === null) && (
+      {d.differences.some((p) => p.significant_90 === null && !p.overlap) && (
         <Notice kind="info">Values without a margin of error (administrative counts or derived values) cannot be tested for significance.</Notice>
+      )}
+      {d.differences.some((p) => p.overlap) && (
+        <Notice kind="info">
+          Some pairs share territory (for example a county and the metro or state containing it). Their estimates are not independent,
+          so the significance test is not applied to them.
+        </Notice>
       )}
       <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
     </div>

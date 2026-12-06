@@ -93,10 +93,12 @@ def test_compare_uses_one_common_release(api):
     r = c.get(f"{API}/compare", params=[("geo", "county:48453"), ("geo", "county:48491"), ("metric", "acs_homeownership_rate")]).json()
     assert r["data"]["release_id"] == "acs1_2024"
     d = r["data"]["differences"][0]
-    assert d["difference"] == pytest.approx(-0.09) and d["significant_90"] is True
+    assert d["difference"] == pytest.approx(-0.09) and d["significant_90"] is True and d["overlap"] is False
     # The metro is only in 2023, so adding it moves the comparison to the 2023 release instead of mixing years.
     r = c.get(f"{API}/compare", params=[("geo", "county:48453"), ("geo", "metro:12420"), ("metric", "acs_homeownership_rate")]).json()
     assert r["data"]["release_id"] == "acs1_2023" and {v["period_label"] for v in r["data"]["values"]} == {"2023"}
+    d = r["data"]["differences"][0]  # Travis County lies inside the Austin metro: not independent samples, so no test
+    assert d["overlap"] is True and d["significant_90"] is None and d["difference"] is not None
     err(c.get(f"{API}/compare", params=[("geo", "county:48453"), ("metric", "acs_homeownership_rate")]), 422, "invalid_comparison")
     err(c.get(f"{API}/compare", params=[("geo", "county:48453"), ("geo", "county:48453"), ("metric", "acs_homeownership_rate")]),
         422, "invalid_comparison")
@@ -239,3 +241,18 @@ def test_geography_lists_current_vintage_first(api):
     v = c.get(f"{API}/geographies/metro/12420").json()["data"]["vintages"]
     assert [x["geo_vintage"] for x in v] == ["cbsa2023", "cbsa2020", "unverified_2018"]
     assert v[0]["name"] == "Austin-Round Rock-San Marcos, TX"
+
+
+def test_overlap_of_geography_pairs():
+    from backend.app.api.v1 import overlap
+    m = {"12420": {"48453", "48491"}, "99999": None}
+    assert overlap(("county", "48453"), ("metro", "12420"), m) is True
+    assert overlap(("metro", "12420"), ("county", "48001"), m) is False
+    assert overlap(("state", "48"), ("county", "48453"), m) is True and overlap(("county", "06001"), ("state", "48"), m) is False
+    assert overlap(("state", "48"), ("metro", "12420"), m) is True and overlap(("state", "06"), ("metro", "12420"), m) is False
+    assert overlap(("nation", "1"), ("county", "06001"), m) is True
+    assert overlap(("county", "48453"), ("county", "48491"), m) is False
+    assert overlap(("state", "48"), ("metro", "99999"), m) is None  # members unknown
+    assert overlap(("state", "48"), ("school_district_unified", "4800001"), m) is True
+    assert overlap(("county", "48453"), ("school_district_unified", "4800001"), m) is None
+    assert overlap(("county", "06001"), ("school_district_unified", "4800001"), m) is False

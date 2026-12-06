@@ -69,6 +69,21 @@ describe("CompareResult", () => {
     expect(vals).toEqual(["0.5%", "Unavailable"]);
     expect(screen.getByText(/Cannot be tested/)).toBeInTheDocument();
   });
+
+  it("does not test a county against the metro that contains it", () => {
+    const env: Envelope<Comparison> = {
+      snapshot_id: "snap-0123456789abcdef", available_as_of: null, attribution: ["Census"], page: null, notes: ["note"],
+      data: {
+        release_id: "acs1_2024", product: "acs1",
+        values: [obs({ value: 0.5 }), obs({ geo_type: "metro", geo_id: "12420", geo_name: "Austin metro", value: 0.6 })],
+        differences: [{ a: "county:48453", b: "metro:12420", difference: -0.1, overlap: true, significant_90: null }],
+      },
+    };
+    render(<CompareResult env={env} metricName="Vacancy rate" unit="percent" />);
+    expect(screen.getByText("Not tested (areas overlap)")).toBeInTheDocument();
+    expect(screen.getByText(/share territory/)).toBeInTheDocument();
+    expect(screen.queryByText(/without a margin of error/)).not.toBeInTheDocument();
+  });
 });
 
 function Probe({ url }: { url: string }) {
