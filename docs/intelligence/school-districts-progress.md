@@ -68,3 +68,15 @@ Merged into `alex/development` by `d121174`, with follow-ups `8527d0a`, `d6fe86f
 - `as_of` limits event-study outcomes as well as events. The `fhfa_county_annual` and `pep_metro_v2025` panels were fixed.
 - `premium-analysis` is disabled as outside the school district spec. The institutional flag is `null` ("not assessed") without inputs. District detail honors `as_of` and one ACS product.
 - An approval-gated NCES entry in `configs/catalog.yaml` and a build hook replace the manual CLI step for snapshots.
+
+## 5. Independent Audit & Ingestion/Methodology Hardening (`alex/agy-final-audit`, 2026-12-06)
+
+- **Authoritative Source Verification (`configs/intelligence/school_district_sources.yaml`):**
+  - Audited live NCES EDGE documentation (`EDGE_SDGRF_TECHDOC.pdf`) and verified `GRF18.zip`–`GRF25.zip` (`45.6–59.4 MB` HTTP 200, covering `2013`–`2025` TIGER legal boundaries effective January 1 with updates through May). Confirmed EDGE archives bundle `.xlsx` and `.sas7bdat` tables (not `.csv`) across 11 geographic relationship files (`grfxx_lea_county`, `grfxx_lea_cbsa`, etc.).
+  - Verified NCES CCD `ccd_lea_029` / `ccd_lea_052` portal (`pubagency.asp` HTTP 200), Census `TIGER2024`–`TIGER2026` (`UNSD`/`ELSD`/`SCSD`), and NCES EDGE SABS (`nces.ed.gov/programs/edge/sabs`): confirmed **B3 attendance-zone gap** — only discontinued experimental `SY 2013-14` (`SABS_1314.zip`) and `SY 2015-16` (`SABS_1516.zip`) files exist publicly; no synthetic catchment invention is permitted.
+- **Ingestion & API Fixes (`pipelines/intelligence/school_districts.py`, `backend/app/api/school_districts.py`, `backend/app/intelligence/school_districts.py`):**
+  - Added pure-stdlib `.xlsx` XML parser (`_read_xlsx_bytes`) + `member_hint` zip selection (`_lea_county`, `_lea_cbsa`, `029`, `052`) so official EDGE `GRF25.zip` bundles do not mistakenly read `_lea_aiannh` first or fail on `.xlsx` extension.
+  - Added `parse_edge_grf_cbsa()`, `parse_ccd_directory_csv()` (`GSLO`/`GSHI` grade-span inference), `build_multi_vintage_comparability()`, and SHA-256 input manifests in `school_district_pipeline_report.json` while keeping `configs/catalog.yaml` `approved: false` (pending P2 D1).
+  - Fixed `in_market` API bug (now loads institutional inputs across `unified`, `elementary`, and `secondary` districts) and `district_detail` `product=product` pass-through to `district_change()`.
+  - Added within-market CR1 cluster-robust standard errors (`_cluster_se`), `dof_adjusted_rmse_log`, and ACS 2025 `$3,000,001` top-coding metadata to `investigate_housing_premium()`, while keeping `/premium-analysis` 403 `out_of_approved_scope` and D3 school outcomes excluded.
+  - Exposed B3 SABS archival status and accessible tabpanel ARIA controls in `SchoolDistrictDashboard.tsx` and `/status`.

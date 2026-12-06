@@ -160,7 +160,8 @@ export function SchoolDistrictDashboard() {
       </div>
 
       {tab === "rankings" && (
-        <section id="sd-panel-rankings" role="tabpanel" aria-labelledby="sd-tab-rankings" className="space-y-3" aria-label="District rankings">
+        <div id="sd-panel-rankings" role="tabpanel" aria-labelledby="sd-tab-rankings">
+        <section className="space-y-3" aria-label="District rankings">
           <div className="flex flex-wrap items-end gap-3 text-xs">
             <label className="flex flex-col gap-1">
               State FIPS
@@ -254,10 +255,12 @@ export function SchoolDistrictDashboard() {
             )}
           </Async>
         </section>
+        </div>
       )}
 
       {tab === "market" && (
-        <section id="sd-panel-market" role="tabpanel" aria-labelledby="sd-tab-market" className="space-y-3" aria-label="Districts in market">
+        <div id="sd-panel-market" role="tabpanel" aria-labelledby="sd-tab-market">
+        <section className="space-y-3" aria-label="Districts in market">
           <GeoSearch
             snapshot={sel.snapshot}
             label="Select county or metro market"
@@ -297,10 +300,12 @@ export function SchoolDistrictDashboard() {
             </Async>
           )}
         </section>
+        </div>
       )}
 
       {tab === "detail" && (
-        <section id="sd-panel-detail" role="tabpanel" aria-labelledby="sd-tab-detail" className="space-y-3" aria-label="District detail">
+        <div id="sd-panel-detail" role="tabpanel" aria-labelledby="sd-tab-detail">
+        <section className="space-y-3" aria-label="District detail">
           <GeoSearch
             snapshot={sel.snapshot}
             label="Select school district"
@@ -367,6 +372,7 @@ export function SchoolDistrictDashboard() {
             </Async>
           )}
         </section>
+        </div>
       )}
 
       {tab === "premium" && (
