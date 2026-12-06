@@ -118,6 +118,17 @@ test("segments state their separation honestly and peers link back to profiles",
   await expect(page).toHaveURL(/geo=county(:|%3A)(?!48453)\d{5}/);
 });
 
+test("a county whose boundary or code changed says so on its profile", async ({ page }) => {
+  await page.goto("/explore/?geo=county:51019");
+  const breaks = page.getByTestId("series-breaks");
+  await expect(breaks).toContainText("boundary changed under the same code: PEP vintage 2013 and earlier");
+  await page.goto("/explore/?geo=county:09110");  // Connecticut planning region, new code in 2022
+  await expect(page.getByTestId("series-breaks")).toContainText("first appears in");
+  await page.goto("/explore/?geo=county:48453");
+  await expect(page.getByTestId("profile-title")).toBeVisible();
+  await expect(page.getByTestId("series-breaks")).toHaveCount(0);
+});
+
 test("forecasts are withheld for an as-of date before the data they use", async ({ page }) => {
   await page.goto("/forecasts/?geo=metro:12420&as_of=2025-01-01");
   await expect(page.getByText(/none existed on 2025-01-01/).first()).toBeVisible();
