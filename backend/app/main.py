@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -21,9 +22,14 @@ def _error(status: int, code: str, message: str, details=None) -> JSONResponse:
 
 # Loopback names only, so a web page cannot reach the local API through DNS rebinding. "testserver" is the in-process test client.
 DEFAULT_HOSTS = ["127.0.0.1", "localhost", "::1", "testserver"]
+UI_DIR = ROOT / "frontend" / "out"
+# The UI talks only to this origin and draws maps from local GeoJSON: no tiles, fonts or scripts from elsewhere.
+# Next.js static export inlines its bootstrap scripts, hence 'unsafe-inline'; MapLibre runs its workers from blob: URLs.
+UI_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+          "worker-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
 
 
-def create_app(data_dir: Path | None = None) -> FastAPI:
+def create_app(data_dir: Path | None = None, ui_dir: Path | None = None) -> FastAPI:
     app = FastAPI(
         title="RE Buyers & Sellers Demographic Intelligence Engine",
         version="0.2.0",
@@ -58,8 +64,24 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     async def security_headers(request: Request, call_next):
         resp = await call_next(request)
         resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["Cache-Control"] = "no-store"
+        path = request.url.path
+        if path.startswith("/api/"):
+            resp.headers["Cache-Control"] = "no-store"
+        else:
+            resp.headers["Content-Security-Policy"] = UI_CSP
+            resp.headers["X-Frame-Options"] = "DENY"
+            resp.headers["Referrer-Policy"] = "no-referrer"
+            # Hashed build assets never change; pages are revalidated so a rebuilt UI shows up at once.
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if path.startswith("/_next/static/") else "no-cache"
         return resp
+
+    @app.api_route("/api/{rest:path}", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+    async def api_not_found(rest: str):  # unknown API paths stay JSON errors, never the UI's 404 page
+        return _error(404, "not_found", "Not Found")
+
+    ui = ui_dir or Path(os.environ.get("RE_UI_DIR", UI_DIR))
+    if (ui / "index.html").is_file():  # built UI (npm --prefix frontend run build); API-only otherwise
+        app.mount("/", StaticFiles(directory=ui, html=True), name="ui")
 
     return app
 

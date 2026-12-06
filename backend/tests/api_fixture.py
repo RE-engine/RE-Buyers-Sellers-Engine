@@ -40,6 +40,7 @@ def build_fixture(data_dir: Path, extra=None) -> str:
     load_observations(con, out / "obs.tsv")
     con.execute("CREATE TABLE geographies AS SELECT * FROM (VALUES ('county', '48453', 'census', 'Travis County, Texas'),"
                 "('county', '48491', 'census', '=HYPERLINK(\"x\") County, Texas'), ('county', '48301', 'census', 'Loving County, Texas'),"
+                "('metro', '12420', 'unverified_2018', 'Austin-Round Rock, TX Metro Area'), ('metro', '12420', 'cbsa2020', 'Austin-Round Rock-Georgetown, TX'),"
                 "('metro', '12420', 'cbsa2023', 'Austin-Round Rock-San Marcos, TX')) t(geo_type, geo_id, geo_vintage, name)")
     con.execute("CREATE TABLE metro_members AS SELECT * FROM (VALUES ('12420', '48453', 'cbsa2023', 'Central', 'Austin-Round Rock-San Marcos, TX'),"
                 "('12420', '48491', 'cbsa2023', 'Central', 'Austin-Round Rock-San Marcos, TX')) t(cbsa, county, geo_vintage, central_outlying, cbsa_title)")

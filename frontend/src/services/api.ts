@@ -1,0 +1,85 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { ApiErrorBody } from "@/types/api";
+
+export const API_BASE = "/api/v1";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details: unknown = null,
+  ) {
+    super(message);
+  }
+}
+
+type Param = string | number | boolean | null | undefined | (string | number)[];
+
+/** Build an /api/v1 URL. Empty and null params are dropped; arrays repeat the key (geo=a&geo=b). */
+export function apiUrl(path: string, params: Record<string, Param> = {}): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === null || v === undefined || v === "") continue;
+    if (Array.isArray(v)) v.forEach((x) => q.append(k, String(x)));
+    else q.append(k, String(v));
+  }
+  const s = q.toString();
+  return `${API_BASE}${path}${s ? `?${s}` : ""}`;
+}
+
+export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, { signal, headers: { Accept: "application/json" } });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw new ApiError(0, "api_unreachable", "The local API is not reachable. Start it with `bash scripts/dev.sh`.");
+  }
+  if (!res.ok) {
+    let body: ApiErrorBody | null = null;
+    try {
+      body = (await res.json()) as ApiErrorBody;
+    } catch {
+      /* non-JSON error */
+    }
+    throw new ApiError(res.status, body?.error.code ?? "http_error", body?.error.message ?? res.statusText, body?.error.details);
+  }
+  return (await res.json()) as T;
+}
+
+export interface Loadable<T> {
+  data: T | null;
+  error: ApiError | null;
+  loading: boolean;
+}
+
+/**
+ * Fetch `url` and track it. A new url aborts the previous request and clears its data at once,
+ * so a view never shows values from an earlier selection (period, metric or geography) next to new ones.
+ * Pass null to fetch nothing.
+ */
+export function useApi<T>(url: string | null): Loadable<T> {
+  const [state, setState] = useState<Loadable<T> & { url: string | null }>({ data: null, error: null, loading: !!url, url });
+  useEffect(() => {
+    if (!url) {
+      setState({ data: null, error: null, loading: false, url });
+      return;
+    }
+    const ctl = new AbortController();
+    setState({ data: null, error: null, loading: true, url });
+    getJson<T>(url, ctl.signal).then(
+      (data) => setState({ data, error: null, loading: false, url }),
+      (e: unknown) => {
+        if ((e as Error).name === "AbortError") return;
+        setState({ data: null, error: e instanceof ApiError ? e : new ApiError(0, "client_error", String(e)), loading: false, url });
+      },
+    );
+    return () => ctl.abort();
+  }, [url]);
+  // Between a url change and the effect, the stored state belongs to the old url: never return it.
+  if (state.url !== url) return { data: null, error: null, loading: !!url };
+  return { data: state.data, error: state.error, loading: state.loading };
+}

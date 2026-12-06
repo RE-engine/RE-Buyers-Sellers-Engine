@@ -1,0 +1,330 @@
+// Response contracts of /api/v1 (backend/app/schemas/api.py and backend/app/api/*.py).
+// Dates arrive as ISO strings. A null value is "unavailable" and always carries a reason; it is never zero.
+
+export type GeoType =
+  | "nation"
+  | "state"
+  | "county"
+  | "metro"
+  | "school_district_unified"
+  | "school_district_elementary"
+  | "school_district_secondary";
+
+export type MapGeoType = "state" | "county" | "metro";
+
+export interface Page {
+  limit: number;
+  offset: number;
+  total: number;
+}
+
+export interface Envelope<T> {
+  snapshot_id: string;
+  available_as_of: string | null;
+  attribution: string[];
+  data: T;
+  page: Page | null;
+  notes: string[];
+}
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; details: unknown };
+}
+
+export interface Health {
+  status: string;
+  data_status: "ready" | "no_snapshot" | "not_built" | "invalid";
+  current_snapshot: string | null;
+  built: boolean;
+  detail: string | null;
+  checked_at: string;
+}
+
+export interface GeographyHit {
+  geo_type: GeoType;
+  geo_id: string;
+  geo_vintage: string;
+  name: string | null;
+}
+
+export interface GeographyDetail {
+  geo_type: GeoType;
+  geo_id: string;
+  vintages: { geo_vintage: string; name: string | null }[];
+  members?: { county: string; central_outlying: string; geo_vintage: string }[];
+  metros?: { cbsa: string; cbsa_title: string; geo_vintage: string }[];
+  series_breaks?: Record<string, string | null>[];
+  metrics: { metric_code: string; product: string; observations: number; first_period: string; last_period: string }[];
+}
+
+export interface Observation {
+  geo_type: GeoType;
+  geo_id: string;
+  geo_vintage: string;
+  geo_name: string | null;
+  metric_code: string;
+  category: string;
+  period_label: string;
+  period_start: string;
+  period_end: string;
+  value: number | null;
+  moe: number | null;
+  unit: string;
+  observation_type: string;
+  missing_reason: string | null;
+  quality_flags: string[];
+  source_id: string;
+  release_id: string;
+  product: string;
+  published_at: string | null;
+  available_from: string | null;
+  first_available_from: string | null;
+}
+
+export type Profile = Record<string, Observation[]>;
+
+export interface MetricDef {
+  metric_code: string;
+  name: string;
+  source: string | null;
+  unit: string | null;
+  universe: string | null;
+  aggregation: string | null;
+  observation_type: string | null;
+  priority: string | null;
+  caveat: string | null;
+  label: string | null;
+  status: string;
+  observations: number;
+}
+
+export interface SeriesPoint {
+  period_label: string;
+  period_start: string;
+  period_end: string;
+  value: number | null;
+  moe: number | null;
+  missing_reason: string | null;
+  quality_flags: string[];
+  release_id: string;
+  available_from: string | null;
+  observation_type: string;
+}
+
+export interface SeriesSegment {
+  product: string;
+  geo_vintage: string;
+  unit: string;
+  rule: "latest_release_only" | "one_release_per_period";
+  points: SeriesPoint[];
+}
+
+export interface Series {
+  metric: string;
+  geo_type: GeoType;
+  geo_id: string;
+  category: string;
+  segments: SeriesSegment[];
+}
+
+export interface MapValue {
+  geo_id: string;
+  geo_vintage: string;
+  period_label: string;
+  value: number | null;
+  moe: number | null;
+  unit: string;
+  missing_reason: string | null;
+  cv: number | null;
+  reliability: Reliability | null;
+}
+
+export type Reliability = "reliable" | "use_caution" | "unreliable";
+
+export interface MapData {
+  metric: string;
+  geo_type: MapGeoType;
+  release_id: string;
+  product: string;
+  period_end: string;
+  period_label: string | null;
+  unit: string | null;
+  breaks: number[];
+  published: number;
+  null_values: number;
+  values: MapValue[];
+}
+
+export interface Comparison {
+  release_id: string;
+  product: string;
+  values: Observation[];
+  differences: { a: string; b: string; difference: number | null; significant_90: boolean | null }[];
+}
+
+export interface RankingRow {
+  geo_id: string;
+  geo_vintage: string;
+  name: string | null;
+  period_label: string;
+  value: number;
+  moe: number | null;
+  unit: string;
+  quality_flags: string[];
+  cv: number | null;
+  reliability: Reliability | null;
+  rank: number;
+  percentile: number;
+}
+
+export interface Rankings {
+  metric: string;
+  geo_type: GeoType;
+  state: string | null;
+  release_id: string;
+  period_end: string;
+  excluded_unreliable: number;
+  rows: RankingRow[];
+}
+
+export interface CoverageRelease {
+  release_id: string;
+  product: string;
+  geographies: number;
+  available: number;
+  null_values: number;
+  missing_reasons: string[] | null;
+}
+
+export interface Coverage {
+  metric: string;
+  geo_type: GeoType;
+  known_geographies: number;
+  releases: CoverageRelease[];
+}
+
+export interface Migration {
+  irs_filer_migration: Observation[];
+  pep_components_latest_vintage: Observation[];
+  acs_mobility: Observation[];
+}
+
+export interface SignalPoint {
+  period_label: string;
+  period_end: string;
+  value: number | null;
+  moe: number | null;
+  release_id: string;
+  product: string;
+  available_from: string | null;
+  quality_flags: string[];
+}
+
+export interface TrendSignal {
+  signal: string;
+  metric_code: string;
+  latest: SignalPoint | null;
+  previous: SignalPoint | null;
+  change: number | null;
+  percentile: number | null;
+  peers: number | null;
+  peer_group: string;
+  percentile_withheld?: string;
+  method?: string;
+  flags?: string[];
+}
+
+export interface AcsChange {
+  signal: string;
+  metric_code: string;
+  product: string;
+  latest: SignalPoint | null;
+  previous: SignalPoint | null;
+  change: number | null;
+  percent_change: number | null;
+  significant_90: boolean | null;
+  direction: "up" | "down" | "unchanged" | "no_significant_change" | "unknown";
+  flags: string[];
+  method: string;
+}
+
+export interface Signals {
+  trends: TrendSignal[];
+  international_migration: Record<string, unknown> | null;
+  home_price_momentum: {
+    signal: string;
+    metric_code: string;
+    period_end: string;
+    compared_with: string;
+    four_quarter_change: number | null;
+    percentile: number | null;
+    peers: number | null;
+    peer_group: string;
+    flags: string[];
+  } | null;
+  acs_changes: AcsChange[];
+}
+
+export interface ForecastTarget {
+  target: string;
+  metric_code: string;
+  horizon: number;
+  horizon_unit: "year" | "quarter";
+  model: string;
+  validation_status: string;
+  status_meaning: string | null;
+  evaluation_id: string;
+  geographies: number;
+  origin_period: string;
+  max_months_ahead: number;
+  flags: string;
+  test_cases: number | null;
+  test_origins: number | null;
+  test_mae: number | null;
+  test_rmse: number | null;
+  test_mase: number | null;
+  test_skill_vs_naive: number | null;
+  test_interval_coverage: number | null;
+}
+
+export interface ForecastRecord extends ForecastTarget {
+  geo_type: GeoType;
+  geo_id: string;
+  geo_vintage: string;
+  origin_date: string;
+  target_period: string;
+  months_ahead: number;
+  role: "published" | "baseline";
+  point: number | null;
+  lower: number | null;
+  upper: number | null;
+  interval_level: number;
+  unit: string;
+  origin_level: number | null;
+  point_level: number | null;
+  lower_level: number | null;
+  upper_level: number | null;
+  training_snapshot: string;
+  forecast_version: string;
+}
+
+export interface SnapshotSummary {
+  snapshot_id: string;
+  current: boolean;
+  releases: number;
+  sources: string[];
+  built: boolean;
+}
+
+export interface Release {
+  source_id: string;
+  release_id: string;
+  source_url: string;
+  sha256: string;
+  retrieved_at: string;
+  published_at: string | null;
+  availability_status: string;
+  schema_version: string;
+  terms_url?: string | null;
+  available_from: string | null;
+}

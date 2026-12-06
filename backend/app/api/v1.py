@@ -125,6 +125,7 @@ def metrics(store: Annotated[Store, Depends(store)], snap: Snap):
         out.append({"metric_code": code, "source": d.get("source"), "unit": d.get("unit"), "universe": d.get("universe"),
                     "aggregation": d.get("aggregation"), "observation_type": d.get("observation_type"),
                     "priority": d.get("priority"), "caveat": d.get("caveat"), "label": d.get("label"),
+                    "name": store.display_names.get(code, code),
                     "status": d.get("status", "proposed"), "observations": have.get(code, 0)})
     return Envelope(snapshot_id=snap.snapshot_id, data=out,
                     notes=["Definitions are from configs/metrics.yaml (status: proposed until owner approval)."])
@@ -153,7 +154,9 @@ def search_geographies(snap: Snap, q: Annotated[str | None, Query(min_length=1, 
 def geography(snap: Snap, geo_type: GEO_TYPES, geo_id: str):
     geo_id = check_geo(geo_type, geo_id)
     cur = snap.cursor()
-    names = rows(cur, "SELECT geo_vintage, name FROM geographies WHERE geo_type = ? AND geo_id = ?", [geo_type, geo_id])
+    # Current vintage first: verified vintages before unverified ones, then newest first (cbsa2023 before cbsa2020).
+    names = rows(cur, """SELECT geo_vintage, name FROM geographies WHERE geo_type = ? AND geo_id = ?
+                         ORDER BY geo_vintage LIKE 'unverified%', geo_vintage DESC""", [geo_type, geo_id])
     if not names:
         raise ApiError(404, "geography_not_found", f"{geo_type} {geo_id} is not in snapshot {snap.snapshot_id}")
     out = {"geo_type": geo_type, "geo_id": geo_id, "vintages": names}
@@ -417,6 +420,33 @@ def signals(snap: Snap, geo_type: GEO_TYPES, geo_id: str, as_of: AsOf = None):
 
 
 STATE_SCOPED = ("county", "school_district_unified", "school_district_elementary", "school_district_secondary")
+CV_SQL = "CASE WHEN o.moe IS NULL OR o.value = 0 THEN NULL ELSE o.moe / 1.645 / abs(o.value) * 100 END"
+GRADE_SQL = "CASE WHEN cv IS NULL THEN NULL WHEN cv <= 15 THEN 'reliable' WHEN cv <= 30 THEN 'use_caution' ELSE 'unreliable' END"
+
+
+def _release_filters(as_of, product, state) -> tuple[str, list]:
+    extra, params = as_of_clause(as_of)
+    if product:
+        extra += " AND o.product = ?"
+        params.append(product)
+    if state:
+        extra += " AND starts_with(o.geo_id, ?)"
+        params.append(state)
+    return extra, params
+
+
+def _latest_release(cur, metric, geo_type, category, extra, params, release_id=None):
+    """One release and one period: a multi-year release (PEP vintage) is used at its latest period."""
+    pick = " AND o.release_id = ?" if release_id else ""
+    return cur.execute(f"""SELECT o.release_id, o.period_end, o.product FROM observations o WHERE o.metric_code = ? AND o.geo_type = ?
+                           AND o.category = ? AND o.value IS NOT NULL {extra}{pick} ORDER BY o.period_end DESC,
+                           o.available_from DESC NULLS LAST, o.release_id DESC LIMIT 1""",
+                       [metric, geo_type, category] + params + ([release_id] if release_id else [])).fetchone()
+
+
+def _source_of(cur, release_id) -> list[str]:
+    src = cur.execute("SELECT DISTINCT source_id FROM observations WHERE release_id = ? LIMIT 1", [release_id]).fetchone()
+    return [src[0]] if src else []
 
 
 @router.get("/rankings", tags=["profiles"])
@@ -431,29 +461,16 @@ def rankings(store: Annotated[Store, Depends(store)], snap: Snap, metric: str, g
     _validate_metric(store, metric, snap)
     if state and geo_type not in STATE_SCOPED:
         raise ApiError(422, "invalid_filter", f"state applies only to {', '.join(STATE_SCOPED)}")
-    extra, params = as_of_clause(as_of)
-    if product:
-        extra += " AND o.product = ?"
-        params.append(product)
-    if state:
-        extra += " AND starts_with(o.geo_id, ?)"
-        params.append(state)
+    extra, params = _release_filters(as_of, product, state)
     cur = snap.cursor()
-    # One release and one period: a multi-year release (PEP vintage) is ranked on its latest period.
-    pick = " AND o.release_id = ?" if release_id else ""
-    latest = cur.execute(f"""SELECT o.release_id, o.period_end FROM observations o WHERE o.metric_code = ? AND o.geo_type = ?
-                             AND o.category = ? AND o.value IS NOT NULL {extra}{pick} ORDER BY o.period_end DESC,
-                             o.available_from DESC NULLS LAST, o.release_id DESC LIMIT 1""",
-                         [metric, geo_type, category] + params + ([release_id] if release_id else [])).fetchone()
+    latest = _latest_release(cur, metric, geo_type, category, extra, params, release_id)
     if latest is None:
         raise ApiError(404, "no_data", f"no {metric} values for {geo_type}" + (f" in state {state}" if state else ""))
-    release_id, period_end = latest
-    base = f"""SELECT o.geo_id, o.geo_vintage, g.name, o.period_label, o.value, o.moe, o.unit, o.quality_flags,
-                      CASE WHEN o.moe IS NULL OR o.value = 0 THEN NULL ELSE o.moe / 1.645 / abs(o.value) * 100 END AS cv
+    release_id, period_end, _ = latest
+    base = f"""SELECT o.geo_id, o.geo_vintage, g.name, o.period_label, o.value, o.moe, o.unit, o.quality_flags, {CV_SQL} AS cv
                FROM observations o {JOIN_NAMES} WHERE o.metric_code = ? AND o.geo_type = ? AND o.category = ? AND o.release_id = ?
                AND o.period_end = ? AND o.value IS NOT NULL {extra}"""
-    graded = f"""SELECT *, CASE WHEN cv IS NULL THEN NULL WHEN cv <= 15 THEN 'reliable' WHEN cv <= 30 THEN 'use_caution'
-                 ELSE 'unreliable' END AS reliability FROM ({base})"""
+    graded = f"SELECT *, {GRADE_SQL} AS reliability FROM ({base})"
     keep = "" if include_unreliable else "WHERE reliability IS DISTINCT FROM 'unreliable'"
     p = [metric, geo_type, category, release_id, period_end] + params
     counts = cur.execute(f"SELECT count(*), count(*) FILTER (WHERE reliability = 'unreliable') FROM ({graded})", p).fetchone()
@@ -461,11 +478,84 @@ def rankings(store: Annotated[Store, Depends(store)], snap: Snap, metric: str, g
                          round(100 * percent_rank() OVER (ORDER BY value), 1) AS percentile FROM ({graded}) {keep}
                          ORDER BY rank, geo_id LIMIT ? OFFSET ?""", p + [limit, offset])
     ranked = counts[0] - (0 if include_unreliable else counts[1])
-    src = cur.execute("SELECT DISTINCT source_id FROM observations WHERE release_id = ? LIMIT 1", [release_id]).fetchone()
-    return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions([src[0]] if src else []),
+    return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions(_source_of(cur, release_id)),
                     data={"metric": metric, "geo_type": geo_type, "state": state, "release_id": release_id, "period_end": period_end,
                           "excluded_unreliable": 0 if include_unreliable else counts[1], "rows": data},
                     page=Page(limit=limit, offset=offset, total=ranked),
                     notes=["One release only; geographies without a published value are absent, not zero.",
                            "Ranks among overlapping MOEs are not statistically distinguishable; use /compare for tests.",
                            "School district values are ACS estimates for the district's residents, not school enrollment or performance."])
+
+
+@router.get("/map/{geo_type}", tags=["geography"])
+def map_values(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: Literal["state", "county", "metro"], metric: str,
+               product: Annotated[str | None, Query(pattern=r"^[a-z0-9_]{1,20}$")] = None,
+               release_id: Annotated[str | None, Query(pattern=r"^[a-z0-9_.]{1,60}$")] = None,
+               category: Annotated[str, Query(max_length=200)] = "", as_of: AsOf = None):
+    """Every value of one metric for one geography type from a single release and period, for a choropleth.
+    Published nulls keep their missing_reason; geographies outside the release are absent (render as unavailable)."""
+    _validate_metric(store, metric, snap)
+    extra, params = _release_filters(as_of, product, None)
+    cur = snap.cursor()
+    latest = _latest_release(cur, metric, geo_type, category, extra, params, release_id)
+    if latest is None:
+        raise ApiError(404, "no_data", f"no {metric} values for {geo_type}")
+    release_id, period_end, prod = latest
+    data = rows(cur, f"""SELECT geo_id, geo_vintage, period_label, value, moe, unit, missing_reason, cv, {GRADE_SQL} AS reliability
+                         FROM (SELECT o.*, {CV_SQL} AS cv FROM observations o WHERE o.metric_code = ? AND o.geo_type = ?
+                               AND o.category = ? AND o.release_id = ? AND o.period_end = ? {extra}) ORDER BY geo_id""",
+                [metric, geo_type, category, release_id, period_end] + params)
+    vals = sorted(r["value"] for r in data if r["value"] is not None)
+    # Quintile breaks over published values; equal values share a class.
+    breaks = [vals[min(len(vals) - 1, int(len(vals) * q / 5))] for q in range(1, 5)] if len(vals) >= 5 else []
+    return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions(_source_of(cur, release_id)),
+                    data={"metric": metric, "geo_type": geo_type, "release_id": release_id, "product": prod, "period_end": period_end,
+                          "period_label": data[0]["period_label"] if data else None, "unit": data[0]["unit"] if data else None,
+                          "breaks": breaks, "published": len(vals), "null_values": len(data) - len(vals), "values": data},
+                    notes=["One release and period. Classes are quintiles of published values.",
+                           "Geographies absent from the release are unavailable, not zero; nulls carry missing_reason."])
+
+
+@router.get("/geographies/{geo_type}/{geo_id}/series", tags=["profiles"])
+def series(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: GEO_TYPES, geo_id: str, metric: str,
+           category: Annotated[str, Query(max_length=200)] = "",
+           product: Annotated[str | None, Query(pattern=r"^[a-z0-9_]{1,20}$")] = None, as_of: AsOf = None):
+    """Time series of one metric, split into segments that are safe to draw as one line.
+
+    A segment has one product and one geography vintage. Single-period releases (ACS, IRS, HMDA) are chained by period.
+    For multi-period releases (PEP vintages, FHFA revisions) only the latest release is used, never a splice of vintages."""
+    geo_id = check_geo(geo_type, geo_id)
+    _validate_metric(store, metric, snap)
+    extra, params = _release_filters(as_of, product, None)
+    cur = snap.cursor()
+    obs = rows(cur, f"""SELECT o.product, o.geo_vintage, o.release_id, o.period_label, o.period_start, o.period_end, o.value, o.moe, o.unit,
+                        o.observation_type, o.missing_reason, o.quality_flags, o.source_id, o.available_from,
+                        count(*) OVER (PARTITION BY o.release_id, o.product) AS periods_in_release
+                        FROM observations o WHERE o.geo_type = ? AND o.geo_id = ? AND o.metric_code = ? AND o.category = ? {extra}
+                        ORDER BY o.product, o.period_end, o.available_from DESC NULLS LAST, o.release_id DESC""",
+               [geo_type, geo_id, metric, category] + params)
+    if not obs:
+        raise ApiError(404, "no_data", f"no {metric} observations for {geo_type} {geo_id}")
+    segments: dict[tuple, dict] = {}
+    for prod in dict.fromkeys(r["product"] for r in obs):
+        pr = [r for r in obs if r["product"] == prod]
+        multi = any(r["periods_in_release"] > 1 for r in pr)
+        if multi:  # latest release only; ordering puts the latest-available release first within each period
+            latest = max(pr, key=lambda r: (r["available_from"] is not None, r["available_from"] or date.min, r["release_id"]))["release_id"]
+            pr = [r for r in pr if r["release_id"] == latest]
+        seen = set()
+        for r in pr:
+            if (r["geo_vintage"], r["period_end"]) in seen:
+                continue
+            seen.add((r["geo_vintage"], r["period_end"]))
+            seg = segments.setdefault((prod, r["geo_vintage"]), {
+                "product": prod, "geo_vintage": r["geo_vintage"], "unit": r["unit"],
+                "rule": "latest_release_only" if multi else "one_release_per_period", "points": []})
+            seg["points"].append({k: r[k] for k in ("period_label", "period_start", "period_end", "value", "moe", "missing_reason",
+                                                     "quality_flags", "release_id", "available_from", "observation_type")})
+    out = sorted(segments.values(), key=lambda s: (s["product"], s["points"][-1]["period_end"]))
+    return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions({r["source_id"] for r in obs}),
+                    data={"metric": metric, "geo_type": geo_type, "geo_id": geo_id, "category": category, "segments": out},
+                    notes=["Each segment is one product and one geography vintage; do not join segments into one line.",
+                           "Multi-period releases (PEP vintages, FHFA) use the latest release only; earlier vintages are not spliced.",
+                           "Overlapping ACS 5-year windows share sample years; compare non-overlapping windows only."])

@@ -150,3 +150,92 @@ def test_foreign_host_rejected_and_internal_errors_hidden(api, monkeypatch):
     c2 = TestClient(create_app(c.app.state.store.data_dir), raise_server_exceptions=False)
     r = c2.get(f"{API}/observations", params={"metric": "acs_homeownership_rate"})
     assert r.status_code == 500 and r.json()["error"]["code"] == "internal_error" and "ZeroDivision" not in r.text
+
+
+def _series_fixture(w):
+    """PEP-like vintages that overlap in time, and a metro whose delineation changed between ACS releases."""
+    from datetime import date
+
+    from backend.tests.conftest import make_manifest
+    from pipelines.common.observations import Provenance
+    data_dir = w.path.parents[3]
+    for vintage, years, base in ((2024, (2022, 2023, 2024), 1000), (2025, (2023, 2024, 2025), 2000)):
+        m = make_manifest(data_dir, "population_estimates", f"pep_v{vintage}", f"v{vintage}", published_at=date(vintage + 1, 3, 1))
+        prov = Provenance.of([m], f"pep_v{vintage}", "pep")
+        for y in years:
+            w.add(prov, geo_type="county", geo_id="48453", geo_vintage="census", metric_code="pep_population",
+                  period_start=date(y, 7, 1), period_end=date(y, 7, 1), period_label=f"{y}-07-01", value=base + y, unit="persons",
+                  observation_type="observed")
+    for year, vintage in ((2022, "cbsa2020"), (2024, "cbsa2023")):
+        m = make_manifest(data_dir, "acs", f"acs1_{year}_x", f"m{year}", published_at=date(year + 1, 9, 1))
+        w.add(Provenance.of([m], f"acs1_{year}", "acs1"), geo_type="metro", geo_id="12420", geo_vintage=vintage,
+              metric_code="acs_homeownership_rate", period_start=date(year, 1, 1), period_end=date(year, 12, 31),
+              period_label=str(year), value=0.5, moe=0.01, unit="proportion", observation_type="estimate")
+
+
+@pytest.fixture
+def api_series(tmp_path):
+    sid = build_fixture(tmp_path, _series_fixture)
+    return TestClient(create_app(tmp_path)), sid
+
+
+def test_metrics_carry_display_names(api):
+    c, _ = api
+    for m in c.get(f"{API}/metrics").json()["data"]:
+        assert m["name"] and m["name"] != m["metric_code"], m["metric_code"]
+
+
+def test_series_never_splices_vintages_or_boundaries(api_series):
+    c, _ = api_series
+    s = c.get(f"{API}/geographies/county/48453/series", params={"metric": "pep_population"}).json()["data"]["segments"]
+    assert len(s) == 1 and s[0]["rule"] == "latest_release_only"
+    assert [(p["period_label"], p["value"], p["release_id"]) for p in s[0]["points"]] == [
+        ("2023-07-01", 4023, "pep_v2025"), ("2024-07-01", 4024, "pep_v2025"), ("2025-07-01", 4025, "pep_v2025")]
+    # As of mid-2025 only vintage 2024 was published, so it is the series.
+    s = c.get(f"{API}/geographies/county/48453/series", params={"metric": "pep_population", "as_of": "2025-06-01"}).json()["data"]["segments"]
+    assert [p["release_id"] for p in s[0]["points"]] == ["pep_v2024"] * 3
+    # ACS 1-year releases chain by period, one segment per geography vintage.
+    s = c.get(f"{API}/geographies/metro/12420/series", params={"metric": "acs_homeownership_rate"}).json()["data"]["segments"]
+    assert [(x["geo_vintage"], [p["period_label"] for p in x["points"]]) for x in s] == [
+        ("cbsa2020", ["2022"]), ("cbsa2023", ["2023", "2024"])]
+    assert all(x["rule"] == "one_release_per_period" for x in s)
+    err(c.get(f"{API}/geographies/county/48491/series", params={"metric": "pep_population"}), 404, "no_data")
+    err(c.get(f"{API}/geographies/county/48453/series", params={"metric": "x;"}), 422, "invalid_metric")
+
+
+def test_map_values_single_release_with_missing_reasons(api):
+    c, _ = api
+    d = c.get(f"{API}/map/county", params={"metric": "acs_homeownership_rate"}).json()["data"]
+    assert d["release_id"] == "acs1_2024" and {v["geo_id"] for v in d["values"]} == {"48453", "48491"}
+    assert d["breaks"] == [] and d["published"] == 2  # too few values for quintiles
+    assert all(v["reliability"] == "reliable" for v in d["values"])
+    d = c.get(f"{API}/map/county", params={"metric": "irs_net_migration_filer"}).json()["data"]
+    loving = next(v for v in d["values"] if v["geo_id"] == "48301")
+    assert loving["value"] is None and loving["missing_reason"] == "not_published" and d["null_values"] == 1
+    err(c.get(f"{API}/map/state", params={"metric": "acs_homeownership_rate"}), 404, "no_data")
+    err(c.get(f"{API}/map/tract", params={"metric": "acs_homeownership_rate"}), 422, "invalid_request")
+
+
+def test_built_ui_is_served_with_csp_and_api_errors_stay_json(tmp_path):
+    build_fixture(tmp_path)
+    ui = tmp_path / "ui"
+    (ui / "_next" / "static").mkdir(parents=True)
+    (ui / "index.html").write_text("<!doctype html><title>ui</title>")
+    (ui / "_next" / "static" / "a.js").write_text("1")
+    c = TestClient(create_app(tmp_path, ui_dir=ui))
+    r = c.get("/")
+    assert r.status_code == 200 and "<title>ui" in r.text
+    assert "connect-src 'self'" in r.headers["content-security-policy"] and r.headers["x-frame-options"] == "DENY"
+    assert "immutable" in c.get("/_next/static/a.js").headers["cache-control"]
+    r = c.get(f"{API}/nope")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
+    h = c.get(f"{API}/health")
+    assert h.headers["cache-control"] == "no-store" and "content-security-policy" not in h.headers
+    assert TestClient(create_app(tmp_path, ui_dir=tmp_path / "missing")).get("/").status_code == 404
+
+
+def test_geography_lists_current_vintage_first(api):
+    c, _ = api
+    v = c.get(f"{API}/geographies/metro/12420").json()["data"]["vintages"]
+    assert [x["geo_vintage"] for x in v] == ["cbsa2023", "cbsa2020", "unverified_2018"]
+    assert v[0]["name"] == "Austin-Round Rock-San Marcos, TX"
