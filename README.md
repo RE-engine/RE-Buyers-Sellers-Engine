@@ -34,7 +34,7 @@ bash scripts/benchmark.sh                        # API latency, memory, page and
 - Everything under `data/` is git-ignored.
 - Raw downloads are content-addressed and immutable.
 - A snapshot is promoted atomically only when every release in it validates.
-- Each processed snapshot is written to `data/processed/<snapshot>/v1/`.
+- Each processed snapshot is written to `data/processed/<snapshot>/v<T>/`, where T is the transform version (now 2).
 - Operating procedures are in [docs/operations.md](docs/operations.md) and the rules for values, uncertainty and comparability in [docs/methodology.md](docs/methodology.md).
 
 ## What exists

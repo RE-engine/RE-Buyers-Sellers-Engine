@@ -5,7 +5,7 @@
 1. **Ingest.** `scripts/ingest.py` downloads the selected catalog releases and validates them (hash, header, archive members).
    - It promotes a new snapshot on top of `CURRENT` only when every selected release is valid.
    - Exit codes: 0 promoted; 1 a release failed (the current snapshot is unchanged); 2 another ingest is running or nothing was selected.
-2. **Build.** `python -m pipelines.build [--snapshot ID]` writes `data/processed/<snapshot>/v1/` atomically. An interrupted build leaves no partial output.
+2. **Build.** `python -m pipelines.build [--snapshot ID]` writes `data/processed/<snapshot>/v<T>/` atomically (T is `TRANSFORM_VERSION`, now 2: a transform change writes a new directory and never rewrites an earlier build). An interrupted build leaves no partial output.
 3. **Forecast.** `python -m backend.app.forecasting.run` adds `forecasts.parquet` and `forecast_evaluations.parquet` to the processed snapshot.
 4. **Serve.** The API reads `CURRENT` on every request.
    - A promoted but unbuilt snapshot is reported as `not_built` (HTTP 409) instead of serving stale data.

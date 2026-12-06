@@ -60,7 +60,7 @@ uv run python scripts/refresh.py --source bls_laus --force
 
 - `--force` ignores the 24-hour interval. Use it only when no BLS download has happened that day: a keyless run earlier the same day has already used 10 of the requests.
 - The refresh fetches 294 requests and validates every response. It then promotes a new snapshot, builds it and runs the forecasts. If any response is refused or incomplete, it is quarantined and `CURRENT` stays as it was.
-- Expect about 3,667 areas × 4 measures × about 236 months of observations, roughly 3.4 million new rows. Build time grows accordingly. Check `data/processed/<snapshot>/v1/build.json` for the BLS row count.
+- Expect about 3,667 areas × 4 measures × about 236 months of observations, roughly 3.4 million new rows. Build time grows accordingly. Check `data/processed/<snapshot>/v2/build.json` for the BLS row count.
 
 Without the key, later refreshes return to the sample scope, with release ids `laus_sample_*`. The keyed releases (`laus_national_*`) stay in the snapshots that already contain them.
 

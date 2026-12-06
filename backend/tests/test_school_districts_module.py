@@ -20,6 +20,7 @@ from backend.app.main import create_app
 from backend.tests.api_fixture import build_fixture
 from backend.tests.conftest import make_manifest
 from pipelines.common.observations import Provenance
+from pipelines.build import TRANSFORM_VERSION
 from pipelines.intelligence.school_districts import (
     build_boundary_comparability,
     export_school_district_artifacts,
@@ -211,7 +212,7 @@ def _sd_fixture(w):
 
 def test_school_district_api_end_to_end(tmp_path):
     sid = build_fixture(tmp_path, _sd_fixture)
-    out = tmp_path / "processed" / sid / "v1"
+    out = tmp_path / "processed" / sid / f"v{TRANSFORM_VERSION}"
 
     grf = tmp_path / "grf.csv"
     with open(grf, "w", newline="") as f:
@@ -423,7 +424,7 @@ def test_in_market_elem_flags_detail_product_passthrough_and_cluster_se(tmp_path
               period_label="2023", value=15.0, moe=1.0, unit="%", observation_type="estimate")
 
     sid = build_fixture(data, extra=extra_obs)
-    snap_dir = data / "processed" / sid / "v1"
+    snap_dir = data / "processed" / sid / f"v{TRANSFORM_VERSION}"
 
     from backend.app.schemas.school_districts import DistrictBoundaryRelation, DistrictMarketLink
     export_school_district_artifacts(
