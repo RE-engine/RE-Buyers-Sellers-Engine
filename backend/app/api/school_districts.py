@@ -1,4 +1,6 @@
 """School district intelligence API (proposed; owner decisions D1-D3 open, outcomes deferred)."""
+import bisect
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -97,11 +99,13 @@ def _metro_members(snap) -> dict[str, set[str]]:
     return out
 
 
-def _institutional_inputs_by_geo(snap, geo_type: str, state: str | None = None) -> dict[str, dict[str, tuple[float | None, float | None]]]:
-    """Fetch any available armed forces / group quarters / population metrics per district from observations."""
+def _institutional_inputs_by_geo(snap, geo_type: str, state: str | None = None,
+                                 as_of: date | None = None) -> dict[str, dict[str, tuple[float | None, float | None]]]:
+    """Fetch any available armed forces / group quarters / population metrics per district from observations.
+    With as_of, only releases available by then count (strict `available_from`; unknown dates never qualify)."""
     metrics = ("acs_armed_forces_share", "acs_group_quarters_share", "acs_armed_forces_16p", "acs_pop_16p", "acs_group_quarters_pop", "acs_population")
-    extra = " AND starts_with(geo_id, ?)" if state else ""
-    params: list[Any] = [geo_type, *metrics] + ([state] if state else [])
+    extra = (" AND starts_with(geo_id, ?)" if state else "") + (" AND available_from IS NOT NULL AND available_from <= ?" if as_of else "")
+    params: list[Any] = [geo_type, *metrics] + ([state] if state else []) + ([as_of] if as_of else [])
     q = f"""SELECT geo_id, metric_code, value, moe FROM observations
             WHERE geo_type = ? AND metric_code IN ({', '.join('?' * len(metrics))}) {extra}
             QUALIFY row_number() OVER (PARTITION BY geo_id, metric_code ORDER BY period_end DESC, release_id DESC) = 1"""
@@ -223,6 +227,17 @@ def in_market(
     )
 
 
+def _rerank(rows_: list[dict[str, Any]], order: str) -> None:
+    """Competition rank in the requested order and percent rank by value (as SQL rank() and percent_rank())."""
+    vals = sorted(r["value"] for r in rows_)
+    n = len(vals)
+    for r in rows_:
+        below = bisect.bisect_left(vals, r["value"])
+        above = n - bisect.bisect_right(vals, r["value"])
+        r["rank"] = 1 + (above if order == "desc" else below)
+        r["percentile"] = round(100 * below / (n - 1), 1) if n > 1 else 0.0
+
+
 @router.get("/rankings")
 def district_rankings(
     store_obj: Annotated[Store, Depends(store)],
@@ -256,7 +271,7 @@ def district_rankings(
     all_rows = rows(cur, f"""SELECT *, rank() OVER (ORDER BY value {order.upper()}) AS rank,
                              round(100 * percent_rank() OVER (ORDER BY value), 1) AS percentile FROM ({graded}) {keep}
                              ORDER BY rank, geo_id""", p)
-    inst_inputs = _institutional_inputs_by_geo(snap, geo_type, state)
+    inst_inputs = _institutional_inputs_by_geo(snap, geo_type, state, as_of)
     out_rows = []
     flagged_count = 0
     for r in all_rows:
@@ -267,6 +282,8 @@ def district_rankings(
             if exclude_institutional:
                 continue
         out_rows.append(r)
+    if exclude_institutional and len(out_rows) < len(all_rows):
+        _rerank(out_rows, order)  # ranks and percentiles describe the districts that remain
 
     page_rows = out_rows[offset : offset + limit]
     return Envelope(
@@ -291,6 +308,7 @@ def district_rankings(
 
 @router.get("/{geo_type}/{geo_id}/detail")
 def district_detail(
+    store_obj: Annotated[Store, Depends(store)],
     snap: Snap,
     geo_type: DistrictGeoType,
     geo_id: str,
@@ -304,6 +322,9 @@ def district_detail(
 
     One ACS product at a time (5-year by default: every district has it), limited to releases available by as_of."""
     geo_id = check_geo(geo_type, geo_id)
+    _validate_metric(store_obj, change_metric, snap)
+    if store_obj.metric_catalog[change_metric].get("source") != "acs":
+        raise ApiError(422, "invalid_change_metric", f"change_metric must be an ACS metric; {change_metric!r} is not")
     cur = snap.cursor()
     extra, params = _release_filters(as_of, product, None)
     obs = rows(cur, f"""SELECT o.geo_id, o.geo_vintage, o.metric_code, o.product, o.period_label, o.period_end, o.value, o.moe, o.unit,
@@ -315,7 +336,7 @@ def district_detail(
         raise ApiError(404, "geography_not_found", f"{geo_type} {geo_id} not in snapshot {snap.snapshot_id}")
 
     name_row = cur.execute("SELECT name FROM geographies WHERE geo_type = ? AND geo_id = ? ORDER BY geo_vintage DESC LIMIT 1", [geo_type, geo_id]).fetchone()
-    inst_inputs = _institutional_inputs_by_geo(snap, geo_type)
+    inst_inputs = _institutional_inputs_by_geo(snap, geo_type, as_of=as_of)
     inst_flag = _flag_for_geo(geo_id, inst_inputs.get(geo_id, {}))
 
     comp = [c for c in _load_comparability(snap) if c.geo_id == geo_id]

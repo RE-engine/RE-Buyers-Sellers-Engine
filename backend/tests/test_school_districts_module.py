@@ -493,3 +493,27 @@ def test_ccd_membership_zip_selects_the_052_table(tmp_path):
         zf.writestr("ccd_lea_052_2324_l_1a_073124.csv", body)
     recs = parse_ccd_membership_csv(z)
     assert [(r.geo_id, r.total_enrollment) for r in recs] == [("4800001", 6000)]
+
+
+def test_rankings_and_flags_as_of_and_after_exclusions(tmp_path):
+    """Audit findings: institutional inputs ignored as_of (2024 shares flagged a 2019 ranking), ranks and percentiles
+    were computed before flagged districts were excluded, and change_metric was not validated."""
+    build_fixture(tmp_path, _sd_fixture)
+    client = TestClient(create_app(tmp_path))
+    url = "/api/v1/intelligence/school-districts/rankings"
+    # The shares come from ACS 2020-2024, published 2026-01-29: unknown on 2025-01-01.
+    then = client.get(url, params={"state": "48", "as_of": "2025-01-01"}).json()["data"]
+    assert then["release_id"] == "acs5_2019" and then["flagged_institutional_count"] == 0
+    assert all(r["institutional_flag"]["flagged"] is None for r in then["rows"])
+    det = client.get("/api/v1/intelligence/school-districts/school_district_unified/4826520/detail", params={"as_of": "2025-01-01"}).json()["data"]
+    assert det["institutional_flag"]["flagged"] is None
+    # After excluding the flagged district, ranks and percentiles describe the districts that remain.
+    excl = client.get(url, params={"state": "48", "exclude_institutional": True}).json()["data"]["rows"]
+    assert [r["rank"] for r in excl] == list(range(1, len(excl) + 1))
+    assert max(r["percentile"] for r in excl) == 100.0 and min(r["percentile"] for r in excl) == 0.0
+    # change_metric must be a catalogued ACS metric.
+    d = "/api/v1/intelligence/school-districts/school_district_unified/4800001/detail"
+    common = {"from_vintage": "sd2019", "to_vintage": "sd2024"}
+    assert client.get(d, params={**common, "change_metric": "not_a_metric"}).json()["error"]["code"] == "unknown_metric"
+    r = client.get(d, params={**common, "change_metric": "pep_population"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_change_metric"
