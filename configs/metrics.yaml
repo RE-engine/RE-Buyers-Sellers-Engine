@@ -304,6 +304,7 @@ metrics:
   irs_outflow_returns: {source: irs_soi_migration, direction: outflow, field: n1, unit: returns, observation_type: observed, aggregation: flow, priority: P0}
   irs_outflow_individuals: {source: irs_soi_migration, direction: outflow, field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
   irs_inflow_agi: {source: irs_soi_migration, direction: inflow, field: agi, unit: thousand USD, dollar_basis: nominal, observation_type: observed, aggregation: flow, priority: P1}
+  irs_outflow_agi: {source: irs_soi_migration, direction: outflow, field: agi, unit: thousand USD, dollar_basis: nominal, observation_type: observed, aggregation: flow, priority: P1}
   irs_net_migration_individuals:
     source: irs_soi_migration
     inputs: [irs_inflow_individuals, irs_outflow_individuals]
@@ -458,6 +459,7 @@ display_names:
   irs_outflow_returns: "IRS out-migration (returns)"
   irs_outflow_individuals: "IRS out-migration (individuals)"
   irs_inflow_agi: "IRS in-migrant AGI"
+  irs_outflow_agi: "IRS out-migrant AGI"
   irs_net_migration_individuals: "IRS net migration (individuals)"
   irs_year2_matched_individuals: "IRS matched filer base"
   irs_net_migration_rate_filer: "IRS net migration rate (filers)"

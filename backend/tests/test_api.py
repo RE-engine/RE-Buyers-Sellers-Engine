@@ -80,7 +80,7 @@ def test_observations_validation_and_filters(api):
     err(c.get(f"{API}/observations", params={"metric": "acs_homeownership_rate", "period_from": "2024-01-01",
                                               "period_to": "2023-01-01"}), 422, "invalid_period")
     err(c.get(f"{API}/observations", params={"metric": "acs_homeownership_rate", "period_from": "not-a-date"}), 422, "invalid_request")
-    r = c.get(f"{API}/observations", params={"metric": "irs_net_migration_filer", "geo_type": "county"}).json()
+    r = c.get(f"{API}/observations", params={"metric": "irs_net_migration_individuals", "geo_type": "county"}).json()
     loving = next(o for o in r["data"] if o["geo_id"] == "48301")
     assert loving["value"] is None and loving["missing_reason"] == "not_published"
     r = c.get(f"{API}/observations", params={"metric": "acs_homeownership_rate", "limit": 2, "offset": 1}).json()
@@ -112,7 +112,7 @@ def test_migration_and_coverage(api):
     m = c.get(f"{API}/geographies/county/48453/migration").json()["data"]
     assert m["irs_filer_migration"][0]["value"] == -9351
     err(c.get(f"{API}/geographies/county/48491/migration"), 404, "no_data")
-    cov = c.get(f"{API}/coverage", params={"metric": "irs_net_migration_filer"}).json()["data"]
+    cov = c.get(f"{API}/coverage", params={"metric": "irs_net_migration_individuals"}).json()["data"]
     assert cov["known_geographies"] == 3 and cov["releases"][0]["available"] == 1 and cov["releases"][0]["missing_reasons"] == ["not_published"]
 
 
@@ -212,7 +212,7 @@ def test_map_values_single_release_with_missing_reasons(api):
     assert d["release_id"] == "acs1_2024" and {v["geo_id"] for v in d["values"]} == {"48453", "48491"}
     assert d["breaks"] == [] and d["published"] == 2  # too few values for quintiles
     assert all(v["reliability"] == "reliable" for v in d["values"])
-    d = c.get(f"{API}/map/county", params={"metric": "irs_net_migration_filer"}).json()["data"]
+    d = c.get(f"{API}/map/county", params={"metric": "irs_net_migration_individuals"}).json()["data"]
     loving = next(v for v in d["values"] if v["geo_id"] == "48301")
     assert loving["value"] is None and loving["missing_reason"] == "not_published" and d["null_values"] == 1
     err(c.get(f"{API}/map/state", params={"metric": "acs_homeownership_rate"}), 404, "no_data")
@@ -279,3 +279,22 @@ def test_health_reports_unreadable_data_as_invalid(tmp_path):
     (tmp_path / "processed" / sid / f"v{TRANSFORM_VERSION}" / "observations.parquet").write_bytes(b"not parquet")
     h = TestClient(create_app(tmp_path)).get(f"{API}/health").json()
     assert (h["data_status"], h["built"]) == ("invalid", False) and "parquet" not in (h.get("detail") or "").lower()
+
+
+def test_metric_in_data_but_not_in_catalog_is_not_served(tmp_path):
+    """A code without a catalog entry has no definition or status gate, so it is refused even when the snapshot holds it."""
+    from datetime import date
+
+    from backend.tests.conftest import make_manifest
+    from pipelines.common.observations import Provenance
+
+    def extra(w):
+        m = Provenance.of([make_manifest(w.path.parents[3], "acs", "acs1_2024_X", "q", published_at=date(2025, 9, 11))], "acs1_2024", "acs1")
+        w.add(m, geo_type="county", geo_id="48453", geo_vintage="census", metric_code="uncatalogued_code",
+              period_start=date(2024, 1, 1), period_end=date(2024, 12, 31), period_label="2024", value=1.0, unit="count",
+              observation_type="estimate")
+
+    build_fixture(tmp_path, extra)
+    c = TestClient(create_app(tmp_path))
+    for path in ("/observations", "/rankings", "/map/county", "/coverage"):
+        err(c.get(f"{API}{path}", params={"metric": "uncatalogued_code"}), 404, "unknown_metric")
