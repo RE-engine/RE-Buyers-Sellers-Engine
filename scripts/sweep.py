@@ -1,0 +1,133 @@
+"""Real-data sweep of every GET route: no server errors, no look-ahead, property-value horizons under 12 months.
+
+Calls each read route in-process for a set of geographies and as-of dates against the current (or given) snapshot
+and checks every response:
+- status below 500;
+- with as_of, every `available_from` in the response is on or before it;
+- every property-value forecast is under 12 months ahead and every forecast response says it is experimental.
+
+Usage: uv run python scripts/sweep.py [--data-dir data] [--snapshot snap-...] [--json]
+Exit status 1 if any check fails. The token-protected operator routes (POST /data/refresh, GET /jobs/{id}) are not
+called; the backend tests cover them.
+"""
+import argparse
+import json
+import os
+import sys
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+AS_OF = (None, "2023-06-30", "2019-01-01")
+GEOS = [("nation", "1"), ("state", "48"), ("county", "48453"), ("county", "51019"), ("metro", "12420"), ("metro", "19100")]
+METRIC = "acs_median_home_value"
+
+
+def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict]]:
+    """(path, params) pairs; as_of is added by the caller where the route takes it."""
+    out = [("/health", {}), ("/snapshots", {}), (f"/snapshots/{snapshot}/releases", {}), ("/metrics", {}),
+           ("/geographies", {"q": "Texas"}), ("/observations", {"metric": METRIC, "geo_type": "county", "limit": 50}),
+           ("/compare", {"geo": ["metro:12420", "metro:19100", "county:48453"], "metric": METRIC}),
+           ("/coverage", {"metric": METRIC}), ("/export.csv", {"metric": METRIC, "geo_type": "state"}),
+           ("/boundaries/state", {}), ("/rankings", {"metric": METRIC, "geo_type": "county", "state": "48"}),
+           ("/map/county", {"metric": METRIC}), ("/forecasts/targets", {}), ("/forecasts/evaluations", {"limit": 20}),
+           ("/forecasts/prospective", {}), ("/scenarios/mortgage", {"rate_pct": 6.5, "geo_type": "county", "geo_id": "48453"}),
+           ("/segments", {}), ("/intelligence/expansion/events", {"limit": 5}), ("/intelligence/expansion/summary", {}),
+           ("/intelligence/expansion/event-study", {}), ("/intelligence/expansion/power", {"trials": 5}),
+           ("/intelligence/school-districts/status", {}), ("/intelligence/school-districts/rankings", {"state": "48"}),
+           ("/intelligence/school-districts/premium-analysis", {})]
+    for t, g in geos:
+        out += [(f"/geographies/{t}/{g}", {}), (f"/geographies/{t}/{g}/profile", {}), (f"/geographies/{t}/{g}/migration", {}),
+                (f"/geographies/{t}/{g}/signals", {}), (f"/geographies/{t}/{g}/series", {"metric": METRIC}),
+                (f"/geographies/{t}/{g}/forecasts", {}), (f"/reports/market/{t}/{g}", {"format": "json"})]
+        if t in ("county", "metro"):
+            out += [(f"/geographies/{t}/{g}/segment", {}),
+                    ("/intelligence/school-districts/in-market", {"geo_type": t, "geo_id": g})]
+        if t.startswith("school_district"):
+            out.append((f"/intelligence/school-districts/{t}/{g}/detail", {}))
+    return out
+
+
+def _walk(x, key: str):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if k == key:
+                yield v
+            yield from _walk(v, key)
+    elif isinstance(x, list):
+        for v in x:
+            yield from _walk(v, key)
+
+
+def check(body, as_of: str | None, path: str) -> list[str]:
+    problems = []
+    if as_of:
+        late = sorted({str(v)[:10] for v in _walk(body, "available_from") if v and str(v)[:10] > as_of})
+        if late:
+            problems.append(f"available_from after as_of {as_of}: {late[:3]}")
+    if "forecast" in path and isinstance(body, dict) and isinstance(body.get("data"), list):
+        recs = [r for r in body["data"] if isinstance(r, dict) and str(r.get("target", "")).startswith("property_value")]
+        ahead = [r.get("months_ahead", r.get("max_months_ahead")) for r in recs]  # per forecast, or the target's maximum
+        long = [m for m in ahead if m is None or m >= 12]
+        if long:
+            problems.append(f"property-value forecast not under 12 months: {long[:3]}")
+        if recs and not any("xperimental" in n for n in body.get("notes") or []):
+            problems.append("forecast response without the experimental note")
+    return problems
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data-dir", type=Path, default=Path(os.environ.get("RE_DATA_DIR", ROOT / "data")))
+    ap.add_argument("--snapshot")
+    ap.add_argument("--json", action="store_true", help="print every result as JSON lines")
+    a = ap.parse_args()
+    from fastapi.testclient import TestClient
+
+    from backend.app.main import create_app
+    app = create_app(a.data_dir.resolve())
+    store = app.state.store
+    snap = store.get(a.snapshot)
+    geos = list(GEOS)
+    sd = snap.cursor().execute("SELECT geo_type, geo_id FROM geographies WHERE geo_type = 'school_district_unified' "
+                               "AND geo_id LIKE '48%' ORDER BY geo_id LIMIT 1").fetchone()
+    if sd:
+        geos.append(sd)
+    api_paths = app.openapi()["paths"]
+    takes_as_of = {p.removeprefix("/api/v1"): any(x["name"] == "as_of" for x in ops.get("get", {}).get("parameters", []))
+                   for p, ops in api_paths.items()}
+    c = TestClient(app, raise_server_exceptions=False)
+    status, failures, n = Counter(), [], 0
+    for path, params in requests(geos, snap.snapshot_id):
+        template = next((t for t in takes_as_of if _matches(t, path)), None)
+        for as_of in AS_OF if template and takes_as_of[template] else (None,):
+            p = dict(params, snapshot=snap.snapshot_id) if template and template != "/health" else dict(params)
+            if as_of:
+                p["as_of"] = as_of
+            r = c.get(f"/api/v1{path}", params=p)
+            n += 1
+            status[r.status_code] += 1
+            body = r.json() if r.headers.get("content-type", "").startswith("application/json") else None
+            probs = ([f"status {r.status_code}"] if r.status_code >= 500 else []) + (check(body, as_of, path) if r.status_code == 200 else [])
+            code = (body or {}).get("error", {}).get("code") if isinstance(body, dict) and r.status_code >= 400 else None
+            if a.json:
+                print(json.dumps({"path": path, "as_of": as_of, "status": r.status_code, "code": code, "problems": probs}))
+            if probs:
+                failures.append((path, as_of, probs))
+    summary = {"snapshot_id": snap.snapshot_id, "requests": n, "status": dict(sorted(status.items())),
+               "geographies": [f"{t}:{g}" for t, g in geos], "as_of": [x or "none" for x in AS_OF], "failures": failures,
+               "checked_on": str(date.today())}
+    print(json.dumps(summary, indent=2))
+    return 1 if failures else 0
+
+
+def _matches(template: str, path: str) -> bool:
+    t, p = template.split("/"), path.split("/")
+    return len(t) == len(p) and all(a == b or (a.startswith("{") and a.endswith("}")) for a, b in zip(t, p))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
