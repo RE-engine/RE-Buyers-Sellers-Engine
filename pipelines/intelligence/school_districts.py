@@ -9,10 +9,12 @@ Usage:
 """
 import argparse
 import csv
+import hashlib
 import io
 import json
 import re
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 from collections import defaultdict
 from datetime import date, datetime, timezone
@@ -64,14 +66,95 @@ def infer_district_geo_type(lea_type: str | int | None, name: str | None = None)
     return "school_district_unified"
 
 
-def _open_csv_rows(path: Path) -> list[dict[str, str]]:
-    """Read CSV rows from plain .csv or .zip archive (first CSV member)."""
-    if path.suffix.lower() == ".zip":
+def _xlsx_col_index(cell_ref: str) -> int:
+    letters = "".join(ch for ch in cell_ref if ch.isalpha()).upper()
+    idx = 0
+    for ch in letters:
+        idx = idx * 26 + (ord(ch) - ord("A") + 1)
+    return max(0, idx - 1)
+
+
+def _read_xlsx_bytes(data: bytes) -> list[dict[str, str]]:
+    """Zero-dependency stdlib parser for XLSX workbooks (first worksheet -> list of string dicts)."""
+    with zipfile.ZipFile(io.BytesIO(data)) as xf:
+        shared_strings: list[str] = []
+        if "xl/sharedStrings.xml" in xf.namelist():
+            root = ET.fromstring(xf.read("xl/sharedStrings.xml"))
+            for si in root.iter():
+                if si.tag.endswith("}si") or si.tag == "si":
+                    txt = "".join(t.text or "" for t in si.iter() if t.tag.endswith("}t") or t.tag == "t")
+                    shared_strings.append(txt)
+        sheet_names = sorted(n for n in xf.namelist() if re.match(r"xl/worksheets/sheet\d+\.xml$", n, re.I))
+        if not sheet_names:
+            raise ValueError("xlsx archive contains no worksheet")
+        s_root = ET.fromstring(xf.read(sheet_names[0]))
+        grid: list[dict[int, str]] = []
+        for row_el in s_root.iter():
+            if not (row_el.tag.endswith("}row") or row_el.tag == "row"):
+                continue
+            row_map: dict[int, str] = {}
+            next_col = 0
+            for c_el in row_el:
+                if not (c_el.tag.endswith("}c") or c_el.tag == "c"):
+                    continue
+                ref = c_el.attrib.get("r")
+                col_i = _xlsx_col_index(ref) if ref else next_col
+                next_col = col_i + 1
+                ctype = c_el.attrib.get("t", "")
+                val = ""
+                if ctype == "inlineStr":
+                    val = "".join(t.text or "" for t in c_el.iter() if t.tag.endswith("}t") or t.tag == "t")
+                else:
+                    v_el = next((ch for ch in c_el if ch.tag.endswith("}v") or ch.tag == "v"), None)
+                    if v_el is not None and v_el.text is not None:
+                        if ctype == "s" and v_el.text.isdigit():
+                            sidx = int(v_el.text)
+                            val = shared_strings[sidx] if 0 <= sidx < len(shared_strings) else ""
+                        else:
+                            val = v_el.text
+                row_map[col_i] = val
+            if row_map:
+                grid.append(row_map)
+        if not grid:
+            return []
+        max_col = max(max(r.keys()) for r in grid)
+        headers = [grid[0].get(i, f"COL_{i}").strip() for i in range(max_col + 1)]
+        out: list[dict[str, str]] = []
+        for rmap in grid[1:]:
+            if not any(v.strip() for v in rmap.values()):
+                continue
+            out.append({headers[i]: rmap.get(i, "") for i in range(len(headers)) if headers[i]})
+        return out
+
+
+def _open_csv_rows(path: Path, member_hint: str | None = None) -> list[dict[str, str]]:
+    """Read tabular rows from .csv, .xlsx, or multi-table .zip archive (.csv/.txt/.xlsx).
+
+    When `member_hint` is given for a multi-table zip (such as NCES EDGE GRFxx.zip containing 11 files),
+    selects the matching member instead of blindly taking the first entry (which is typically _lea_aiannh).
+    """
+    suf = path.suffix.lower()
+    if suf == ".xlsx":
+        return _read_xlsx_bytes(path.read_bytes())
+    if suf == ".zip":
         with zipfile.ZipFile(path) as zf:
-            csv_name = next((n for n in zf.namelist() if n.lower().endswith(".csv")), None)
-            if not csv_name:
-                raise ValueError(f"{path}: zip archive contains no CSV file")
-            with zf.open(csv_name) as fb:
+            names = [n for n in zf.namelist() if not n.endswith("/") and n.lower().endswith((".csv", ".txt", ".xlsx"))]
+            if member_hint:
+                hint_low = member_hint.lower()
+                matched = [n for n in names if hint_low in Path(n).name.lower()]
+                if matched:
+                    names = matched
+                elif len(names) > 1:
+                    raise ValueError(f"{path}: no zip member matches {member_hint!r}")
+            # Prefer CSV/TXT first when available alongside XLSX
+            chosen = next((n for n in names if n.lower().endswith((".csv", ".txt"))), None)
+            if chosen is None:
+                chosen = next((n for n in names if n.lower().endswith(".xlsx")), None)
+            if not chosen:
+                raise ValueError(f"{path}: zip archive contains no supported CSV/TXT/XLSX table")
+            if chosen.lower().endswith(".xlsx"):
+                return _read_xlsx_bytes(zf.read(chosen))
+            with zf.open(chosen) as fb:
                 text = io.TextIOWrapper(fb, encoding="utf-8-sig", errors="replace", newline="")
                 return list(csv.DictReader(text))
     with open(path, encoding="utf-8-sig", errors="replace", newline="") as f:
@@ -104,7 +187,7 @@ def parse_edge_grf_county(
     (fraction of county land in district), plus rolls up counties to OMB 2023 metros without
     double-counting multi-county districts.
     """
-    rows = _open_csv_rows(path)
+    rows = _open_csv_rows(path, member_hint="_lea_county")
     raw_links: list[dict[str, Any]] = []
     dist_total_land: dict[str, float] = defaultdict(float)
     county_total_land: dict[str, float] = defaultdict(float)
@@ -139,6 +222,7 @@ def parse_edge_grf_county(
         dist_total_land[leaid] += land
         county_total_land[county_geoid] += land
 
+    # Skip optional EDGE CT/block-group tables later; handle NAME_COUNTYXX alias in TECHDOC.
     links: list[DistrictMarketLink] = []
     # Deduplicate same (leaid, county) rows if source has sub-splits by summing land.
     by_dc: dict[tuple[str, str], dict[str, Any]] = {}
@@ -209,6 +293,87 @@ def parse_edge_grf_county(
             ))
 
     return links
+
+
+def parse_edge_grf_cbsa(
+    path: Path,
+    geo_vintage: str,
+    district_types: dict[str, DistrictGeoType] | None = None,
+) -> list[DistrictMarketLink]:
+    """Parse NCES EDGE GRF School District-to-CBSA table (`grfxx_lea_cbsa`) directly into metro links."""
+    rows = _open_csv_rows(path, member_hint="_lea_cbsa")
+    by_dm: dict[tuple[str, str], dict[str, Any]] = {}
+    dist_total: dict[str, float] = defaultdict(float)
+    metro_total: dict[str, float] = defaultdict(float)
+    for r in rows:
+        leaid = normalize_leaid(_col(r, "LEAID"))
+        cbsa = (_col(r, "CBSA") or "").strip()
+        if not leaid or not cbsa.isdigit() or len(cbsa) != 5:
+            continue
+        try:
+            land = max(0.0, float(_col(r, "LANDAREA", "AREALAND") or 0.0))
+        except ValueError:
+            land = 0.0
+        name = (_col(r, "NAME_LEA", "LEA_NAME") or f"District {leaid}").strip()
+        mname = (_col(r, "NAME_CBSA", "CBSA_NAME") or "").strip() or None
+        dtype = (district_types or {}).get(leaid) or infer_district_geo_type(_col(r, "LEA_TYPE", "SUMLEVEL"), name)
+        k = (leaid, cbsa)
+        if k not in by_dm:
+            by_dm[k] = {"geo_id": leaid, "geo_type": dtype, "district_name": name, "metro": cbsa, "metro_name": mname, "land": land}
+        else:
+            by_dm[k]["land"] += land
+        dist_total[leaid] += land
+        metro_total[cbsa] += land
+
+    out: list[DistrictMarketLink] = []
+    for x in sorted(by_dm.values(), key=lambda d: (d["metro"], d["geo_id"])):
+        dtot = dist_total[x["geo_id"]]
+        mtot = metro_total[x["metro"]]
+        out.append(DistrictMarketLink(
+            geo_id=x["geo_id"], geo_type=x["geo_type"], district_name=x["district_name"],
+            market_type="metro", market_id=x["metro"], market_name=x["metro_name"],
+            overlap_land_sqmi=round(x["land"], 6),
+            district_land_share=round(x["land"] / dtot, 6) if dtot > 0 else 0.0,
+            market_land_share=round(x["land"] / mtot, 6) if mtot > 0 else 0.0,
+            population_weight=None, weight_basis="land_area", geo_vintage=geo_vintage,
+        ))
+    return out
+
+
+def parse_ccd_directory_csv(path: Path) -> dict[str, DistrictGeoType]:
+    """Parse NCES CCD LEA Universe Directory (`ccd_lea_029`) to classify unified vs elementary/secondary districts."""
+    rows = _open_csv_rows(path, member_hint="029")
+    out: dict[str, DistrictGeoType] = {}
+    for r in rows:
+        leaid = normalize_leaid(_col(r, "LEAID"))
+        if not leaid:
+            continue
+        name = _col(r, "LEA_NAME", "NAME_LEA")
+        gslo = (_col(r, "GSLO", "LOWEST_GRADE_OFFERED") or "").strip().upper()
+        gshi = (_col(r, "GSHI", "HIGHEST_GRADE_OFFERED") or "").strip().upper()
+        if gslo and gshi:
+            hi = int(gshi) if gshi.isdigit() else (-1 if gshi in ("PK", "KG") else None)
+            lo = int(gslo) if gslo.isdigit() else (-1 if gslo in ("PK", "KG") else None)
+            if lo is not None and hi is not None:
+                if hi <= 8 and lo < 7:
+                    out[leaid] = "school_district_elementary"
+                    continue
+                if lo >= 7 and hi >= 9:
+                    out[leaid] = "school_district_secondary"
+                    continue
+        out[leaid] = infer_district_geo_type(_col(r, "LEA_TYPE"), name)
+    return out
+
+
+def build_multi_vintage_comparability(
+    vintage_records: list[tuple[str, list[dict[str, Any]]]],
+    area_change_threshold_pct: float = 1.0,
+) -> list[DistrictBoundaryRelation]:
+    """Chain consecutive boundary vintages (e.g., GRF22 -> GRF23 -> GRF24 -> GRF25) into comparability records."""
+    out: list[DistrictBoundaryRelation] = []
+    for (va, ra), (vb, rb) in zip(vintage_records, vintage_records[1:]):
+        out.extend(build_boundary_comparability(va, ra, vb, rb, area_change_threshold_pct=area_change_threshold_pct))
+    return out
 
 
 def build_boundary_comparability(
@@ -323,7 +488,7 @@ def parse_ccd_membership_csv(
     Aggregates only total and grade-band student counts; demographic race/ethnicity/sex breakdowns are
     deliberately ignored. NCES suppression markers (-1, -2, -9) become null with missing_reason.
     """
-    rows = _open_csv_rows(path)
+    rows = _open_csv_rows(path, member_hint="_lea_county")
     grouped: dict[tuple[str, str], dict[str, Any]] = {}
     for r in rows:
         leaid = normalize_leaid(_col(r, "LEAID"))
@@ -519,7 +684,8 @@ def export_school_district_artifacts(
         ])
 
     for tbl in ("school_district_crosswalk", "school_district_comparability", "school_district_enrollment"):
-        con.execute(f"COPY {tbl} TO '{(out_dir / (tbl + '.parquet')).as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
+        pq = (out_dir / (tbl + ".parquet")).as_posix().replace("'", "''")
+        con.execute(f"COPY {tbl} TO '{pq}' (FORMAT parquet, COMPRESSION zstd)")
     con.close()
 
     report = {
@@ -527,6 +693,10 @@ def export_school_district_artifacts(
         "crosswalk_rows": len(crosswalk_links),
         "comparability_rows": len(comparability),
         "enrollment_rows": len(enrollment),
+        "comparability_breakdown": {
+            "comparable": sum(1 for c in comparability if c.comparable),
+            "non_comparable": sum(1 for c in comparability if not c.comparable),
+        },
         "elapsed_seconds": round(time.perf_counter() - t0, 4),
     }
     (out_dir / "school_district_pipeline_report.json").write_text(json.dumps(report, indent=2))
@@ -535,14 +705,34 @@ def export_school_district_artifacts(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Build school district crosswalk, comparability and enrollment tables.")
-    ap.add_argument("--grf-county", type=Path, help="NCES EDGE GRF county CSV or ZIP")
-    ap.add_argument("--grf-vintage", default="sd2023")
+    ap.add_argument("--grf-county", type=Path, help="NCES EDGE GRF county CSV/XLSX/ZIP")
+    ap.add_argument("--grf-cbsa", type=Path, help="Optional direct NCES EDGE GRF CBSA CSV/XLSX/ZIP")
+    ap.add_argument("--grf-vintage", default="sd2025")
+    ap.add_argument("--prior-grf-county", type=Path, help="Prior EDGE GRF county file for boundary comparability diff")
+    ap.add_argument("--prior-vintage", default="sd2024")
+    ap.add_argument("--ccd-directory", type=Path, help="NCES CCD ccd_lea_029 CSV or ZIP for LEA grade-span types")
     ap.add_argument("--ccd-membership", type=Path, action="append", default=[], help="NCES CCD ccd_lea_052 CSV or ZIP")
     ap.add_argument("--out-dir", type=Path, default=ROOT / "data" / "intelligence")
     args = ap.parse_args(argv)
-    links = parse_edge_grf_county(args.grf_county, args.grf_vintage) if args.grf_county else []
+
+    district_types = parse_ccd_directory_csv(args.ccd_directory) if args.ccd_directory else None
+    links: list[DistrictMarketLink] = []
+    if args.grf_county:
+        links.extend(parse_edge_grf_county(args.grf_county, args.grf_vintage, district_types=district_types))
+    if args.grf_cbsa:
+        links.extend(parse_edge_grf_cbsa(args.grf_cbsa, args.grf_vintage, district_types=district_types))
+
+    comparability: list[DistrictBoundaryRelation] = []
+    if args.prior_grf_county and args.grf_county:
+        prev_rows = _open_csv_rows(args.prior_grf_county, member_hint="_lea_county")
+        curr_rows = _open_csv_rows(args.grf_county, member_hint="_lea_county")
+        comparability = build_boundary_comparability(args.prior_vintage, prev_rows, args.grf_vintage, curr_rows)
+
     enrollment = [rec for p in args.ccd_membership for rec in parse_ccd_membership_csv(p)]
-    report = export_school_district_artifacts(args.out_dir, links, [], enrollment)
+    report = export_school_district_artifacts(args.out_dir, links, comparability, enrollment)
+    inputs = [p for p in [args.ccd_directory, args.prior_grf_county, args.grf_county, args.grf_cbsa, *args.ccd_membership] if p]
+    report["input_sha256"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs if p.is_file()}
+    (args.out_dir / "school_district_pipeline_report.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
     return 0
 

@@ -270,3 +270,67 @@ def test_panel_specs_match_production_observation_schema():
     assert PANEL_SPECS["pep_metro_v2025"][0:4] == ("pep_population", "metro", "", "pep_v2025")
     assert PANEL_SPECS["pep_metro_v2019"][0:4] == ("pep_population", "metro", "", "pep_v2019")
     assert PANEL_SPECS["fhfa_metro_quarterly"][0:4] == ("fhfa_hpi_at_nsa", "metro", "quarterly", None)
+
+
+def test_audited_register_provenance_specificity_and_closure_separation():
+    from backend.app.api.expansion import _specific
+    from backend.app.intelligence.expansion import events_to_panel_inputs, summarize_events
+    from pipelines.intelligence.expansion import load_curated_events
+
+    events, report = load_curated_events()
+    assert len(events) >= 87
+    assert report["primary_verified_count"] >= 78
+    assert report["closure_count"] >= 1
+    assert all(
+        any(_specific(item.url, item.url_granularity) for item in ev.evidence)
+        for ev in events
+    )
+    assert all(
+        all(item.url_granularity != "news_index" for item in ev.evidence)
+        for ev in events
+    )
+
+    periods = [f"{y}Q{q}" for y in range(2014, 2028) for q in range(1, 5)]
+    mapped, excluded = events_to_panel_inputs(events, periods, geo_type="metro", scope="all", exclude_cancelled=True)
+    assert any(item["event_id"] == "sk-siltron-bay-city-closure-2026" and item["reason"] == "excluded_event_type_closure" for item in excluded)
+    assert all(item["event_type"] != "closure" for item in mapped)
+
+    summary = summarize_events(events)
+    assert summary["jobs_announced_disclaimer"] == "company_announced_unverified"
+    assert summary["closure_events"] >= 1
+    assert summary["jobs_realized_verified_count"] >= 1
+    assert summary["accessible_evidence_count"] >= 120
+
+
+def test_contamination_blocking_geo_missing_distinction_and_cluster_p():
+    from backend.app.intelligence.expansion import advanced_event_study
+
+    rng = np.random.default_rng(123)
+    periods = 30
+    panel = {"M_TRT": np.linspace(0.0, 0.3, periods) + rng.normal(0, 0.001, periods)}
+    panel["M_DOM"] = panel["M_TRT"].copy()  # identical trajectory to tempt nearest-neighbor matching
+    for i in range(12):
+        panel[f"M_CTL_{i}"] = np.linspace(0.0, 0.25, periods) + rng.normal(0, 0.005, periods)
+
+    events = [{"event_id": "e1", "geo": "M_TRT", "t0": 15}, {"event_id": "e_missing", "geo": "99999", "t0": 15}]
+    contaminated = [("M_DOM", 15)]
+    res = advanced_event_study(
+        panel, events, pre=4, post=4, n_controls=5,
+        matching="multi_pre_covariate", placebo_draws=49, seed=1,
+        contaminated_events=contaminated,
+    )
+    assert res["n_events"] == 1
+    assert "M_DOM" not in res["per_event"][0]["controls"]
+    assert res["contaminated_controls_filtered"] >= 1
+    assert any(item["geo"] == "99999" and item["reason"] == "geo_not_in_panel" for item in res["excluded"])
+
+
+def test_specific_url_handles_query_ids_pdfs_and_project_pages():
+    from backend.app.api.expansion import _specific
+
+    assert _specific("https://www.westfieldin.gov/CivicAlerts.asp?AID=129") is True
+    assert _specific("https://www.kentucky.gov/Pages/Activity-stream.aspx?n=GovernorBeshear&prId=981") is True
+    assert _specific("https://businessintexas.com/success-stories/daikin/") is True
+    assert _specific("https://www.volvocars.com/us/media/press-releases/7A9263C1A7ECB097/") is True
+    assert _specific("https://www.example.com/news", "news_index") is False
+

@@ -6,6 +6,7 @@ move housing markets, so an abnormal change is an association, never an effect e
 """
 from dataclasses import dataclass, field
 from datetime import date
+import math
 import re
 from typing import Any
 
@@ -149,6 +150,7 @@ def events_to_panel_inputs(
     scope: str = "international",
     exclude_cancelled: bool = False,
     min_gap_same_geo: int = 0,
+    include_closures: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Map ExpansionEvents to panel (geo_id, t0) pairs with strict point-in-time anchoring.
 
@@ -160,6 +162,9 @@ def events_to_panel_inputs(
     seen_geo_t0: dict[str, list[int]] = {}
     ordered = sorted(events, key=lambda e: (e.announced_on, e.event_id))
     for ev in ordered:
+        if not include_closures and ev.event_type == "closure":
+            excluded.append({"event_id": ev.event_id, "reason": "excluded_event_type_closure"})
+            continue
         if scope == "international" and not ev.international:
             excluded.append({"event_id": ev.event_id, "reason": "excluded_by_scope_domestic"})
             continue
@@ -199,7 +204,8 @@ def events_to_panel_inputs(
 def _pre_feature_vector(y: np.ndarray, base: int, pre: int, cov: np.ndarray | None = None) -> np.ndarray:
     """Strictly pre-treatment feature vector (uses indices <= base only)."""
     steps = [y[base - m] - y[base - m - 1] for m in range(pre)]
-    feats = steps + [y[base]]
+    cum_pre = float(y[base] - y[base - pre])
+    feats = steps + [cum_pre, float(y[base])]
     if cov is not None and np.isfinite(cov[base]):
         feats.append(cov[base])
     return np.asarray(feats, dtype=float)
@@ -267,9 +273,10 @@ def advanced_event_study(
     placebo_draws: int = 999,
     seed: int = 0,
     min_events: int = 20,
+    contaminated_events: list[dict[str, Any]] | list[tuple[str, int]] | None = None,
 ) -> dict[str, Any]:
     """Extended event-study with dynamic leads/lags, pre-trend test, geographic spillover filter,
-    leave-one-out sensitivity, MDE, uncertainty intervals, and out-of-sample predictive usefulness.
+    leave-one-out sensitivity, MDE, calendar-clustered uncertainty diagnostic, and out-of-sample check.
     """
     norm_events: list[dict[str, Any]] = []
     for item in events:
@@ -281,6 +288,12 @@ def advanced_event_study(
     treated_at: dict[str, list[int]] = {}
     for ev in norm_events:
         treated_at.setdefault(ev["geo"], []).append(ev["t0"])
+    if contaminated_events:
+        for item in contaminated_events:
+            if isinstance(item, tuple):
+                treated_at.setdefault(item[0], []).append(item[1])
+            elif item.get("geo") is not None and item.get("t0") is not None:
+                treated_at.setdefault(item["geo"], []).append(int(item["t0"]))
 
     per_event: list[dict[str, Any]] = []
     excluded: list[dict[str, Any]] = []
@@ -289,21 +302,28 @@ def advanced_event_study(
     dynamic_ab_by_k: dict[int, list[float]] = {k: [] for k in range(-pre, post + 1)}
     dynamic_ctrl_by_k: dict[int, list[float]] = {k: [] for k in range(-pre, post + 1)}
     dynamic_trt_by_k: dict[int, list[float]] = {k: [] for k in range(-pre, post + 1)}
+    contaminated_controls_filtered = 0
 
     for ev in norm_events:
         g, t0 = ev["geo"], ev["t0"]
         y = panel.get(g)
         base = t0 - 1
         win_idx = list(range(base - pre, base + post + 1))
-        if y is None or base - pre < 0 or base + post >= len(y) or not np.isfinite(y[win_idx]).all():
+        if y is None:
+            excluded.append({"event_id": ev.get("event_id"), "geo": g, "t0": t0, "reason": "geo_not_in_panel"})
+            continue
+        if base - pre < 0 or base + post >= len(y) or not np.isfinite(y[win_idx]).all():
             excluded.append({"event_id": ev.get("event_id"), "geo": g, "t0": t0, "reason": "incomplete_window"})
             continue
 
-        # Build strictly pre-treatment candidate pool.
+        # Build strictly pre-treatment candidate pool, blocking any treated/excluded events nearby.
         g_state = geo_states.get(g) if geo_states else None
         raw_cands: list[tuple[str, np.ndarray]] = []
         for c, yc in panel.items():
-            if c == g or any(abs(t - t0) <= pre + post for t in treated_at.get(c, [])):
+            if c == g:
+                continue
+            if any(abs(t - t0) <= pre + post for t in treated_at.get(c, [])):
+                contaminated_controls_filtered += 1
                 continue
             if exclude_same_state and g_state and geo_states and geo_states.get(c) == g_state:
                 continue
@@ -323,8 +343,8 @@ def advanced_event_study(
 
         if matching == "multi_pre_covariate":
             cov_g = covariates.get(g) if covariates else None
-            use_cov = all(len(v) == pre + 2 for _, v in raw_cands) and cov_g is not None and np.isfinite(cov_g[base])
-            mat = np.vstack([v[: pre + 1 + int(use_cov)] for _, v in raw_cands])
+            use_cov = all(len(v) == pre + 3 for _, v in raw_cands) and cov_g is not None and np.isfinite(cov_g[base])
+            mat = np.vstack([v[: pre + 2 + int(use_cov)] for _, v in raw_cands])
             vec_g = _pre_feature_vector(y, base, pre, cov_g if use_cov else None)
             sd = np.std(mat, axis=0)
             sd = np.where(sd > 1e-8, sd, 1.0)
@@ -385,6 +405,10 @@ def advanced_event_study(
             "mean_pre_gap": None,
             "pre_trend_p_value": None,
             "mde_80_pct": None,
+            "calendar_clustered_se": None,
+            "calendar_clustered_p_value": None,
+            "calendar_clusters": 0,
+            "contaminated_controls_filtered": contaminated_controls_filtered,
             "leave_one_out_range": None,
             "dynamic_profile": [],
             "predictive_usefulness": _evaluate_predictive_usefulness([], post),
@@ -406,6 +430,26 @@ def advanced_event_study(
     ci90 = [round(mean_ab - 1.645 * se_placebo, 6), round(mean_ab + 1.645 * se_placebo, 6)]
     ci95 = [round(mean_ab - 1.96 * se_placebo, 6), round(mean_ab + 1.96 * se_placebo, 6)]
     mde_80 = float(2.80 * se_placebo * 100.0) if se_placebo > 0 else None
+
+    # Calendar-time cluster diagnostic (checks robustness to cross-sectional correlation across simultaneous announcements).
+    by_t0: dict[int, list[float]] = {}
+    for row in per_event:
+        by_t0.setdefault(int(row["t0"]), []).append(float(row["abnormal"]))
+    n_cal_clusters = len(by_t0)
+    cal_se: float | None = None
+    cal_p: float | None = None
+    if n_cal_clusters >= 5:
+        resid_sum = 0.0
+        for vals_t in by_t0.values():
+            s = sum(v - mean_ab for v in vals_t)
+            resid_sum += s * s
+        # Cluster-robust variance of the sample mean with small-cluster G/(G-1) correction.
+        cal_var = (n_cal_clusters / (n_cal_clusters - 1)) * (resid_sum / (n_ev * n_ev))
+        cal_se = float(math.sqrt(cal_var))
+        if cal_se > 1e-12:
+            cal_p = float(math.erfc(abs(mean_ab / cal_se) / math.sqrt(2.0)))
+        else:
+            cal_p = 1.0
 
     if n_ev > 1:
         loo_means = [float(np.delete(abs_arr, i).mean()) for i in range(n_ev)]
@@ -434,6 +478,8 @@ def advanced_event_study(
         warnings.append(f"only {n_ev} events: underpowered, do not interpret")
     if pre_p_val < 0.05:
         warnings.append(f"pre-trend imbalance detected (p={pre_p_val:.3f}): parallel trends assumption is strained")
+    if cal_p is not None and p_val < 0.10 and cal_p >= 0.10:
+        warnings.append(f"calendar-clustered SE attenuates significance (cluster p={cal_p:.3f}): cross-sectional correlation across event cohorts")
     warnings.append("association only: event locations are chosen, not randomly assigned")
     warnings.append("research only: owner decisions D1-D5 remain open")
 
@@ -450,6 +496,10 @@ def advanced_event_study(
         "ci_90": ci90,
         "ci_95": ci95,
         "p_value": round(p_val, 4),
+        "calendar_clustered_se": round(cal_se, 6) if cal_se is not None else None,
+        "calendar_clustered_p_value": round(cal_p, 4) if cal_p is not None else None,
+        "calendar_clusters": n_cal_clusters,
+        "contaminated_controls_filtered": contaminated_controls_filtered,
         "mean_pre_gap": round(mean_pre, 6),
         "pre_trend_p_value": round(pre_p_val, 4),
         "mde_80_pct": round(mde_80, 3) if mde_80 is not None else None,
@@ -477,10 +527,29 @@ def summarize_events(events: list[ExpansionEvent]) -> dict[str, Any]:
     inv_count = 0
     revised_count = 0
     delayed_or_cancelled = 0
+    by_verification_status: dict[str, int] = {}
+    accessible_evidence_count = 0
+    total_evidence_count = 0
+    jobs_realized_sum = 0
+    jobs_realized_count = 0
+    inv_realized_sum = 0.0
+    inv_realized_count = 0
+    closure_count = 0
 
     for ev in events:
         by_status[ev.status] = by_status.get(ev.status, 0) + 1
         by_type[ev.event_type] = by_type.get(ev.event_type, 0) + 1
+        by_verification_status[ev.verification_status] = by_verification_status.get(ev.verification_status, 0) + 1
+        if ev.event_type == "closure":
+            closure_count += 1
+        total_evidence_count += len(ev.evidence)
+        accessible_evidence_count += sum(1 for item in ev.evidence if item.accessibility_status == "accessible")
+        if ev.jobs_realized is not None:
+            jobs_realized_sum += ev.jobs_realized
+            jobs_realized_count += 1
+        if ev.investment_realized_usd is not None:
+            inv_realized_sum += ev.investment_realized_usd
+            inv_realized_count += 1
         c = ev.headquarters_country or "UNKNOWN"
         by_country[c] = by_country.get(c, 0) + 1
         st = ev.state or (ev.county[:2] if ev.county else "UNKNOWN")
@@ -517,8 +586,16 @@ def summarize_events(events: list[ExpansionEvent]) -> dict[str, Any]:
         "jobs_announced_total": jobs_sum,
         "jobs_announced_reported_count": jobs_count,
         "jobs_announced_disclaimer": "company_announced_unverified",
+        "jobs_realized_total": jobs_realized_sum,
+        "jobs_realized_verified_count": jobs_realized_count,
         "investment_usd_total": inv_sum,
         "investment_usd_reported_count": inv_count,
+        "investment_realized_usd_total": inv_realized_sum,
+        "investment_realized_verified_count": inv_realized_count,
+        "closure_events": closure_count,
+        "by_verification_status": dict(sorted(by_verification_status.items())),
+        "accessible_evidence_count": accessible_evidence_count,
+        "total_evidence_count": total_evidence_count,
         "median_days_to_construction": float(np.median(lags_construction)) if lags_construction else None,
         "median_days_to_operational": float(np.median(lags_operational)) if lags_operational else None,
         "observations_with_construction_date": len(lags_construction),

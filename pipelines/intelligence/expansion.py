@@ -267,6 +267,14 @@ def load_curated_events(
         "domestic_count": sum(1 for e in deduped if not e.international),
         "metro_linked_count": sum(1 for e in deduped if e.metro is not None),
         "non_metro_county_count": sum(1 for e in deduped if e.county is not None and e.metro is None),
+        "primary_verified_count": sum(1 for e in deduped if e.verification_status == "primary_verified"),
+        "secondary_verified_count": sum(1 for e in deduped if e.verification_status == "secondary_verified"),
+        "partially_verified_count": sum(1 for e in deduped if e.verification_status == "partially_verified"),
+        "accessible_evidence_count": sum(
+            1 for e in deduped for item in e.evidence if item.accessibility_status == "accessible"
+        ),
+        "total_evidence_count": sum(len(e.evidence) for e in deduped),
+        "closure_count": sum(1 for e in deduped if e.event_type == "closure"),
         "metro_titles": metro_titles,
         "timings_seconds": {
             "normalize": round(norm_s, 4),
@@ -311,6 +319,12 @@ def export_events_parquet(events: list[ExpansionEvent], out_dir: Path, report: d
             ev.metro,
             ev.municipality,
             ev.status,
+            ev.verification_status,
+            ev.verified_on,
+            ev.jobs_realized,
+            ev.investment_realized_usd,
+            ev.realized_as_of,
+            ev.realized_source,
             json.dumps([(s, d.isoformat()) for s, d in ev.status_history]),
             json.dumps([e.model_dump(mode="json") for e in ev.evidence]),
             ev.supersedes,
@@ -325,11 +339,13 @@ def export_events_parquet(events: list[ExpansionEvent], out_dir: Path, report: d
             delayed_on DATE, revised_on DATE, cancelled_on DATE, delay_reason VARCHAR, revision_notes VARCHAR,
             jobs_announced BIGINT, investment_usd DOUBLE, initial_jobs_announced BIGINT, initial_investment_usd DOUBLE,
             state VARCHAR, county VARCHAR, metro VARCHAR, municipality VARCHAR, status VARCHAR,
+            verification_status VARCHAR, verified_on DATE,
+            jobs_realized BIGINT, investment_realized_usd DOUBLE, realized_as_of DATE, realized_source VARCHAR,
             status_history_json VARCHAR, evidence_json VARCHAR, supersedes VARCHAR, project_notes VARCHAR
         )
     """)
     if rows:
-        con.executemany("INSERT INTO expansion_events VALUES (" + ",".join(["?"] * 30) + ")", rows)
+        con.executemany("INSERT INTO expansion_events VALUES (" + ",".join(["?"] * 36) + ")", rows)
     con.execute(f"COPY expansion_events TO '{parquet_path.as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
     con.close()
     (out_dir / "expansion_pipeline_report.json").write_text(json.dumps(report, indent=2, default=str))

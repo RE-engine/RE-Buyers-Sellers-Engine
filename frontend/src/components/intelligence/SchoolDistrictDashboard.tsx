@@ -117,11 +117,17 @@ export function SchoolDistrictDashboard() {
                 Crosswalk: {env.data.ingested_auxiliary_tables.crosswalk ? "Loaded" : "Pending D1"} · Comparability:{" "}
                 {env.data.ingested_auxiliary_tables.comparability ? "Loaded" : "Pending D1"}
               </p>
+              <p className="mt-0.5 text-ink-2">GRF13–GRF25 (.xlsx/.sas7bdat) &amp; Census TIGER/SDRP</p>
             </div>
             <div className="rounded-lg border border-line bg-surface p-3">
-              <span className="text-ink-2">NCES CCD enrollment</span>
+              <span className="text-ink-2">CCD &amp; attendance zones (B3)</span>
               <p className="mt-1 text-sm font-semibold">
-                {env.data.ingested_auxiliary_tables.enrollment ? "Loaded" : "Pending D1 approval"}
+                {env.data.ingested_auxiliary_tables.enrollment ? "CCD Loaded" : "CCD Pending D1"} · Zones: Blocked (B3)
+              </p>
+              <p className="mt-0.5 text-ink-2">
+                {env.data.attendance_zone_gap
+                  ? `SABS ${env.data.attendance_zone_gap.sabs_available_school_years.join(", ")} archival only`
+                  : "No post-2016 public SABS catchment release"}
               </p>
             </div>
           </section>
@@ -138,11 +144,13 @@ export function SchoolDistrictDashboard() {
         ).map(([k, label]) => (
           <button
             key={k}
+            id={`sd-tab-${k}`}
             role="tab"
             type="button"
             aria-selected={tab === k}
+            aria-controls={`sd-panel-${k}`}
             onClick={() => setTab(k)}
-            className={`px-3 py-2 text-sm border-b-2 ${
+            className={`px-3 py-2 text-sm border-b-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
               tab === k ? "border-accent font-semibold text-accent" : "border-transparent text-ink-2 hover:text-ink"
             }`}
           >
@@ -152,6 +160,7 @@ export function SchoolDistrictDashboard() {
       </div>
 
       {tab === "rankings" && (
+        <div id="sd-panel-rankings" role="tabpanel" aria-labelledby="sd-tab-rankings">
         <section className="space-y-3" aria-label="District rankings">
           <div className="flex flex-wrap items-end gap-3 text-xs">
             <label className="flex flex-col gap-1">
@@ -246,9 +255,11 @@ export function SchoolDistrictDashboard() {
             )}
           </Async>
         </section>
+        </div>
       )}
 
       {tab === "market" && (
+        <div id="sd-panel-market" role="tabpanel" aria-labelledby="sd-tab-market">
         <section className="space-y-3" aria-label="Districts in market">
           <GeoSearch
             snapshot={sel.snapshot}
@@ -289,9 +300,11 @@ export function SchoolDistrictDashboard() {
             </Async>
           )}
         </section>
+        </div>
       )}
 
       {tab === "detail" && (
+        <div id="sd-panel-detail" role="tabpanel" aria-labelledby="sd-tab-detail">
         <section className="space-y-3" aria-label="District detail">
           <GeoSearch
             snapshot={sel.snapshot}
@@ -318,6 +331,14 @@ export function SchoolDistrictDashboard() {
                       </strong>
                     </p>
                     <p className="text-ink-2">{d.enrollment_vs_migration.universe_warning}</p>
+                    {d.boundary_comparability.length > 0 && (
+                      <div className="rounded border border-line bg-page p-2">
+                        <span className="font-semibold">Boundary comparability checks:</span>{" "}
+                        {d.boundary_comparability
+                          .map((c) => `${c.from_vintage}→${c.to_vintage}: ${c.comparable ? "comparable" : c.status}`)
+                          .join(" · ")}
+                      </div>
+                    )}
                     {d.enrollment_vs_migration.nces_enrollment.series.length > 0 ? (
                       <table className="data">
                         <thead>
@@ -351,6 +372,7 @@ export function SchoolDistrictDashboard() {
             </Async>
           )}
         </section>
+        </div>
       )}
 
       {tab === "premium" && (

@@ -67,7 +67,8 @@ def _event_payload(ev: ExpansionEvent, metro_titles: dict[str, str]) -> dict:
     d["jobs_label"] = ev.jobs_label
     d["metro_title"] = metro_titles.get(ev.metro) if ev.metro else None
     d["research_only"] = True
-    d["evidence_specific"] = any(_specific(e.url) for e in ev.evidence)
+    d["evidence_specific"] = any(_specific(e.url, e.url_granularity) for e in ev.evidence)
+    d["evidence_accessible"] = any(e.accessibility_status == "accessible" for e in ev.evidence)
     return d
 
 
@@ -75,17 +76,27 @@ INDEX_PAGES = {"", "home", "index", "news", "newsroom", "press", "press-releases
                "press-room", "pressroom", "news-and-events"}
 
 
-def _specific(url: str) -> bool:
-    """A link to one release rather than a site's front page or news index. Heuristic: the path names an index page
-    -> not specific; a query id, a 3+ digit run (dates, ids) or a long hyphenated slug -> specific."""
+def _specific(url: str, url_granularity: str | None = None) -> bool:
+    """True when an evidence URL resolves to a direct release or official project page rather than a news index."""
+    if url_granularity in ("primary_article", "official_project_page"):
+        return True
+    if url_granularity == "news_index":
+        return False
     import re
     from urllib.parse import urlsplit
     u = urlsplit(str(url))
     path = u.path.strip("/")
     stem = re.sub(r"\.(html?|aspx?|php|pdf)$", "", path.rsplit("/", 1)[-1])
     if stem in INDEX_PAGES or not path:
-        return bool(re.search(r"(^|&)(id|p|article)=\w+", u.query))
-    return bool(re.search(r"\d{3,}", path) or stem.count("-") >= 3 or re.search(r"(^|&)(id|p|article)=\w+", u.query))
+        return bool(re.search(r"(^|&)(id|p|article|prid|aid)=\w+", u.query, re.I))
+    return bool(
+        re.search(r"\d{3,}", path)
+        or re.search(r"[0-9a-f]{8,}", path, re.I)
+        or path.lower().endswith(".pdf")
+        or stem.count("-") >= 1
+        or re.search(r"(^|&)(id|p|article|prid|aid)=\w+", u.query, re.I)
+        or ("/" in path and stem not in INDEX_PAGES)
+    )
 
 
 def _filter_events(
@@ -191,7 +202,10 @@ def summary(
             "research_only": True,
             "scope": "international" if international_only else "all",
             "summary": summarize_events(subset),
-            "evidence_specific_events": sum(any(_specific(e.url) for e in ev.evidence) for ev in subset),
+            "evidence_specific_events": sum(any(_specific(e.url, e.url_granularity) for e in ev.evidence) for ev in subset),
+            "evidence_accessible_events": sum(
+                any(e.accessibility_status == "accessible" for e in ev.evidence) for ev in subset
+            ),
             "events_in_scope": len(subset),
             "pipeline_report": report,
             "owner_decisions_pending": {
@@ -252,6 +266,11 @@ def run_event_study(
         events, periods, geo_type=geo_type, anchor=anchor, scope=scope, exclude_cancelled=exclude_cancelled,
         min_gap_same_geo=use_pre + use_post,
     )
+    # Include all non-study events (domestic, cancelled, overlapping, closures) in contamination control blocking.
+    all_contamination, _ = events_to_panel_inputs(
+        events, periods, geo_type=geo_type, anchor=anchor, scope="all", exclude_cancelled=False,
+        min_gap_same_geo=0, include_closures=True,
+    )
     geo_states = _geo_states_from_snap(snap, geo_type) if exclude_same_state else None
     study = advanced_event_study(
         panel,
@@ -263,8 +282,10 @@ def run_event_study(
         geo_states=geo_states,
         exclude_same_state=exclude_same_state,
         seed=20261205,
+        contaminated_events=all_contamination,
     )
     study["excluded"] = map_excluded + study["excluded"]
+    study["geo_not_in_panel_count"] = sum(1 for item in study["excluded"] if item.get("reason") == "geo_not_in_panel")
     study["panel_name"] = panel_name
     study["metric_code"] = metric
     study["geo_type"] = geo_type
@@ -283,7 +304,7 @@ def run_event_study(
         )
         itt = advanced_event_study(panel, mapped_all, pre=use_pre, post=use_post, n_controls=n_controls,
                                    matching=matching, geo_states=geo_states, exclude_same_state=exclude_same_state,
-                                   placebo_draws=199, seed=20261205)
+                                   placebo_draws=199, seed=20261205, contaminated_events=all_contamination)
         study["sensitivity_including_cancelled"] = {
             "n_events": itt["n_events"],
             "mean_abnormal_pct": itt["mean_abnormal_pct"],
