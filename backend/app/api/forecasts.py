@@ -15,8 +15,9 @@ SOURCE = {"fhfa_hpi_po_sa": "fhfa_hpi", "fhfa_hpi_at_nsa": "fhfa_hpi", "pep_popu
 NOTES = [
     "Forecasts are experimental statistical extrapolations, not appraisals, price guarantees or investment advice. "
     "No target has owner approval for production use (decision 0001).",
-    "Values are cumulative growth from the origin level as a proportion; intervals are empirical 80% ranges from past "
-    "out-of-sample errors and can miss sudden market changes.",
+    "Values are cumulative growth from the origin level as a proportion; intervals are 80% ranges from past "
+    "out-of-sample errors (empirical, or adaptive conformal where that scored better before the test window; see "
+    "interval_method in the evaluations) and can miss sudden market changes.",
     "revised_vintage_values: backtests used today's revised FHFA history with first-publication timing, which flatters accuracy.",
 ]
 Target = Annotated[str | None, Query(pattern=r"^[a-z_]{1,64}$")]

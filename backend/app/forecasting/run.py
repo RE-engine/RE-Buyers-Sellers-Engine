@@ -8,6 +8,7 @@ Usage: uv run python -m backend.app.forecasting.run [--snapshot snap-...] [--tar
 """
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -18,21 +19,37 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
-from backend.app.forecasting.backtest import Cases, empirical_intervals, metrics, select_model, status, walk_forward
+from backend.app.forecasting.backtest import ACI_GAMMAS, Cases, adaptive_intervals, empirical_intervals, interval_score, metrics, select_model, status, walk_forward
 from backend.app.forecasting.targets import TARGETS, Target, build_cases
 from pipelines.build import output_dir
 from pipelines.common.snapshot import current_snapshot
 
-FORECAST_VERSION = "1"
+FORECAST_VERSION = "2"  # 2: per-horizon choice between empirical and adaptive conformal intervals
 LEVEL = 0.8
 ROOT = Path(__file__).resolve().parents[3]
 
 
 def evaluate(c: Cases, t: Target) -> tuple[dict, list[dict], dict, dict]:
     preds = walk_forward(c, list(t.ridge_cols), seasonal=t.season is not None)
-    intervals = {m: empirical_intervals(c, p, LEVEL, t.residual_window) for m, p in preds.items()}
     test_from = np.datetime64(t.test_from)
     windows = {"selection": c.origin_period < test_from, "test": c.origin_period >= test_from}
+    methods = {"empirical": {m: empirical_intervals(c, p, LEVEL, t.residual_window) for m, p in preds.items()}}
+    for g in ACI_GAMMAS:
+        methods[f"adaptive_g{g:g}"] = {m: adaptive_intervals(c, p, LEVEL, t.residual_window, gamma=g) for m, p in preds.items()}
+    # Interval method per horizon: the lowest mean interval score (width plus miss penalties) for the selected model
+    # on the selection window only; ties keep the simpler empirical method. The test window stays untouched for the
+    # status below.
+    interval_method = {}
+    intervals = {m: (np.full(len(c), np.nan), np.full(len(c), np.nan)) for m in preds}
+    for h in t.horizons:
+        H = c.h == h
+        sel = select_model(c, preds, H & windows["selection"])
+        score = {k: interval_score(c.y, *iv[sel], LEVEL, H & windows["selection"]) for k, iv in methods.items()}
+        score = {k: math.inf if v is None else v for k, v in score.items()}
+        interval_method[h] = min(methods, key=lambda k: (score[k], k != "empirical"))
+        for m in preds:
+            for i in (0, 1):
+                intervals[m][i][H] = methods[interval_method[h]][m][i][H]
     evals, selected, statuses = [], {}, {}
     slices = {"all": np.ones(len(c), bool)}
     slices |= {f"geo_type={g}": c.geo_type == g for g in np.unique(c.geo_type)}
@@ -47,10 +64,12 @@ def evaluate(c: Cases, t: Target) -> tuple[dict, list[dict], dict, dict]:
                     m = metrics(c, p, preds["naive"], lo, hi, H & W & S)
                     if m.n:
                         evals.append({"model": name, "horizon": h, "split": w, "slice": sl, "selected": name == selected[h],
+                                      "interval_method": interval_method[h],
+                                      "interval_score": interval_score(c.y, lo, hi, LEVEL, H & W & S),
                                       **{k: v for k, v in asdict(m).items() if k != "extra"}, "extra": json.dumps(m.extra)})
         test = metrics(c, preds[selected[h]], preds["naive"], *intervals[selected[h]], H & windows["test"] & np.isfinite(c.y))
         statuses[h] = status(selected[h], test, LEVEL, revised="revised_vintage_values" in t.flags)
-    return preds, evals, intervals, {"selected": selected, "status": statuses}
+    return preds, evals, intervals, {"selected": selected, "status": statuses, "interval_method": interval_method}
 
 
 def _write(con, rel: str, cols: dict, path: Path) -> None:
@@ -117,7 +136,8 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
             assert all((m < 12).all() for m in months if m.size), "property-value horizons must stay below 12 months"
         summary[code] = {"cases": len(c), "labeled": int(np.isfinite(c.y).sum()), "seconds": round(time.perf_counter() - t0, 1),
                          "selected": {str(k): v for k, v in choice["selected"].items()},
-                         "status": {str(k): v for k, v in choice["status"].items()}}
+                         "status": {str(k): v for k, v in choice["status"].items()},
+                         "interval_method": {str(k): v for k, v in choice["interval_method"].items()}}
 
     def cat(parts):
         return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]} if parts else {}
