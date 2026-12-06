@@ -257,7 +257,8 @@ def run_event_study(
     # Point in time: with as_of, outcomes are limited to values available by then, as well as the events.
     panel, periods = load_panel(obs_path, metric, geo_type, cat, rel_id, since=since, available_by=as_of)
     if not panel:
-        raise ApiError(404, "no_panel_data", f"no {metric} observations for {geo_type} in snapshot {snap.snapshot_id}")
+        raise ApiError(404, "no_panel_data", f"no {metric} observations for {geo_type} in snapshot {snap.snapshot_id}"
+                       + (f" from a release available by {as_of}" if as_of else ""))
 
     events, _, _ = _load_events(store_obj, snap.snapshot_id)
     if as_of:

@@ -29,11 +29,14 @@ PANELS = {
 def load_panel(obs: Path, metric: str, geo_type: str, category: str, release_id: str | None,
                since: str | None = None, available_by: date | None = None) -> tuple[dict[str, np.ndarray], list[str]]:
     """geography -> log value by period (NaN where missing). One release_id keeps a single estimates vintage.
-    available_by keeps only values first available on or before that date (unknown availability is excluded)."""
+    available_by keeps only values from releases available on or before that date (strict `available_from`, as in
+    every core route; unknown availability is excluded). First-publication timing is not enough: FHFA revises every
+    quarter in each release, so a quarter first published before available_by but held only in a later release
+    carries that later revision."""
     q = ("SELECT geo_id, period_label, value FROM read_parquet(?) WHERE metric_code = ? AND geo_type = ? "
          "AND category = ? AND value > 0" + (" AND release_id = ?" if release_id else "") +
          (" AND period_label >= ?" if since else "") +
-         (" AND coalesce(first_available_from, available_from) <= ?" if available_by else ""))
+         (" AND available_from IS NOT NULL AND available_from <= ?" if available_by else ""))
     args = [str(obs), metric, geo_type, category] + ([release_id] if release_id else []) + ([since] if since else []) + \
         ([available_by] if available_by else [])
     rows = duckdb.connect().execute(q, args).fetchall()
