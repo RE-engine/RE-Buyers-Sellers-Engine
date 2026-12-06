@@ -62,6 +62,10 @@ Each target is the cumulative growth from the origin level, expressed as a propo
   - They do not choose the model, calibrate intervals or decide the status (forecast version 3).
   - The reason: the published forecasts start from vintage 2025 and cross no base change until the 2030-based vintages, so those errors describe a different situation.
   - Before version 3 the flag also missed vintage 2020 (the last 2010-based series). That was a bug.
+- **Boundary changes that kept the code** (version 4). Census lists four counties whose boundary changed in 2013 while their FIPS codes stayed the same: 51019 Bedford County VA, 02195 Petersburg, 02198 Prince of Wales-Hyder and 02105 Hoonah-Angoon. The list is in `configs/geography_changes.yaml`; the build adds it to `series_breaks` as `boundary_changed`.
+  - In the data, each change first appears in PEP vintage 2014. Bedford County's 2012 estimate moves by 5,893 between vintages 2013 and 2014.
+  - A population case with an origin on the old boundary and a truth on the new one carries `boundary_change`, a regime flag handled like `estimates_base_change`.
+  - That is 20 cases, all from origin 2013, so all in training. The published test metrics did not change at the precision shown below. Population intervals moved by at most 0.00009 in log growth.
   - Coverage by origin shows the effect. Origins 2014–2019 at one year cover 0.75–0.82 and origins 2023–2024 cover 0.74–0.81, but origin 2020 covers 0.30.
 
 **Metrics.** MAE and RMSE are in growth units.
@@ -88,7 +92,7 @@ The p-value is in every evaluation row (`dm_pvalue_vs_naive`) and in the API as 
 
 ## Results (test window, cases that decide the status)
 
-Snapshot `snap-18ef46a8de0ed31f`, forecast version 3. For FHFA every test case counts. For population, cases spanning the estimates-base change are excluded here and reported below.
+Snapshot `snap-18ef46a8de0ed31f`, forecast version 4 (identical to version 3 at this precision). For FHFA every test case counts. For population, cases spanning the estimates-base change are excluded here and reported below.
 
 | Target | h | Model | Cases / origins | MAE (pp) | Skill vs naive | DM p | MASE | Direction | 80% coverage | Width (pp) | Geo-holdout skill | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -130,4 +134,4 @@ The "Geo-holdout skill" column is for ridge. Where drift was selected, ridge is 
 
 ## Performance
 
-The full run takes 25 s wall time with 1.63 GB peak RSS on an Apple M2 (version 3, three targets, three interval methods, the Diebold–Mariano tests and ledger scoring). It produces 407k cases. Forecast API responses take 5–55 ms against the real snapshot.
+The full run takes 25 s wall time with 1.63 GB peak RSS on an Apple M2 (version 4, three targets, three interval methods, the Diebold–Mariano tests and ledger scoring). It produces 407k cases. Forecast API responses take 5–55 ms against the real snapshot.

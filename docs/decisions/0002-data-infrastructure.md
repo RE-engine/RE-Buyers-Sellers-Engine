@@ -31,7 +31,10 @@ Date 2026-12-05. **Implemented; reversible technical decisions.** None of these 
 - **Keys.** Keys are type + GEOID + vintage, so county 12420 and CBSA 12420 never collide.
   - County, state and nation vintages are `census`. Code changes are detected from GEOID sets in ACS 5-year and PEP (`series_breaks.parquet`).
   - Growth is computed only where the same code exists at both endpoints. The Connecticut 2022 renumbering therefore breaks every series without a crosswalk.
-  - Boundary changes that keep a code are not detectable this way and need the Census substantial-changes list. That page did not render statically, so this remains a known limitation.
+  - Boundary changes that keep a code are not detectable this way. They come from the Census substantial-changes list (2010s and January 2020 pages, read 2026-12-05), stored in `configs/geography_changes.yaml`.
+  - That list gives four 2013 changes: 51019, 02195, 02198 and 02105. Each first appears in PEP vintage 2014 in the data.
+  - The build adds them to `series_breaks` as `boundary_changed` (family `census_change_list`). Population forecast cases across them are break cases.
+  - The list has no entries after January 2020, and Connecticut's 2022 change altered the codes. ACS 5-year growth compares the 2015–2019 and 2020–2024 windows, both after 2013, so no current growth figure crosses one of these changes.
 - **Metro vintages.** Metro vintage is the OMB delineation used by the source.
   - ACS 2023, 2024 and 2025 use `cbsa2023`, as the 2023 ACS geography-changes page shows the July 21, 2023 bulletin superseding March 6, 2020. ACS 2021 and 2022 use `cbsa2020`.
   - The 2018 and 2019 prototypes are `unverified` and are excluded from metro growth.

@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import duckdb
+import yaml
 
 from pipelines.bls import laus
 from pipelines.census import acs, pep
@@ -30,6 +31,10 @@ from pipelines.irs import migration
 
 TRANSFORM_VERSION = "1"
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def boundary_changes(path: Path = ROOT / "configs" / "geography_changes.yaml") -> list[dict]:
+    return yaml.safe_load(path.read_text())["boundary_changes"]
 
 
 def output_dir(data_dir: Path, snapshot_id: str) -> Path:
@@ -96,6 +101,12 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         for family in ("acs5_", "pep_v"):
             fam = {r: s for r, s in ids.items() if r.startswith(family)}
             breaks += [{**b, "family": family.rstrip("_")} for b in series_breaks(fam)] if len(fam) > 1 else []
+        # Boundary changes that kept the code come from the Census change list; `after`/`before` name the PEP vintages
+        # on either side of the change.
+        for b in boundary_changes():
+            v = int(b["first_pep_vintage"])
+            breaks.append({"geo_id": b["geo_id"], "event": "boundary_changed", "after": f"pep_v{v - 1}", "before": f"pep_v{v}",
+                           "family": "census_change_list"})
         con.execute("CREATE TABLE series_breaks (geo_id VARCHAR, event VARCHAR, after VARCHAR, before VARCHAR, family VARCHAR)")
         if breaks:
             con.executemany("INSERT INTO series_breaks VALUES (?, ?, ?, ?, ?)", [(b["geo_id"], b["event"], b["after"], b["before"], b["family"]) for b in breaks])

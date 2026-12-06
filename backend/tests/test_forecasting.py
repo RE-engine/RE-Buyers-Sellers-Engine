@@ -165,6 +165,24 @@ def test_population_truth_is_first_published_vintage():
     assert "estimates_base_change" in c.flags[r][0] and "estimates_base_change" not in c.flags[r2][0]
 
 
+
+def test_population_cases_across_a_code_preserving_boundary_change_are_break_cases():
+    t = TARGETS["population_growth"]
+    rows = [("county", g, "census", "pep_population", "", f"pep_v{v}", date(y, 7, 1), 100 + y - 2010 + (6 if g == "51019" and v >= 2014 else 0),
+             date(v + 1, 3, 1), None) for g in ("51019", "48453") for v in range(2011, 2017) for y in range(2010, v + 1)]
+    con = _obs_con(rows)
+    con.execute("CREATE TABLE series_breaks AS SELECT '51019' AS geo_id, 'boundary_changed' AS event, 'pep_v2013' AS after, "
+                "'pep_v2014' AS before, 'census_change_list' AS family")
+    c = population_cases(con, t)
+
+    def flagged(g, v, h):
+        return "boundary_change" in c.flags[(c.geo == f"county:{g}:census") & (c.origin_t == v) & (c.h == h)][0]
+    assert flagged("51019", 2013, 1) and flagged("51019", 2013, 3)  # old-boundary origin, new-boundary truth
+    assert not flagged("51019", 2014, 1) and not flagged("48453", 2013, 1)
+    assert "boundary_change" in t.regime_flags  # so they never select, calibrate or decide the status
+    assert ("boundary_change" in [f for fl in population_cases(_obs_con(rows), t).flags for f in fl.split(";")]) is False
+
+
 def _fixture_series(w):
     """Synthetic FHFA-like quarterly indexes and PEP vintages, written through the production writer."""
     from backend.tests.conftest import make_manifest

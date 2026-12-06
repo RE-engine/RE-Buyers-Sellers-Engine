@@ -28,7 +28,7 @@ from pipelines.common.snapshot import current_snapshot
 
 # 2: per-horizon choice between empirical and adaptive conformal intervals.
 # 3: Diebold-Mariano significance gate on skill; known structural breaks kept out of selection, calibration and status.
-FORECAST_VERSION = "3"
+FORECAST_VERSION = "4"
 LEVEL = 0.8
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -105,6 +105,8 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
         raise FileNotFoundError(f"snapshot {snapshot_id} is not built")
     con = duckdb.connect(config={"memory_limit": "1GB"})
     con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet('{(out / 'observations.parquet').as_posix()}')")
+    if (out / "series_breaks.parquet").is_file():
+        con.execute(f"CREATE VIEW series_breaks AS SELECT * FROM read_parquet('{(out / 'series_breaks.parquet').as_posix()}')")
     backtests, evals, forecasts, summary, prospective = [], [], [], {}, {}
     ledger_ok, ledger_problems = ledger.verify(data_dir)  # once per run: unchanged files only are scored
     for code in targets or list(TARGETS):

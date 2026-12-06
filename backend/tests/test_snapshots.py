@@ -124,6 +124,9 @@ def test_build_is_atomic_and_reused(tmp_path, monkeypatch):
     snap = promote_snapshot(ms, tmp_path)
     out = build_mod.build(snap, tmp_path)
     assert (out / "observations.parquet").is_file() and (out / "build.json").is_file()
+    import duckdb
+    listed = duckdb.sql(f"SELECT geo_id FROM '{out / 'series_breaks.parquet'}' WHERE event = 'boundary_changed' ORDER BY 1").fetchall()
+    assert [g for (g,) in listed] == sorted(b["geo_id"] for b in build_mod.boundary_changes())  # the Census change list
     stamp = (out / "build.json").stat().st_mtime_ns
     assert build_mod.build(snap, tmp_path) == out and (out / "build.json").stat().st_mtime_ns == stamp
 
