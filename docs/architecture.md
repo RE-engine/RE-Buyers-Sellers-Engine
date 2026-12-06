@@ -13,7 +13,7 @@ public sources ──► ingest (scripts/ingest.py, pipelines/common)          c
                     transforms: census/acs, census/pep, irs, fhfa, hmda (county + national), bls
                     geography: names, OMB 2023 metros, series breaks (code changes + Census change list), boundaries
                     school districts: NCES crosswalk/enrollment (only from approved releases; none yet)
-                         │  observations.parquet, geographies, metro_members, series_breaks, boundaries/, build.json
+                         │  observations.parquet (+ observations_by_metric), geographies, metro_members, series_breaks, boundaries/, build.json
                          ▼
      forecasting.run ─► forecasts, evaluations, backtests (+ immutable hash-verified ledger in data/metadata)
      analytics.segments ► segments.parquet (k-means, peers, robustness)
