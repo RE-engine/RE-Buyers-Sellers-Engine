@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "engines": {
-    "node": ">=22.22.2"
+    "node": ">=22.22.2 <25"
   },
   "scripts": {
     "predev": "node scripts/copy-map-worker.mjs",
