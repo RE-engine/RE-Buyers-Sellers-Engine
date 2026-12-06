@@ -99,11 +99,13 @@ export function ExpansionDashboard() {
           return (
             <section aria-label="Register summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-lg border border-line bg-surface p-3">
-                <p className="text-xs text-ink-2">Recorded events, unreviewed ({env.data.scope})</p>
+                <p className="text-xs text-ink-2">Recorded events ({env.data.scope})</p>
                 <p className="mt-1 text-2xl font-semibold tabular">{s.total_events}</p>
                 <p className="mt-0.5 text-xs text-ink-2">
                   {s.international_events} international · {s.domestic_events} domestic
-                  {env.data.evidence_specific_events !== undefined && ` · ${env.data.evidence_specific_events} cite the specific release`}
+                  {s.closure_events ? ` · ${s.closure_events} closure` : ""}
+                  {env.data.evidence_specific_events !== undefined && ` · ${env.data.evidence_specific_events} primary release`}
+                  {env.data.evidence_accessible_events !== undefined && ` (${env.data.evidence_accessible_events} HTTP 200)`}
                 </p>
               </div>
               <div className="rounded-lg border border-line bg-surface p-3">
@@ -187,6 +189,11 @@ export function ExpansionDashboard() {
                   <div className="rounded border border-line p-2">
                     <span className="text-ink-2">Randomization p-value</span>
                     <p className="text-sm font-semibold tabular">{d.p_value !== null ? d.p_value.toFixed(4) : "—"}</p>
+                    {d.calendar_clustered_p_value !== undefined && d.calendar_clustered_p_value !== null && (
+                      <span className="text-[11px] text-ink-2 tabular">
+                        Cluster p={d.calendar_clustered_p_value.toFixed(4)}
+                      </span>
+                    )}
                   </div>
                   <div className="rounded border border-line p-2">
                     <span className="text-ink-2">Pre-trend p-value</span>
@@ -227,6 +234,12 @@ export function ExpansionDashboard() {
                       {d.sensitivity_including_cancelled && (
                         <> · Incl. canceled (ITT): {d.sensitivity_including_cancelled.mean_abnormal_pct ?? "—"}% (n={d.sensitivity_including_cancelled.n_events})</>
                       )}
+                      {typeof d.contaminated_controls_filtered === "number" && d.contaminated_controls_filtered > 0 && (
+                        <> · Blocked control pairs: {d.contaminated_controls_filtered.toLocaleString()}</>
+                      )}
+                      {typeof d.geo_not_in_panel_count === "number" && d.geo_not_in_panel_count > 0 && (
+                        <> · Unmatched panel geos (MD-split CBSAs): {d.geo_not_in_panel_count}</>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -266,6 +279,7 @@ export function ExpansionDashboard() {
               <option value="new_facility">New facility</option>
               <option value="expansion">Expansion</option>
               <option value="regional_office">Regional / R&amp;D</option>
+              <option value="closure">Closure / layoff</option>
             </select>
             <input
               type="search"
@@ -303,7 +317,12 @@ export function ExpansionDashboard() {
                         onClick={() => setSelectedId(ev.event_id)}
                       >
                         <td className="font-medium">
-                          <button type="button" className="text-left underline decoration-line hover:decoration-accent" onClick={() => setSelectedId(ev.event_id)}>
+                          <button
+                            type="button"
+                            aria-pressed={selectedEvent?.event_id === ev.event_id}
+                            className="text-left underline decoration-line hover:decoration-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                            onClick={() => setSelectedId(ev.event_id)}
+                          >
                             {ev.organization}
                           </button>
                           <div className="text-xs text-ink-2">{ev.event_type.replaceAll("_", " ")}</div>
@@ -321,12 +340,18 @@ export function ExpansionDashboard() {
                         </td>
                         <td className="num">{ev.jobs_announced !== null ? ev.jobs_announced.toLocaleString() : "—"}</td>
                         <td className="num">{fmtUsd(ev.investment_usd)}</td>
-                        <td className="text-xs">{ev.evidence_specific ? "Specific release" : "News index only"}</td>
+                        <td className="text-xs">
+                          <div>{ev.evidence_specific ? "Specific release" : "News index only"}</div>
+                          <div className="text-ink-2">
+                            {(ev.verification_status ?? "unverified").replaceAll("_", " ")}
+                            {ev.evidence_accessible === false && " · link restricted"}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <p className="p-2 text-xs text-ink-2">* Company-announced, unverified estimates per D4 pending decision.</p>
+                <p className="p-2 text-xs text-ink-2">* Company-announced, unverified estimates per D4 pending decision; audited realized figures shown separately when verified.</p>
               </div>
 
               {selectedEvent && (
@@ -336,8 +361,26 @@ export function ExpansionDashboard() {
                     {selectedEvent.municipality} · HQ: {selectedEvent.headquarters_country ?? "Unknown"} · Sector: {selectedEvent.sector ?? "—"}
                   </p>
                   <dl className="grid grid-cols-2 gap-1 border-t border-line pt-2">
-                    <dt className="text-ink-2">Announced:</dt>
+                    <dt className="text-ink-2">Announced ({selectedEvent.date_precision}):</dt>
                     <dd className="tabular">{selectedEvent.announced_on}</dd>
+                    <dt className="text-ink-2">Verification:</dt>
+                    <dd>{(selectedEvent.verification_status ?? "unverified").replaceAll("_", " ")}</dd>
+                    <dt className="text-ink-2">Jobs announced*:</dt>
+                    <dd className="tabular">
+                      {selectedEvent.jobs_announced !== null ? `${selectedEvent.jobs_announced.toLocaleString()} (unverified)` : "—"}
+                    </dd>
+                    <dt className="text-ink-2">Jobs realized:</dt>
+                    <dd className="tabular">
+                      {selectedEvent.jobs_realized !== null && selectedEvent.jobs_realized !== undefined
+                        ? `${selectedEvent.jobs_realized.toLocaleString()}${selectedEvent.realized_as_of ? ` (${selectedEvent.realized_as_of})` : ""}`
+                        : "Not independently verified"}
+                    </dd>
+                    <dt className="text-ink-2">Capex realized:</dt>
+                    <dd className="tabular">
+                      {selectedEvent.investment_realized_usd !== null && selectedEvent.investment_realized_usd !== undefined
+                        ? fmtUsd(selectedEvent.investment_realized_usd)
+                        : "Not independently verified"}
+                    </dd>
                     <dt className="text-ink-2">Construction start:</dt>
                     <dd className="tabular">{selectedEvent.construction_started_on ?? "—"}</dd>
                     <dt className="text-ink-2">Opened:</dt>
@@ -357,9 +400,9 @@ export function ExpansionDashboard() {
                       </>
                     )}
                   </dl>
-                  {(selectedEvent.revision_notes || selectedEvent.delay_reason || selectedEvent.project_notes) && (
+                  {(selectedEvent.revision_notes || selectedEvent.delay_reason || selectedEvent.realized_source || selectedEvent.project_notes) && (
                     <p className="border-t border-line pt-2 text-ink">
-                      {selectedEvent.delay_reason || selectedEvent.revision_notes || selectedEvent.project_notes}
+                      {selectedEvent.delay_reason || selectedEvent.revision_notes || selectedEvent.realized_source || selectedEvent.project_notes}
                     </p>
                   )}
                   <div className="border-t border-line pt-2">
@@ -370,7 +413,9 @@ export function ExpansionDashboard() {
                           <a href={e.url} target="_blank" rel="noreferrer" className="text-accent underline">
                             {e.publisher_name ?? e.source_type}
                           </a>{" "}
-                          ({e.published_on})
+                          ({e.published_on}
+                          {e.accessibility_status ? ` · ${e.accessibility_status.replaceAll("_", " ")}` : ""}
+                          {e.http_status ? ` HTTP ${e.http_status}` : ""})
                         </li>
                       ))}
                     </ul>

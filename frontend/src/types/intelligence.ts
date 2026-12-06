@@ -6,6 +6,10 @@ export interface EventEvidenceItem {
   published_on: string;
   retrieved_on: string;
   publisher_name?: string | null;
+  url_granularity?: "primary_article" | "official_project_page" | "news_index" | "unknown";
+  accessibility_status?: "accessible" | "bot_blocked_or_403" | "paywall_or_auth" | "not_found" | "timeout_or_error" | "unchecked";
+  http_status?: number | null;
+  verified_on?: string | null;
 }
 
 export interface ExpansionEventItem {
@@ -31,8 +35,15 @@ export interface ExpansionEventItem {
   initial_jobs_announced: number | null;
   initial_investment_usd: number | null;
   jobs_label: string;
+  verification_status?: "primary_verified" | "secondary_verified" | "partially_verified" | "unverified";
+  verified_on?: string | null;
+  jobs_realized?: number | null;
+  investment_realized_usd?: number | null;
+  realized_as_of?: string | null;
+  realized_source?: string | null;
   /** false when every evidence link is a site's front page or news index rather than the specific release. */
   evidence_specific?: boolean;
+  evidence_accessible?: boolean;
   state: string | null;
   county: string | null;
   metro: string | null;
@@ -75,14 +86,23 @@ export interface ExpansionSummaryResponse {
     jobs_announced_total: number;
     jobs_announced_reported_count: number;
     jobs_announced_disclaimer: string;
+    jobs_realized_total?: number;
+    jobs_realized_verified_count?: number;
     investment_usd_total: number;
     investment_usd_reported_count: number;
+    investment_realized_usd_total?: number;
+    investment_realized_verified_count?: number;
+    closure_events?: number;
+    by_verification_status?: Record<string, number>;
+    accessible_evidence_count?: number;
+    total_evidence_count?: number;
     median_days_to_construction: number | null;
     median_days_to_operational: number | null;
     observations_with_construction_date: number;
     observations_with_operational_date: number;
   };
   evidence_specific_events?: number;
+  evidence_accessible_events?: number;
   events_in_scope?: number;
   owner_decisions_pending: Record<string, string>;
 }
@@ -119,6 +139,11 @@ export interface EventStudyResponse {
   ci_90: [number, number] | null;
   ci_95: [number, number] | null;
   p_value: number | null;
+  calendar_clustered_se?: number | null;
+  calendar_clustered_p_value?: number | null;
+  calendar_clusters?: number;
+  contaminated_controls_filtered?: number;
+  geo_not_in_panel_count?: number;
   mean_pre_gap: number | null;
   pre_trend_p_value: number | null;
   mde_80_pct: number | null;
