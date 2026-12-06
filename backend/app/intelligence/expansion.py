@@ -120,6 +120,48 @@ _Q_RE = re.compile(r"^(\d{4})Q([1-4])$")
 _Y_RE = re.compile(r"^(\d{4})(?:-(\d{2})-(\d{2}))?$")
 
 
+# Later lifecycle stages win when two dated facts fall on the same day.
+_STAGE = {"reported": 0, "corroborated": 1, "confirmed": 2, "under_construction": 3, "delayed": 4, "operational": 5,
+          "withdrawn": 6, "cancelled": 7}
+_MILESTONE_STATUS = (("construction_started_on", "under_construction"), ("delayed_on", "delayed"),
+                     ("operational_on", "operational"), ("cancelled_on", "cancelled"))
+_MILESTONES = ("construction_started_on", "opened_on", "operational_on", "delayed_on", "revised_on", "cancelled_on")
+
+
+def as_of_view(ev: ExpansionEvent, as_of: date | None) -> ExpansionEvent | None:
+    """The event as it could be known on `as_of`, or None if it was not yet announced.
+
+    Status is rebuilt from dated facts only: "reported" at the announcement, then every status_history entry and
+    lifecycle milestone dated on or before as_of. The register's current status counts only from its verification
+    date when nothing dates it (status_history is incomplete for some events). Later milestones, history, evidence and
+    realized figures are removed, and job and investment figures revised after as_of fall back to the initial
+    announcement (None where the register does not record it)."""
+    if as_of is None:
+        return ev
+    if ev.announced_on > as_of:
+        return None
+    facts = [(ev.announced_on, "reported")] + [(d, st) for st, d in ev.status_history]
+    facts += [(getattr(ev, f), st) for f, st in _MILESTONE_STATUS if getattr(ev, f)]
+    if not any(st == ev.status for _, st in facts):
+        known = ev.verified_on or max((e.retrieved_on for e in ev.evidence), default=None)
+        if known:
+            facts.append((known, ev.status))
+    past = [(d, _STAGE[st], st) for d, st in facts if d <= as_of]
+    status = max(past)[2]
+    upd: dict[str, Any] = {"status": status, "status_history": [(st, d) for st, d in ev.status_history if d <= as_of],
+                           "evidence": [e for e in ev.evidence if e.published_on <= as_of]}
+    for f in _MILESTONES:
+        if getattr(ev, f) and getattr(ev, f) > as_of:
+            upd[f] = None
+    if not (status == "delayed" or (ev.delayed_on and ev.delayed_on <= as_of)):
+        upd["delay_reason"] = None
+    if ev.revised_on and ev.revised_on > as_of:
+        upd.update(revision_notes=None, jobs_announced=ev.initial_jobs_announced, investment_usd=ev.initial_investment_usd)
+    if ev.realized_as_of is None or ev.realized_as_of > as_of:
+        upd.update(jobs_realized=None, investment_realized_usd=None, realized_as_of=None, realized_source=None)
+    return ev.model_copy(update=upd)
+
+
 def _period_start_date(period_label: str) -> date:
     """Convert panel period labels (e.g. '2022Q3', '2022-07-01', '2022') to period start dates."""
     m = _Q_RE.match(period_label)

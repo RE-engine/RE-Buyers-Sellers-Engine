@@ -342,3 +342,70 @@ def test_specific_url_handles_query_ids_pdfs_and_project_pages():
     assert _specific("https://www.volvocars.com/us/media/press-releases/7A9263C1A7ECB097/") is True
     assert _specific("https://www.example.com/news", "news_index") is False
 
+
+
+def _events_as_of(client, as_of, **params):
+    r = client.get("/api/v1/intelligence/expansion/events", params={"international_only": False, "limit": 200, "as_of": as_of, **params})
+    assert r.status_code == 200, r.text
+    return {e["event_id"]: e for e in r.json()["data"]["events"]}
+
+
+def test_as_of_event_views_show_only_what_was_known_then(tmp_path, monkeypatch):
+    """Audit finding: with as_of the routes returned today's status, later milestones, revised figures and realized
+    outcomes for events announced before as_of."""
+    build_fixture(tmp_path, _panel_fixture)
+    client = TestClient(create_app(tmp_path))
+    monkeypatch.setenv("RE_RESEARCH_PREVIEW", "1")
+    early = _events_as_of(client, "2015-01-01")
+    toyota = early["toyota-na-hq-plano-2014"]  # confirmed 2014-04-28, operational 2017-07-01
+    assert toyota["status"] == "confirmed" and toyota["operational_on"] is None
+    assert toyota["status_history"] == [["confirmed", "2014-04-28"]]
+    assert _events_as_of(client, "2018-01-01")["toyota-na-hq-plano-2014"]["status"] == "operational"
+    # The status filter uses the status in force at as_of.
+    assert "toyota-na-hq-plano-2014" not in _events_as_of(client, "2015-01-01", status="operational")
+    # Foxconn was revised on 2021-04-20 (13,000 -> 1,454 jobs); before then only the initial announcement was known.
+    fox = _events_as_of(client, "2019-06-01")["foxconn-mount-pleasant-2017"]
+    assert fox["status"] == "delayed" and fox["jobs_announced"] == 13000 and fox["investment_usd"] == 1e10
+    assert fox["revised_on"] is None and fox["revision_notes"] is None and fox["opened_on"] is None
+    assert all(e["published_on"] <= "2019-06-01" for e in fox["evidence"])
+    # Realized figures are reported as of 2026-08-27; earlier views must not carry them.
+    rr = _events_as_of(client, "2026-06-01")["rolls-royce-indianapolis-2026"]
+    assert rr["investment_realized_usd"] is None and rr["realized_as_of"] is None and rr["status"] == "confirmed"
+    # An undated current status is known only from the register's verification date.
+    assert _events_as_of(client, "2025-01-01")["lg-energy-holland-mi-2022"]["status"] == "reported"
+    # Summary counts statuses and realized outcomes as of the date.
+    s = client.get("/api/v1/intelligence/expansion/summary", params={"as_of": "2026-06-01"}).json()["data"]["summary"]
+    assert s["investment_realized_verified_count"] == 0 and s["jobs_realized_verified_count"] == 0
+    s15 = client.get("/api/v1/intelligence/expansion/summary", params={"as_of": "2015-01-01"}).json()["data"]["summary"]
+    assert s15["by_status"].get("operational", 0) == 0 and s15["observations_with_operational_date"] == 0
+
+
+def test_event_study_as_of_uses_historical_status_and_anchor_dates(tmp_path, monkeypatch):
+    """With as_of, a cancellation that happened later does not exclude the event, and an anchor date after as_of
+    is not eligible."""
+    from backend.app.api import expansion as api
+    from backend.app.schemas.intelligence import ExpansionEvent
+
+    ev = {"source_type": "company_release", "url": "https://example.test/release-1", "published_on": date(2018, 3, 1),
+          "retrieved_on": date(2026, 12, 1)}
+
+    def mk(eid, metro, **kw):
+        return ExpansionEvent(event_id=eid, organization=f"Synthetic {eid} AG", headquarters_country="DE", event_type="new_facility",
+                              announced_on=date(2018, 3, 1), metro=metro, evidence=[ev], **kw)
+
+    events = [mk("later-cancelled", "19100", status="cancelled", cancelled_on=date(2026, 11, 20),
+                 status_history=[("confirmed", date(2018, 3, 1)), ("cancelled", date(2026, 11, 20))]),
+              mk("later-operational", "26420", status="operational", operational_on=date(2026, 11, 20),
+                 status_history=[("confirmed", date(2018, 3, 1)), ("operational", date(2026, 11, 20))])]
+    monkeypatch.setattr(api, "_load_events", lambda *a, **k: (events, {}, "x"))
+    build_fixture(tmp_path, _panel_fixture)
+    client = TestClient(create_app(tmp_path))
+    monkeypatch.setenv("RE_RESEARCH_PREVIEW", "1")
+    url = "/api/v1/intelligence/expansion/event-study"
+    then = client.get(url, params={"scope": "all", "as_of": "2026-11-10"}).json()["data"]
+    reasons = {x.get("event_id"): x["reason"] for x in then["excluded"]}
+    assert reasons.get("later-cancelled") != "excluded_status_cancelled"  # not yet cancelled on 2026-11-10
+    now = client.get(url, params={"scope": "all"}).json()["data"]
+    assert {x.get("event_id"): x["reason"] for x in now["excluded"]}["later-cancelled"] == "excluded_status_cancelled"
+    anchored = client.get(url, params={"scope": "all", "anchor": "operational_on", "as_of": "2026-11-10"}).json()["data"]
+    assert {x.get("event_id"): x["reason"] for x in anchored["excluded"]}["later-operational"] == "missing_operational_on"
