@@ -40,10 +40,11 @@ bash scripts/benchmark.sh                        # API latency, memory, page and
 |---|---|---|
 | Ingestion and snapshots | `scripts/ingest.py`, `pipelines/common/` | Conditional requests, hash and schema validation, quarantine, atomic incremental promotion, point-in-time availability |
 | Geography | `pipelines/geography/` | Type + GEOID + vintage keys; OMB 2023 metros; series-break detection; approval-gated crosswalks; local GeoJSON boundaries |
-| Transforms | `pipelines/{census,irs,fhfa,hmda}/`, `pipelines/build.py` | About 4.16M observations with MOE, quality flags, missing reasons and lineage |
-| Read API | `backend/app/api/` | Search, profiles, observations, segmented series, comparisons, migration, signals, rankings, map values, coverage, CSV export, boundaries, snapshots and releases, forecasts and evaluations |
-| Web UI | `frontend/`, [decision 0003](docs/decisions/0003-frontend-stack.md) | Next.js static export served by the API. Covers profiles, a MapLibre choropleth, comparisons, rankings, forecasts, and data dates and coverage. No external tiles. |
-| Release checks | `scripts/{dev,validate,benchmark}.sh`, `.github/workflows/ci.yml` | Lockfile check, about 100 backend tests, frontend unit tests and build, Playwright journey on real data, dependency audits |
+| Transforms | `pipelines/{census,irs,fhfa,hmda,bls}/`, `pipelines/build.py` | About 4.2M observations with MOE, quality flags, missing reasons and lineage. BLS LAUS covers every state plus sample markets without a key, and every county and metro with `BLS_API_KEY` |
+| Refresh | `scripts/refresh.py`, `configs/refresh.yaml`, `POST /api/v1/data/refresh` | Ingest, build and forecast as one idempotent job with per-source minimum intervals; the endpoint is off unless `RE_ADMIN_TOKEN` is set. See [operations](docs/operations.md) |
+| Read API | `backend/app/api/` | Search, profiles, observations, segmented series, comparisons, migration, signals, rankings, map values, coverage, CSV export, boundaries, snapshots and releases, forecasts and evaluations, mortgage scenarios |
+| Web UI | `frontend/`, [decision 0003](docs/decisions/0003-frontend-stack.md) | Next.js static export served by the API. Covers profiles, a MapLibre choropleth, comparisons, rankings, forecasts, mortgage scenarios, and data dates and coverage. No external tiles. |
+| Release checks | `scripts/{dev,validate,benchmark}.sh`, `.github/workflows/ci.yml` | Lockfile check, about 130 backend tests, frontend unit tests and build, six Playwright journeys on real data, dependency audits |
 | Forecasting | `backend/app/forecasting/` | Property-value change at 1–3 quarters (under 12 months); population growth at 1–5 years. See [evaluation](docs/research/model-evaluation.md). Experimental; not approved. |
 | Corporate expansion | `backend/app/intelligence/`, [spec](docs/specs/international-corporate-expansion.md) | Contracts, lifecycle and event-study harness; no approved event source |
 | School districts | [spec](docs/specs/school-district-migration.md) | ACS district profiles and rankings live; change over time, enrollment and attendance zones blocked |

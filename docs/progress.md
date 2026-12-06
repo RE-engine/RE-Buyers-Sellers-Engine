@@ -1,30 +1,30 @@
 # Progress, benchmarks and audit
 
-Updated 2026-12-05 on `alex/development`. Commits `9079119..2fbfaa2` and later are not pushed. All owner gates in decision 0001 are still open.
+Updated 2026-12-05 on `alex/development`. Nothing is pushed; commits up to `fd732d8` and later are local only. All owner gates in decision 0001 are still open.
 
 ## Status by plan task
 
 | Task | State | Done | Remaining |
 |---|---|---|---|
 | 1 Feasibility (M0) | ~90% | Source and coverage evidence; metric and forecast go/no-go | Owner approvals |
-| 2 Ingestion and snapshots | 100% | Validated, atomic, incremental, point-in-time | — |
+| 2 Ingestion and snapshots | 100% | Validated, atomic, incremental, point-in-time; POST sources with env-only keys | — |
 | 3 Geography | ~95% | Versioned keys, OMB 2023 metros, breaks, boundaries, approval-gated crosswalks | Census substantial-change list; no crosswalk approved |
 | 4 ACS analytics | ~95% | 23 ACS metrics with MOE and reliability inputs; growth and demand pressure | Top-code constants to confirm against the technical docs |
 | 5 HMDA and IRS | ~90% | IRS national, HMDA aggregates for 7 sample counties and their metros | National HMDA extraction (size and budget decision) |
-| 6 Read API | ~95% | 18 routes, OpenAPI, contract tests, CSV export | Frontend types (Task 7) |
-| 7 UI | 0% | — | All |
-| 8 Forecasting | ~80% | Baselines, ridge, walk-forward, intervals, evaluation, API | Household growth blocked; UI |
-| 9 Coverage and refresh | ~25% | PEP and FHFA adapters; national coverage for ACS, PEP, IRS and FHFA | BLS adapter, refresh jobs and admin endpoint |
-| 10 P1 analytics | ~20% | MOE-tested change detection, peer ranks, rankings, international-migration context | Indices, clustering, scenarios, reports |
-| 11 Release validation | ~20% | Benchmark script, security review below | CI, `validate.sh`, end-to-end install test, docs |
-| Corporate expansion module | ~35% | Contracts, lifecycle, mapping, event-study harness ([spec](specs/international-corporate-expansion.md)) | Approved event source, ingestion, routes |
-| School district module | ~40% | ACS district profiles, rankings, comparisons ([spec](specs/school-district-migration.md)) | Boundary-change files, enrollment, rollups |
+| 6 Read API | 100% | 23 routes incl. map, series, scenarios and operator endpoints; OpenAPI; contract tests | — |
+| 7 UI | ~90% | Next.js static UI served by the API: overview, profile (7 tabs), map, compare, rankings, forecasts, scenarios, data; 6 browser journeys | Owner sign-off on the stack ([0003](decisions/0003-frontend-stack.md)); P2 saved settings |
+| 8 Forecasting | ~85% | Baselines, ridge, walk-forward, empirical and adaptive conformal intervals chosen by interval score, evaluation, API, UI | Household growth blocked; population growth under-covers (`poor_calibration`); real-time FHFA evaluation needs archived vintages |
+| 9 Coverage and refresh | ~80% | National ACS, PEP, IRS, FHFA; BLS LAUS for all states plus samples; refresh script, job and admin endpoint ([coverage](research/coverage-report.md)) | BLS counties and metros need a registered key; national HMDA |
+| 10 P1 analytics | ~35% | Change detection, peer ranks, rankings, mortgage scenarios ([spec](specs/scenarios.md)) | Indices (BDI weights need owner policy on scores), segmentation, reports |
+| 11 Release validation | ~90% | CI, `validate.sh` (with audits), `dev.sh`, end-to-end tests, benchmarks, install and operations docs | Clean-machine install record; coverage measure for critical modules |
+| Corporate expansion module | ~35% | Contracts, lifecycle, mapping, event-study harness ([spec](specs/international-corporate-expansion.md)) | Blocked on D1–D5: event source, EDGAR contact header, scope |
+| School district module | ~40% | ACS district profiles, rankings, comparisons ([spec](specs/school-district-migration.md)) | Blocked on D1–D3: NCES and relationship files, flags, exclusions |
 
-**Overall: about 60%** of the planned engineering scope, as the unweighted mean of the 13 rows. It is 0% of the required owner approvals.
+**Overall: about 76%** of the planned engineering scope, as the unweighted mean of the 13 rows. It is 0% of the required owner approvals.
 
-The M1–M3 backends are functional. They lack the UI (Task 7) and release validation (Task 11), so no milestone's exit evidence is complete.
+M1–M3 now have a working UI over the real backend and a passing release validation, so their exit evidence is complete except owner approval.
 
-## Data (snapshot `snap-c36549462c1d240c`)
+## Data (snapshot `snap-2708c92ed9b76105`)
 
 The snapshot holds about 1.6 GB of raw data, which builds to 26 MB of Parquet.
 
@@ -35,6 +35,7 @@ The snapshot holds about 1.6 GB of raw data, which builds to 26 MB of Parquet.
 | IRS county and state migration, 2018–19 through 2022–23 | 281k |
 | FHFA HPI | 92k |
 | HMDA | 760 |
+| BLS LAUS (52 states, 7 counties, 2 metros; 2017-01 to 2026-10) | 31k |
 
 **Geography coverage.**
 - Nation, 52 states, about 3,220 counties and 393 metros (OMB 2023).
@@ -46,29 +47,39 @@ Reconciliations are recorded in [0002](decisions/0002-data-infrastructure.md). E
 
 ## Benchmarks
 
-Measured on an Apple M2 (8 GB) running macOS 26.2, Python 3.14 (a uv-selected interpreter that satisfies `>=3.12`), against the snapshot above.
+Measured 2026-12-05 on an Apple M2 (8 GB), macOS 26.2, Python 3.12.16 and Node 22.22.2, against `snap-2708c92ed9b76105`. Rerun with `bash scripts/benchmark.sh`.
 
 | Step | Wall time | Peak RSS | Target |
 |---|---|---|---|
-| Build processed snapshot | ~69 s | ~1.35 GB | bulk processing, < 4 GB |
-| Forecast run (3 targets, 407k cases) | 15.8 s | 1.58 GB | — |
-| API cold start | 172 ms | — | — |
+| Build processed snapshot | ~75 s | ~1.35 GB | bulk processing, < 4 GB |
+| Forecast run (3 targets, 3 interval methods) | 24 s | 1.48 GB | — |
+| API cold start | 48 ms | — | — |
+| In-process serving | — | 161 MB | — |
 
-**API latency, one client.** Warm, 20 runs per route, from `scripts/benchmark.py`.
+**API latency, one client.** Warm, 20 runs per route.
 
 | Route | p50 | p95 |
 |---|---|---|
 | health | 3 ms | 3 ms |
-| profile | 14 ms | 14 ms |
-| compare (3 metros) | 18 ms | 18 ms |
-| migration | 26 ms | 27 ms |
-| signals | 94 ms | 102 ms |
-| rankings | 30 ms | 31 ms |
-| forecasts | 6 ms | 9 ms |
-| CSV export | 23 ms | 24 ms |
+| profile | 15 ms | 15 ms |
+| compare (3 metros) | 17 ms | 17 ms |
+| migration | 25 ms | 25 ms |
+| signals | 97 ms | 98 ms |
+| rankings | 34 ms | 34 ms |
+| forecasts | 6 ms | 6 ms |
+| series | 11 ms | 11 ms |
+| county map values | 93 ms | 94 ms |
+| CSV export | 29 ms | 30 ms |
 | county boundaries (1.5 MB) | 6 ms | 6 ms |
 
-Peak RSS for the in-process server is 242 MB.
+**Browser page loads** (Playwright, Chrome, `E2E_PERF=1`).
+
+| Page | Cold | Warm | Target |
+|---|---|---|---|
+| Profile (metro) | 283 ms | 95 ms | < 2 s |
+| Comparison (3 metros) | 144 ms | 83 ms | < 2 s |
+| Forecasts (metro) | 139 ms | 70 ms | < 2 s |
+| County map (3,222 counties) | 1,216 ms | 1,163 ms | < 3 s |
 
 **Concurrency.** Mixed routes against a uvicorn server on loopback, 2 DuckDB threads per connection.
 
@@ -87,31 +98,32 @@ Before the DuckDB thread cap, the 16-client p95 was 1.33 s.
 | 1 | SQL injection | All user values are bound parameters. Interpolated SQL fragments come from fixed strings or `Literal` enums. | OK |
 | 2 | Path traversal | Snapshot ids are regex-checked and must be listed. Boundary types are an enum. File paths never come from requests. | OK |
 | 3 | CSV formula injection | Text cells starting with `= + - @ \t \r` are prefixed with `'`. | OK, tested |
-| 4 | Network exposure | Loopback bind by default. Non-loopback Host headers are rejected (DNS rebinding). No CORS. No mutation routes. | Fixed this session, tested |
+| 4 | Network exposure | Loopback bind by default. Non-loopback Host headers are rejected (DNS rebinding). No CORS. The only mutation route (refresh) is disabled unless `RE_ADMIN_TOKEN` is set and checks a Bearer token in constant time. The UI is served with a strict CSP and `frame-ancestors 'none'`. | OK, tested |
 | 5 | Error disclosure | Unexpected errors return an opaque `internal_error`. Job errors redact key and token query parameters. | Fixed this session, tested |
 | 6 | Resource limits | Bounded `limit` values, required filters, a 100k-row export cap, and a DuckDB memory limit and thread cap. No rate limiting. | Accepted for single-user local use |
-| 7 | Secrets | No credentials in the repo. `.env` is ignored. The Census key is unused because bulk files are used instead. | OK |
-| 8 | Dependency vulnerabilities | **Not scanned.** The automated `pip-audit` call was denied in this session. | Open: run `uvx pip-audit` |
+| 7 | Secrets | No credentials in the repo. `.env` is ignored. `BLS_API_KEY` is read from the environment, sent in the request body only, and never written to manifests, raw files or job records (tested). | OK, tested |
+| 8 | Dependency vulnerabilities | `pip-audit` and `npm audit` report none (2026-12-05). Run by `scripts/validate.sh --audit` and CI. | OK |
 | 9 | Data-dir paths in view SQL | Built with f-strings from the operator's data directory. A quote in the path would break startup. Not reachable from requests. | Low; documented |
 | 10 | Fair housing and privacy | Aggregates only. HMDA race, ethnicity and sex fields are never read. Signals are descriptive with no scores. The school spec excludes quality data and admission claims. Forecasts are labeled experimental. | OK |
 
 ## Open owner decisions
 
 - **Decision 0001 gates:** sample markets, hardware and budget, MVP split, credential registration, metric and display policies, and the workflow benchmark.
+- **Credentials.** A free BLS API key unlocks BLS LAUS for every county and metro. BLS flat files would need a contact User-Agent; no personal contact is sent without approval.
 - **Forecast targets.**
   - Approve or reject property-value change, which has retrospective evidence only.
-  - Approve or reject population growth, whose intervals under-cover and whose test windows are thin.
-  - Decide whether to start archiving FHFA releases for a real-time evaluation.
+  - Population growth still under-covers in the test window even with adaptive calibration.
+  - Real-time FHFA evaluation. Each daily refresh now stores every distinct FHFA release (content-addressed raw files), so a vintage archive accrues from 2026-12. Decide whether to evaluate on it once a year of vintages exists.
   - Decide whether to splice PEP across the 2010 and 2020 estimates bases.
 - **Reliability display policy** (`configs/quality.yaml`, proposed). Rankings currently exclude CV above 30% by default.
 - **Data scope.** National HMDA extraction. Crosswalk approvals.
+- **Indices.** The PRD's buyer demand index is a weighted score. Signals are descriptive with no scores by policy, so publishing an index needs an owner decision on scoring.
 - **Corporate expansion D1–D5:** event source, EDGAR contact header, domestic scope, display of announced jobs, and UI exposure.
 - **School districts D1–D3:** NCES and relationship-file sources, military and group-quarters flagging, and exclusion of school performance data.
-- **UI stack** for Task 7. The plan proposes React with Vite and Playwright.
+- **UI stack.** Next.js, TypeScript, Tailwind and MapLibre are implemented as a proposed choice ([0003](decisions/0003-frontend-stack.md)).
 
 ## Next stage
 
-1. **Task 7 UI:** profiles, map, comparisons and forecast display, with "Unavailable" distinct from 0.
-2. **Task 11:** CI, `scripts/validate.sh`, an end-to-end install test and a dependency audit.
-3. **Task 9:** BLS adapter and a refresh job.
-4. **After owner decisions:** an FHFA vintage archive, school district relationship files and an expansion event source.
+1. **Task 10:** segmentation (`/segments`, fixed-seed k-means with stability checks) and reports (HTML/CSV with methodology), each after a short subsystem spec.
+2. **Task 11:** a clean-machine install record and a coverage measure for critical pipeline modules.
+3. **After owner decisions:** the BLS key, national HMDA, the index policy, school district relationship files and an expansion event source.
