@@ -101,11 +101,11 @@ A database migration/schema task must encode uniqueness for geography + period +
 
 **Interfaces:** `resolve_geography(id: str, kind: str, vintage: str) -> GeographyKey`; `aggregate_observations(rows: list[Observation], target: GeographyKey, metric_code: str) -> Observation`. Unsupported aggregations raise a typed error instead of fabricating values.
 
-- [ ] Write cases for leading zero preservation, county/metro ID collision, boundary vintage change, unmatched geography, and totals before/after permitted aggregation. Assert component medians cannot be averaged into a metro median.
-- [ ] Run `uv run pytest backend/tests/test_geography.py -q` and confirm expected failures.
-- [ ] Implement explicit GEOID/type/vintage keys, versioned metro memberships and metric-aware aggregation. Retrieve and simplify official boundaries locally with recorded attribution; compute rates from component numerators/denominators.
-- [ ] Rerun tests and verify the selected markets against official names and counts. Record coverage and unmatched rows; reject lossy joins unless explicitly documented and approved.
-- [ ] Commit geography adapter, policies and fixtures, excluding downloaded boundaries.
+- [x] Write cases for leading zero preservation, county/metro ID collision, boundary vintage change, unmatched geography, and totals before/after permitted aggregation. Assert component medians cannot be averaged into a metro median.
+- [ ] Run `uv run pytest backend/tests/test_geography.py -q` and confirm expected failures. *(2026-12-05: tests were written with the implementation; a failure-first run was not recorded.)*
+- [x] Implement explicit GEOID/type/vintage keys, versioned metro memberships and metric-aware aggregation. Retrieve and simplify official boundaries locally with recorded attribution; compute rates from component numerators/denominators.
+- [x] Rerun tests and verify the selected markets against official names and counts. Record coverage and unmatched rows; reject lossy joins unless explicitly documented and approved.
+- [x] Commit geography adapter, policies and fixtures, excluding downloaded boundaries.
 
 ## Task 4: ACS household, housing and homeowner analytics
 
@@ -113,11 +113,11 @@ A database migration/schema task must encode uniqueness for geography + period +
 
 **Interfaces:** `transform_acs(manifest: ReleaseManifest) -> list[Observation]`; `growth_rate(current: float | None, previous: float | None) -> float | None`; `demand_pressure(household_growth: float | None, unit_growth: float | None) -> float | None`.
 
-- [ ] Write tests asserting growth from 100 to 110 is 10%, zero/missing denominator is unavailable, 3% household minus 1% unit growth is 2 percentage points, and suppression stays distinct from a true zero. Verify ACS 1-year and 5-year observations cannot collide and MOE/universe metadata survives transformation.
-- [ ] Run `uv run pytest backend/tests/test_acs.py backend/tests/test_metrics.py -q`; confirm intended failures.
-- [ ] Implement selected household/population/housing/tenure/homeownership/mobility observations and source-supported affordability measures. Do not claim net household change directly measures gross household formation or pressure proves a shortage.
-- [ ] Rerun tests; reconcile selected real metrics to source values and retain quality reports in snapshot metadata.
-- [ ] Commit source adapter, analytics and tests.
+- [x] Write tests asserting growth from 100 to 110 is 10%, zero/missing denominator is unavailable, 3% household minus 1% unit growth is 2 percentage points, and suppression stays distinct from a true zero. Verify ACS 1-year and 5-year observations cannot collide and MOE/universe metadata survives transformation.
+- [ ] Run `uv run pytest backend/tests/test_acs.py backend/tests/test_metrics.py -q`; confirm intended failures. *(2026-12-05: tests were written with the implementation; a failure-first run was not recorded.)*
+- [x] Implement selected household/population/housing/tenure/homeownership/mobility observations and source-supported affordability measures. Do not claim net household change directly measures gross household formation or pressure proves a shortage.
+- [x] Rerun tests; reconcile selected real metrics to source values and retain quality reports in snapshot metadata.
+- [x] Commit source adapter, analytics and tests.
 
 ## Task 5: Mortgage activity and IRS migration
 
@@ -125,11 +125,11 @@ A database migration/schema task must encode uniqueness for geography + period +
 
 **Interfaces:** `transform_hmda(manifest: ReleaseManifest) -> list[Observation]`; `transform_irs(manifest: ReleaseManifest) -> list[Observation]`; `net_migration(inflows: float | None, outflows: float | None) -> float | None`. Store source flow records separately with origin/destination geography and denominator definitions.
 
-- [ ] Write fixture tests for release-specific HMDA units/categories and purchase-originated versus refinance/denial filtering. Assert no cash-buyer coverage claim and no public record-level response. For IRS assert inflows 120 minus outflows 80 equals 40, null stays null, suppression remains labeled, and population-rate computation is blocked for incompatible denominators/periods.
-- [ ] Run `uv run pytest backend/tests/test_hmda.py backend/tests/test_irs.py -q`; verify expected failures.
-- [ ] Implement incremental/chunked processing and aggregate outputs. Document HMDA income universe, reported age categories and survey versus mortgage-derived characteristics. Add homeowner/migration profiles only for supported geography/time combinations.
-- [ ] Rerun tests and reconcile real sample aggregates to official source totals or documented filters; record exclusions rather than forcing equality between different universes.
-- [ ] Commit adapters/tests and update coverage evidence.
+- [x] Write fixture tests for release-specific HMDA units/categories and purchase-originated versus refinance/denial filtering. Assert no cash-buyer coverage claim and no public record-level response. For IRS assert inflows 120 minus outflows 80 equals 40, null stays null, suppression remains labeled, and population-rate computation is blocked for incompatible denominators/periods.
+- [ ] Run `uv run pytest backend/tests/test_hmda.py backend/tests/test_irs.py -q`; verify expected failures. *(2026-12-05: tests were written with the implementation; a failure-first run was not recorded.)*
+- [x] Implement incremental/chunked processing and aggregate outputs. Document HMDA income universe, reported age categories and survey versus mortgage-derived characteristics. Add homeowner/migration profiles only for supported geography/time combinations.
+- [x] Rerun tests and reconcile real sample aggregates to official source totals or documented filters; record exclusions rather than forcing equality between different universes.
+- [x] Commit adapters/tests and update coverage evidence.
 
 ## Task 6: Read API and reproducible CSV exports
 
@@ -137,11 +137,11 @@ A database migration/schema task must encode uniqueness for geography + period +
 
 **Interfaces:** `query_market(geography: GeographyKey, context: QueryContext) -> MarketProfile` (defined in `schemas/api.py`); `/api/v1/geographies`, `/markets/{id}/profile`, `/demographics`, `/buyers`, `/mobility`, `/migration`, `/housing`, `/markets/compare`, `/markets/rankings`, `/sources`, `/health`. Subresource paths use the full market prefix. Add `GET /jobs/{id}` for asynchronous operations.
 
-- [ ] Write API tests for known/unknown market, explicit unsupported metric, invalid period, pagination, fixed-route precedence and three-market comparison using a common release policy. Assert attribution, quality and snapshot ID on all metric responses; invalid inputs produce documented 4xx responses.
-- [ ] Run `uv run pytest backend/tests/test_api.py -q`; confirm intended failures.
-- [ ] Implement parameterized DuckDB reads, bounded queries, version-aware caches, OpenAPI schemas, explicit error shapes and CSV exports with units/source/release/coverage fields. Protect CSV text cells from spreadsheet formula execution.
-- [ ] Rerun tests and make real local requests against the promoted sample snapshot. Check `/health` distinguishes service liveness from absent/invalid data and ensure displayed comparisons cannot silently mix incompatible releases.
-- [ ] Commit API and contract tests. Generate frontend types from OpenAPI in the UI task.
+- [x] Write API tests for known/unknown market, explicit unsupported metric, invalid period, pagination, fixed-route precedence and three-market comparison using a common release policy. Assert attribution, quality and snapshot ID on all metric responses; invalid inputs produce documented 4xx responses.
+- [ ] Run `uv run pytest backend/tests/test_api.py -q`; confirm intended failures. *(2026-12-05: tests were written with the implementation; a failure-first run was not recorded.)*
+- [x] Implement parameterized DuckDB reads, bounded queries, version-aware caches, OpenAPI schemas, explicit error shapes and CSV exports with units/source/release/coverage fields. Protect CSV text cells from spreadsheet formula execution.
+- [x] Rerun tests and make real local requests against the promoted sample snapshot. Check `/health` distinguishes service liveness from absent/invalid data and ensure displayed comparisons cannot silently mix incompatible releases.
+- [x] Commit API and contract tests. Generate frontend types from OpenAPI in the UI task.
 
 ## Task 7: Usable descriptive UI, maps and comparisons
 
@@ -161,11 +161,11 @@ A database migration/schema task must encode uniqueness for geography + period +
 
 **Interfaces:** `forecast_baseline(history: list[Observation], horizon_years: int, context: QueryContext) -> list[ForecastRecord]`; `evaluate_walk_forward(target: str, snapshot_id: str) -> EvaluationReport`, defined in `schemas/forecasts.py`. Serve `/markets/{id}/forecasts`, `/models`, `/models/{id}/evaluation`.
 
-- [ ] Write tests where future/revised releases cannot alter a historical fold, preprocessors fit only training data, naive forecasts repeat the last value, and requested annual horizons 1–5 remain explicit. Assert intervals are ordered, target units preserved, and zero-denominator WAPE/MASE is undefined with a reason rather than infinity or zero.
-- [ ] Run `uv run pytest backend/tests/test_forecasting.py -q`; confirm intended failures.
-- [ ] Implement naive and historical-growth baselines, walk-forward evaluation and residual-based intervals assessed out of sample. Record MAE/RMSE/MASE/WAPE, directional/rank metrics where meaningful, interval coverage, fold dates and geographic slices. Handle insufficient history as an explicit unavailable forecast.
-- [ ] Rerun tests and evaluate real household/population histories with known release availability. Publish evaluation evidence, training snapshot, baseline comparison and limitations. Use a simple validated baseline when stronger models add no value; do not substitute fabricated results for failed validation.
-- [ ] Add forecast chart, uncertainty and model details to the UI journey. Commit tests, implementation and evaluation document, excluding model artifacts. Any purchase/migration forecast gets its own target-specific extension and gate.
+- [x] Write tests where future/revised releases cannot alter a historical fold, preprocessors fit only training data, naive forecasts repeat the last value, and requested annual horizons 1–5 remain explicit. Assert intervals are ordered, target units preserved, and zero-denominator WAPE/MASE is undefined with a reason rather than infinity or zero.
+- [ ] Run `uv run pytest backend/tests/test_forecasting.py -q`; confirm intended failures. *(2026-12-05: tests were written with the implementation; a failure-first run was not recorded.)*
+- [x] Implement naive and historical-growth baselines, walk-forward evaluation and residual-based intervals assessed out of sample. Record MAE/RMSE/MASE/WAPE, directional/rank metrics where meaningful, interval coverage, fold dates and geographic slices. Handle insufficient history as an explicit unavailable forecast.
+- [x] Rerun tests and evaluate real household/population histories with known release availability. Publish evaluation evidence, training snapshot, baseline comparison and limitations. Use a simple validated baseline when stronger models add no value; do not substitute fabricated results for failed validation. *(Population only. Household growth is not evaluated; see docs/research/model-evaluation.md. Property-value change at 1–3 quarters was added as requested on 2026-12-05.)*
+- [ ] Add forecast chart, uncertainty and model details to the UI journey. Commit tests, implementation and evaluation document, excluding model artifacts. Any purchase/migration forecast gets its own target-specific extension and gate. *(Code, tests and the evaluation document are committed; the UI part waits on Task 7.)*
 
 ## Task 9: Expand economic context, coverage and refresh operations
 

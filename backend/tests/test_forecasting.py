@@ -216,3 +216,16 @@ def test_end_to_end_forecasts_and_api(tmp_path):
     assert c.get("/api/v1/geographies/metro/10000/forecasts", params={"target": "nope"}).json()["error"]["code"] == "unknown_target"
     ev = c.get("/api/v1/forecasts/evaluations", params={"target": "population_growth", "split": "test", "limit": 5}).json()
     assert ev["page"]["total"] > 5 and len(ev["data"]) == 5
+
+
+def test_forecast_run_is_reproducible(tmp_path):
+    from backend.app.forecasting.run import run
+    from backend.tests.api_fixture import build_fixture
+    sid = build_fixture(tmp_path, extra=_fixture_series)
+    out = tmp_path / "processed" / sid / "v1"
+    digest = lambda: [duckdb.connect().execute(f"SELECT md5(string_agg(t::VARCHAR, '|' ORDER BY t::VARCHAR)) FROM '{out / f}' t").fetchone()[0]  # noqa: E731
+                      for f in ("forecasts.parquet", "forecast_evaluations.parquet", "forecast_backtests.parquet")]
+    run(sid, tmp_path)
+    first = digest()
+    run(sid, tmp_path)
+    assert digest() == first
