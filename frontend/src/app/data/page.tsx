@@ -97,7 +97,7 @@ export default function DataPage() {
         <div className="mb-2 flex flex-wrap gap-3">
           <label className="flex flex-col gap-1 text-xs text-ink-2">
             Measure
-            <select className="max-w-sm rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={covMetric} onChange={(e) => sel.update({ cov_metric: e.target.value })}>
+            <select className="max-w-[min(24rem,calc(100vw-2rem))] rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={covMetric} onChange={(e) => sel.update({ cov_metric: e.target.value })}>
               {metrics.list.filter((m) => m.observations > 0).map((m) => (
                 <option key={m.metric_code} value={m.metric_code}>{m.name}</option>
               ))}

@@ -78,15 +78,12 @@ def build(snap, geo_type: str, geo_id: str, as_of, names: dict[str, str]) -> dic
                 "latest": s["latest"]["value"], "change": s["change"], "significant_90": s["significant_90"],
                 "direction": s["direction"]} for s in sig.get("acs_changes") or [] if s.get("latest") and s.get("previous")]
     forecasts, forecast_note = [], None
-    if as_of:
-        forecast_note = "Omitted: forecasts are trained on the full current snapshot, which postdates the as-of date."
-    else:
-        try:
-            forecasts = [{k: f[k] for k in ("target", "metric_code", "horizon", "horizon_unit", "months_ahead", "target_period", "model",
-                                            "point", "lower", "upper", "interval_level", "validation_status", "status_meaning")}
-                         for f in geography_forecasts(snap, geo_type, geo_id, None, "published").data]
-        except ApiError:
-            forecast_note = "No forecasts for this geography in this snapshot."
+    try:
+        forecasts = [{k: f[k] for k in ("target", "metric_code", "horizon", "horizon_unit", "months_ahead", "target_period", "model",
+                                        "point", "lower", "upper", "interval_level", "validation_status", "status_meaning")}
+                     for f in geography_forecasts(snap, geo_type, geo_id, None, "published", as_of).data]
+    except ApiError as e:
+        forecast_note = ("Omitted: " + e.message + ".") if e.code == "forecasts_postdate_as_of" else "No forecasts for this geography in this snapshot."
     segment = None
     if geo_type in ("county", "metro"):
         try:

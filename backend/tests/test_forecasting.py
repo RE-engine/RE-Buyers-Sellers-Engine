@@ -214,6 +214,12 @@ def test_end_to_end_forecasts_and_api(tmp_path):
     g = c.get("/api/v1/geographies/metro/10000/forecasts", params={"target": "property_value_change", "role": "all"}).json()
     assert {r["role"] for r in g["data"]} <= {"published", "baseline"} and g["data"][0]["test_mae"] is not None
     assert c.get("/api/v1/geographies/metro/10000/forecasts", params={"target": "nope"}).json()["error"]["code"] == "unknown_target"
+    # Point in time: before the newest data the models used, no forecast existed; on or after it they are shown.
+    newest = duckdb.connect().execute(f"SELECT max(origin_date) FROM '{out / 'forecasts.parquet'}'").fetchone()[0].date()
+    early = c.get("/api/v1/geographies/metro/10000/forecasts", params={"as_of": str(newest - timedelta(days=1))}).json()
+    assert early["error"]["code"] == "forecasts_postdate_as_of"
+    assert c.get("/api/v1/forecasts/targets", params={"as_of": str(newest - timedelta(days=1))}).status_code == 404
+    assert c.get("/api/v1/geographies/metro/10000/forecasts", params={"as_of": str(newest)}).status_code == 200
     ev = c.get("/api/v1/forecasts/evaluations", params={"target": "population_growth", "split": "test", "limit": 5}).json()
     assert ev["page"]["total"] > 5 and len(ev["data"]) == 5
 

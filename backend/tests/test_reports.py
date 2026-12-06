@@ -29,6 +29,6 @@ def test_report_escapes_names_and_hides_forecasts_for_past_dates(tmp_path):
     r = c.get(URL.format("48491"))  # fixture name is a spreadsheet formula with quotes
     assert "<script" not in r.text and "&quot;" in r.text
     j = c.get(URL.format("48453"), params={"format": "json", "as_of": "2025-01-01"}).json()
-    assert j["forecasts"] == [] and "postdates" in j["forecast_note"] and j["as_of"] == "2025-01-01"
+    assert j["forecasts"] == [] and j["forecast_note"] and j["as_of"] == "2025-01-01"
     assert c.get(URL.format("99999")).status_code == 404
     assert c.get(URL.format("4845")).status_code == 422

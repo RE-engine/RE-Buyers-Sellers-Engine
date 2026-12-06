@@ -35,7 +35,7 @@ export default function RankingsPage() {
       <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => e.preventDefault()}>
         <label className="flex flex-col gap-1 text-xs text-ink-2">
           Measure
-          <select className={`${control} max-w-sm`} value={metric} onChange={(e) => sel.update({ metric: e.target.value, page: null })}>
+          <select className={`${control} max-w-[min(24rem,calc(100vw-2rem))]`} value={metric} onChange={(e) => sel.update({ metric: e.target.value, page: null })}>
             {options.map((m) => (
               <option key={m.metric_code} value={m.metric_code}>
                 {m.name}

@@ -56,7 +56,7 @@ export default function MapPage() {
         </label>
         <label className="flex flex-col gap-1 text-xs text-ink-2">
           Measure
-          <select className="max-w-sm rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={metric} onChange={(e) => sel.update({ metric: e.target.value, product: null })}>
+          <select className="max-w-[min(24rem,calc(100vw-2rem))] rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={metric} onChange={(e) => sel.update({ metric: e.target.value, product: null })}>
             {options.map((m) => (
               <option key={m.metric_code} value={m.metric_code}>
                 {m.name}

@@ -22,7 +22,7 @@ const plural = (n: number, unit: string) => `${n} ${unit}${n > 1 ? "s" : ""}`;
 
 export default function ForecastsPage() {
   const sel = useSelection();
-  const targets = useApi<Envelope<ForecastTarget[]>>(apiUrl("/forecasts/targets", { snapshot_id: sel.snapshot }));
+  const targets = useApi<Envelope<ForecastTarget[]>>(apiUrl("/forecasts/targets", sel.apiParams));
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Forecasts</h1>
@@ -88,7 +88,7 @@ export default function ForecastsPage() {
 
 function GeoForecasts({ geo }: { geo: GeoRef }) {
   const sel = useSelection();
-  const f = useApi<Envelope<ForecastRecord[]>>(apiUrl(`/geographies/${geo.type}/${geo.id}/forecasts`, { snapshot_id: sel.snapshot }));
+  const f = useApi<Envelope<ForecastRecord[]>>(apiUrl(`/geographies/${geo.type}/${geo.id}/forecasts`, sel.apiParams));
   return (
     <Async state={f} empty="No forecasts for this geography (too little history, or not a forecast geography).">
       {(env) => {
@@ -112,7 +112,7 @@ function TargetForecast({ geo, target, recs }: { geo: GeoRef; target: string; re
   const metric = recs[0].metric_code;
   const unit = metrics.byCode[metric]?.unit ?? "";
   const hist = useApi<Envelope<Series>>(
-    apiUrl(`/geographies/${geo.type}/${geo.id}/series`, { metric, category: CATEGORY[metric] ?? "", snapshot_id: sel.snapshot }),
+    apiUrl(`/geographies/${geo.type}/${geo.id}/series`, { metric, category: CATEGORY[metric] ?? "", ...sel.apiParams }),
   );
   const sorted = [...recs].sort((a, b) => a.horizon - b.horizon);
   const points = sorted.map((r) => ({

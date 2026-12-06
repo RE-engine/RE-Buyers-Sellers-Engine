@@ -115,3 +115,9 @@ test("segments state their separation honestly and peers link back to profiles",
   await peers.getByRole("button").first().click();
   await expect(page).toHaveURL(/geo=county(:|%3A)(?!48453)\d{5}/);
 });
+
+test("forecasts are withheld for an as-of date before the data they use", async ({ page }) => {
+  await page.goto("/forecasts/?geo=metro:12420&as_of=2025-01-01");
+  await expect(page.getByText(/none existed on 2025-01-01/).first()).toBeVisible();
+  await expect(page.getByTestId("forecast-table")).toHaveCount(0);
+});
