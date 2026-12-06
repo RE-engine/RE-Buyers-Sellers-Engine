@@ -90,7 +90,9 @@ def build(snap, geo_type: str, geo_id: str, as_of, names: dict[str, str]) -> dic
             s = geography_segment(snap, geo_type, geo_id, as_of, 5, False).data
             segment = {"segment": s["segment"], "description": s["segment_summary"]["description"], "fitted": s["fitted"],
                        "release_id": s["release_id"], "peers": [{"name": p["name"] or p["geo_id"], "geo_id": p["geo_id"],
-                                                                "distance": p["distance"]} for p in s["peers"]]}
+                                                                "distance": p["distance"], "robustness": p.get("robustness")}
+                                                               for p in s["peers"]],
+                       "peer_robustness": s.get("peer_robustness")}
         except ApiError:
             segment = None
     sources = sorted({k["source_id"] for k in key} | ({"acs"} if changes or segment else set()))
@@ -162,7 +164,12 @@ def to_html(r: dict) -> str:
     seg = r["segment"]
     seg_html = (f"<p>Segment {e(seg['segment'])}: {e(seg['description'])} (ACS <code>{e(seg['release_id'])}</code>"
                 f"{'' if seg['fitted'] else '; assigned, less reliable estimates'}). Most similar: "
-                + ", ".join(f"{e(p['name'])} ({p['distance']:.2f})" for p in seg["peers"]) + ".</p>") if seg else "<p>No segment.</p>"
+                + ", ".join(f"{e(p['name'])} ({p['distance']:.2f}" + (f"; stays similar in {p['robustness']:.0%} of redraws" if p.get("robustness") is not None else "") + ")"
+                            for p in seg["peers"]) + ".</p>"
+                + (f"<p>Robustness to survey error: a listed market stayed among the most similar {seg['peer_robustness']['mean']:.0%} of the time across "
+                   f"{e(seg['peer_robustness']['draws'])} redraws within the ACS margins of error"
+                   + (" &mdash; most of this list could change with survey noise alone." if seg["peer_robustness"]["mean"] < 0.5 else ".") + "</p>"
+                   if seg.get("peer_robustness") else "")) if seg else "<p>No segment.</p>"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Market report: {e(g['name'])}</title><style>{CSS}</style></head><body>

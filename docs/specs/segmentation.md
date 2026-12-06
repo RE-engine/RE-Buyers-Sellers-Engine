@@ -31,6 +31,13 @@ Status: implemented, descriptive, proposed for owner review.
   - Among the k with mean stability ≥ 0.75, the highest silhouette wins. If none is stable, the most stable k is published with `stable: false`.
 - **Naming.** Segments are numbered by centroid home value, lowest first. Descriptions are template text: up to three features at least 0.5 SD from the mean, worded "higher" or "lower". The numbers carry no rank.
 - **Peers.** Euclidean distance on the standardized features across all segmented markets of the same type, optionally limited to one state.
+- **Peer robustness (segments version 2).** Most features are ACS survey estimates, so a peer list can be partly sampling noise. The segment run stores each market's standard error per feature on the z scale. That is the MOE / 1.645, divided by the value for logged features (delta method), then by the feature's SD.
+  - For each request the API redraws every candidate market's features 200 times, the target included, with independent normal errors. It re-applies the winsorization bounds and recomputes the nearest set each time.
+  - `robustness` is the share of redraws in which a listed peer stays in that set. The response also gives the mean over the list (`peer_robustness`).
+  - The seed is fixed per market, so responses are reproducible.
+  - **Limitation:** ACS publishes no covariances, so errors across one market's features are treated as independent.
+  - **On `snap-18ef46a8de0ed31f`:** Travis County 0.88 nationally and 0.96 within Texas; the Austin metro 0.94; Maricopa 0.87. Bastrop County is 0.41: most of its list could change with survey noise alone. The UI says so when the mean is below 50%.
+  - **Latency:** 20–110 ms per request (3,138 counties).
 
 ## Results on `snap-2708c92ed9b76105`
 

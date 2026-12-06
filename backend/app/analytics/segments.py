@@ -23,7 +23,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
-SEGMENTS_VERSION = "1"
+SEGMENTS_VERSION = "2"  # 2: per-feature standard errors (z scale) for peer robustness
 SEED = 20261205
 K_RANGE = range(3, 9)
 N_INIT = 10
@@ -171,7 +171,8 @@ def _matrix(con, geo_type: str, release_id: str):
     codes = [f for f, _ in FEATURES]
     rows = con.execute(f"""
         SELECT geo_id, geo_vintage, metric_code, value,
-               CASE WHEN moe IS NULL THEN 0 WHEN value = 0 THEN NULL ELSE moe / 1.645 / abs(value) * 100 END AS cv
+               CASE WHEN moe IS NULL THEN 0 WHEN value = 0 THEN NULL ELSE moe / 1.645 / abs(value) * 100 END AS cv,
+               coalesce(moe, 0) / 1.645 AS se
         FROM observations
         WHERE release_id = ? AND geo_type = ? AND category = '' AND metric_code IN ({','.join('?' * len(codes))})""",
                        [release_id, geo_type, *codes]).fetchall()
@@ -179,12 +180,14 @@ def _matrix(con, geo_type: str, release_id: str):
     pos = {k: i for i, k in enumerate(keys)}
     V = np.full((len(keys), len(codes)), np.nan)
     CV = np.full((len(keys), len(codes)), np.nan)
+    SE = np.full((len(keys), len(codes)), np.nan)
     col = {c: j for j, c in enumerate(codes)}
-    for gid, gv, code, val, cv in rows:
+    for gid, gv, code, val, cv, se in rows:
         i, j = pos[(gid, gv)], col[code]
         V[i, j] = np.nan if val is None else val
         CV[i, j] = np.nan if cv is None else cv  # NaN CV (zero estimate with a margin) counts as unreliable
-    return keys, V, CV
+        SE[i, j] = se  # 0 where the estimate has no published margin (controlled totals)
+    return keys, V, CV, SE
 
 
 def _describe(zc: np.ndarray) -> str:
@@ -199,7 +202,7 @@ def _describe(zc: np.ndarray) -> str:
 
 
 def segment_type(con, geo_type: str, release_id: str, seed: int = SEED, k_range=K_RANGE) -> tuple[dict, dict] | None:
-    keys, V, CV = _matrix(con, geo_type, release_id)
+    keys, V, CV, SE = _matrix(con, geo_type, release_id)
     if not keys:
         return None
     X = V.copy()
@@ -211,6 +214,12 @@ def segment_type(con, geo_type: str, release_id: str, seed: int = SEED, k_range=
     if fit.sum() < 10 * max(k_range):
         return None
     Z, mu, sd, clip = standardize(np.where(np.isfinite(X), X, 0), fit)
+    # Sampling error on the z scale: SE / value for logged features (delta method), SE for the others, over the SD.
+    SEt = SE.copy()
+    for j, (_, tr) in enumerate(FEATURES):
+        if tr == "log":
+            SEt[:, j] = SE[:, j] / np.where(V[:, j] > 0, V[:, j], np.nan)
+    SEz = SEt / sd
     k, cands, fits = choose_k(Z[fit], seed, k_range)
     _, C = fits[k]
     # Stable naming: segments numbered by centroid home value, lowest first.
@@ -227,7 +236,7 @@ def segment_type(con, geo_type: str, release_id: str, seed: int = SEED, k_range=
                      "centroid_z": {f: round(float(C[s, j]), 3) for j, (f, _) in enumerate(FEATURES)},
                      "medians": {f: float(np.median(V[m, j])) for j, (f, _) in enumerate(FEATURES)} if m.any() else {}})
     rows = {"geo_type": [], "geo_id": [], "geo_vintage": [], "segment": [], "fitted": [], "distance": [], "margin": []}
-    zcols = {f"z_{f}": [] for f, _ in FEATURES}
+    zcols = {f"z_{f}": [] for f, _ in FEATURES} | {f"se_{f}": [] for f, _ in FEATURES}
     for i, (gid, gv) in enumerate(keys):
         if not complete[i]:
             continue
@@ -240,12 +249,41 @@ def segment_type(con, geo_type: str, release_id: str, seed: int = SEED, k_range=
         rows["margin"].append(float(srt[i, 1] - srt[i, 0]))
         for j, (f, _) in enumerate(FEATURES):
             zcols[f"z_{f}"].append(float(Z[i, j]))
+            zcols[f"se_{f}"].append(float(SEz[i, j]))
     pick = next(c for c in cands if c["k"] == k)
     summary = {"k": k, "stable": pick["stability_mean_ari"] >= STABLE_ARI, "candidates": cands,
                "n_fit": int(fit.sum()), "n_assigned_low_reliability": int((complete & ~fit).sum()),
                "n_without_segment": int((~complete).sum()), "segments": segs,
                "standardization": {"mean": mu.tolist(), "sd": sd.tolist(), "winsor": clip.tolist()}}
     return summary, {**rows, **zcols}
+
+
+PEER_DRAWS = 200
+
+
+def peer_robustness(target: int, Z: np.ndarray, SEz: np.ndarray, peers: list[int], clip: tuple[np.ndarray, np.ndarray] | None,
+                    draws: int = PEER_DRAWS, seed: int = SEED) -> np.ndarray:
+    """Share of redraws in which each of `peers` stays among the len(peers) nearest markets to `target`.
+
+    Each redraw perturbs every market's features (target included) by independent normal sampling error with the
+    published ACS standard error, re-applies the winsorization bounds, and recomputes the nearest set. Errors across
+    features of one market are treated as independent (ACS publishes no covariances), so this is an approximation.
+    A share near 1 means the comparison is not an artifact of survey noise; near the base rate, it is.
+    """
+    rng = np.random.default_rng(seed)
+    k, n = len(peers), len(Z)
+    others = np.arange(n) != target
+    hits = np.zeros(k)
+    S = np.nan_to_num(SEz, nan=0.0)
+    for _ in range(draws):
+        D = Z + S * rng.standard_normal(Z.shape)
+        if clip is not None:
+            D = np.clip(D, clip[0], clip[1])
+        d = ((D - D[target]) ** 2).sum(1)
+        d[~others] = np.inf
+        top = np.argpartition(d, k - 1)[:k] if k < n - 1 else np.flatnonzero(others)
+        hits += np.isin(peers, top)
+    return hits / draws
 
 
 def run(snapshot_id: str, data_dir: Path) -> dict:
