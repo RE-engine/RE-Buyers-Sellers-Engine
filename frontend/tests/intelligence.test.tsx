@@ -78,3 +78,16 @@ describe("Dashboard guardrails", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("Expansion page owner gate", () => {
+  it("shows the pending owner decisions instead of the dashboard when the API refuses", async () => {
+    const { default: ExpansionPage } = await import("@/app/expansion/page");
+    const body = { error: { code: "owner_approval_pending", message: "Corporate expansion output is research-only until the owner decides D1-D5.", details: null } };
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status: 403, headers: { "content-type": "application/json" } }))));
+    render(<ExpansionPage />);
+    expect(await screen.findByTestId("expansion-gate")).toHaveTextContent("Awaiting owner approval");
+    expect(screen.getByTestId("expansion-gate")).toHaveTextContent("UI exposure (D5)");
+    expect(screen.queryByText(/announcement register/)).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});

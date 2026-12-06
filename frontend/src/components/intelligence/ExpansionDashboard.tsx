@@ -99,10 +99,11 @@ export function ExpansionDashboard() {
           return (
             <section aria-label="Register summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-lg border border-line bg-surface p-3">
-                <p className="text-xs text-ink-2">Verified events ({env.data.scope})</p>
+                <p className="text-xs text-ink-2">Recorded events, unreviewed ({env.data.scope})</p>
                 <p className="mt-1 text-2xl font-semibold tabular">{s.total_events}</p>
                 <p className="mt-0.5 text-xs text-ink-2">
                   {s.international_events} international · {s.domestic_events} domestic
+                  {env.data.evidence_specific_events !== undefined && ` · ${env.data.evidence_specific_events} cite the specific release`}
                 </p>
               </div>
               <div className="rounded-lg border border-line bg-surface p-3">
@@ -239,9 +240,10 @@ export function ExpansionDashboard() {
       <section className="space-y-3" aria-label="Curated event register">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold">Verified Announcement Register</h2>
+            <h2 className="text-base font-semibold">Draft announcement register (unreviewed)</h2>
             <p className="text-xs text-ink-2">
-              Distinguishes announcement date from construction, opening, operational, delay and cancellation milestones.
+              Distinguishes announcement date from construction, opening, operational, delay and cancellation milestones. Compiled
+              without analyst review: where the evidence is only a publisher&apos;s news index, the event is unchecked (owner decision D1).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -290,6 +292,7 @@ export function ExpansionDashboard() {
                       <th scope="col">Status</th>
                       <th scope="col" className="num">Announced jobs*</th>
                       <th scope="col" className="num">Announced capex*</th>
+                      <th scope="col">Evidence</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -318,6 +321,7 @@ export function ExpansionDashboard() {
                         </td>
                         <td className="num">{ev.jobs_announced !== null ? ev.jobs_announced.toLocaleString() : "—"}</td>
                         <td className="num">{fmtUsd(ev.investment_usd)}</td>
+                        <td className="text-xs">{ev.evidence_specific ? "Specific release" : "News index only"}</td>
                       </tr>
                     ))}
                   </tbody>

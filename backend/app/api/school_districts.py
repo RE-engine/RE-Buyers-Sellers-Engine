@@ -136,7 +136,12 @@ def _flag_for_geo(gid: str, inputs: dict[str, tuple[float | None, float | None]]
     p16, p16_m = inputs.get("acs_pop_16p", (None, None))
     gq, gq_m = inputs.get("acs_group_quarters_pop", (None, None))
     tot, tot_m = inputs.get("acs_population", (None, None))
-    return evaluate_institutional_flag(gid, af, p16, gq, tot, af_m, p16_m, gq_m, tot_m, threshold_pct).model_dump()
+    out = evaluate_institutional_flag(gid, af, p16, gq, tot, af_m, p16_m, gq_m, tot_m, threshold_pct).model_dump()
+    if out["armed_forces_share_pct"] is None and out["group_quarters_share_pct"] is None:
+        # Neither share is computable (B26001 is not ingested until D2 is decided): unknown, never "not flagged".
+        out["flagged"], out["reasons"] = None, ["inputs_unavailable"]
+    out["policy_status"] = "proposed_pending_owner_decision"
+    return out
 
 
 @router.get("/status")
@@ -282,13 +287,18 @@ def district_detail(
     from_vintage: str | None = None,
     to_vintage: str | None = None,
     change_metric: str = "acs_moved_past_year_rate",
+    product: Literal["acs5", "acs1"] = "acs5",
     as_of: AsOf = None,
 ):
-    """Full school district intelligence view: institutional flags, boundary comparability, enrollment vs migration."""
+    """Full school district intelligence view: institutional flags, boundary comparability, enrollment vs migration.
+
+    One ACS product at a time (5-year by default: every district has it), limited to releases available by as_of."""
     geo_id = check_geo(geo_type, geo_id)
     cur = snap.cursor()
-    obs = rows(cur, """SELECT geo_id, geo_vintage, metric_code, product, period_label, period_end, value, moe, unit, quality_flags
-                       FROM observations WHERE geo_type = ? AND geo_id = ? AND category = '' ORDER BY metric_code, period_end DESC""", [geo_type, geo_id])
+    extra, params = _release_filters(as_of, product, None)
+    obs = rows(cur, f"""SELECT o.geo_id, o.geo_vintage, o.metric_code, o.product, o.period_label, o.period_end, o.value, o.moe, o.unit,
+                               o.quality_flags FROM observations o WHERE o.geo_type = ? AND o.geo_id = ? AND o.category = '' {extra}
+                        ORDER BY o.metric_code, o.period_end DESC""", [geo_type, geo_id, *params])
     if not obs:
         raise ApiError(404, "geography_not_found", f"{geo_type} {geo_id} not in snapshot {snap.snapshot_id}")
 
@@ -332,6 +342,14 @@ def district_detail(
 
 
 @router.get("/premium-analysis")
+def housing_premium_analysis_disabled():
+    """Disabled: the school district spec (docs/specs/school-district-migration.md) excludes estimating school "premiums" on
+    home prices because of fair-housing steering risk. The analysis code is kept for an explicit owner and legal decision."""
+    raise ApiError(403, "out_of_approved_scope",
+                   "School district home-value differential analysis is outside the approved scope (fair-housing steering "
+                   "risk; docs/specs/school-district-migration.md). It needs an explicit owner and legal decision.")
+
+
 def housing_premium_analysis(
     snap: Snap,
     market_type: Literal["county", "metro", "state"] = "metro",
@@ -383,7 +401,7 @@ def housing_premium_analysis(
         if mc == "acs_median_home_value":
             d["median_home_value"] = r["value"]
             d["median_home_value_moe"] = r["moe"]
-            d["home_value_censored"] = any(f in flags for f in ("top_coded", "bottom_coded"))
+            d["home_value_censored"] = any(f in flags for f in ("top_coded", "bottom_coded", "unrecognized_censoring_code"))
         elif mc == "acs_median_household_income":
             d["median_household_income"] = r["value"]
             d["income_censored"] = any(f in flags for f in ("top_coded", "bottom_coded"))

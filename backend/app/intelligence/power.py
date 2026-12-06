@@ -10,6 +10,7 @@ place or announcement.
 """
 import argparse
 import json
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -26,12 +27,15 @@ PANELS = {
 
 
 def load_panel(obs: Path, metric: str, geo_type: str, category: str, release_id: str | None,
-               since: str | None = None) -> tuple[dict[str, np.ndarray], list[str]]:
-    """geography -> log value by period (NaN where missing). One release_id keeps a single estimates vintage."""
+               since: str | None = None, available_by: date | None = None) -> tuple[dict[str, np.ndarray], list[str]]:
+    """geography -> log value by period (NaN where missing). One release_id keeps a single estimates vintage.
+    available_by keeps only values first available on or before that date (unknown availability is excluded)."""
     q = ("SELECT geo_id, period_label, value FROM read_parquet(?) WHERE metric_code = ? AND geo_type = ? "
          "AND category = ? AND value > 0" + (" AND release_id = ?" if release_id else "") +
-         (" AND period_label >= ?" if since else ""))
-    args = [str(obs), metric, geo_type, category] + ([release_id] if release_id else []) + ([since] if since else [])
+         (" AND period_label >= ?" if since else "") +
+         (" AND coalesce(first_available_from, available_from) <= ?" if available_by else ""))
+    args = [str(obs), metric, geo_type, category] + ([release_id] if release_id else []) + ([since] if since else []) + \
+        ([available_by] if available_by else [])
     rows = duckdb.connect().execute(q, args).fetchall()
     periods = sorted({p for _, p, _ in rows})
     idx = {p: i for i, p in enumerate(periods)}

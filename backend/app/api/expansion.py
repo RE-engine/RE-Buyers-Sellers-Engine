@@ -1,4 +1,9 @@
-"""Corporate expansion intelligence API (research-only; owner decisions D1-D5 open)."""
+"""Corporate expansion intelligence API (research-only; owner decisions D1-D5 open).
+
+Owner decision D5 (0004 P1) keeps event and event-study output research-only until the owner signs off. Every route
+here therefore answers 403 owner_approval_pending unless the operator sets RE_RESEARCH_PREVIEW=1 for a local review.
+"""
+import os
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
@@ -17,19 +22,27 @@ from backend.app.schemas.intelligence import EventStatus, EventType, ExpansionEv
 from backend.app.services.store import Store
 from pipelines.intelligence.expansion import load_curated_events
 
-router = APIRouter(prefix="/api/v1/intelligence/expansion", tags=["intelligence-expansion"])
+def research_gate() -> None:
+    if os.environ.get("RE_RESEARCH_PREVIEW") != "1":
+        raise ApiError(403, "owner_approval_pending",
+                       "Corporate expansion output is research-only until the owner decides D1-D5 "
+                       "(docs/decisions/0004-blocked-work-proposals.md, P1). Set RE_RESEARCH_PREVIEW=1 to review it locally.")
+
+
+router = APIRouter(prefix="/api/v1/intelligence/expansion", tags=["intelligence-expansion"], dependencies=[Depends(research_gate)])
 
 RESEARCH_NOTES = [
     "Research-only module: corporate expansion event ingestion and display await owner approvals D1-D5 (docs/decisions/0004-blocked-work-proposals.md).",
     "jobs_announced and investment_usd are company- or government-announced estimates (unverified), never realized or audited figures.",
     "Event-study outputs measure descriptive associations only: firms choose growing markets, so abnormal changes are not causal effects.",
+    "The event register is an unreviewed draft: many evidence links point to a publisher's news index rather than the specific release (evidence_specific=false). Each event needs analyst verification before any result is relied on (D1).",
 ]
 
 PANEL_SPECS = {
     "fhfa_metro_quarterly": ("fhfa_hpi_at_nsa", "metro", "quarterly", None, 4, 4, "quarters", [0, 0.01, 0.02, 0.05]),
-    "fhfa_county_annual": ("fhfa_hpi_county_2000_base", "county", "annual", None, 2, 2, "years", [0, 0.01, 0.02, 0.05]),
+    "fhfa_county_annual": ("fhfa_hpi_county_2000_base", "county", "", None, 2, 2, "years", [0, 0.01, 0.02, 0.05]),
     "pep_metro_v2019": ("pep_population", "metro", "", "pep_v2019", 2, 2, "years", [0, 0.0025, 0.005, 0.01]),
-    "pep_metro_v2025": ("pep_population", "metro", "", "co_est2025", 2, 2, "years", [0, 0.0025, 0.005, 0.01]),
+    "pep_metro_v2025": ("pep_population", "metro", "", "pep_v2025", 2, 2, "years", [0, 0.0025, 0.005, 0.01]),
 }
 
 
@@ -54,7 +67,25 @@ def _event_payload(ev: ExpansionEvent, metro_titles: dict[str, str]) -> dict:
     d["jobs_label"] = ev.jobs_label
     d["metro_title"] = metro_titles.get(ev.metro) if ev.metro else None
     d["research_only"] = True
+    d["evidence_specific"] = any(_specific(e.url) for e in ev.evidence)
     return d
+
+
+INDEX_PAGES = {"", "home", "index", "news", "newsroom", "press", "press-releases", "news-releases", "media", "media-centre",
+               "press-room", "pressroom", "news-and-events"}
+
+
+def _specific(url: str) -> bool:
+    """A link to one release rather than a site's front page or news index. Heuristic: the path names an index page
+    -> not specific; a query id, a 3+ digit run (dates, ids) or a long hyphenated slug -> specific."""
+    import re
+    from urllib.parse import urlsplit
+    u = urlsplit(str(url))
+    path = u.path.strip("/")
+    stem = re.sub(r"\.(html?|aspx?|php|pdf)$", "", path.rsplit("/", 1)[-1])
+    if stem in INDEX_PAGES or not path:
+        return bool(re.search(r"(^|&)(id|p|article)=\w+", u.query))
+    return bool(re.search(r"\d{3,}", path) or stem.count("-") >= 3 or re.search(r"(^|&)(id|p|article)=\w+", u.query))
 
 
 def _filter_events(
@@ -160,6 +191,8 @@ def summary(
             "research_only": True,
             "scope": "international" if international_only else "all",
             "summary": summarize_events(subset),
+            "evidence_specific_events": sum(any(_specific(e.url) for e in ev.evidence) for ev in subset),
+            "events_in_scope": len(subset),
             "pipeline_report": report,
             "owner_decisions_pending": {
                 "D1": "Event source approval (curated register proposed)",
@@ -207,7 +240,8 @@ def run_event_study(
     use_pre = pre or def_pre
     use_post = post or def_post
     since = "2000Q1" if cat == "quarterly" else None
-    panel, periods = load_panel(obs_path, metric, geo_type, cat, rel_id, since=since)
+    # Point in time: with as_of, outcomes are limited to values available by then, as well as the events.
+    panel, periods = load_panel(obs_path, metric, geo_type, cat, rel_id, since=since, available_by=as_of)
     if not panel:
         raise ApiError(404, "no_panel_data", f"no {metric} observations for {geo_type} in snapshot {snap.snapshot_id}")
 

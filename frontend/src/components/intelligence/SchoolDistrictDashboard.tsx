@@ -68,6 +68,8 @@ export function SchoolDistrictDashboard() {
       : null,
   );
 
+  // The "premium" tab is not offered: the analysis is outside the approved spec (fair-housing steering risk) and its route
+  // answers 403 out_of_approved_scope. The view is kept for an explicit owner and legal decision.
   const premium = useApi<Envelope<PremiumAnalysisResponse>>(
     tab === "premium"
       ? apiUrl("/intelligence/school-districts/premium-analysis", {
@@ -132,7 +134,6 @@ export function SchoolDistrictDashboard() {
             ["rankings", "Mobility Rankings & Institutional Flags"],
             ["market", "Districts in Market (Crosswalk)"],
             ["detail", "Enrollment vs Mobility & Boundary Check"],
-            ["premium", "Within-Market Value Differential Study"],
           ] as [TabKey, string][]
         ).map(([k, label]) => (
           <button
@@ -232,7 +233,7 @@ export function SchoolDistrictDashboard() {
                                 Institutional ({r.institutional_flag.reasons.join(", ")})
                               </span>
                             ) : (
-                              <span className="text-xs text-ink-2">None</span>
+                              <span className="text-xs text-ink-2">{r.institutional_flag.flagged === null ? "Not assessed" : "None"}</span>
                             )}
                           </td>
                         </tr>
@@ -256,7 +257,7 @@ export function SchoolDistrictDashboard() {
             onSelect={(h) => setMarketGeo({ type: h.geo_type as "county" | "metro", id: h.geo_id, name: h.name ?? h.geo_id })}
           />
           {marketGeo && (
-            <Async state={inMarket} empty="No crosswalk loaded yet for this market.">
+            <Async state={inMarket} empty="No district-to-market crosswalk is loaded. It is built from the NCES EDGE relationship files, which await owner decision P2 D1.">
               {(env) => (
                 <div className="overflow-x-auto rounded-lg border border-line bg-surface">
                   <table className="data">
@@ -278,7 +279,7 @@ export function SchoolDistrictDashboard() {
                           <td className="num">{(d.district_land_share * 100).toFixed(1)}%</td>
                           <td className="num">{(d.market_land_share * 100).toFixed(1)}%</td>
                           <td>{d.boundary_comparable ? "Comparable" : d.boundary_status}</td>
-                          <td>{d.institutional_flag.flagged ? "Flagged (>=10%)" : "Clear"}</td>
+                          <td>{d.institutional_flag.flagged ? "Flagged (>=10%)" : d.institutional_flag.flagged === null ? "Not assessed" : "Clear"}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -308,7 +309,13 @@ export function SchoolDistrictDashboard() {
                     <p className="text-ink-2">
                       Armed forces 16+ share: {d.institutional_flag.armed_forces_share_pct ?? "—"}% · Group quarters share:{" "}
                       {d.institutional_flag.group_quarters_share_pct ?? "—"}% ·{" "}
-                      <strong>{d.institutional_flag.flagged ? "Flagged (>=10% proposed)" : "Below institutional threshold"}</strong>
+                      <strong>
+                        {d.institutional_flag.flagged
+                          ? "Flagged (>=10% proposed)"
+                          : d.institutional_flag.flagged === null
+                            ? "Not assessed: the group-quarters input is not ingested until owner decision D2"
+                            : "Below institutional threshold"}
+                      </strong>
                     </p>
                     <p className="text-ink-2">{d.enrollment_vs_migration.universe_warning}</p>
                     {d.enrollment_vs_migration.nces_enrollment.series.length > 0 ? (

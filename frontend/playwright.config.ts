@@ -18,7 +18,9 @@ export default defineConfig({
     : {
         command: `uv run python -m backend.app.main`,
         cwd: "..",
-        env: { RE_PORT: String(port) },
+        // The test server enables the research preview so the gated corporate expansion module can be exercised; the
+        // gate itself (403 owner_approval_pending without it) is covered by the backend tests.
+        env: { RE_PORT: String(port), RE_RESEARCH_PREVIEW: "1" },
         url: `${baseURL}/api/v1/health`,
         reuseExistingServer: true,
         timeout: 60_000,

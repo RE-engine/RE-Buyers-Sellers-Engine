@@ -31,6 +31,8 @@ export interface ExpansionEventItem {
   initial_jobs_announced: number | null;
   initial_investment_usd: number | null;
   jobs_label: string;
+  /** false when every evidence link is a site's front page or news index rather than the specific release. */
+  evidence_specific?: boolean;
   state: string | null;
   county: string | null;
   metro: string | null;
@@ -80,6 +82,8 @@ export interface ExpansionSummaryResponse {
     observations_with_construction_date: number;
     observations_with_operational_date: number;
   };
+  evidence_specific_events?: number;
+  events_in_scope?: number;
   owner_decisions_pending: Record<string, string>;
 }
 
@@ -145,7 +149,8 @@ export interface InstitutionalFlag {
   group_quarters_share_pct: number | null;
   group_quarters_moe_pct: number | null;
   threshold_pct: number;
-  flagged: boolean;
+  /** null: not assessed (inputs unavailable). */
+  flagged: boolean | null;
   reasons: string[];
   policy_status: string;
 }
@@ -245,7 +250,7 @@ export interface PremiumDistrictRow {
   residual_log: number;
   residual_pct: number;
   uncertainty_90_pct: [number, number];
-  institutional_flagged: boolean;
+  institutional_flagged: boolean | null;
   boundary_unstable: boolean;
 }
 

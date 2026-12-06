@@ -265,8 +265,19 @@ def test_school_district_api_end_to_end(tmp_path):
                       params={"from_vintage": "sd2019", "to_vintage": "sd2024", "change_metric": "acs_moved_from_different_state_rate"}).json()["data"]
     assert det2["cross_vintage_change"]["status"] == "unavailable"
 
-    prem = client.get("/api/v1/intelligence/school-districts/premium-analysis", params={"market_type": "metro", "market_id": "12420"}).json()["data"]
-    assert prem["status"] == "completed_descriptive_only"
-    assert prem["usable_districts"] == 7
-    assert prem["school_performance_deferred"] is True and prem["excluded_counts"]["institutional_flagged"] == 1
-    assert prem["wls_within_r2"] > 0.7
+    # The home-value differential analysis is outside the approved spec (steering risk): the route refuses, whatever the
+    # parameters. investigate_housing_premium itself stays unit-tested above for a future owner and legal decision.
+    prem = client.get("/api/v1/intelligence/school-districts/premium-analysis", params={"market_type": "metro", "market_id": "12420"})
+    assert prem.status_code == 403 and prem.json()["error"]["code"] == "out_of_approved_scope"
+
+
+def test_flag_is_unknown_without_inputs_and_detail_respects_as_of(tmp_path):
+    from backend.app.api.school_districts import _flag_for_geo
+    f = _flag_for_geo("4800009", {})
+    assert f["flagged"] is None and f["reasons"] == ["inputs_unavailable"]  # never reported as "not flagged"
+    build_fixture(tmp_path, _sd_fixture)
+    client = TestClient(create_app(tmp_path))
+    url = "/api/v1/intelligence/school-districts/school_district_unified/4800001/detail"
+    assert client.get(url).status_code == 200
+    r = client.get(url, params={"as_of": "2000-01-01"})  # nothing was available then
+    assert r.status_code == 404 and r.json()["error"]["code"] == "geography_not_found"
