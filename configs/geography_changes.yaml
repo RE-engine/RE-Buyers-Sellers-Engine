@@ -1,0 +1,19 @@
+# County boundary changes that kept the FIPS code, so comparing code sets (series_breaks: created/retired) cannot
+# see them. Source: Census Bureau, "Substantial Changes to Counties and County Equivalent Entities", 2010s and
+# January 2020 pages (https://www.census.gov/programs-surveys/geography/technical-documentation/county-changes.html),
+# read 2026-12-05. That list has no entries after January 2020; Connecticut's 2022 planning regions changed codes and
+# are already detected from code sets.
+#
+# first_pep_vintage: the first PEP vintage drawn on the new boundary, checked in the data (each of these counties'
+# 2012 estimate shifts between vintages 2013 and 2014: 51019 +5,893, 02195 -586, 02198 +631, 02105 -1).
+# Comparisons of values from vintages on either side are not like for like.
+schema_version: 1
+boundary_changes:
+  - {geo_id: "51019", name: "Bedford County, VA", effective: 2013-07-01, first_pep_vintage: 2014,
+     change: "absorbed the former independent city of Bedford (51515); estimated net added population 6,222"}
+  - {geo_id: "02195", name: "Petersburg Borough, AK", effective: 2013-01-03, first_pep_vintage: 2014,
+     change: "replaced Petersburg Census Area under the same code; parts went to Prince of Wales-Hyder and came from Hoonah-Angoon"}
+  - {geo_id: "02198", name: "Prince of Wales-Hyder Census Area, AK", effective: 2013-01-03, first_pep_vintage: 2014,
+     change: "added part of the former Petersburg Census Area; estimated added population 613"}
+  - {geo_id: "02105", name: "Hoonah-Angoon Census Area, AK", effective: 2013-01-03, first_pep_vintage: 2014,
+     change: "part taken to create Petersburg Borough; estimated detached population 1"}

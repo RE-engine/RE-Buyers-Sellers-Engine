@@ -42,7 +42,7 @@ TARGETS = {
     # V+h is its first published estimate, in vintage V+h.
     "population_growth": Target("population_growth", "pep_population", "", (1, 2, 3, 4, 5), "year",
                                 3, 5, None, (0, 1), date(2013, 1, 1), date(2019, 1, 1), None,
-                                regime_flags=("estimates_base_change",)),
+                                regime_flags=("estimates_base_change", "boundary_change")),
 }
 
 
@@ -98,6 +98,11 @@ def _size(v: float) -> str:
 def population_cases(con, t: Target) -> Cases:
     rows = con.execute("""SELECT geo_type, geo_id, geo_vintage, release_id, year(period_end), value, available_from FROM observations
                           WHERE metric_code = ? AND value > 0 AND release_id LIKE 'pep_v%'""", [t.metric]).fetchall()
+    # County boundary changes that kept the code (Census change list): the first PEP vintage on the new boundary.
+    has_breaks = con.execute("SELECT count(*) FROM duckdb_views() WHERE view_name = 'series_breaks'").fetchone()[0] or \
+        con.execute("SELECT count(*) FROM duckdb_tables() WHERE table_name = 'series_breaks'").fetchone()[0]
+    moved = dict(con.execute("""SELECT geo_id, min(CAST(substr(before, 6) AS INTEGER)) FROM series_breaks
+                                WHERE event = 'boundary_changed' AND before LIKE 'pep_v%' GROUP BY 1""").fetchall()) if has_breaks else {}
     vint: dict[tuple, dict[int, dict[int, float]]] = {}
     avail: dict[int, date | None] = {}
     for gt, gid, gv, rel, yr, v, af in rows:
@@ -119,6 +124,8 @@ def population_cases(con, t: Target) -> Cases:
                 flags = list(t.flags)
                 if V <= 2020 and V + h >= 2021:
                     flags.append("estimates_base_change")  # 2010-based origin (through vintage 2020), 2020-based truth
+                if gt == "county" and V < moved.get(gid, 0) <= V + h:
+                    flags.append("boundary_change")  # origin on the old boundary, truth on the new one
                 if V <= 2015:
                     flags.append("availability_reposted")  # vintage files re-posted in 2016
                 out.append({
