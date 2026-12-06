@@ -64,7 +64,7 @@ def _load_crosswalk(snap) -> list[DistrictMarketLink]:
     p = _intel_table_path(snap, "school_district_crosswalk")
     if not p:
         return []
-    recs = rows(duckdb.connect(), f"SELECT * FROM read_parquet('{p.as_posix()}')", [])
+    recs = rows(duckdb.connect(), "SELECT * FROM read_parquet(?)", [p.as_posix()])
     return [DistrictMarketLink.model_validate(r) for r in recs]
 
 
@@ -72,7 +72,7 @@ def _load_comparability(snap) -> list[DistrictBoundaryRelation]:
     p = _intel_table_path(snap, "school_district_comparability")
     if not p:
         return []
-    recs = rows(duckdb.connect(), f"SELECT * FROM read_parquet('{p.as_posix()}')", [])
+    recs = rows(duckdb.connect(), "SELECT * FROM read_parquet(?)", [p.as_posix()])
     return [DistrictBoundaryRelation.model_validate(r) for r in recs]
 
 
@@ -82,9 +82,9 @@ def _load_enrollment(snap, geo_id: str | None = None) -> list[DistrictEnrollment
         return []
     con = duckdb.connect()
     if geo_id:
-        recs = rows(con, f"SELECT * FROM read_parquet('{p.as_posix()}') WHERE geo_id = ? ORDER BY fall_year", [geo_id])
+        recs = rows(con, "SELECT * FROM read_parquet(?) WHERE geo_id = ? ORDER BY fall_year", [p.as_posix(), geo_id])
     else:
-        recs = rows(con, f"SELECT * FROM read_parquet('{p.as_posix()}')", [])
+        recs = rows(con, "SELECT * FROM read_parquet(?)", [p.as_posix()])
     return [DistrictEnrollmentRecord.model_validate(r) for r in recs]
 
 

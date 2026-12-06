@@ -23,6 +23,7 @@ from pipelines.bls import laus
 from pipelines.census import acs, pep
 from pipelines.common.observations import ObservationWriter, load_observations
 from pipelines.common.snapshot import current_snapshot, snapshot_releases
+from pipelines.common.sql import path_literal
 from pipelines.fhfa import county, divisions, hpi
 from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
 from pipelines.geography.reference import parse_delineation, series_breaks
@@ -139,11 +140,11 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
             timings["school_districts"] = time.perf_counter() - t
         for table in ("observations", "geographies", "metro_members", "series_breaks"):
             order = " ORDER BY geo_type, geo_id, metric_code, period_end" if table == "observations" else ""
-            con.execute(f"COPY (SELECT * FROM {table}{order}) TO '{tmp / (table + '.parquet')}' (FORMAT parquet, COMPRESSION zstd)")
+            con.execute(f"COPY (SELECT * FROM {table}{order}) TO {path_literal(tmp / (table + '.parquet'))} (FORMAT parquet, COMPRESSION zstd)")
         # The same rows ordered by metric, for cross-sectional reads (rankings, maps, peer percentiles). Row-group
         # statistics then skip every other metric; on the geography-ordered file each such read scans all rows.
         con.execute(f"""COPY (SELECT * FROM observations ORDER BY metric_code, geo_type, release_id, period_end, geo_id)
-                        TO '{tmp / 'observations_by_metric.parquet'}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 32768)""")
+                        TO {path_literal(tmp / 'observations_by_metric.parquet')} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 32768)""")
         counts = dict(con.execute("SELECT source_id, count(*) FROM observations GROUP BY 1").fetchall())
         con.close()
         (tmp / "observations.tsv").unlink()

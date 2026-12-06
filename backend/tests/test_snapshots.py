@@ -160,3 +160,27 @@ def test_build_cli(tmp_path, monkeypatch, capsys):
                       {"release": "2122", "kind": "irs_countyinflow"})
     promote_snapshot([m], tmp_path)
     assert build_mod.main() == 0 and '"snapshot_id"' in capsys.readouterr().out
+
+
+def test_data_directory_with_an_apostrophe(tmp_path):
+    """Parquet paths go into DuckDB SQL as literals; a quote in the data directory must not end the string."""
+    from fastapi.testclient import TestClient
+
+    from backend.app.forecasting import run as forecast_run
+    from backend.app.main import create_app
+    from backend.tests.api_fixture import build_fixture
+    from pipelines.common.sql import path_literal
+
+    assert path_literal(Path("/a/o'brien/x.parquet")) == "'/a/o''brien/x.parquet'"
+    data = tmp_path / "o'brien data"
+    data.mkdir()
+    sid = build_fixture(data)
+    assert forecast_run.run(sid, data)["snapshot_id"] == sid  # views and Parquet writes under the quoted path
+    c = TestClient(create_app(data))
+    r = c.get("/api/v1/observations", params={"metric": "acs_homeownership_rate", "geo_type": "county"})
+    assert r.status_code == 200 and r.json()["data"]
+    import duckdb
+    import numpy as np
+    out = data / "w.parquet"
+    forecast_run._write(duckdb.connect(), "t", {"a": np.array([1, 2])}, out)  # COPY ... TO under the quoted path
+    assert duckdb.connect().execute("SELECT sum(a) FROM read_parquet(?)", [str(out)]).fetchone()[0] == 3

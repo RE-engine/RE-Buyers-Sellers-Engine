@@ -20,6 +20,8 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
+from pipelines.common.sql import path_literal
+
 COLS = ("target", "geo", "origin_period", "target_period", "horizon", "model", "role", "point_log", "lower_log", "upper_log",
         "interval_level", "validation_status", "training_snapshot", "forecast_version", "issued_at")
 
@@ -91,7 +93,7 @@ def write(data_dir: Path, snapshot_id: str, version: str, rows: dict[str, np.nda
         tmp = d / f".{path.name}.{os.getpid()}.tmp"
         con = duckdb.connect()
         con.register("l", {k: rows[k][m] for k in COLS})
-        con.execute(f"COPY (SELECT * FROM l) TO '{tmp}' (FORMAT parquet)")
+        con.execute(f"COPY (SELECT * FROM l) TO {path_literal(tmp)} (FORMAT parquet)")
         con.close()
         os.replace(tmp, path)
         _append_index(d, {"file": path.name, "sha256": _sha(path), "rows": int(m.sum()),
