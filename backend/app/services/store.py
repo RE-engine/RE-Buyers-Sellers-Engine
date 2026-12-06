@@ -1,0 +1,100 @@
+"""Read access to processed snapshots (DuckDB views over Parquet). One read-only connection per snapshot."""
+import json
+import re
+import threading
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+
+import duckdb
+import yaml
+
+from pipelines.build import output_dir
+from pipelines.common.snapshot import current_snapshot, list_snapshots, snapshot_releases
+
+ROOT = Path(__file__).resolve().parents[3]
+SNAPSHOT_RE = re.compile(r"snap-[0-9a-f]{16}")
+
+ATTRIBUTION = {
+    "acs": "U.S. Census Bureau, American Community Survey. This product uses Census Bureau data but is not endorsed or certified by the Census Bureau.",
+    "population_estimates": "U.S. Census Bureau, Population Estimates Program.",
+    "irs_soi_migration": "Internal Revenue Service, Statistics of Income, SOI Tax Stats - Migration Data.",
+    "hmda": "FFIEC Home Mortgage Disclosure Act data (CFPB Data Browser).",
+    "fhfa_hpi": "Federal Housing Finance Agency, FHFA House Price Index (FHFA HPI).",
+    "geography": "U.S. Census Bureau cartographic boundaries; OMB metropolitan delineation (July 2023).",
+}
+
+
+class SnapshotNotFound(KeyError):
+    pass
+
+
+class SnapshotNotBuilt(RuntimeError):
+    pass
+
+
+@dataclass
+class Snapshot:
+    snapshot_id: str
+    path: Path
+    con: duckdb.DuckDBPyConnection
+    build: dict
+
+    def cursor(self) -> duckdb.DuckDBPyConnection:
+        return self.con.cursor()  # one cursor per request; DuckDB cursors are safe to use from one thread each
+
+    def has(self, name: str) -> bool:
+        return (self.path / f"{name}.parquet").is_file()
+
+
+class Store:
+    def __init__(self, data_dir: Path):
+        self.data_dir = data_dir
+        self._lock = threading.Lock()
+        self._open: dict[str, Snapshot] = {}
+
+    def current(self) -> str | None:
+        return current_snapshot(self.data_dir)
+
+    def snapshots(self) -> list[str]:
+        return list_snapshots(self.data_dir)
+
+    def resolve(self, snapshot_id: str | None) -> str:
+        sid = snapshot_id or self.current()
+        if sid is None:
+            raise SnapshotNotFound("no snapshot has been promoted")
+        if not SNAPSHOT_RE.fullmatch(sid) or sid not in self.snapshots():
+            raise SnapshotNotFound(f"unknown snapshot {sid!r}")
+        return sid
+
+    def get(self, snapshot_id: str | None = None) -> Snapshot:
+        sid = self.resolve(snapshot_id)
+        with self._lock:
+            if sid in self._open:
+                return self._open[sid]
+            path = output_dir(self.data_dir, sid)
+            if not (path / "build.json").is_file():
+                raise SnapshotNotBuilt(f"snapshot {sid} has not been built; run `uv run python -m pipelines.build --snapshot {sid}`")
+            con = duckdb.connect(config={"memory_limit": "1GB"})
+            for name in ("observations", "geographies", "metro_members", "series_breaks", "forecasts", "forecast_evaluations"):
+                f = path / f"{name}.parquet"
+                if f.is_file():
+                    con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{f.as_posix()}')")
+            snap = Snapshot(sid, path, con, json.loads((path / "build.json").read_text()))
+            self._open[sid] = snap
+            if len(self._open) > 4:  # bound memory: keep a few snapshots open
+                old = next(k for k in self._open if k != sid)
+                self._open.pop(old).con.close()
+            return snap
+
+    def releases(self, snapshot_id: str):
+        return snapshot_releases(snapshot_id, self.data_dir)
+
+    @cached_property
+    def metric_catalog(self) -> dict[str, dict]:
+        doc = yaml.safe_load((ROOT / "configs" / "metrics.yaml").read_text())
+        return doc["metrics"]
+
+    @cached_property
+    def forecast_targets(self) -> dict[str, dict]:
+        return yaml.safe_load((ROOT / "configs" / "metrics.yaml").read_text())["forecast_targets"]
