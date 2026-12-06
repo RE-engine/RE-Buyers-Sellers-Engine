@@ -9,6 +9,7 @@ from backend.tests.conftest import make_manifest
 from pipelines.build import output_dir
 from pipelines.common.observations import ObservationWriter, Provenance, load_observations
 from pipelines.common.snapshot import promote_snapshot
+from pipelines.common.sql import path_literal
 
 
 def build_fixture(data_dir: Path, extra=None) -> str:
@@ -46,7 +47,7 @@ def build_fixture(data_dir: Path, extra=None) -> str:
                 "('12420', '48491', 'cbsa2023', 'Central', 'Austin-Round Rock-San Marcos, TX')) t(cbsa, county, geo_vintage, central_outlying, cbsa_title)")
     con.execute("CREATE TABLE series_breaks (geo_id VARCHAR, event VARCHAR, after VARCHAR, before VARCHAR, family VARCHAR)")
     for t in ("observations", "geographies", "metro_members", "series_breaks"):
-        con.execute(f"COPY {t} TO '{out / (t + '.parquet')}' (FORMAT parquet)")
+        con.execute(f"COPY {t} TO {path_literal(out / (t + '.parquet'))} (FORMAT parquet)")
     con.close()
     (out / "obs.tsv").unlink()
     (out / "build.json").write_text(json.dumps({"snapshot_id": sid, "transform_version": "1"}))

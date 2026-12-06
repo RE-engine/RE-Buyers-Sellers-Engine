@@ -23,6 +23,8 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
+from pipelines.common.sql import path_literal
+
 SEGMENTS_VERSION = "3"  # 2: per-feature standard errors (z scale) for peer robustness; 3: fitted_medians
 SEED = 20261205
 K_RANGE = range(3, 9)
@@ -296,7 +298,7 @@ def run(snapshot_id: str, data_dir: Path) -> dict:
         raise FileNotFoundError(f"snapshot {snapshot_id} is not built")
     t0 = time.perf_counter()
     con = duckdb.connect(config={"memory_limit": "1GB"})
-    con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet('{(out / 'observations.parquet').as_posix()}')")
+    con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet({path_literal(out / 'observations.parquet')})")
     rel = _latest_acs5(con)
     report = {"snapshot_id": snapshot_id, "segments_version": SEGMENTS_VERSION, "seed": SEED,
               "built_at": datetime.now(timezone.utc).isoformat(), "features": [f for f, _ in FEATURES],
@@ -315,7 +317,7 @@ def run(snapshot_id: str, data_dir: Path) -> dict:
         cols["release_id"] = np.full(len(cols["geo_id"]), rel[0], object)
         tmp = out / f".segments.parquet.{os.getpid()}.tmp"
         con.register("seg", {k: (v.astype(object) if v.dtype.kind in "OU" else v) for k, v in cols.items()})
-        con.execute(f"COPY (SELECT * FROM seg) TO '{tmp}' (FORMAT parquet)")
+        con.execute(f"COPY (SELECT * FROM seg) TO {path_literal(tmp)} (FORMAT parquet)")
         os.replace(tmp, out / "segments.parquet")
     report["seconds"] = round(time.perf_counter() - t0, 1)
     tmp = out / f".segments_run.json.{os.getpid()}.tmp"

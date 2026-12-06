@@ -25,6 +25,7 @@ from backend.app.forecasting.backtest import (ACI_GAMMAS, Cases, adaptive_interv
 from backend.app.forecasting.targets import TARGETS, Target, build_cases
 from pipelines.build import output_dir
 from pipelines.common.snapshot import current_snapshot
+from pipelines.common.sql import path_literal
 
 # 2: per-horizon choice between empirical and adaptive conformal intervals.
 # 3: Diebold-Mariano significance gate on skill; known structural breaks kept out of selection, calibration and status.
@@ -99,7 +100,7 @@ def evaluate(c: Cases, t: Target) -> tuple[dict, list[dict], dict, dict]:
 def _write(con, rel: str, cols: dict, path: Path) -> None:
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     con.register(rel, cols)
-    con.execute(f"COPY (SELECT * FROM {rel}) TO '{tmp}' (FORMAT parquet, COMPRESSION zstd)")
+    con.execute(f"COPY (SELECT * FROM {rel}) TO {path_literal(tmp)} (FORMAT parquet, COMPRESSION zstd)")
     con.unregister(rel)
     os.replace(tmp, path)
 
@@ -113,9 +114,9 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
     if not (out / "build.json").is_file():
         raise FileNotFoundError(f"snapshot {snapshot_id} is not built")
     con = duckdb.connect(config={"memory_limit": "1GB"})
-    con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet('{(out / 'observations.parquet').as_posix()}')")
+    con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet({path_literal(out / 'observations.parquet')})")
     if (out / "series_breaks.parquet").is_file():
-        con.execute(f"CREATE VIEW series_breaks AS SELECT * FROM read_parquet('{(out / 'series_breaks.parquet').as_posix()}')")
+        con.execute(f"CREATE VIEW series_breaks AS SELECT * FROM read_parquet({path_literal(out / 'series_breaks.parquet')})")
     backtests, evals, forecasts, summary, prospective = [], [], [], {}, {}
     ledger_ok, ledger_problems = ledger.verify(data_dir)  # once per run: unchanged files only are scored
     for code in targets or list(TARGETS):

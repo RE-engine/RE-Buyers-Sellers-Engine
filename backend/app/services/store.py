@@ -12,6 +12,7 @@ import yaml
 
 from pipelines.build import output_dir
 from pipelines.common.snapshot import current_snapshot, list_snapshots, snapshot_releases
+from pipelines.common.sql import path_literal
 
 ROOT = Path(__file__).resolve().parents[3]
 SNAPSHOT_RE = re.compile(r"snap-[0-9a-f]{16}")
@@ -87,7 +88,7 @@ class Store:
                 raise SnapshotNotBuilt(f"snapshot {sid} has not been built; run `uv run python -m pipelines.build --snapshot {sid}`")
             con = duckdb.connect(config={"memory_limit": "1GB", "threads": int(os.environ.get("RE_DUCKDB_THREADS", "2"))})
             for name in files:
-                con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{(path / f'{name}.parquet').as_posix()}')")
+                con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet({path_literal(path / f'{name}.parquet')})")
             if "observations" in files and "observations_by_metric" not in files:  # built before the metric-ordered copy
                 con.execute("CREATE VIEW observations_by_metric AS SELECT * FROM observations")
             snap = Snapshot(sid, path, con, json.loads((path / "build.json").read_text()))

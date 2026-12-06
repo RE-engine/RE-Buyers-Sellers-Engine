@@ -22,6 +22,7 @@ import duckdb
 
 from backend.app.intelligence.expansion import map_geographies
 from backend.app.schemas.intelligence import ExpansionEvent
+from pipelines.common.sql import path_literal
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_EVENTS_PATH = ROOT / "configs" / "intelligence" / "corporate_expansion_events.json"
@@ -346,7 +347,7 @@ def export_events_parquet(events: list[ExpansionEvent], out_dir: Path, report: d
     """)
     if rows:
         con.executemany("INSERT INTO expansion_events VALUES (" + ",".join(["?"] * 36) + ")", rows)
-    con.execute(f"COPY expansion_events TO '{parquet_path.as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
+    con.execute(f"COPY expansion_events TO {path_literal(parquet_path)} (FORMAT parquet, COMPRESSION zstd)")
     con.close()
     (out_dir / "expansion_pipeline_report.json").write_text(json.dumps(report, indent=2, default=str))
     return parquet_path
