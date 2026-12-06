@@ -262,3 +262,37 @@ def test_interval_score_is_width_plus_miss_penalty():
     # widths 1 each; misses of 1.5 and 0.5 cost 2/0.2 = 10 per unit; the NaN truth is ignored
     assert interval_score(y, lo, hi, 0.8, np.ones(4, bool)) == pytest.approx((3 + 10 * 1.5 + 10 * 0.5) / 3)
     assert interval_score(y, lo, hi, 0.8, np.zeros(4, bool)) is None
+
+
+def test_ledger_scores_first_issue_against_later_truth():
+    from backend.app.forecasting import ledger
+    g = "metro:10000:cbsa2023"
+    entries = [  # (geo, origin, h, role, point, lower, upper, issued_at)
+        (g, "2025-03-31", 1, "published", 0.02, 0.00, 0.04, "2025-06-01"),
+        (g, "2025-03-31", 1, "baseline", 0.00, -0.03, 0.03, "2025-06-01"),
+        (g, "2025-06-30", 1, "published", 0.01, 0.00, 0.02, "2025-09-01"),
+        (g, "2025-06-30", 1, "baseline", 0.01, -0.02, 0.04, "2025-09-01"),
+        (g, "2025-09-30", 1, "published", 0.01, 0.00, 0.02, "2025-12-01"),  # truth not yet observed
+    ]
+    truth = {(g, "2025-03-31", 1): 0.03, (g, "2025-06-30", 1): 0.05}
+    (h1,) = ledger.score(entries, truth)
+    assert h1["matured"] == 2 and h1["interval_coverage"] == 0.5
+    assert h1["mae_log"] == pytest.approx((0.01 + 0.04) / 2)
+    assert h1["skill_vs_naive"] == pytest.approx(1 - 0.025 / 0.035)
+    assert ledger.score(entries, {}) == []
+
+
+def test_ledger_is_written_once_and_excludes_its_own_snapshot(tmp_path):
+    from backend.app.forecasting import ledger
+    from backend.app.forecasting.run import run
+    from backend.tests.api_fixture import build_fixture
+    sid = build_fixture(tmp_path, extra=_fixture_series)
+    run(sid, tmp_path)
+    files = sorted(ledger.ledger_dir(tmp_path).glob("*.parquet"))
+    assert files and all(f.name.startswith(sid) for f in files)
+    stamp = [f.stat().st_mtime_ns for f in files]
+    report = run(sid, tmp_path)  # a rerun neither rewrites history nor scores itself
+    assert [f.stat().st_mtime_ns for f in files] == stamp
+    assert all(v == [] for v in report["prospective"].values())
+    assert ledger.load(tmp_path, "property_value_change", sid) == []
+    assert ledger.load(tmp_path, "property_value_change", "snap-other")  # another snapshot would score them

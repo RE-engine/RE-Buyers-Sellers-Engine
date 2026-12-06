@@ -65,6 +65,9 @@ export function SegmentPeers({ geo }: { geo: GeoRef }) {
                     ))}
                   </tbody>
                 </table>
+                <p className="mt-2 text-xs text-ink-2">
+                  &ldquo;Average&rdquo; is the mean of the markets whose estimates were reliable enough to form the segments, which leaves out many small counties.
+                </p>
               </section>
               <section aria-label="Similar markets" className="rounded-lg border border-line bg-surface p-3">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

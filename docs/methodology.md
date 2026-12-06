@@ -67,3 +67,10 @@ Walk-forward evaluation against naive baselines, residual-based intervals, and t
 - No individual records, seller propensity, protected-class fields, lending eligibility or appraisal.
 - HMDA race, ethnicity and sex fields are never read.
 - School district values describe residents (ACS), not school enrollment or quality.
+
+**Real-time record (forecast ledger).**
+- **Recording.** Each forecast run writes its published and baseline forecasts once to `data/metadata/forecast_ledger/`, one immutable file per snapshot, forecast version and target. A rerun never rewrites an existing file.
+- **Scoring.** Later runs score entries issued by earlier snapshots whose truth has since been observed. They use the backtests' own truth definitions and count only the first issue of each forecast.
+- **Output.** The scores are interval coverage, MAE in log change, and skill against the naive forecast issued alongside.
+- **Status.** This is the real-time evaluation that revised FHFA history cannot provide. The ledger started with `snap-2708c92ed9b76105` on 2026-12-05, so nothing has matured yet. Ledger results never feed model fitting or selection.
+
