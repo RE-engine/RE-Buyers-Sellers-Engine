@@ -1,4 +1,4 @@
-"""International corporate expansion: status lifecycle, geography mapping and an event-study harness.
+"""Corporate expansion: status lifecycle, geography mapping, event-study harness and predictive evaluation.
 
 The event study measures how an aggregate outcome (e.g. FHFA HPI, PEP population) moved after announcements
 relative to matched geographies that had no event. It is descriptive: firms choose places for reasons that also
@@ -6,6 +6,8 @@ move housing markets, so an abnormal change is an association, never an effect e
 """
 from dataclasses import dataclass, field
 from datetime import date
+import re
+from typing import Any
 
 import numpy as np
 
@@ -25,6 +27,14 @@ def transition(event: ExpansionEvent, new_status: str, on: date) -> ExpansionEve
     data = event.model_dump()
     data["status_history"] = [*event.status_history, (new_status, on)]
     data["status"] = new_status
+    if new_status == "under_construction" and not data.get("construction_started_on"):
+        data["construction_started_on"] = on
+    elif new_status == "operational" and not data.get("operational_on"):
+        data["operational_on"] = on
+    elif new_status == "delayed" and not data.get("delayed_on"):
+        data["delayed_on"] = on
+    elif new_status == "cancelled" and not data.get("cancelled_on"):
+        data["cancelled_on"] = on
     return ExpansionEvent.model_validate(data)  # re-validates evidence rules for the new status
 
 
@@ -102,3 +112,415 @@ def event_study(panel: dict[str, np.ndarray], events: list[tuple[str, int]], pre
         res.warnings.append(f"only {res.n_events} events: underpowered, do not interpret")
     res.warnings.append("association only: event locations are chosen, not randomly assigned")
     return res
+
+
+_Q_RE = re.compile(r"^(\d{4})Q([1-4])$")
+_Y_RE = re.compile(r"^(\d{4})(?:-(\d{2})-(\d{2}))?$")
+
+
+def _period_start_date(period_label: str) -> date:
+    """Convert panel period labels (e.g. '2022Q3', '2022-07-01', '2022') to period start dates."""
+    m = _Q_RE.match(period_label)
+    if m:
+        yr, q = int(m.group(1)), int(m.group(2))
+        return date(yr, (q - 1) * 3 + 1, 1)
+    m = _Y_RE.match(period_label)
+    if m:
+        yr = int(m.group(1))
+        mo = int(m.group(2) or 1)
+        dy = int(m.group(3) or 1)
+        return date(yr, mo, dy)
+    raise ValueError(f"unsupported period_label {period_label!r}")
+
+
+def event_date_to_period(d: date, periods: list[str]) -> int | None:
+    """Point-in-time t0 index: the first period whose start date is strictly after `d`."""
+    for i, p in enumerate(periods):
+        if _period_start_date(p) > d:
+            return i
+    return None
+
+
+def events_to_panel_inputs(
+    events: list[ExpansionEvent],
+    periods: list[str],
+    geo_type: str = "metro",
+    anchor: str = "announced_on",
+    scope: str = "international",
+    exclude_cancelled: bool = False,
+    min_gap_same_geo: int = 0,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Map ExpansionEvents to panel (geo_id, t0) pairs with strict point-in-time anchoring.
+
+    Returns (mapped, excluded). When `min_gap_same_geo > 0`, subsequent events in the same geography
+    within `min_gap_same_geo` periods of an earlier retained event are flagged and excluded as overlapping.
+    """
+    mapped: list[dict[str, Any]] = []
+    excluded: list[dict[str, Any]] = []
+    seen_geo_t0: dict[str, list[int]] = {}
+    ordered = sorted(events, key=lambda e: (e.announced_on, e.event_id))
+    for ev in ordered:
+        if scope == "international" and not ev.international:
+            excluded.append({"event_id": ev.event_id, "reason": "excluded_by_scope_domestic"})
+            continue
+        if exclude_cancelled and ev.status in ("cancelled", "withdrawn"):
+            excluded.append({"event_id": ev.event_id, "reason": f"excluded_status_{ev.status}"})
+            continue
+        gid = ev.metro if geo_type == "metro" else ev.county
+        if not gid:
+            excluded.append({"event_id": ev.event_id, "reason": f"no_{geo_type}_linkage"})
+            continue
+        anchor_date = getattr(ev, anchor, None)
+        if anchor_date is None:
+            excluded.append({"event_id": ev.event_id, "reason": f"missing_{anchor}"})
+            continue
+        t0 = event_date_to_period(anchor_date, periods)
+        if t0 is None:
+            excluded.append({"event_id": ev.event_id, "reason": "postdates_panel"})
+            continue
+        if min_gap_same_geo > 0 and any(abs(t0 - prev_t) < min_gap_same_geo for prev_t in seen_geo_t0.get(gid, [])):
+            excluded.append({"event_id": ev.event_id, "geo": gid, "t0": t0, "reason": "overlapping_same_geo_event"})
+            continue
+        seen_geo_t0.setdefault(gid, []).append(t0)
+        mapped.append({
+            "event_id": ev.event_id,
+            "organization": ev.organization,
+            "headquarters_country": ev.headquarters_country,
+            "event_type": ev.event_type,
+            "status": ev.status,
+            "geo": gid,
+            "t0": t0,
+            "anchor_date": anchor_date.isoformat(),
+            "period_t0": periods[t0],
+        })
+    return mapped, excluded
+
+
+def _pre_feature_vector(y: np.ndarray, base: int, pre: int, cov: np.ndarray | None = None) -> np.ndarray:
+    """Strictly pre-treatment feature vector (uses indices <= base only)."""
+    steps = [y[base - m] - y[base - m - 1] for m in range(pre)]
+    feats = steps + [y[base]]
+    if cov is not None and np.isfinite(cov[base]):
+        feats.append(cov[base])
+    return np.asarray(feats, dtype=float)
+
+
+def _evaluate_predictive_usefulness(per_event: list[dict[str, Any]], post: int) -> dict[str, Any]:
+    """Chronological leave-future-out test of whether historical abnormal shift improves post-period prediction.
+
+    For each event i ordered by t0, estimate delta_hat using only earlier events j whose post-outcome
+    base_j + post <= t0_i - 1 (strictly observable before t0_i). Compare MAE/RMSE against matched-control baseline.
+    """
+    ordered = sorted(per_event, key=lambda e: (e["t0"], e["geo"]))
+    preds_base, preds_model, actuals = [], [], []
+    for i, ev in enumerate(ordered):
+        base_i = ev["t0"] - 1
+        prior_ab = [p["abnormal"] for p in ordered[:i] if (p["t0"] - 1 + post) <= base_i]
+        if len(prior_ab) < 3:
+            continue
+        delta_hat = float(np.mean(prior_ab))
+        y_actual = ev["treated_post_change"]
+        y_ctrl = ev["control_post_change"]
+        preds_base.append(y_ctrl)
+        preds_model.append(y_ctrl + delta_hat)
+        actuals.append(y_actual)
+    if len(actuals) < 5:
+        return {
+            "evaluated_events": len(actuals),
+            "baseline_mae": None,
+            "event_model_mae": None,
+            "baseline_rmse": None,
+            "event_model_rmse": None,
+            "mae_improvement_pct": None,
+            "verdict": "insufficient_temporal_folds",
+        }
+    a = np.asarray(actuals)
+    b = np.asarray(preds_base)
+    m = np.asarray(preds_model)
+    b_mae = float(np.mean(np.abs(a - b)))
+    m_mae = float(np.mean(np.abs(a - m)))
+    b_rmse = float(np.sqrt(np.mean((a - b) ** 2)))
+    m_rmse = float(np.sqrt(np.mean((a - m) ** 2)))
+    imp = ((b_mae - m_mae) / b_mae * 100.0) if b_mae > 0 else 0.0
+    verdict = "modest_signal_research_only" if imp > 1.0 else "no_out_of_sample_gain"
+    return {
+        "evaluated_events": len(actuals),
+        "baseline_mae": round(b_mae, 6),
+        "event_model_mae": round(m_mae, 6),
+        "baseline_rmse": round(b_rmse, 6),
+        "event_model_rmse": round(m_rmse, 6),
+        "mae_improvement_pct": round(imp, 2),
+        "verdict": verdict,
+    }
+
+
+def advanced_event_study(
+    panel: dict[str, np.ndarray],
+    events: list[dict[str, Any]] | list[tuple[str, int]],
+    pre: int = 4,
+    post: int = 4,
+    n_controls: int = 10,
+    matching: str = "multi_pre_covariate",
+    covariates: dict[str, np.ndarray] | None = None,
+    geo_states: dict[str, str] | None = None,
+    exclude_same_state: bool = False,
+    placebo_draws: int = 999,
+    seed: int = 0,
+    min_events: int = 20,
+) -> dict[str, Any]:
+    """Extended event-study with dynamic leads/lags, pre-trend test, geographic spillover filter,
+    leave-one-out sensitivity, MDE, uncertainty intervals, and out-of-sample predictive usefulness.
+    """
+    norm_events: list[dict[str, Any]] = []
+    for item in events:
+        if isinstance(item, tuple):
+            norm_events.append({"geo": item[0], "t0": item[1], "event_id": f"{item[0]}@{item[1]}"})
+        else:
+            norm_events.append(dict(item))
+
+    treated_at: dict[str, list[int]] = {}
+    for ev in norm_events:
+        treated_at.setdefault(ev["geo"], []).append(ev["t0"])
+
+    per_event: list[dict[str, Any]] = []
+    excluded: list[dict[str, Any]] = []
+    placebo_pool: list[np.ndarray] = []
+    placebo_pre_pool: list[np.ndarray] = []
+    dynamic_ab_by_k: dict[int, list[float]] = {k: [] for k in range(-pre, post + 1)}
+    dynamic_ctrl_by_k: dict[int, list[float]] = {k: [] for k in range(-pre, post + 1)}
+    dynamic_trt_by_k: dict[int, list[float]] = {k: [] for k in range(-pre, post + 1)}
+
+    for ev in norm_events:
+        g, t0 = ev["geo"], ev["t0"]
+        y = panel.get(g)
+        base = t0 - 1
+        win_idx = list(range(base - pre, base + post + 1))
+        if y is None or base - pre < 0 or base + post >= len(y) or not np.isfinite(y[win_idx]).all():
+            excluded.append({"event_id": ev.get("event_id"), "geo": g, "t0": t0, "reason": "incomplete_window"})
+            continue
+
+        # Build strictly pre-treatment candidate pool.
+        g_state = geo_states.get(g) if geo_states else None
+        raw_cands: list[tuple[str, np.ndarray]] = []
+        for c, yc in panel.items():
+            if c == g or any(abs(t - t0) <= pre + post for t in treated_at.get(c, [])):
+                continue
+            if exclude_same_state and g_state and geo_states and geo_states.get(c) == g_state:
+                continue
+            if base + post < len(yc) and np.isfinite(yc[win_idx]).all():
+                if matching == "multi_pre_covariate":
+                    cov_c = covariates.get(c) if covariates else None
+                    cov_g = covariates.get(g) if covariates else None
+                    use_cov = cov_c is not None and cov_g is not None and np.isfinite(cov_c[base]) and np.isfinite(cov_g[base])
+                    vec_c = _pre_feature_vector(yc, base, pre, cov_c if use_cov else None)
+                else:
+                    vec_c = np.array([yc[base] - yc[base - pre]], dtype=float)
+                raw_cands.append((c, vec_c))
+
+        if len(raw_cands) < n_controls:
+            excluded.append({"event_id": ev.get("event_id"), "geo": g, "t0": t0, "reason": "too_few_controls"})
+            continue
+
+        if matching == "multi_pre_covariate":
+            cov_g = covariates.get(g) if covariates else None
+            use_cov = all(len(v) == pre + 2 for _, v in raw_cands) and cov_g is not None and np.isfinite(cov_g[base])
+            mat = np.vstack([v[: pre + 1 + int(use_cov)] for _, v in raw_cands])
+            vec_g = _pre_feature_vector(y, base, pre, cov_g if use_cov else None)
+            sd = np.std(mat, axis=0)
+            sd = np.where(sd > 1e-8, sd, 1.0)
+            scored = [(float(np.linalg.norm((v - vec_g) / sd)), c) for (c, _), v in zip(raw_cands, mat)]
+        else:
+            tg = float(y[base] - y[base - pre])
+            scored = [(abs(float(v[0]) - tg), c) for c, v in raw_cands]
+
+        controls = [c for _, c in sorted(scored)[:n_controls]]
+        trt_post = float(y[base + post] - y[base])
+        cpost = np.array([panel[c][base + post] - panel[c][base] for c in controls])
+        cpre = np.array([panel[c][base] - panel[c][base - pre] for c in controls])
+        ab = trt_post - float(cpost.mean())
+        pre_g = float(y[base] - y[base - pre]) - float(cpre.mean())
+
+        for k in range(-pre, post + 1):
+            idx_k = base + 1 + k  # k=-1 -> base, k=0 -> t0, k=post-1 -> base+post
+            if idx_k > base + post:
+                continue
+            trt_k = float(y[idx_k] - y[base])
+            ctrl_k = float(np.mean([panel[c][idx_k] - panel[c][base] for c in controls]))
+            dynamic_trt_by_k[k].append(trt_k)
+            dynamic_ctrl_by_k[k].append(ctrl_k)
+            dynamic_ab_by_k[k].append(trt_k - ctrl_k)
+
+        per_event.append({
+            "event_id": ev.get("event_id"),
+            "organization": ev.get("organization"),
+            "geo": g,
+            "t0": t0,
+            "period_t0": ev.get("period_t0"),
+            "treated_post_change": trt_post,
+            "control_post_change": float(cpost.mean()),
+            "abnormal": float(ab),
+            "pre_gap": float(pre_g),
+            "controls": controls,
+        })
+        placebo_pool.append(np.array([cpost[i] - np.delete(cpost, i).mean() for i in range(len(cpost))]))
+        placebo_pre_pool.append(np.array([cpre[i] - np.delete(cpre, i).mean() for i in range(len(cpre))]))
+
+    n_ev = len(per_event)
+    warnings: list[str] = []
+    if n_ev == 0:
+        warnings.append("no events with a complete window and enough controls")
+        return {
+            "kind": "empirical_research_only",
+            "n_events": 0,
+            "matching": matching,
+            "exclude_same_state": exclude_same_state,
+            "pre": pre,
+            "post": post,
+            "mean_abnormal": None,
+            "mean_abnormal_pct": None,
+            "se": None,
+            "ci_90": None,
+            "ci_95": None,
+            "p_value": None,
+            "mean_pre_gap": None,
+            "pre_trend_p_value": None,
+            "mde_80_pct": None,
+            "leave_one_out_range": None,
+            "dynamic_profile": [],
+            "predictive_usefulness": _evaluate_predictive_usefulness([], post),
+            "per_event": [],
+            "excluded": excluded,
+            "warnings": warnings + ["association only: event locations are chosen, not randomly assigned"],
+        }
+
+    abs_arr = np.array([e["abnormal"] for e in per_event])
+    pre_arr = np.array([e["pre_gap"] for e in per_event])
+    mean_ab = float(abs_arr.mean())
+    mean_pre = float(pre_arr.mean())
+    rng = np.random.default_rng(seed)
+    draws = np.array([np.mean([rng.choice(p) for p in placebo_pool]) for _ in range(placebo_draws)])
+    pre_draws = np.array([np.mean([rng.choice(p) for p in placebo_pre_pool]) for _ in range(placebo_draws)])
+    p_val = float((1 + (np.abs(draws) >= abs(mean_ab)).sum()) / (placebo_draws + 1))
+    pre_p_val = float((1 + (np.abs(pre_draws) >= abs(mean_pre)).sum()) / (placebo_draws + 1))
+    se_placebo = float(draws.std(ddof=1)) if len(draws) > 1 else 0.0
+    ci90 = [round(mean_ab - 1.645 * se_placebo, 6), round(mean_ab + 1.645 * se_placebo, 6)]
+    ci95 = [round(mean_ab - 1.96 * se_placebo, 6), round(mean_ab + 1.96 * se_placebo, 6)]
+    mde_80 = float(2.80 * se_placebo * 100.0) if se_placebo > 0 else None
+
+    if n_ev > 1:
+        loo_means = [float(np.delete(abs_arr, i).mean()) for i in range(n_ev)]
+        loo_range = [round(min(loo_means), 6), round(max(loo_means), 6)]
+    else:
+        loo_range = [round(mean_ab, 6), round(mean_ab, 6)]
+
+    dynamic_profile = []
+    for k in range(-pre, post):
+        vals = np.array(dynamic_ab_by_k[k])
+        if not len(vals):
+            continue
+        m_k = float(vals.mean())
+        se_k = float(vals.std(ddof=1) / np.sqrt(len(vals))) if len(vals) > 1 else 0.0
+        dynamic_profile.append({
+            "event_time": k,
+            "treated_mean": round(float(np.mean(dynamic_trt_by_k[k])), 6),
+            "control_mean": round(float(np.mean(dynamic_ctrl_by_k[k])), 6),
+            "abnormal_mean": round(m_k, 6),
+            "se": round(se_k, 6),
+            "ci_95_low": round(m_k - 1.96 * se_k, 6),
+            "ci_95_high": round(m_k + 1.96 * se_k, 6),
+        })
+
+    if n_ev < min_events:
+        warnings.append(f"only {n_ev} events: underpowered, do not interpret")
+    if pre_p_val < 0.05:
+        warnings.append(f"pre-trend imbalance detected (p={pre_p_val:.3f}): parallel trends assumption is strained")
+    warnings.append("association only: event locations are chosen, not randomly assigned")
+    warnings.append("research only: owner decisions D1-D5 remain open")
+
+    return {
+        "kind": "empirical_research_only",
+        "n_events": n_ev,
+        "matching": matching,
+        "exclude_same_state": exclude_same_state,
+        "pre": pre,
+        "post": post,
+        "mean_abnormal": round(mean_ab, 6),
+        "mean_abnormal_pct": round(mean_ab * 100.0, 3),
+        "se": round(se_placebo, 6),
+        "ci_90": ci90,
+        "ci_95": ci95,
+        "p_value": round(p_val, 4),
+        "mean_pre_gap": round(mean_pre, 6),
+        "pre_trend_p_value": round(pre_p_val, 4),
+        "mde_80_pct": round(mde_80, 3) if mde_80 is not None else None,
+        "leave_one_out_range": loo_range,
+        "dynamic_profile": dynamic_profile,
+        "predictive_usefulness": _evaluate_predictive_usefulness(per_event, post),
+        "per_event": per_event,
+        "excluded": excluded,
+        "warnings": warnings,
+    }
+
+
+def summarize_events(events: list[ExpansionEvent]) -> dict[str, Any]:
+    """Aggregate summary statistics for the corporate expansion register."""
+    by_status: dict[str, int] = {}
+    by_type: dict[str, int] = {}
+    by_country: dict[str, int] = {}
+    by_state: dict[str, int] = {}
+    by_metro: dict[str, int] = {}
+    lags_construction: list[int] = []
+    lags_operational: list[int] = []
+    jobs_sum = 0
+    jobs_count = 0
+    inv_sum = 0.0
+    inv_count = 0
+    revised_count = 0
+    delayed_or_cancelled = 0
+
+    for ev in events:
+        by_status[ev.status] = by_status.get(ev.status, 0) + 1
+        by_type[ev.event_type] = by_type.get(ev.event_type, 0) + 1
+        c = ev.headquarters_country or "UNKNOWN"
+        by_country[c] = by_country.get(c, 0) + 1
+        st = ev.state or (ev.county[:2] if ev.county else "UNKNOWN")
+        by_state[st] = by_state.get(st, 0) + 1
+        if ev.metro:
+            by_metro[ev.metro] = by_metro.get(ev.metro, 0) + 1
+        if ev.construction_started_on:
+            lags_construction.append((ev.construction_started_on - ev.announced_on).days)
+        if ev.operational_on:
+            lags_operational.append((ev.operational_on - ev.announced_on).days)
+        if ev.jobs_announced is not None:
+            jobs_sum += ev.jobs_announced
+            jobs_count += 1
+        if ev.investment_usd is not None:
+            inv_sum += ev.investment_usd
+            inv_count += 1
+        if ev.revised_on or ev.revision_notes:
+            revised_count += 1
+        if ev.status in ("delayed", "cancelled", "withdrawn") or ev.delayed_on:
+            delayed_or_cancelled += 1
+
+    return {
+        "total_events": len(events),
+        "international_events": sum(1 for e in events if e.international),
+        "domestic_events": sum(1 for e in events if not e.international),
+        "by_status": dict(sorted(by_status.items())),
+        "by_event_type": dict(sorted(by_type.items())),
+        "by_headquarters_country": dict(sorted(by_country.items(), key=lambda x: (-x[1], x[0]))),
+        "by_state": dict(sorted(by_state.items(), key=lambda x: (-x[1], x[0]))),
+        "unique_metros": len(by_metro),
+        "unique_counties": len({e.county for e in events if e.county}),
+        "revised_events": revised_count,
+        "delayed_or_cancelled_history_count": delayed_or_cancelled,
+        "jobs_announced_total": jobs_sum,
+        "jobs_announced_reported_count": jobs_count,
+        "jobs_announced_disclaimer": "company_announced_unverified",
+        "investment_usd_total": inv_sum,
+        "investment_usd_reported_count": inv_count,
+        "median_days_to_construction": float(np.median(lags_construction)) if lags_construction else None,
+        "median_days_to_operational": float(np.median(lags_operational)) if lags_operational else None,
+        "observations_with_construction_date": len(lags_construction),
+        "observations_with_operational_date": len(lags_operational),
+    }
