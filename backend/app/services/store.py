@@ -27,6 +27,8 @@ ATTRIBUTION = {
     "geography": "U.S. Census Bureau cartographic boundaries; OMB metropolitan delineation (July 2023).",
 }
 
+VIEWS = ("observations", "geographies", "metro_members", "series_breaks", "forecasts", "forecast_evaluations")
+
 
 class SnapshotNotFound(KeyError):
     pass
@@ -55,6 +57,7 @@ class Store:
         self.data_dir = data_dir
         self._lock = threading.Lock()
         self._open: dict[str, Snapshot] = {}
+        self._files: dict[str, tuple[str, ...]] = {}
 
     def current(self) -> str | None:
         return current_snapshot(self.data_dir)
@@ -72,21 +75,25 @@ class Store:
 
     def get(self, snapshot_id: str | None = None) -> Snapshot:
         sid = self.resolve(snapshot_id)
+        path = output_dir(self.data_dir, sid)
+        # Forecasts are written after the build; a snapshot opened in between is reopened once they appear. The old
+        # connection is not closed here: a request may still hold it, and it closes when its last reference goes.
+        files = tuple(n for n in VIEWS if (path / f"{n}.parquet").is_file())
         with self._lock:
-            if sid in self._open:
+            if sid in self._open and self._files.get(sid) == files:
                 return self._open[sid]
-            path = output_dir(self.data_dir, sid)
             if not (path / "build.json").is_file():
                 raise SnapshotNotBuilt(f"snapshot {sid} has not been built; run `uv run python -m pipelines.build --snapshot {sid}`")
             con = duckdb.connect(config={"memory_limit": "1GB", "threads": int(os.environ.get("RE_DUCKDB_THREADS", "2"))})
-            for name in ("observations", "geographies", "metro_members", "series_breaks", "forecasts", "forecast_evaluations"):
-                f = path / f"{name}.parquet"
-                if f.is_file():
-                    con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{f.as_posix()}')")
+            for name in files:
+                con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{(path / f'{name}.parquet').as_posix()}')")
             snap = Snapshot(sid, path, con, json.loads((path / "build.json").read_text()))
+            self._open.pop(sid, None)
             self._open[sid] = snap
+            self._files[sid] = files
             if len(self._open) > 4:  # bound memory: keep a few snapshots open
                 old = next(k for k in self._open if k != sid)
+                self._files.pop(old, None)
                 self._open.pop(old).con.close()
             return snap
 

@@ -122,6 +122,14 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
     def cat(parts):
         return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]} if parts else {}
 
+    if not evals:  # no target has data in this snapshot (e.g. a partial ingest): record that, write no tables
+        report = {"snapshot_id": snapshot_id, "forecast_version": FORECAST_VERSION, "interval_level": LEVEL,
+                  "built_at": datetime.now(timezone.utc).isoformat(), "targets": summary, "note": "no target had data"}
+        tmp = out / f".forecast_run.json.{os.getpid()}.tmp"
+        tmp.write_text(json.dumps(report, indent=2))
+        os.replace(tmp, out / "forecast_run.json")
+        con.close()
+        return report
     _write(con, "bt", cat(backtests), out / "forecast_backtests.parquet")
     _write(con, "fc", cat(forecasts), out / "forecasts.parquet")
     ev_cols = {}
