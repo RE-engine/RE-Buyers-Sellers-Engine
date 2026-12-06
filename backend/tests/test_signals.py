@@ -98,3 +98,32 @@ def test_rankings_single_period_reliability_and_state(client):
     e = client.get(f"{API}/rankings", params={"metric": "acs_vacancy_rate", "geo_type": "metro", "state": "48"})
     assert e.status_code == 422 and e.json()["error"]["code"] == "invalid_filter"
     assert client.get(f"{API}/rankings", params={"metric": "acs_vacancy_rate", "state": "99"}).status_code == 404
+
+
+def test_price_momentum_as_of_never_shows_later_revisions(tmp_path):
+    """FHFA's master file revises every quarter in each release. A quarter first published in 2019 but held only in a
+    2026 release must not appear for as_of 2020: that value is the 2026 revision."""
+    from datetime import timedelta
+
+    from backend.tests.conftest import make_manifest
+    from pipelines.common.observations import Provenance
+
+    def extra(w):
+        data_dir = w.path.parents[3]
+        m = make_manifest(data_dir, "fhfa_hpi", "fhfa_hpi_master", "fhfa", published_at=date(2026, 11, 25))
+        prov = Provenance.of([m], "fhfa_hpi_master", "fhfa_hpi", ["revised_each_release"])
+        for q in range(8):
+            y, qq = 2018 + q // 4, q % 4 + 1
+            end = date(y + (qq == 4), (3 * qq) % 12 + 1, 1) - timedelta(days=1)
+            w.add(prov, geo_type="metro", geo_id="12420", geo_vintage="cbsa2023", metric_code="fhfa_hpi_po_sa", category="quarterly",
+                  period_start=date(y, 3 * qq - 2, 1), period_end=end, period_label=f"{y}Q{qq}", value=100 + q, unit="index",
+                  observation_type="index", first_available_from=end + timedelta(days=63))
+
+    build_fixture(tmp_path, extra=extra)
+    c = TestClient(create_app(tmp_path))
+    now = c.get(f"{API}/geographies/metro/12420/signals").json()["data"]["home_price_momentum"]
+    assert now["period_end"] == "2019-12-31" and abs(now["four_quarter_change"] - (107 / 103 - 1)) < 1e-12
+    r = c.get(f"{API}/geographies/metro/12420/signals", params={"as_of": "2020-06-30"})
+    assert r.status_code == 404 or r.json()["data"]["home_price_momentum"] is None
+    later = c.get(f"{API}/geographies/metro/12420/signals", params={"as_of": "2026-12-01"}).json()["data"]["home_price_momentum"]
+    assert later["period_end"] == "2019-12-31"
