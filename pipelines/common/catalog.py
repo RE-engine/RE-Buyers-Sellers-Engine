@@ -105,7 +105,11 @@ def _hmda(cfg: dict) -> list[SourceSpec]:
     return [SourceSpec(source_id="hmda", release_id=f"lar_{y}_{c}", url=cfg["base"].format(year=y, county=c),
                        terms_url=cfg["terms_url"], required_columns=cfg["required_columns"],
                        attributes={"kind": "hmda_lar_county", "year": y, "county": c})
-            for y in cfg["years"] for c in cfg["counties"]]
+            for y in cfg["years"] for c in cfg["counties"]] + \
+        [SourceSpec(source_id="hmda", release_id=f"lar_{y}_national_{n['dataset']}", url=n["url"], terms_url=cfg["terms_url"],
+                    required_members=[n["member"]],
+                    attributes={"kind": "hmda_lar_national", "year": int(y), "dataset": n["dataset"], "member": n["member"]})
+         for y, n in sorted((cfg.get("national") or {}).items())]
 
 
 def _bls(cfg: dict) -> list[SourceSpec]:

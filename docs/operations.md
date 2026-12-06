@@ -39,6 +39,20 @@ Jobs are recorded in `data/metadata/jobs.sqlite`. Stored errors drop key and tok
   - The token is compared in constant time. The API binds to loopback by default; do not expose these endpoints without TLS.
 - **BLS key.** With `BLS_API_KEY` set, the BLS catalog covers every county and metro (about 300 requests, inside the keyed limit of 500 a day). The key is sent in the request body only and never written to manifests, raw files or job records.
 
+## HMDA national files
+
+The nationwide HMDA file for a year is one pinned ZIP listed under `hmda.national` in `configs/catalog.yaml`. Only 2024 is listed (the One Year dataset, 666 MB compressed and 4.6 GB uncompressed).
+
+- **Ingest.** `uv run python scripts/ingest.py --release lar_2024_national_one_year`, then `uv run python -m pipelines.build`, `uv run python -m backend.app.forecasting.run` and `uv run python -m backend.app.analytics.segments`. The download took 111 s on a home connection.
+- **Validation at ingest.** The ZIP must hold exactly the named member, and every byte's CRC is checked (about 3 s). The header must have every required column, and the first 2,000 rows must be from the stated year with a full set of fields.
+- **Extraction at build.** One streaming pass (about 70 s, 380 MB peak) keeps only eligible loans and the fields the metrics use, in `data/cache/hmda/<sha256 prefix>-x<version>.parquet` (14 MB). Later builds reuse it in about 5 s. The following stop the build and leave no cache file:
+  - a row with the wrong field count;
+  - a row from another year;
+  - an unparsable loan amount.
+- **Reconciliation.** `build.json` → `transforms.hmda.national.<year>.reconciliation` compares the national aggregates with that year's Data Browser county extracts, field by field. For 2024 the six Texas sample counties match exactly. Legacy Hartford County (09003) is absent from the national file because 2024 HMDA uses Connecticut planning regions.
+- **Adding a year.** Check the publisher's file listing for the pinned URL. Read the ZIP's central directory with a ranged request to get the member name. Compare its header with `READ_COLUMNS`: a renamed column needs an entry in `ALIASES` (`pipelines/hmda/national.py`), never a silent rename. Then confirm that the reconciliation matches on the sample counties before relying on it.
+- **Disk.** Keep the raw ZIP: raw artifacts are immutable and content-addressed. The cache can be deleted at any time and is rebuilt from the ZIP.
+
 ## Backups
 
 `data/raw/` and `data/metadata/` are the record. `data/processed/` can be rebuilt from them. Nothing under `data/` is committed to Git.

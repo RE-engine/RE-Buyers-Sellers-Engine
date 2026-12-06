@@ -87,6 +87,13 @@ hmda:
   counties: ["48021", "48055", "48209", "48453", "48491", "48301", "09003"]
   years: [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
   required_columns: [activity_year, state_code, county_code, action_taken, loan_purpose, lien_status, reverse_mortgage, open-end_line_of_credit, business_or_commercial_purpose, derived_dwelling_category, occupancy_type, loan_amount, income, applicant_age]
+  # Nationwide loan-level files, pinned per year. The One Year dataset is the publisher's frozen release one year after
+  # the snapshot (it includes late resubmissions). 2024: HEAD on 2026-12-05 returned 666,476,625 bytes, Last-Modified
+  # 2026-06-23, one ZIP64 member. The publication pages are rendered by JavaScript and state no date we can capture, so
+  # availability is the Last-Modified date (strict policy). Added on the 2026-12-05 session request (decision 0004 P3).
+  national:
+    2024: {dataset: one_year, url: "https://files.ffiec.cfpb.gov/static-data/one-year/2024/2024_public_lar_one_year_csv.zip",
+           member: 2024_public_lar_one_year_csv.csv}
 
 bls_laus:
   # BLS Public Data API v2 (LAUS, not seasonally adjusted). Without BLS_API_KEY: every state plus the sample markets,
