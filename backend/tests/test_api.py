@@ -139,3 +139,14 @@ def test_error_shape_and_headers(api):
     assert r.status_code == 404 and set(r.json()["error"]) == {"code", "message", "details"}
     assert c.get(f"{API}/health").headers["x-content-type-options"] == "nosniff"
     assert c.get(f"{API}/openapi.json").status_code == 200
+
+
+def test_foreign_host_rejected_and_internal_errors_hidden(api, monkeypatch):
+    c, _ = api
+    assert c.get(f"{API}/health", headers={"host": "evil.example"}).status_code == 400
+    assert c.get(f"{API}/health", headers={"host": "127.0.0.1:8000"}).status_code == 200
+    import backend.app.api.v1 as v1
+    monkeypatch.setattr(v1, "attributions", lambda *_: 1 / 0)
+    c2 = TestClient(create_app(c.app.state.store.data_dir), raise_server_exceptions=False)
+    r = c2.get(f"{API}/observations", params={"metric": "acs_homeownership_rate"})
+    assert r.status_code == 500 and r.json()["error"]["code"] == "internal_error" and "ZeroDivision" not in r.text
