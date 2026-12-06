@@ -301,6 +301,8 @@ def district_detail(
                                o.quality_flags FROM observations o WHERE o.geo_type = ? AND o.geo_id = ? AND o.category = '' {extra}
                         ORDER BY o.metric_code, o.period_end DESC""", [geo_type, geo_id, *params])
     if not obs:
+        if as_of:
+            raise ApiError(404, "no_data", f"no {product} observations for {geo_type} {geo_id} available by {as_of}")
         raise ApiError(404, "geography_not_found", f"{geo_type} {geo_id} not in snapshot {snap.snapshot_id}")
 
     name_row = cur.execute("SELECT name FROM geographies WHERE geo_type = ? AND geo_id = ? ORDER BY geo_vintage DESC LIMIT 1", [geo_type, geo_id]).fetchone()

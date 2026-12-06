@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
+import numpy as np
 
 from backend.app.schemas.school_districts import (
     DistrictBoundaryRelation,
@@ -450,6 +451,19 @@ def parse_urban_enrollment_json(
     ]
 
 
+def _insert(con, table: str, rows: list[tuple]) -> None:
+    """Columnar insert: one registered relation instead of one statement per row (13k rows: ~10 ms, not ~4 s)."""
+    cols = list(zip(*rows))
+
+    def column(values: tuple) -> np.ndarray:
+        a = np.empty(len(values), dtype=object)  # 1-D even when every value is an equal-length list
+        a[:] = list(values)
+        return a
+    con.register("_rows", {f"c{i}": column(c) for i, c in enumerate(cols)})
+    con.execute(f"INSERT INTO {table} SELECT {', '.join(f'c{i}' for i in range(len(cols)))} FROM _rows")
+    con.unregister("_rows")
+
+
 def export_school_district_artifacts(
     out_dir: Path,
     crosswalk_links: list[DistrictMarketLink],
@@ -470,15 +484,12 @@ def export_school_district_artifacts(
         )
     """)
     if crosswalk_links:
-        con.executemany(
-            "INSERT INTO school_district_crosswalk VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            [
+        _insert(con, "school_district_crosswalk", [
                 (x.geo_id, x.geo_type, x.district_name, x.market_type, x.market_id, x.market_name,
                  x.overlap_land_sqmi, x.district_land_share, x.market_land_share, x.population_weight,
                  x.weight_basis, x.geo_vintage)
                 for x in crosswalk_links
-            ],
-        )
+        ])
 
     con.execute("""
         CREATE TABLE school_district_comparability (
@@ -487,13 +498,10 @@ def export_school_district_artifacts(
         )
     """)
     if comparability:
-        con.executemany(
-            "INSERT INTO school_district_comparability VALUES (?,?,?,?,?,?,?,?)",
-            [
+        _insert(con, "school_district_comparability", [
                 (x.geo_id, x.geo_type, x.from_vintage, x.to_vintage, x.status, x.comparable, x.area_change_pct, x.reason)
                 for x in comparability
-            ],
-        )
+        ])
 
     con.execute("""
         CREATE TABLE school_district_enrollment (
@@ -503,15 +511,12 @@ def export_school_district_artifacts(
         )
     """)
     if enrollment:
-        con.executemany(
-            "INSERT INTO school_district_enrollment VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            [
+        _insert(con, "school_district_enrollment", [
                 (x.geo_id, x.school_year, x.fall_year, x.total_enrollment, x.pk_5_enrollment,
                  x.grades_6_8_enrollment, x.grades_9_12_enrollment, x.missing_reason, x.quality_flags,
                  x.source_release, x.available_from)
                 for x in enrollment
-            ],
-        )
+        ])
 
     for tbl in ("school_district_crosswalk", "school_district_comparability", "school_district_enrollment"):
         con.execute(f"COPY {tbl} TO '{(out_dir / (tbl + '.parquet')).as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
