@@ -170,6 +170,13 @@ def school_district_status(store_obj: Annotated[Store, Depends(store)], snapshot
             "status": "proposed_descriptive_only",
             "school_performance_deferred": True,
             "attendance_zones_blocked": True,
+            "attendance_zone_gap": {
+                "blocked_item": "B3",
+                "sabs_status": "discontinued_experimental",
+                "sabs_available_school_years": ["2013-2014", "2015-2016"],
+                "synthetic_boundaries_prohibited": True,
+            },
+            "sources_config_status": cfg.get("status", "proposed_pending_owner_approval"),
             "sources": cfg.get("sources", {}),
             "snapshot_district_counts": coverage,
             "ingested_auxiliary_tables": aux,
@@ -198,7 +205,9 @@ def in_market(
                                                      "files await owner decision P2 D1 (configs/catalog.yaml school_districts).")
     comp = _load_comparability(snap)
     unstable = {c.geo_id: c for c in comp if not c.comparable}
-    inst_inputs = _institutional_inputs_by_geo(snap, "school_district_unified")
+    inst_inputs: dict[str, dict[str, tuple[float | None, float | None]]] = {}
+    for gt in ("school_district_unified", "school_district_elementary", "school_district_secondary"):
+        inst_inputs.update(_institutional_inputs_by_geo(snap, gt))
     items = districts_in_market(geo_type, geo_id, vintage, links, _metro_members(snap))
     for item in items:
         gid = item["geo_id"]
@@ -312,7 +321,7 @@ def district_detail(
     comp = [c for c in _load_comparability(snap) if c.geo_id == geo_id]
     cross_vintage_change = None
     if from_vintage and to_vintage:
-        res = district_change(obs, geo_id, change_metric, from_vintage, to_vintage, comp)
+        res = district_change(obs, geo_id, change_metric, from_vintage, to_vintage, comp, product=product)
         cross_vintage_change = res.__dict__
 
     enrollment = _load_enrollment(snap, geo_id)

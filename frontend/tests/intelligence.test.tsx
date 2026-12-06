@@ -77,6 +77,58 @@ describe("Dashboard guardrails", () => {
     expect(screen.getByText(/deferred pending formal scope approval/i)).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
+
+  it("renders B3 attendance-zone archival SABS notice and accessible tab controls on SchoolDistrictDashboard", async () => {
+    const statusPayload = {
+      snapshot_id: "snap-1111222233334444",
+      available_as_of: null,
+      attribution: [],
+      notes: [],
+      data: {
+        status: "proposed_descriptive_only",
+        school_performance_deferred: true,
+        attendance_zones_blocked: true,
+        attendance_zone_gap: {
+          blocked_item: "B3",
+          sabs_status: "discontinued_experimental",
+          sabs_available_school_years: ["2013-2014", "2015-2016"],
+          synthetic_boundaries_prohibited: true,
+        },
+        snapshot_district_counts: { school_district_unified: 10800, school_district_elementary: 1900, school_district_secondary: 470 },
+        ingested_auxiliary_tables: { crosswalk: false, comparability: false, enrollment: false },
+        owner_decisions_pending: { D1: "Pending", D2: "Pending", D3: "Deferred" },
+      },
+    };
+    const rankPayload = {
+      snapshot_id: "snap-1111222233334444",
+      available_as_of: null,
+      attribution: [],
+      notes: [],
+      data: {
+        metric: "acs_moved_from_different_state_rate",
+        geo_type: "school_district_unified",
+        state: null,
+        release_id: "acs5_2023",
+        period_end: "2023-12-31",
+        threshold_pct: 10,
+        exclude_institutional: false,
+        flagged_institutional_count: 0,
+        rows: [],
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const payload = String(input).includes("/status") ? statusPayload : rankPayload;
+        return Promise.resolve(new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } }));
+      }),
+    );
+    render(<SchoolDistrictDashboard />);
+    expect(await screen.findByText(/SABS 2013-2014, 2015-2016 archival only/)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Mobility Rankings/i })).toHaveAttribute("aria-controls", "sd-panel-rankings");
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "sd-tab-rankings");
+    vi.unstubAllGlobals();
+  });
   it("distinguishes announced vs realized figures and provenance metadata on ExpansionDashboard", async () => {
     const summaryPayload = {
       snapshot_id: "snap-1111222233334444",

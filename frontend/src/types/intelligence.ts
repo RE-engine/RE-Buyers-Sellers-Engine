@@ -293,9 +293,25 @@ export interface PremiumAnalysisResponse {
   wls_within_r2?: number;
   ols_within_r2?: number;
   wls_rmse_log?: number;
+  wls_dof_adjusted_rmse_log?: number;
+  within_market_clustered_se?: boolean;
   wls_vs_ols_max_coef_diff?: number;
-  wls_coefficients?: { feature: string; coef: number; robust_se: number; t_stat: number | null }[];
-  ols_coefficients?: { feature: string; coef: number; robust_se: number; t_stat: number | null }[];
+  wls_coefficients?: {
+    feature: string;
+    coef: number;
+    robust_se: number;
+    t_stat: number | null;
+    cluster_se?: number;
+    cluster_t_stat?: number | null;
+  }[];
+  ols_coefficients?: {
+    feature: string;
+    coef: number;
+    robust_se: number;
+    t_stat: number | null;
+    cluster_se?: number;
+    cluster_t_stat?: number | null;
+  }[];
   districts?: PremiumDistrictRow[];
   limitations?: string[];
   warnings?: string[];
@@ -306,6 +322,13 @@ export interface SchoolDistrictStatusResponse {
   status: string;
   school_performance_deferred: boolean;
   attendance_zones_blocked: boolean;
+  attendance_zone_gap?: {
+    blocked_item: string;
+    sabs_status: string;
+    sabs_available_school_years: string[];
+    synthetic_boundaries_prohibited: boolean;
+  };
+  sources_config_status?: string;
   snapshot_district_counts: Record<string, number>;
   ingested_auxiliary_tables: { crosswalk: boolean; comparability: boolean; enrollment: boolean };
   owner_decisions_pending: Record<string, string>;
