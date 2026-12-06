@@ -6,7 +6,7 @@ Status: implemented, descriptive, proposed for owner review.
 
 - **Step.** `uv run python -m backend.app.analytics.segments` writes `segments.parquet` and `segments_run.json` into the processed snapshot. `scripts/refresh.py` runs it after the forecasts.
 - **Routes.**
-  - `GET /api/v1/segments?geo_type=county|metro` returns the chosen k, the quality metrics for every candidate k, and the median of each feature per segment.
+  - `GET /api/v1/segments?geo_type=county|metro` returns the chosen k, the quality metrics for every candidate k, and the median of each feature per segment, over all members (`medians`) and over the members the groups were fitted on (`fitted_medians`, segments version 3). They differ where many members have less reliable estimates: in the 2020–2024 county run, segment 1 has 2,268 members of which 997 formed the group, and its fitted median population is about twice the all-member median. The page lets the reader choose.
   - `GET /api/v1/geographies/{county|metro}/{id}/segment?peers=10&same_state=` returns the market's segment, its standardized profile and its nearest peers.
 - **Point in time.** Both routes answer 404 when `as_of` is before the ACS release's availability date.
 

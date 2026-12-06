@@ -377,6 +377,8 @@ export interface SegmentSummary {
   description: string;
   centroid_z: Record<string, number>;
   medians: Record<string, number>;
+  /** Over the members the groups were fitted on; absent in runs before segments version 3. */
+  fitted_medians?: Record<string, number>;
 }
 
 export interface Segments {

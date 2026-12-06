@@ -108,6 +108,8 @@ test("segments state their separation honestly and peers link back to profiles",
   await page.goto("/segments/?seg_geo=metro");
   await expect(page.getByRole("note").filter({ hasText: "separation:" })).toContainText("Silhouette");
   await expect(page.getByRole("table", { name: "Segment medians" })).toContainText("Median home value");
+  await page.getByLabel("Medians over").selectOption("fitted");
+  await expect(page.getByRole("table", { name: "Segment medians" })).toContainText("Median of the markets that formed each group");
   await page.goto("/explore/?geo=county:48453&tab=peers");
   const peers = page.getByRole("region", { name: "Similar markets" });
   await expect(peers.getByRole("row")).toHaveCount(11);
