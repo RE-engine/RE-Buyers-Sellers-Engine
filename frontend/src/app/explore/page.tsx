@@ -76,6 +76,9 @@ function Profile({ geo }: { geo: GeoRef }) {
           <Link className="rounded-md border border-axis bg-surface px-3 py-1.5 text-sm" href={sel.href("/compare/", { geos: geoKey(geo) })}>
             Compare…
           </Link>
+          <a className="rounded-md border border-axis bg-surface px-3 py-1.5 text-sm" href={apiUrl(`/reports/market/${geo.type}/${geo.id}`, sel.apiParams)} target="_blank" rel="noopener">
+            Report
+          </a>
           <a
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
             href={apiUrl("/export.csv", { geo_type: geo.type, geo_id: geo.id, ...sel.apiParams, limit: 100000 })}
