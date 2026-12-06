@@ -89,3 +89,17 @@ test("export a source-attributed CSV for the selected market", async ({ page }) 
   expect(rows.length).toBeGreaterThan(100);
   expect(text).toContain("not endorsed or certified by the Census Bureau");
 });
+
+test("mortgage scenario starts from the market's medians and labels itself arithmetic", async ({ page }) => {
+  await page.goto("/scenarios/?geo=county:48453");
+  await expect(page.getByText("Select a market to start")).toHaveCount(0);
+  await page.getByLabel("Interest rate (%)").fill("6.5");
+  await page.getByRole("button", { name: "Calculate" }).click();
+  const result = page.getByTestId("scenario-result");
+  await expect(result.getByRole("region", { name: "Cost burden" })).toContainText("%");
+  await expect(result).toContainText("ACS median home value");
+  await expect(result).toContainText("Excluded: property tax");
+  await expect(page.getByRole("region", { name: "Sensitivity" }).getByRole("cell").first()).toContainText("%");
+  await expect(page.getByText("Scenario, not a forecast")).toBeVisible();
+  await expect(page).toHaveURL(/rate_pct=6\.5/);
+});

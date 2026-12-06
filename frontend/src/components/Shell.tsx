@@ -16,6 +16,7 @@ const NAV = [
   ["/compare/", "Compare"],
   ["/rankings/", "Rankings"],
   ["/forecasts/", "Forecasts"],
+  ["/scenarios/", "Scenarios"],
   ["/data/", "Data & methods"],
 ] as const;
 
