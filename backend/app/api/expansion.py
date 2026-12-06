@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Query
 from backend.app.api.v1 import ApiError, AsOf, Limit, Offset, Snap, attributions, store
 from backend.app.intelligence.expansion import (
     advanced_event_study,
+    as_of_view,
     events_to_panel_inputs,
     summarize_events,
 )
@@ -114,6 +115,9 @@ def _filter_events(
     out = []
     q_low = q.strip().lower() if q else None
     for ev in events:
+        ev = as_of_view(ev, as_of)  # status, milestones, figures and evidence as known on as_of
+        if ev is None:
+            continue
         if international_only and not ev.international:
             continue
         if status and ev.status != status:
@@ -127,8 +131,6 @@ def _filter_events(
         if county and ev.county != county:
             continue
         if metro and ev.metro != metro:
-            continue
-        if as_of and ev.announced_on > as_of:
             continue
         if q_low and q_low not in ev.organization.lower() and q_low not in (ev.municipality or "").lower() and q_low not in (ev.sector or "").lower():
             continue
@@ -172,14 +174,16 @@ def get_event(
     store_obj: Annotated[Store, Depends(store)],
     event_id: str,
     snapshot_id: Annotated[str | None, Query(pattern=r"^snap-[0-9a-f]{16}$")] = None,
+    as_of: AsOf = None,
 ):
-    """Single event with full milestone timeline, revisions and primary-source attribution."""
+    """Single event with full milestone timeline, revisions and primary-source attribution (as known on as_of)."""
     events, report, sid = _load_events(store_obj, snapshot_id)
-    ev = next((e for e in events if e.event_id == event_id), None)
+    ev = next((as_of_view(e, as_of) for e in events if e.event_id == event_id), None)
     if ev is None:
         raise ApiError(404, "event_not_found", f"expansion event {event_id!r} not found")
     return Envelope(
         snapshot_id=sid,
+        available_as_of=as_of,
         data=_event_payload(ev, report.get("metro_titles", {})),
         notes=RESEARCH_NOTES,
     )
@@ -262,7 +266,9 @@ def run_event_study(
 
     events, _, _ = _load_events(store_obj, snap.snapshot_id)
     if as_of:
-        events = [e for e in events if e.announced_on <= as_of]
+        # Status (for exclude_cancelled) and anchor dates as known on as_of: a later cancellation or a later
+        # operational date is not used, and an anchor after as_of is missing.
+        events = [v for e in events if (v := as_of_view(e, as_of)) is not None]
     mapped, map_excluded = events_to_panel_inputs(
         events, periods, geo_type=geo_type, anchor=anchor, scope=scope, exclude_cancelled=exclude_cancelled,
         min_gap_same_geo=use_pre + use_post,

@@ -118,3 +118,18 @@ def test_power_panel_loader_keeps_one_vintage(tmp_path):
     panel, periods = load_panel(f, "pop", "metro", "", "v1")
     assert periods == ["2010", "2011"] and np.allclose(panel["a"], np.log([100, 110]))
     assert np.isnan(panel["b"][1]) and np.isclose(panel["b"][0], np.log(50))
+
+
+def test_as_of_view_edge_rules():
+    from backend.app.intelligence.expansion import as_of_view
+    e = event(status="operational", operational_on=date(2024, 3, 1), jobs_announced=100, revised_on=date(2025, 1, 1),
+              delay_reason="permits", verified_on=date(2026, 12, 1))
+    assert as_of_view(e, date(2024, 2, 1)) is None  # not yet announced
+    same_day = as_of_view(e, date(2024, 3, 1))
+    assert same_day.status == "operational"  # the later stage wins on the same day
+    assert same_day.jobs_announced is None and same_day.revised_on is None  # revised later; no initial figure recorded
+    assert same_day.delay_reason is None  # no delay known then
+    undated = event(status="under_construction", verified_on=date(2026, 12, 1))
+    assert as_of_view(undated, date(2025, 1, 1)).status == "reported"
+    assert as_of_view(undated, date(2026, 12, 1)).status == "under_construction"
+    assert as_of_view(e, None) is e
