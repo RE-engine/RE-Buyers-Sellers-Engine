@@ -53,7 +53,7 @@ Walk-forward evaluation against naive baselines, residual-based intervals, and t
   - adaptive conformal intervals (Gibbs and Candès, 2021) with γ = 0.05;
   - the same with γ = 0.25.
 - **Adaptive update.** The adaptive method moves each origin's miscoverage level by the misses of earlier origins, using only origins whose truths were observable by then.
-- **Choice of method.** For each target and horizon the engine keeps the method with the lowest mean Winkler interval score for the selected model, measured on the selection window only. The Winkler score is a proper scoring rule: it adds the interval width to 2/α times each miss. Ties keep the empirical method, and the test window is never used.
+- **Choice of method.** For each target and horizon the engine keeps the method with the lowest mean Winkler interval score for the selected model, measured on the selection window only (from forecast version 5, only cases whose truth period ends before the test window). The Winkler score is a proper scoring rule: it adds the interval width to 2/α times each miss. Ties keep the empirical method, and the test window is never used.
 - **Outcome on `snap-2708c92ed9b76105`.**
   - Adaptive intervals won only for property-value change at one quarter ahead. Test coverage there rose from 0.78 to 0.80, and the mean width from 0.039 to 0.043.
   - Everywhere else the empirical method scored better.

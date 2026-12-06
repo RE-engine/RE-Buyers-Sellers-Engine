@@ -193,12 +193,32 @@ class Metrics:
     skill_vs_naive: float | None = None
     interval_n: int = 0
     interval_coverage: float | None = None
+    interval_coverage_se: float | None = None
     interval_width: float | None = None
     extra: dict = field(default_factory=dict)
 
 
 def _f(x) -> float | None:
     return None if x is None or not math.isfinite(x) else float(x)
+
+
+def coverage_se(origin: np.ndarray, hit: np.ndarray, h: int) -> float | None:
+    """Standard error of an interval coverage rate when cases share shocks within an origin and horizons overlap.
+
+    Cases at one origin are not independent (one recession moves every market), so the binomial standard error
+    understates the uncertainty. This is the ratio-estimator variance clustered by origin, with Bartlett-weighted
+    autocovariances up to lag h-1 across consecutive origins (h-period forecasts overlap). Needs three origins."""
+    if len(hit) == 0:
+        return None
+    origins, inv = np.unique(origin, return_inverse=True)
+    if len(origins) < 3:
+        return None
+    n_o = np.bincount(inv).astype(float)
+    cov = hit.mean()
+    e = np.bincount(inv, weights=hit.astype(float)) - cov * n_o  # per-origin hits minus their expected count
+    var = float(e @ e) + 2 * sum((1 - k / h) * float(e[k:] @ e[:-k]) for k in range(1, min(h, len(e))))
+    g = len(e)
+    return math.sqrt(max(var, 0.0) * g / (g - 1)) / n_o.sum()
 
 
 def metrics(c: Cases, pred: np.ndarray, naive: np.ndarray, lo: np.ndarray, hi: np.ndarray, rows: np.ndarray) -> Metrics:
@@ -234,7 +254,10 @@ def metrics(c: Cases, pred: np.ndarray, naive: np.ndarray, lo: np.ndarray, hi: n
     has = np.isfinite(li) & np.isfinite(hi_)
     m.interval_n = int(has.sum())
     if has.any():
-        m.interval_coverage = _f(((y[has] >= li[has]) & (y[has] <= hi_[has])).mean())
+        hit = (y[has] >= li[has]) & (y[has] <= hi_[has])
+        m.interval_coverage = _f(hit.mean())
+        hs = np.unique(c.h[r])
+        m.interval_coverage_se = _f(coverage_se(c.origin_t[r][has], hit, int(hs[0]))) if len(hs) == 1 else None
         m.interval_width = _f((np.expm1(hi_[has]) - np.expm1(li[has])).mean())
     return m
 

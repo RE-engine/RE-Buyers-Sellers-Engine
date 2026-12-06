@@ -68,7 +68,12 @@ export default function ForecastsPage() {
                       <td className="num">{pct(t.test_mae)}</td>
                       <td className="num">{t.test_skill_vs_naive === null ? "—" : `${(t.test_skill_vs_naive * 100).toFixed(0)}%`}</td>
                       <td className="num">{pval(t.test_dm_pvalue_vs_naive)}</td>
-                      <td className="num">{pct(t.test_interval_coverage)}</td>
+                      <td className="num">
+                        {pct(t.test_interval_coverage)}
+                        {t.test_interval_coverage !== null && t.test_interval_coverage_se != null && (
+                          <span className="text-ink-2"> ± {(t.test_interval_coverage_se * 100).toFixed(1)}</span>
+                        )}
+                      </td>
                       <td className="num">{t.test_origins ?? "—"}</td>
                       <td className="num">{t.geographies.toLocaleString()}</td>
                     </tr>
@@ -77,7 +82,7 @@ export default function ForecastsPage() {
               </table>
             </div>
             <p className="mt-1 text-xs text-ink-2">
-              MAE is in growth points. Skill vs naive = 1 − MAE / naive MAE on the same test cases. Coverage should be near 80%.
+              MAE is in growth points. Skill vs naive = 1 − MAE / naive MAE on the same test cases. Coverage should be near 80%; ± is one standard error, clustered by forecast origin because markets share shocks.
             </p>
             <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
           </section>

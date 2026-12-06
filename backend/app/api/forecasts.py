@@ -50,15 +50,18 @@ def _check_target(target):
 
 def _test_join(snap) -> tuple[str, str]:
     """Join each forecast to the test-window metrics of the cases that decided its status (slice status_basis, from
-    forecast version 3). Snapshots forecast with version 2 or earlier have only the slice 'all' and no test p-value."""
+    forecast version 3). Snapshots forecast with version 2 or earlier have only the slice 'all' and no test p-value;
+    those before version 5 have no coverage standard error."""
     cur = snap.cursor()
     cols = {r[0] for r in cur.execute("DESCRIBE forecast_evaluations").fetchall()}
     basis = "status_basis" if cur.execute("SELECT 1 FROM forecast_evaluations WHERE slice = 'status_basis' LIMIT 1").fetchone() else "all"
     join = f"""LEFT JOIN forecast_evaluations e ON e.target = f.target AND e.horizon = f.horizon AND e.model = f.model
                AND e.split = 'test' AND e.slice = '{basis}'"""
     dm = "e.dm_pvalue_vs_naive" if "dm_pvalue_vs_naive" in cols else "CAST(NULL AS DOUBLE)"
+    cse = "e.interval_coverage_se" if "interval_coverage_se" in cols else "CAST(NULL AS DOUBLE)"
     cols_sql = f"""e.n AS test_cases, e.n_origins AS test_origins, e.mae AS test_mae, e.rmse AS test_rmse, e.mase AS test_mase,
                    e.skill_vs_naive AS test_skill_vs_naive, e.interval_coverage AS test_interval_coverage,
+                   {cse} AS test_interval_coverage_se,
                    {dm} AS test_dm_pvalue_vs_naive"""
     return join, cols_sql
 
