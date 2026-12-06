@@ -90,7 +90,7 @@ The retrospective expansion results (no `as_of`) are unchanged by these fixes.
 ## Integration of the intelligence modules (2026-12-05)
 
 **Before the merge.**
-- `alex/development` was at `84a0dd4` and `alex/agy-intelligence` at `d52195c`, both from base `4234fb5`. Both working trees were clean. Antigravity's worktree is `/Users/alexpark/Projects/RE-Engine-AGY`; it was not modified.
+- `alex/development` was at `84a0dd4` and `alex/agy-intelligence` at `d52195c`, both from base `4234fb5`. Both working trees were clean. Antigravity's worktree is `../RE-Engine-AGY` (a sibling of this repository); it was not modified.
 - Recovery branches: `backup/pre-integration-dev-84a0dd4` and `backup/pre-integration-agy-d52195c`. Before the second merge: `backup/pre-integration-dev-44f3b6a` and `backup/pre-integration-agy-846c20d`.
 - The three Antigravity commits match its integration guide. A dry-run merge showed no conflicts. `main.py` and `Shell.tsx` carry both sides' changes.
 
