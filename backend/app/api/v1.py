@@ -246,8 +246,9 @@ def observations(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: 
     _validate_metric(store, metric, snap)
     w, params = _observation_query(geo_type, geo_id, metric, product, release_id, period_from, period_to, as_of, category)
     cur = snap.cursor()
-    total = cur.execute(f"SELECT count(*) FROM observations o WHERE {w}", params).fetchone()[0]
-    data = rows(cur, f"""SELECT {OBS_COLS} FROM observations o {JOIN_NAMES} WHERE {w}
+    src = "observations" if geo_id is not None else "observations_by_metric"  # same rows; the order suits the filter
+    total = cur.execute(f"SELECT count(*) FROM {src} o WHERE {w}", params).fetchone()[0]
+    data = rows(cur, f"""SELECT {OBS_COLS} FROM {src} o {JOIN_NAMES} WHERE {w}
                          ORDER BY o.geo_type, o.geo_id, o.metric_code, o.category, o.period_end, o.release_id LIMIT ? OFFSET ?""",
                 params + [limit, offset])
     return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, data=data,
