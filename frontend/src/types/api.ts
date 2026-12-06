@@ -328,3 +328,39 @@ export interface Release {
   terms_url?: string | null;
   available_from: string | null;
 }
+
+export interface ScenarioSeedValue {
+  metric_code: string;
+  value: number;
+  moe: number | null;
+  release_id: string;
+  product: string;
+  period_label: string;
+  available_from: string | null;
+}
+
+export interface MortgageScenario {
+  observation_type: "scenario_arithmetic";
+  inputs: {
+    price: number;
+    income: number | null;
+    down_payment_pct: number;
+    rate_pct: number;
+    term_years: number;
+    tax_rate_pct: number | null;
+    insurance_annual: number | null;
+    hoa_monthly: number | null;
+    price_source: string;
+    income_source: string | null;
+  };
+  loan_amount: number;
+  monthly: { principal_interest: number; property_tax: number | null; insurance: number | null; hoa: number | null; total: number };
+  burden_pct: number | null;
+  burden_threshold_pct: number;
+  cost_burdened: boolean | null;
+  price_at_threshold: number | null;
+  excluded_costs: string[];
+  sensitivity: { rates_pct: number[]; price_scales: number[]; burden_pct: (number | null)[][] } | null;
+  input_range: { low: number | null; high: number | null } | null;
+  seed: { price: ScenarioSeedValue; income: ScenarioSeedValue; geo_vintage: string } | null;
+}
