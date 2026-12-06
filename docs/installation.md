@@ -7,11 +7,11 @@ Everything runs on one machine, bound to loopback. No account, key or paid servi
 | Tool | Version | Where it is pinned |
 |---|---|---|
 | uv | 0.13 or later | — |
-| Python | 3.12 | `.python-version`; uv installs it if missing |
-| Node.js | 22.22.2 (LTS) | `frontend/.nvmrc` (`nvm use` in `frontend/`) |
+| Python | 3.12 (3.13 and 3.14 also supported) | `.python-version`; uv installs it if missing. `requires-python = ">=3.12,<3.15"` |
+| Node.js | 22.22.2 LTS (24 also supported) | `frontend/.nvmrc` (`nvm use` in `frontend/`); `engines` `>=22.22.2 <25` |
 | Chrome | any current | Only for the Playwright journey. Elsewhere set `PW_CHANNEL=chromium` and run `npx playwright install chromium`. |
-| Disk | about 2 GB | 1.6 GB raw downloads plus 26 MB processed per snapshot |
-| Memory | 4 GB | The build peaks near 1.4 GB; the API serves in about 160–250 MB |
+| Disk | about 2.5 GB | 2.1 GB raw downloads (0.67 GB of it the national HMDA file), a 14 MB HMDA extract cache, about 75 MB processed per snapshot (forecasts and segments included) |
+| Memory | 4 GB | The build and the forecast run peak near 1.6 GB; the API serves in about 160–250 MB |
 
 ## Install
 
@@ -24,8 +24,8 @@ npm --prefix frontend ci                # frontend dependencies from package-loc
 
 ```sh
 uv run python scripts/ingest.py                 # downloads public files, validates them, promotes a snapshot
-uv run python -m pipelines.build                # builds processed Parquet for the current snapshot (~70 s)
-uv run python -m backend.app.forecasting.run    # optional: experimental forecasts and backtests (~16 s)
+uv run python -m pipelines.build                # builds processed Parquet for the current snapshot (~145 s; ~76 s once the HMDA extract is cached)
+uv run python -m backend.app.forecasting.run    # optional: experimental forecasts and backtests (~25 s)
 ```
 
 `scripts/ingest.py --list` shows what will be downloaded. A failed or partial download never replaces the current snapshot.
@@ -50,6 +50,22 @@ bash scripts/benchmark.sh           # API latency, serving memory, page and map 
 ```
 
 `validate.sh` reports every step and exits 1 if any step failed. The browser journey needs a built snapshot; pass `--no-e2e` without one.
+
+## Supported runtimes
+
+The pinned versions are what development, `validate.sh` and the benchmarks use. The newer versions run the same checks in CI (`.github/workflows/ci.yml` matrix) and were verified locally on 2026-12-05.
+
+| Runtime | Version | Checks that passed |
+|---|---|---|
+| Python | 3.12.x (pinned) | Full `validate.sh --audit` |
+| Python | 3.13.18 | 174 backend tests (`uv run --python 3.13 pytest -q`) |
+| Python | 3.14.0 | 174 backend tests |
+| Node.js | 22.22.2 (pinned) | Full `validate.sh --audit` |
+| Node.js | 24.14.1 | `npm ci`, typecheck, unit tests, static build |
+
+Python 3.15 and Node 25 are outside the declared ranges until they are tested. Package versions are the same for every Python version: `uv.lock` resolves one set.
+
+Clean-environment check (2026-12-05, commit 4eb8920): a fresh `git clone` with empty uv and npm caches, followed by `uv sync --frozen`, `npm --prefix frontend ci` and `bash scripts/validate.sh --audit` against the existing data directory, finished in 91 s with every step passing. That covered 158 backend tests (174 since then), 16 unit tests, and 36 browser-journey tests passed with 1 skipped. Both audits reported no known vulnerabilities.
 
 ## Configuration
 
