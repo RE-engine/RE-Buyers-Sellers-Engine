@@ -89,6 +89,7 @@ function Profile({ geo }: { geo: GeoRef }) {
           </a>
         </div>
       </div>
+      <SeriesBreaks breaks={detail.data?.data.series_breaks ?? []} />
       {sel.asOf && (
         <Notice kind="info" title={`Showing data available on ${sel.asOf}`}>
           Later releases and releases without a known publication date are hidden.
@@ -102,6 +103,37 @@ function Profile({ geo }: { geo: GeoRef }) {
           </Tabs>
         )}
       </Async>
+    </div>
+  );
+}
+
+function releaseName(id: string | null): string {
+  const pep = id?.match(/^pep_v(\d{4})$/);
+  if (pep) return `PEP vintage ${pep[1]}`;
+  const acs5 = id?.match(/^acs5_(\d{4})p?$/);
+  if (acs5) return `ACS 5-year ${Number(acs5[1]) - 4}–${acs5[1]}`;
+  return id ?? "unknown release";
+}
+
+const BREAK_TEXT: Record<string, (after: string, before: string) => string> = {
+  boundary_changed: (a, b) => `The boundary changed under the same code: ${a} and earlier use the old boundary, ${b} and later the new one.`,
+  created: (a, b) => `This code first appears in ${b} (absent in ${a}); earlier data for this area, if any, is under another code.`,
+  retired: (a, b) => `This code last appears in ${a} (absent in ${b}); later data for this area, if any, is under another code.`,
+};
+
+/** Code and boundary changes: growth across them is not like for like, so the profile says so up front. */
+function SeriesBreaks({ breaks }: { breaks: Record<string, string | null>[] }) {
+  if (!breaks.length) return null;
+  return (
+    <div data-testid="series-breaks">
+      <Notice kind="warning" title="Geography changed over time">
+        <ul className="list-disc pl-5">
+          {breaks.map((b, i) => (
+            <li key={i}>{(BREAK_TEXT[b.event ?? ""] ?? ((a: string, c: string) => `${b.event} between ${a} and ${c}.`))(releaseName(b.after), releaseName(b.before))}</li>
+          ))}
+        </ul>
+        <p className="mt-1 text-xs text-ink-2">Values from releases on either side of a change describe different areas. Compare them with care.</p>
+      </Notice>
     </div>
   );
 }

@@ -7,6 +7,7 @@ const PAGES: [string, string, (p: Page) => Promise<void>][] = [
   ...["overview", "buyers", "homeowners", "housing", "migration", "peers", "signals", "trends"].map(
     (t) => [`profile ${t}`, `/explore/?geo=metro:12420&tab=${t}`, (p: Page) => p.getByRole("tabpanel").waitFor()] as [string, string, (p: Page) => Promise<void>],
   ),
+  ["profile with geography changes", "/explore/?geo=county:51019", (p) => p.getByTestId("series-breaks").waitFor()],
   ["map", "/map/?map_geo=state", (p) => p.locator("[data-state=painted]").waitFor()],
   ["compare", "/compare/?geos=metro:12420,metro:19100", (p) => p.getByRole("table").first().waitFor()],
   ["rankings", "/rankings/", (p) => p.getByRole("table").first().waitFor()],
