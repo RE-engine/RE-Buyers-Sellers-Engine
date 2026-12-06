@@ -154,10 +154,10 @@ def price_momentum(cur, geo_type, geo_id, as_of=None) -> dict | None:
         if len(rows) == 5 and (rows[0]["period_end"] - rows[4]["period_end"]).days < 380:
             change = rows[0]["value"] / rows[4]["value"] - 1
             peer = cur.execute(f"""WITH x AS (SELECT geo_id, period_end, value FROM observations_by_metric WHERE metric_code = ? AND geo_type = ?
-                                   AND category = 'quarterly' AND period_end IN (?, ?) AND value > 0)
+                                   AND category = 'quarterly' AND period_end IN (?, ?) AND value > 0 {extra})
                                    SELECT pr, n FROM (SELECT a.geo_id, percent_rank() OVER (ORDER BY a.value / b.value) AS pr, count(*) OVER () AS n
                                    FROM x a JOIN x b ON a.geo_id = b.geo_id AND a.period_end = ? AND b.period_end = ?) WHERE geo_id = ?""",
-                               [metric, geo_type, rows[0]["period_end"], rows[4]["period_end"], rows[0]["period_end"],
+                               [metric, geo_type, rows[0]["period_end"], rows[4]["period_end"], *params, rows[0]["period_end"],
                                 rows[4]["period_end"], geo_id]).fetchone()
             return {"signal": "home_price_momentum", "metric_code": metric, "period_end": rows[0]["period_end"],
                     "compared_with": rows[4]["period_end"], "four_quarter_change": change,
