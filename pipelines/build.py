@@ -127,6 +127,10 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         for table in ("observations", "geographies", "metro_members", "series_breaks"):
             order = " ORDER BY geo_type, geo_id, metric_code, period_end" if table == "observations" else ""
             con.execute(f"COPY (SELECT * FROM {table}{order}) TO '{tmp / (table + '.parquet')}' (FORMAT parquet, COMPRESSION zstd)")
+        # The same rows ordered by metric, for cross-sectional reads (rankings, maps, peer percentiles). Row-group
+        # statistics then skip every other metric; on the geography-ordered file each such read scans all rows.
+        con.execute(f"""COPY (SELECT * FROM observations ORDER BY metric_code, geo_type, release_id, period_end, geo_id)
+                        TO '{tmp / 'observations_by_metric.parquet'}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 32768)""")
         counts = dict(con.execute("SELECT source_id, count(*) FROM observations GROUP BY 1").fetchall())
         con.close()
         (tmp / "observations.tsv").unlink()

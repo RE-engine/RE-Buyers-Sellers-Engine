@@ -50,7 +50,7 @@ def _rank(p, group: str) -> dict:
 
 def _percentile(cur, geo_type, geo_id, r) -> dict:
     p = cur.execute("""SELECT pr, n FROM (SELECT geo_id, percent_rank() OVER (ORDER BY value) AS pr, count(*) OVER () AS n
-                       FROM observations WHERE metric_code = ? AND geo_type = ? AND geo_vintage = ? AND release_id = ?
+                       FROM observations_by_metric WHERE metric_code = ? AND geo_type = ? AND geo_vintage = ? AND release_id = ?
                        AND period_end = ? AND category = ? AND value IS NOT NULL) WHERE geo_id = ?""",
                     [r["metric_code"], geo_type, r["geo_vintage"], r["release_id"], r["period_end"], r["category"], geo_id]).fetchone()
     return _rank(p, f"{geo_type} geographies ({r['geo_vintage']}) in {r['release_id']} for {r['period_label']}")
@@ -98,11 +98,13 @@ def acs_changes(cur, geo_type, geo_id, as_of=None) -> list[dict]:
 def trends(cur, geo_type, geo_id, as_of=None) -> list[dict]:
     extra, params = _avail(as_of)
     out = []
+    every = _rows(cur, f"""SELECT metric_code, geo_vintage, category, product, period_label, period_end, value, moe, release_id, available_from,
+                           quality_flags FROM observations WHERE geo_type = ? AND geo_id = ? AND metric_code IN ({', '.join('?' * len(TRENDS))})
+                           AND value IS NOT NULL {extra} ORDER BY period_end DESC, available_from DESC NULLS LAST, release_id DESC""",
+                  [geo_type, geo_id, *TRENDS, *params])  # one read for every trend metric; each keeps this order
     for metric, name in TRENDS.items():
         # Latest period of the latest release, then the previous period, preferring the same release (one vintage).
-        obs = _rows(cur, f"""SELECT metric_code, geo_vintage, category, product, period_label, period_end, value, moe, release_id, available_from,
-                             quality_flags FROM observations WHERE geo_type = ? AND geo_id = ? AND metric_code = ? AND value IS NOT NULL {extra}
-                             ORDER BY period_end DESC, available_from DESC NULLS LAST, release_id DESC""", [geo_type, geo_id, metric, *params])
+        obs = [o for o in every if o["metric_code"] == metric]
         if not obs:
             continue
         r = obs[0]
@@ -127,7 +129,7 @@ def international_migration(cur, geo_type, geo_id, as_of=None) -> dict | None:
         return None
     r = rows[0]
     peer = cur.execute("""SELECT pr, n FROM (SELECT m.geo_id, percent_rank() OVER (ORDER BY m.value / p.value) AS pr, count(*) OVER () AS n
-                          FROM observations m JOIN observations p ON p.geo_type = m.geo_type AND p.geo_id = m.geo_id
+                          FROM observations_by_metric m JOIN observations_by_metric p ON p.geo_type = m.geo_type AND p.geo_id = m.geo_id
                           AND p.release_id = m.release_id AND p.period_end = m.period_start AND p.metric_code = 'pep_population'
                           WHERE m.metric_code = 'pep_international_migration' AND m.geo_type = ? AND m.release_id = ?
                           AND m.period_end = ? AND m.value IS NOT NULL AND p.value > 0) WHERE geo_id = ?""",
@@ -151,7 +153,7 @@ def price_momentum(cur, geo_type, geo_id, as_of=None) -> dict | None:
                      [geo_type, geo_id, metric, *params])
         if len(rows) == 5 and (rows[0]["period_end"] - rows[4]["period_end"]).days < 380:
             change = rows[0]["value"] / rows[4]["value"] - 1
-            peer = cur.execute(f"""WITH x AS (SELECT geo_id, period_end, value FROM observations WHERE metric_code = ? AND geo_type = ?
+            peer = cur.execute(f"""WITH x AS (SELECT geo_id, period_end, value FROM observations_by_metric WHERE metric_code = ? AND geo_type = ?
                                    AND category = 'quarterly' AND period_end IN (?, ?) AND value > 0)
                                    SELECT pr, n FROM (SELECT a.geo_id, percent_rank() OVER (ORDER BY a.value / b.value) AS pr, count(*) OVER () AS n
                                    FROM x a JOIN x b ON a.geo_id = b.geo_id AND a.period_end = ? AND b.period_end = ?) WHERE geo_id = ?""",

@@ -220,7 +220,7 @@ def _validate_metric(store: Store, metric: str | None, snap: Snapshot):
     if not METRIC_RE.fullmatch(metric):
         raise ApiError(422, "invalid_metric", "metric codes are lower-case letters, digits and underscores")
     if metric not in store.metric_catalog and not snap.cursor().execute(
-            "SELECT 1 FROM observations WHERE metric_code = ? LIMIT 1", [metric]).fetchone():
+            "SELECT 1 FROM observations_by_metric WHERE metric_code = ? LIMIT 1", [metric]).fetchone():
         raise ApiError(404, "unknown_metric", f"metric {metric!r} is not defined", {"see": "/api/v1/metrics"})
     d = store.metric_catalog.get(metric, {})
     if d.get("status") == "blocked_pending_owner_decision":
@@ -382,7 +382,7 @@ def coverage(store: Annotated[Store, Depends(store)], snap: Snap, metric: str,
                          count(DISTINCT geo_id) FILTER (WHERE value IS NOT NULL) AS available,
                          count(*) FILTER (WHERE value IS NULL) AS null_values,
                          list(DISTINCT missing_reason) FILTER (WHERE missing_reason IS NOT NULL) AS missing_reasons
-                         FROM observations WHERE metric_code = ? AND geo_type = ? {extra} GROUP BY 1, 2 ORDER BY 1""",
+                         FROM observations_by_metric WHERE metric_code = ? AND geo_type = ? {extra} GROUP BY 1, 2 ORDER BY 1""",
                 [metric, geo_type] + params)
     eligible = cur.execute("SELECT count(DISTINCT geo_id) FROM geographies WHERE geo_type = ?", [geo_type]).fetchone()[0]
     return Envelope(snapshot_id=snap.snapshot_id, data={"metric": metric, "geo_type": geo_type, "known_geographies": eligible, "releases": data},
@@ -478,7 +478,7 @@ def _release_filters(as_of, product, state) -> tuple[str, list]:
 def _latest_release(cur, metric, geo_type, category, extra, params, release_id=None):
     """One release and one period: a multi-year release (PEP vintage) is used at its latest period."""
     pick = " AND o.release_id = ?" if release_id else ""
-    return cur.execute(f"""SELECT o.release_id, o.period_end, o.product FROM observations o WHERE o.metric_code = ? AND o.geo_type = ?
+    return cur.execute(f"""SELECT o.release_id, o.period_end, o.product FROM observations_by_metric o WHERE o.metric_code = ? AND o.geo_type = ?
                            AND o.category = ? AND o.value IS NOT NULL {extra}{pick} ORDER BY o.period_end DESC,
                            o.available_from DESC NULLS LAST, o.release_id DESC LIMIT 1""",
                        [metric, geo_type, category] + params + ([release_id] if release_id else [])).fetchone()
@@ -508,7 +508,7 @@ def rankings(store: Annotated[Store, Depends(store)], snap: Snap, metric: str, g
         raise ApiError(404, "no_data", f"no {metric} values for {geo_type}" + (f" in state {state}" if state else ""))
     release_id, period_end, _ = latest
     base = f"""SELECT o.geo_id, o.geo_vintage, g.name, o.period_label, o.value, o.moe, o.unit, o.quality_flags, {CV_SQL} AS cv
-               FROM observations o {JOIN_NAMES} WHERE o.metric_code = ? AND o.geo_type = ? AND o.category = ? AND o.release_id = ?
+               FROM observations_by_metric o {JOIN_NAMES} WHERE o.metric_code = ? AND o.geo_type = ? AND o.category = ? AND o.release_id = ?
                AND o.period_end = ? AND o.value IS NOT NULL {extra}"""
     graded = f"SELECT *, {GRADE_SQL} AS reliability FROM ({base})"
     keep = "" if include_unreliable else "WHERE reliability IS DISTINCT FROM 'unreliable'"
@@ -542,7 +542,7 @@ def map_values(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: Li
         raise ApiError(404, "no_data", f"no {metric} values for {geo_type}")
     release_id, period_end, prod = latest
     data = rows(cur, f"""SELECT geo_id, geo_vintage, period_label, value, moe, unit, missing_reason, cv, {GRADE_SQL} AS reliability
-                         FROM (SELECT o.*, {CV_SQL} AS cv FROM observations o WHERE o.metric_code = ? AND o.geo_type = ?
+                         FROM (SELECT o.*, {CV_SQL} AS cv FROM observations_by_metric o WHERE o.metric_code = ? AND o.geo_type = ?
                                AND o.category = ? AND o.release_id = ? AND o.period_end = ? {extra}) ORDER BY geo_id""",
                 [metric, geo_type, category, release_id, period_end] + params)
     vals = sorted(r["value"] for r in data if r["value"] is not None)
