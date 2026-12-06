@@ -194,7 +194,8 @@ def in_market(
     geo_id = check_geo(geo_type, geo_id)
     links = _load_crosswalk(snap)
     if not links:
-        raise ApiError(404, "no_school_crosswalk", "no school_district_crosswalk.parquet ingested; run pipelines.intelligence.school_districts")
+        raise ApiError(404, "no_school_crosswalk", "No district-to-market crosswalk in this snapshot: the NCES EDGE relationship "
+                                                     "files await owner decision P2 D1 (configs/catalog.yaml school_districts).")
     comp = _load_comparability(snap)
     unstable = {c.geo_id: c for c in comp if not c.comparable}
     inst_inputs = _institutional_inputs_by_geo(snap, "school_district_unified")

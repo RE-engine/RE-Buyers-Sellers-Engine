@@ -281,3 +281,28 @@ def test_flag_is_unknown_without_inputs_and_detail_respects_as_of(tmp_path):
     assert client.get(url).status_code == 200
     r = client.get(url, params={"as_of": "2000-01-01"})  # nothing was available then
     assert r.status_code == 404 and r.json()["error"]["code"] == "geography_not_found"
+
+
+def test_nces_sources_are_not_fetched_until_approved_and_the_build_hook_uses_them(tmp_path):
+    import yaml
+
+    from pipelines import build as build_mod
+    from pipelines.common.catalog import catalog_specs
+    from pipelines.common.snapshot import promote_snapshot
+    live = [s for s in catalog_specs() if s.source_id == "school_districts"]
+    assert live == []  # configs/catalog.yaml: approved: false (0004 P2 D1)
+    cat = tmp_path / "catalog.yaml"
+    cat.write_text(yaml.safe_dump({"school_districts": {"approved": True, "releases": [
+        {"release_id": "grf_county_2024", "kind": "edge_grf_county", "vintage": "sd2024", "url": "https://example.test/grf.csv"}]}}))
+    (spec,) = catalog_specs(cat)
+    assert spec.attributes["kind"] == "nces_edge_grf_county" and spec.attributes["vintage"] == "sd2024"
+
+    data = tmp_path / "data"
+    grf = "LEAID,NAME_LEA24,STATEFP,COUNTYFP,LANDAREA\n4808940,Austin ISD,48,453,100.0\n4800002,Other ISD,48,491,50.0\n"
+    m = make_manifest(data, "school_districts", "grf_county_2024", grf, {"kind": "nces_edge_grf_county", "vintage": "sd2024"})
+    sid = promote_snapshot([m], data)
+    out = build_mod.build(sid, data)
+    assert (out / "school_district_crosswalk.parquet").is_file()
+    assert json.loads((out / "build.json").read_text())["transforms"]["school_districts"]
+    r = TestClient(create_app(data)).get("/api/v1/intelligence/school-districts/in-market", params={"geo_type": "county", "geo_id": "48453"})
+    assert r.status_code == 200 and [d["geo_id"] for d in r.json()["data"]["districts"]] == ["4808940"]
