@@ -185,6 +185,17 @@ AGG = f"""count(*) AS eligible,
   {AGE_COLS}, count(*) FILTER (WHERE age IS NULL) AS age_missing"""
 
 
+def eligible_without_county(extract_path: Path) -> dict[str, int]:
+    """Eligible loans with no county code, by state FIPS ("" when the state is unknown too). These count in the state
+    and national values but in no county or metro. The integrity summary's `no_county` counts every LAR record without a
+    county (applications, refinances and the rest), so it is not this number."""
+    con = duckdb.connect(config={"memory_limit": "1GB", "threads": 2})
+    rows = con.execute("SELECT coalesce(state, ''), count(*) FROM read_parquet(?) WHERE county IS NULL GROUP BY 1",
+                       [str(extract_path)]).fetchall()
+    con.close()
+    return dict(sorted(rows))
+
+
 def summaries(extract_path: Path, info: dict, metros: dict[str, set[str]]) -> dict[tuple[str, str], Summary]:
     """(geo_type, geo_id) -> Summary for every county present in the file (zero eligible loans included), every
     state, the nation, and every 2023 metro whose member counties all appear in the file."""

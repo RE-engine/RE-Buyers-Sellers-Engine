@@ -44,7 +44,8 @@ ROWS = [nrow("48001", income="100"), nrow("48001", income="NA", occ="3"), nrow("
         nrow("48005", dwelling="Multifamily:Site-Built"),  # in the file, no eligible loan: a real zero
         nrow("NA", income="50").replace(",NA,NA,", ",TX,NA,"),  # Texas loan without a county
         nrow("06001", amount="805000"),
-        nrow("48001", lien="1111").replace(",1,1,1111,", ",3,1,1111,")]  # denied: not counted as an unclassifiable origination
+        nrow("48001", lien="1111").replace(",1,1,1111,", ",3,1,1111,"),  # denied: not counted as an unclassifiable origination
+        nrow("NA", lien="2").replace(",NA,NA,", ",TX,NA,")]  # Texas record without a county that is not an eligible loan
 
 
 def test_national_extract_aggregates_every_level_and_matches_county_definition(tmp_path, mk):
@@ -83,7 +84,9 @@ def test_national_extract_aggregates_every_level_and_matches_county_definition(t
     g, flags = one(con, "SELECT value, quality_flags FROM observations WHERE metric_code='hmda_purchase_origination_growth' AND geo_id='48001'")
     assert g == pytest.approx(50.0) and "endpoints_from_different_files" in flags and "national_file" in flags
     info = summary["national"][2024]
-    assert info["rows"] == 10 and info["eligible"] == 6 and info["no_county"] == 1 and info["cached"] is False
+    assert info["rows"] == 11 and info["eligible"] == 6 and info["no_county"] == 2 and info["cached"] is False
+    assert info["eligible_without_county"] == 1 and info["eligible_without_state"] == 0  # the flags count eligible loans only
+    assert "loans_without_county:1" in q("hmda_purchase_originations", "nation", "1")[1]
     assert info["column_aliases"] == {"open-end_line_of_credit": "open_end_line_of_credit"}
     assert info["state_code_disagrees_with_county"] == 0
     assert info["geographies"] == {"nation": 1, "state": 2, "county": 4, "metro": 1} and info["metros_missing_members"] == {"88888": ["48777"]}

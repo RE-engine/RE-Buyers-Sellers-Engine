@@ -171,13 +171,14 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
     for year, m in sorted(nat.items()):
         path, info = national.extract(data_dir / m.artifact_path, m.sha256, m.attributes["member"], year, data_dir)
         sums = national.summaries(path, info, metros)
+        no_county = national.eligible_without_county(path)  # eligible loans only; info["no_county"] counts every record
         prov = Provenance.of([m], f"hmda_{year}_{m.attributes.get('dataset', 'national')}", "hmda_lar", ["national_file"])
         if prov.available_from is not None and m.published_at is None:
             prov.flags.append("available_from_last_modified")
         for (gt, gid), sm in sorted(sums.items()):
             extra = [] if gt == "county" else ["derived_from_members"] + (["delineation_2023_applied"] if gt == "metro" else [])
             if gt in ("state", "nation"):
-                extra.append(f"loans_without_county:{info['no_county_by_state'].get(gid, 0) if gt == 'state' else info['no_county']}")
+                extra.append(f"loans_without_county:{no_county.get(gid, 0) if gt == 'state' else sum(no_county.values())}")
             _emit(w, prov, gt, gid, "cbsa2023" if gt == "metro" else "census", year, sm, extra)
             counts.setdefault((gt, gid), {})[year] = (float(sm.eligible), prov, "national_file")
         recon = []
@@ -189,6 +190,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
                           "extract_median_amount": a.amount_median, "national_median_amount": b.amount_median if b else None,
                           "match": b is not None and a.matches(b)} | ({} if b else {"note": "county code absent from the national file"}))
         out["national"][year] = {k: v for k, v in info.items() if k not in ("rows_by_county", "excluded_unknown")} | {
+            "eligible_without_county": sum(no_county.values()), "eligible_without_state": no_county.get("", 0),
             "geographies": {gt: sum(1 for g, _ in sums if g == gt) for gt in ("nation", "state", "county", "metro")},
             "metros_missing_members": {cb: sorted(metros[cb] - set(info["rows_by_county"])) for cb in sorted(metros)
                                        if ("metro", cb) not in sums}, "reconciliation": recon}
