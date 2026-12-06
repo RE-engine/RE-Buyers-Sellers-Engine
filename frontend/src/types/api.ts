@@ -403,5 +403,7 @@ export interface GeoSegment {
   margin: number;
   profile: Record<string, number>;
   segment_summary: SegmentSummary;
-  peers: { geo_id: string; geo_vintage: string; name: string | null; segment: number; fitted: boolean; distance: number }[];
+  peers: { geo_id: string; geo_vintage: string; name: string | null; segment: number; fitted: boolean; distance: number; robustness?: number | null }[];
+  /** Null for segment runs made before standard errors were stored. */
+  peer_robustness?: { draws: number; mean: number; pool: number; method: string } | null;
 }

@@ -1,10 +1,12 @@
 """Market segments and nearest peers (Task 10). Descriptive similarity on ACS housing features, not a rating."""
+import hashlib
 import json
 from typing import Annotated, Literal
 
+import numpy as np
 from fastapi import APIRouter, Query
 
-from backend.app.analytics.segments import FEATURES
+from backend.app.analytics.segments import FEATURES, PEER_DRAWS, SEED, peer_robustness
 from backend.app.api.v1 import ApiError, AsOf, Snap, attributions, check_geo, rows
 from backend.app.schemas.api import Envelope
 
@@ -15,6 +17,8 @@ NOTES = [
     "Features exclude protected characteristics and proxies for them (no race, ethnicity, sex, familial status or disability).",
     "Geographies with any feature less reliable than CV 30% did not shape the groups; they are assigned to the nearest group and flagged.",
     "Peers are the nearest markets on the standardized features, whatever their segment.",
+    "robustness: the share of 200 redraws of every market's features within their ACS margins of error in which a peer "
+    "stays among the nearest; low values mean the comparison may be survey noise. Feature errors are treated as independent.",
 ]
 
 
@@ -75,8 +79,39 @@ def geography_segment(snap: Snap, geo_type: SegGeo, geo_id: str, as_of: AsOf = N
                          FROM segments s LEFT JOIN geographies g USING (geo_type, geo_id, geo_vintage)
                          WHERE s.geo_type = ? AND s.geo_id <> ?{state} ORDER BY distance, s.geo_id LIMIT ?""", params)
     seg = next(x for x in run["geo_types"][geo_type]["segments"] if x["segment"] == m["segment"])
+    rob = _robustness(cur, run, geo_type, geo_id, state and geo_id[:2], near)
     data = {"geo_type": geo_type, "geo_id": geo_id, "name": m["name"], "release_id": m["release_id"], "segment": m["segment"],
             "fitted": m["fitted"], "distance": m["distance"], "margin": m["margin"],
-            "profile": {f: m[f"z_{f}"] for f, _ in FEATURES}, "segment_summary": seg, "peers": near}
+            "profile": {f: m[f"z_{f}"] for f, _ in FEATURES}, "segment_summary": seg, "peers": near, "peer_robustness": rob}
     notes = NOTES + ([] if m["fitted"] else ["This market has a feature less reliable than CV 30%; it was assigned to the nearest group, not used to form it."])
     return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions(["acs"]), data=data, notes=notes)
+
+
+def _robustness(cur, run: dict, geo_type: str, geo_id: str, state: str | None, near: list[dict]) -> dict | None:
+    """Fill peers[i]["robustness"] in place; None for segment runs made before standard errors were stored (version 1)."""
+    cols = {r[0] for r in cur.execute("DESCRIBE segments").fetchall()}
+    if not near or f"se_{FEATURES[0][0]}" not in cols:
+        for p in near:
+            p["robustness"] = None
+        return None
+    zc = ", ".join(f"z_{f}" for f, _ in FEATURES)
+    sc = ", ".join(f"se_{f}" for f, _ in FEATURES)
+    where, params = "geo_type = ?", [geo_type]
+    if state:
+        where += " AND (substr(geo_id, 1, 2) = ? OR geo_id = ?)"
+        params += [state, geo_id]
+    pool = cur.execute(f"SELECT geo_id, {zc}, {sc} FROM segments WHERE {where} ORDER BY geo_id", params).fetchall()
+    ids = [r[0] for r in pool]
+    k = len(FEATURES)
+    arr = np.array([r[1:] for r in pool], dtype=float)
+    Z, SEz = arr[:, :k], arr[:, k:]
+    st = run["geo_types"][geo_type]["standardization"]
+    mu, sd = np.array(st["mean"]), np.array(st["sd"])
+    clip = ((np.array(st["winsor"][0]) - mu) / sd, (np.array(st["winsor"][1]) - mu) / sd)
+    pos = {g: i for i, g in enumerate(ids)}
+    seed = SEED ^ int(hashlib.sha256(f"{geo_type}:{geo_id}".encode()).hexdigest()[:8], 16)  # reproducible per market
+    share = peer_robustness(pos[geo_id], Z, SEz, [pos[p["geo_id"]] for p in near], clip, seed=seed)
+    for p, v in zip(near, share):
+        p["robustness"] = round(float(v), 3)
+    return {"draws": PEER_DRAWS, "mean": round(float(share.mean()), 3), "pool": len(ids),
+            "method": "independent normal redraws within ACS margins of error, nearest set recomputed each time"}

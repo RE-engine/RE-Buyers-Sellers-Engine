@@ -89,6 +89,11 @@ export function SegmentPeers({ geo }: { geo: GeoRef }) {
                       <th scope="col" className="num">
                         Distance
                       </th>
+                      {d.peer_robustness && (
+                        <th scope="col" className="num">
+                          <abbr title="Share of redraws within the ACS margins of error in which this market stays among the most similar">Robustness</abbr>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -102,11 +107,19 @@ export function SegmentPeers({ geo }: { geo: GeoRef }) {
                         </td>
                         <td className="num">{p.segment}</td>
                         <td className="num">{p.distance.toFixed(2)}</td>
+                        {d.peer_robustness && <td className="num">{p.robustness == null ? "—" : `${Math.round(p.robustness * 100)}%`}</td>}
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 <p className="mt-2 text-xs text-ink-2">Distance is in standard deviations across the nine features; smaller is more similar.</p>
+                {d.peer_robustness && (
+                  <p className={`mt-1 text-xs ${d.peer_robustness.mean < 0.5 ? "font-semibold text-ink" : "text-ink-2"}`} data-testid="peer-robustness">
+                    Robustness: in {d.peer_robustness.draws} redraws of every market&apos;s estimates within their margins of error, a listed market stayed
+                    among the most similar {Math.round(d.peer_robustness.mean * 100)}% of the time on average.
+                    {d.peer_robustness.mean < 0.5 ? " Most of this list could change with survey noise alone: treat it as indicative only." : ""}
+                  </p>
+                )}
                 <Link className="text-sm text-accent underline" href={sel.href("/compare/", { geos: [`${d.geo_type}:${d.geo_id}`, ...d.peers.slice(0, 2).map((p) => `${d.geo_type}:${p.geo_id}`)].join(",") })}>
                   Compare with the two closest
                 </Link>

@@ -111,6 +111,8 @@ test("segments state their separation honestly and peers link back to profiles",
   await page.goto("/explore/?geo=county:48453&tab=peers");
   const peers = page.getByRole("region", { name: "Similar markets" });
   await expect(peers.getByRole("row")).toHaveCount(11);
+  await expect(peers.getByTestId("peer-robustness")).toContainText(/stayed among the most similar \d+% of the time/);
+  await expect(peers.getByRole("columnheader", { name: "Robustness" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Feature profile" })).toContainText(/above average|below average|about average/);
   await peers.getByRole("button").first().click();
   await expect(page).toHaveURL(/geo=county(:|%3A)(?!48453)\d{5}/);

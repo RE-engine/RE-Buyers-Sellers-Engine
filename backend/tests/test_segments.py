@@ -116,3 +116,40 @@ def test_segments_are_reproducible(api, tmp_path):
     from pipelines.common.snapshot import current_snapshot
     again = run(current_snapshot(tmp_path), tmp_path)
     assert again["geo_types"]["county"]["segments"] == rep["geo_types"]["county"]["segments"]
+
+
+def test_peer_robustness_separates_clear_peers_from_survey_noise():
+    rng = np.random.default_rng(5)
+    Z = np.vstack([np.zeros((1, 4)), rng.normal(0, 0.1, (5, 4)) + 0.0, rng.normal(3, 0.5, (200, 4))])  # 5 clear peers, then far markets
+    peers = list(range(1, 6))
+    clear = seg.peer_robustness(0, Z, np.zeros_like(Z), peers, None)
+    assert np.allclose(clear, 1.0)  # no sampling error: the nearest set never changes
+    small = seg.peer_robustness(0, Z, np.full_like(Z, 0.02), peers, None, seed=1)
+    assert small.min() > 0.9
+    # Errors as large as the whole spread: membership falls toward the base rate (5 of 205).
+    noisy = seg.peer_robustness(0, Z, np.full_like(Z, 5.0), peers, None, seed=1)
+    assert noisy.mean() < 0.3
+    assert np.array_equal(seg.peer_robustness(0, Z, np.full_like(Z, 1.0), peers, None, seed=7),
+                          seg.peer_robustness(0, Z, np.full_like(Z, 1.0), peers, None, seed=7))  # reproducible
+
+
+def test_peer_robustness_in_route_and_legacy_segment_files(api, tmp_path):
+    c, _ = api
+    me = c.get(f"{API}/geographies/county/48100/segment", params={"peers": 5}).json()
+    rob = me["data"]["peer_robustness"]
+    assert rob["draws"] == seg.PEER_DRAWS and 0 <= rob["mean"] <= 1 and rob["pool"] == 95
+    assert all(0 <= p["robustness"] <= 1 for p in me["data"]["peers"])
+    assert c.get(f"{API}/geographies/county/48100/segment", params={"peers": 5}).json()["data"]["peers"] == me["data"]["peers"]
+    assert any("robustness" in n for n in me["notes"])
+    # A version 1 segment file has no standard errors: the route still answers, with robustness unknown.
+    import duckdb
+    from pipelines.build import output_dir
+    from pipelines.common.snapshot import current_snapshot
+    f = output_dir(tmp_path, current_snapshot(tmp_path)) / "segments.parquet"
+    con = duckdb.connect()
+    keep = [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM '{f}'").fetchall() if not r[0].startswith("se_")]
+    con.execute(f"COPY (SELECT {', '.join(keep)} FROM '{f}') TO '{f}.v1' (FORMAT parquet)")
+    import os
+    os.replace(f"{f}.v1", f)
+    old = TestClient(create_app(tmp_path)).get(f"{API}/geographies/county/48100/segment", params={"peers": 5}).json()["data"]
+    assert old["peer_robustness"] is None and all(p["robustness"] is None for p in old["peers"])
