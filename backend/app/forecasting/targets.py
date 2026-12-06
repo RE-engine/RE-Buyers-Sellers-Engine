@@ -61,13 +61,17 @@ def _geo(gt, gid, gv) -> str:
 
 def quarterly_cases(con, t: Target) -> Cases:
     """One revised series per geography; truths come from the same series (revision look-ahead flagged)."""
-    rows = con.execute("""SELECT geo_type, geo_id, geo_vintage, period_end, value, first_available_from FROM observations
+    rows = con.execute("""SELECT geo_type, geo_id, geo_vintage, period_end, value, first_available_from, observation_type FROM observations
                           WHERE metric_code = ? AND category = ? AND value > 0 ORDER BY 1, 2, 3, 4""", [t.metric, t.category]).fetchall()
     series: dict[tuple, list] = {}
-    for gt, gid, gv, pe, v, fa in rows:
+    derived: set[tuple] = set()  # metros FHFA publishes only as divisions (pipelines/fhfa/divisions.py)
+    for gt, gid, gv, pe, v, fa, ot in rows:
         series.setdefault((gt, gid, gv), []).append((_qindex(pe), v, fa))
+        if ot == "derived":
+            derived.add((gt, gid, gv))
     out = []
     for (gt, gid, gv), pts in series.items():
+        flags = ";".join([*t.flags, *(["derived_from_metropolitan_divisions"] if (gt, gid, gv) in derived else [])])
         idx = np.array([p[0] for p in pts])
         ll = np.log(np.array([p[1] for p in pts], dtype=float))
         start = 0
@@ -85,7 +89,7 @@ def quarterly_cases(con, t: Target) -> Cases:
                         "level0": math.exp(run_ll[j]), **f, "scale": max(f["vol"], 1e-3) * math.sqrt(h),
                         "origin_period": _qend(run_i[j]), "target_period": _qend(run_i[j] + h),
                         "origin_date": run_fa[j],
-                        "flags": ";".join(t.flags),
+                        "flags": flags,
                     })
             start = end
     return Cases.from_rows(out)

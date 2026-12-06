@@ -27,6 +27,8 @@ describe("formatValue", () => {
   it("hides internal flags", () => {
     expect(flagText("cv:reliable")).toBeNull();
     expect(flagText("vintage_2025")).toBeNull();
+    expect(flagText("derived_from_metropolitan_divisions")).toContain("metropolitan division");
+    expect(flagText("division_weights:acs5_2019p")).toBe("Divisions weighted by owner-occupied units, ACS 5-year 2019p");
     expect(flagText("age_not_reported:46")).toBe("Age not reported: 46");
   });
 });

@@ -148,7 +148,7 @@ def price_momentum(cur, geo_type, geo_id, as_of=None) -> dict | None:
     other route); first-publication timing (`first_available_from`) would show revised values as if known earlier."""
     extra, params = _avail(as_of)
     for metric in ("fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"):
-        rows = _rows(cur, f"""SELECT period_end, value FROM observations WHERE geo_type = ? AND geo_id = ? AND metric_code = ?
+        rows = _rows(cur, f"""SELECT period_end, value, observation_type FROM observations WHERE geo_type = ? AND geo_id = ? AND metric_code = ?
                               AND category = 'quarterly' AND value IS NOT NULL {extra} ORDER BY period_end DESC LIMIT 5""",
                      [geo_type, geo_id, metric, *params])
         if len(rows) == 5 and (rows[0]["period_end"] - rows[4]["period_end"]).days < 380:
@@ -161,7 +161,9 @@ def price_momentum(cur, geo_type, geo_id, as_of=None) -> dict | None:
                                 rows[4]["period_end"], geo_id]).fetchone()
             return {"signal": "home_price_momentum", "metric_code": metric, "period_end": rows[0]["period_end"],
                     "compared_with": rows[4]["period_end"], "four_quarter_change": change,
-                    **_rank(peer, f"{geo_type} geographies with a {metric} index"), "flags": ["revised_each_release"]}
+                    **_rank(peer, f"{geo_type} geographies with a {metric} index"),
+                    "flags": ["revised_each_release", *(["derived_from_metropolitan_divisions"]
+                                                        if any(r["observation_type"] == "derived" for r in rows) else [])]}
     return None
 
 

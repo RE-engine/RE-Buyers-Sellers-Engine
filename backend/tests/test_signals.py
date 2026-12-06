@@ -156,3 +156,28 @@ def test_price_momentum_peers_obey_as_of(tmp_path):
     assert now["peers"] == 2
     then = c.get(f"{API}/geographies/metro/12420/signals", params={"as_of": "2026-12-01"}).json()["data"]["home_price_momentum"]
     assert then["peers"] == 1  # 26420's index was published on 2026-12-03
+
+
+def test_price_momentum_of_a_derived_metro_says_so(tmp_path):
+    """A metro index derived from FHFA's metropolitan divisions is labeled as such in the signal."""
+    from datetime import timedelta
+
+    from backend.tests.conftest import make_manifest
+    from pipelines.common.observations import Provenance
+
+    def extra(w):
+        m = make_manifest(w.path.parents[3], "fhfa_hpi", "fhfa_hpi_master", "fhfa", published_at=date(2026, 11, 25))
+        prov = Provenance.of([m], "fhfa_hpi_master", "fhfa_hpi", ["revised_each_release"])
+        for gid, ot in (("12420", "observed"), ("19100", "derived")):
+            for q in range(8):
+                y, qq = 2018 + q // 4, q % 4 + 1
+                end = date(y + (qq == 4), (3 * qq) % 12 + 1, 1) - timedelta(days=1)
+                w.add(prov, geo_type="metro", geo_id=gid, geo_vintage="cbsa2023", metric_code="fhfa_hpi_po_sa", category="quarterly",
+                      period_start=date(y, 3 * qq - 2, 1), period_end=end, period_label=f"{y}Q{qq}", value=100 + q, unit="index",
+                      observation_type=ot, first_available_from=end + timedelta(days=63))
+
+    build_fixture(tmp_path, extra=extra)
+    c = TestClient(create_app(tmp_path))
+    flags = {g: c.get(f"{API}/geographies/metro/{g}/signals").json()["data"]["home_price_momentum"]["flags"] for g in ("12420", "19100")}
+    assert flags["12420"] == ["revised_each_release"]
+    assert flags["19100"] == ["revised_each_release", "derived_from_metropolitan_divisions"]
