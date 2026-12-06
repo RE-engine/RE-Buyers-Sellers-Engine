@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import create_app
 from backend.tests.api_fixture import build_fixture
+from pipelines.build import TRANSFORM_VERSION
 
 API = "/api/v1"
 
@@ -29,7 +30,7 @@ def test_health_states(tmp_path):
     sid = build_fixture(tmp_path)
     h = c.get(f"{API}/health").json()
     assert (h["data_status"], h["current_snapshot"], h["built"]) == ("ready", sid, True)
-    (tmp_path / "processed" / sid / "v1" / "build.json").unlink()
+    (tmp_path / "processed" / sid / f"v{TRANSFORM_VERSION}" / "build.json").unlink()
     c2 = TestClient(create_app(tmp_path))
     assert c2.get(f"{API}/health").json()["data_status"] == "not_built"
     err(c2.get(f"{API}/geographies"), 409, "snapshot_not_built")
@@ -275,6 +276,6 @@ def test_request_validation_branches(api):
 
 def test_health_reports_unreadable_data_as_invalid(tmp_path):
     sid = build_fixture(tmp_path)
-    (tmp_path / "processed" / sid / "v1" / "observations.parquet").write_bytes(b"not parquet")
+    (tmp_path / "processed" / sid / f"v{TRANSFORM_VERSION}" / "observations.parquet").write_bytes(b"not parquet")
     h = TestClient(create_app(tmp_path)).get(f"{API}/health").json()
     assert (h["data_status"], h["built"]) == ("invalid", False) and "parquet" not in (h.get("detail") or "").lower()

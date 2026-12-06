@@ -29,7 +29,7 @@ from pipelines.geography.reference import parse_delineation, series_breaks
 from pipelines.hmda import lar
 from pipelines.irs import migration
 
-TRANSFORM_VERSION = "1"
+TRANSFORM_VERSION = "2"  # 2: parent metros derived from FHFA metropolitan divisions
 ROOT = Path(__file__).resolve().parents[1]
 
 

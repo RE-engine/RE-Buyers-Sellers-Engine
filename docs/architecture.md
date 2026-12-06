@@ -9,7 +9,7 @@ public sources ──► ingest (scripts/ingest.py, pipelines/common)          c
                     atomic snapshot promotion (CURRENT)
                          │
                          ▼
-                 build (pipelines/build.py)                                one snapshot → data/processed/<snap>/v1/
+                 build (pipelines/build.py)                                one snapshot → data/processed/<snap>/v2/
                     transforms: census/acs, census/pep, irs, fhfa, hmda (county + national), bls
                     geography: names, OMB 2023 metros, series breaks (code changes + Census change list), boundaries
                     school districts: NCES crosswalk/enrollment (only from approved releases; none yet)

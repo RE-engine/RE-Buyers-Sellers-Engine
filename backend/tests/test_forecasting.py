@@ -12,6 +12,7 @@ from backend.app.forecasting.backtest import (Cases, empirical_intervals, metric
 from backend.app.forecasting.baselines import FEATURES, features
 from backend.app.forecasting.targets import TARGETS, _qend, population_cases, quarterly_cases
 from backend.app.schemas.forecasts import ForecastRecord
+from pipelines.build import TRANSFORM_VERSION
 
 
 def synthetic_cases(n_geo=40, n_t=60, horizons=(1, 2), seed=0) -> Cases:
@@ -262,7 +263,7 @@ def test_end_to_end_forecasts_and_api(tmp_path):
     assert c.get(f"/api/v1/forecasts/targets").json()["error"]["code"] == "no_forecasts"
     report = run(sid, tmp_path)
     assert set(report["targets"]) == set(TARGETS)
-    out = tmp_path / "processed" / sid / "v1"
+    out = tmp_path / "processed" / sid / f"v{TRANSFORM_VERSION}"
     recs = duckdb.connect().execute(f"SELECT * FROM '{out / 'forecasts.parquet'}'").fetchall()
     cols = [d[0] for d in duckdb.connect().execute(f"DESCRIBE SELECT * FROM '{out / 'forecasts.parquet'}'").fetchall()]
     parsed = [ForecastRecord(**{k: (None if isinstance(v, float) and v != v else v) for k, v in zip(cols, r)}) for r in recs]
@@ -319,7 +320,7 @@ def test_forecast_run_is_reproducible(tmp_path):
     from backend.app.forecasting.run import run
     from backend.tests.api_fixture import build_fixture
     sid = build_fixture(tmp_path, extra=_fixture_series)
-    out = tmp_path / "processed" / sid / "v1"
+    out = tmp_path / "processed" / sid / f"v{TRANSFORM_VERSION}"
     digest = lambda: [duckdb.connect().execute(f"SELECT md5(string_agg(t::VARCHAR, '|' ORDER BY t::VARCHAR)) FROM '{out / f}' t").fetchone()[0]  # noqa: E731
                       for f in ("forecasts.parquet", "forecast_evaluations.parquet", "forecast_backtests.parquet")]
     run(sid, tmp_path)

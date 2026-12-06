@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from backend.app.analytics import segments as seg
 from backend.app.main import create_app
 from backend.tests.api_fixture import build_fixture
+from pipelines.build import TRANSFORM_VERSION
 
 API = "/api/v1"
 
@@ -113,7 +114,7 @@ def test_segment_step_and_routes(api):
 def test_segments_with_unknown_availability_are_hidden_for_any_as_of(api):
     import json
     c, _ = api
-    run_path = next(c.app.state.store.data_dir.glob("processed/*/v1/segments_run.json"))
+    run_path = next(c.app.state.store.data_dir.glob(f"processed/*/v{TRANSFORM_VERSION}/segments_run.json"))
     run = json.loads(run_path.read_text())
     run["available_from"] = None
     run_path.write_text(json.dumps(run))
