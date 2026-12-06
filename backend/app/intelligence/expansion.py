@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 
+from backend.app.forecasting.backtest import t_sf
 from backend.app.schemas.intelligence import TRANSITIONS, ExpansionEvent
 
 
@@ -447,7 +448,9 @@ def advanced_event_study(
         cal_var = (n_cal_clusters / (n_cal_clusters - 1)) * (resid_sum / (n_ev * n_ev))
         cal_se = float(math.sqrt(cal_var))
         if cal_se > 1e-12:
-            cal_p = float(math.erfc(abs(mean_ab / cal_se) / math.sqrt(2.0)))
+            # Student t with G - 1 degrees of freedom: with a few dozen clusters the normal reference overstates
+            # significance (Cameron and Miller, 2015, section VI.D).
+            cal_p = float(2 * t_sf(abs(mean_ab / cal_se), n_cal_clusters - 1))
         else:
             cal_p = 1.0
 
