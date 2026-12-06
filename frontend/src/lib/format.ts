@@ -132,6 +132,7 @@ const FLAG_TEXT: Record<string, string> = {
   available_from_retrieval: "Available-from date is our retrieval date",
   available_from_source_stated: "Available-from date as stated by the source",
   developmental_index: "Developmental index (FHFA)",
+  derived_from_metropolitan_divisions: "Derived from FHFA's metropolitan division indexes (FHFA publishes none for this metro)",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */
@@ -142,6 +143,7 @@ export function flagText(flag: string): string | null {
   if (key === "age_not_reported") return `Age not reported: ${arg}`;
   if (key === "null_members" || key === "missing_members") return `${arg} member geographies without a value`;
   if (key === "excluded_unknown_filters") return `${arg} records excluded (unknown filters)`;
+  if (key === "division_weights") return `Divisions weighted by owner-occupied units, ACS ${arg?.replace("acs5_", "5-year ") ?? ""}`;
   return FLAG_TEXT[key] ?? key.replaceAll("_", " ");
 }
 

@@ -172,9 +172,23 @@ def test_status_rules():
 def _obs_con(rows):
     con = duckdb.connect()
     con.execute("""CREATE TABLE observations (geo_type VARCHAR, geo_id VARCHAR, geo_vintage VARCHAR, metric_code VARCHAR,
-                   category VARCHAR, release_id VARCHAR, period_end DATE, value DOUBLE, available_from DATE, first_available_from DATE)""")
-    con.executemany("INSERT INTO observations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+                   category VARCHAR, release_id VARCHAR, period_end DATE, value DOUBLE, available_from DATE, first_available_from DATE,
+                   observation_type VARCHAR DEFAULT 'observed')""")
+    con.executemany("INSERT INTO observations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, DEFAULT)", rows)
     return con
+
+
+def test_cases_of_a_derived_metro_say_so():
+    """Metros FHFA publishes only as divisions have a derived index; their forecast cases carry the flag."""
+    t = TARGETS["property_value_change"]
+    rows = [(gt, gid, "cbsa2023", t.metric, "quarterly", "fhfa_hpi_master", _qend(i), 100 + i % 5, None, _qend(i) + timedelta(days=63))
+            for gid, gt in (("12420", "metro"), ("19100", "metro")) for i in range(2000 * 4, 2010 * 4)]
+    con = _obs_con(rows)
+    con.execute("UPDATE observations SET observation_type = 'derived' WHERE geo_id = '19100'")
+    c = quarterly_cases(con, t)
+    flags = {g: f for g, f in zip(c.geo, c.flags)}
+    assert "derived_from_metropolitan_divisions" in flags["metro:19100:cbsa2023"].split(";")
+    assert "derived_from_metropolitan_divisions" not in flags["metro:12420:cbsa2023"].split(";")
 
 
 def test_quarterly_series_gap_is_never_spanned():
