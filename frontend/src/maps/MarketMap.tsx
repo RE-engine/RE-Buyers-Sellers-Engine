@@ -51,6 +51,7 @@ export function MarketMap({
   const [ready, setReady] = useState(false);
   const [hover, setHover] = useState<Hover | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [painted, setPainted] = useState(false);
   const byId = useRef(new Map<string, MapValue>());
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -125,7 +126,14 @@ export function MarketMap({
       const v = byId.current.get(f.properties.geo_id);
       return { ...f, properties: { ...f.properties, cls: classOf(v?.value, data.breaks) } };
     });
-    (map.current.getSource("geo") as GeoJSONSource).setData({ type: "FeatureCollection", features });
+    setPainted(false);
+    const m = map.current;
+    (m.getSource("geo") as GeoJSONSource).setData({ type: "FeatureCollection", features });
+    const done = () => setPainted(true); // idle = data processed by the worker and drawn
+    m.once("idle", done);
+    return () => {
+      m.off("idle", done);
+    };
   }, [ready, boundaries, data]);
 
   useEffect(() => {
@@ -137,7 +145,7 @@ export function MarketMap({
   }
   return (
     <div className="relative">
-      <div ref={el} className="h-[480px] w-full overflow-hidden rounded-lg border border-line" role="region" aria-label={`${label}. Map; the table view below lists every value.`} data-testid="market-map" />
+      <div ref={el} className="h-[480px] w-full overflow-hidden rounded-lg border border-line" role="region" aria-label={`${label}. Map; the table view below lists every value.`} data-testid="market-map" data-state={painted ? "painted" : "loading"} />
       {hover && (
         <div
           role="tooltip"

@@ -10,6 +10,8 @@ const config: NextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
   poweredByHeader: false,
+  // trailingSlash would otherwise redirect /api/v1/x to /api/v1/x/ before the proxy sees it.
+  ...(isDev && { skipTrailingSlashRedirect: true }),
   ...(isDev && { rewrites: async () => [{ source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` }] }),
 };
 
