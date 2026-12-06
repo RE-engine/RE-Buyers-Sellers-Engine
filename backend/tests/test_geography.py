@@ -100,9 +100,15 @@ def test_delineation_parsing(tmp_path):
                          ["12420", "", "", "Austin-Round Rock-San Marcos, TX", "Metropolitan Statistical Area", "", "", "Travis County", "Texas", "48", "453", "Central"],
                          ["12420", "", "", "Austin-Round Rock-San Marcos, TX", "Metropolitan Statistical Area", "", "", "Bastrop County", "Texas", "48", "21", "Outlying"],
                          ["10100", "", "", "Aberdeen, SD", "Micropolitan Statistical Area", "", "", "Brown County", "South Dakota", "46", "13", "Central"],
+                         ["19100", "19124", "", "Dallas-Fort Worth-Arlington, TX", "Metropolitan Statistical Area", "Dallas-Plano-Irving, TX", "", "Dallas County", "Texas", "48", "113", "Central"],
+                         ["19100", "19124", "", "Dallas-Fort Worth-Arlington, TX", "Metropolitan Statistical Area", "Dallas-Plano-Irving, TX", "", "Collin County", "Texas", "48", "85", "Central"],
+                         ["19100", "23104", "", "Dallas-Fort Worth-Arlington, TX", "Metropolitan Statistical Area", "Fort Worth-Arlington-Grapevine, TX", "", "Tarrant County", "Texas", "48", "439", "Central"],
                          ["Note: synthetic footnote"]]))
     d = parse_delineation(p)
     assert d["12420"].kind == "metro" and d["12420"].counties == {"48453": "Central", "48021": "Outlying"}
+    assert d["12420"].divisions == {}
+    assert d["19100"].divisions == {"19124": ("Dallas-Plano-Irving, TX", {"48113", "48085"}),
+                                    "23104": ("Fort Worth-Arlington-Grapevine, TX", {"48439"})}
     assert d["10100"].kind == "micro"
     p.write_bytes(_xlsx([HDR, ["12420", "", "", "A", "Metropolitan Statistical Area", "", "", "X", "T", "48", "453", "Central"],
                          ["99999", "", "", "B", "Metropolitan Statistical Area", "", "", "X", "T", "48", "453", "Central"]]))
