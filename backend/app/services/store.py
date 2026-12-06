@@ -97,5 +97,9 @@ class Store:
         return doc["metrics"]
 
     @cached_property
+    def display_names(self) -> dict[str, str]:
+        return yaml.safe_load((ROOT / "configs" / "metrics.yaml").read_text()).get("display_names", {})
+
+    @cached_property
     def forecast_targets(self) -> dict[str, dict]:
         return yaml.safe_load((ROOT / "configs" / "metrics.yaml").read_text())["forecast_targets"]
