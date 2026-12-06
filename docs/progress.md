@@ -1,6 +1,6 @@
 # Progress, benchmarks and audit
 
-Updated 2026-12-06 on `alex/development` after an independent audit of the core engine, the merge of Antigravity's final audit (`alex/agy-final-audit`, merge `0505f36`) and the resolution of the five core defects its review reported (below). Nothing is pushed; every commit is local only. All owner gates in decision 0001 and proposals P1–P6 are still open; they are summarized in [owner-decisions.md](owner-decisions.md).
+Updated 2026-12-06 on `alex/development` after an independent audit of the core engine, the merge of Antigravity's final audit (`alex/agy-final-audit`, merge `0505f36`), the resolution of the five core defects its review reported, and a final corrective pass on Antigravity's release audit (below). The technical handover is [handover.md](handover.md). Nothing is pushed; every commit is local only. All owner gates in decision 0001 and proposals P1–P6 are still open; they are summarized in [owner-decisions.md](owner-decisions.md).
 
 ## Status by plan task
 
@@ -12,11 +12,11 @@ Updated 2026-12-06 on `alex/development` after an independent audit of the core 
 | 4 ACS analytics | 100% | 23 ACS metrics with MOE and reliability inputs; growth and demand pressure. Top codes checked against all 2018–2025 releases. The 2025 home-value top code (3,000,001) is recognized, and unknown codes are caught | — |
 | 5 HMDA and IRS | ~98% | IRS national. HMDA 2024 nationwide from the pinned One Year file: 3,223 counties, 54 state-level areas, the nation and 392 metros. Integrity checks, reconciled with the county extracts and across levels, cached extraction | P3 approval of the national scope (built as proposed); earlier years not listed |
 | 6 Read API | 100% | 23 routes incl. map, series, scenarios and operator endpoints; OpenAPI; contract tests | — |
-| 7 UI | ~95% | Next.js static UI served by the API: overview, profile (8 tabs incl. peers with robustness, geography-change warnings), map, compare, rankings, segments, forecasts (DM p-values, real-time record), scenarios, data. Browser tests on real data: journeys, 17 axe WCAG 2.1 A/AA scans and 10 checks of reflow at 320 px | Owner sign-off on the stack ([0003](decisions/0003-frontend-stack.md), proposal P6 in [0004](decisions/0004-blocked-work-proposals.md)); P2 saved settings |
+| 7 UI | ~95% | Next.js static UI served by the API: overview, profile (8 tabs incl. peers with robustness, geography-change warnings), map, compare, rankings, segments, forecasts (DM p-values, real-time record), scenarios, data. Browser tests on real data: journeys, 19 axe WCAG 2.1 A/AA scans and 12 checks of reflow at 320 px | Owner sign-off on the stack ([0003](decisions/0003-frontend-stack.md), proposal P6 in [0004](decisions/0004-blocked-work-proposals.md)); P2 saved settings |
 | 8 Forecasting | ~95% | Baselines, ridge, walk-forward, empirical and adaptive conformal intervals chosen by interval score, point-in-time gating. Diebold–Mariano significance gate (`skill_not_significant`). Base-change and boundary-change cases are reported, not calibrated on. A hash-verified forecast ledger is scored as forecasts mature. Selection sees no test-period truth; coverage carries a clustered standard error. API, UI. Version 5 | Household growth blocked; population 2–5 years lacks test origins; the real-time record needs matured horizons, the first in early 2027 |
 | 9 Coverage and refresh | ~92% | National ACS, PEP, IRS, FHFA (including annual county indexes for 2,795 counties) and HMDA 2024. BLS LAUS for all states plus samples. Refresh script, job and admin endpoint ([coverage](research/coverage-report.md)). BLS key runbook ([bls-api-key.md](bls-api-key.md)) and request pacing | BLS counties and metros need the owner to register a key (P4) |
 | 10 P1 analytics | ~88% | Change detection, peer ranks, rankings, mortgage scenarios ([spec](specs/scenarios.md)), segments and nearest peers with robustness to ACS sampling error ([spec](specs/segmentation.md)), market reports in JSON and printable HTML ([spec](specs/reports.md)) | Indices need the owner's scoring policy (P5); no composite is built without it |
-| 11 Release validation | 100% | CI on Python 3.12 and 3.14 and Node 22 and 24, `validate.sh` (with audits and the real-data route sweep), `dev.sh`, end-to-end tests, benchmarks, install and operations docs, release checklist, [demo workflow](demo.md). Clean-clone install record. Branch coverage 91%, 94% outside the intelligence modules (see below) | — |
+| 11 Release validation | 100% | CI on Python 3.12 and 3.14 and Node 22 and 24, `validate.sh` (with audits and the real-data route sweep), `dev.sh`, end-to-end tests, benchmarks, install and operations docs, release checklist, [demo workflow](demo.md). Clean-clone install record. Branch coverage 91%, 95% outside the intelligence modules (see below) | — |
 | Corporate expansion module | ~85% | Contracts, lifecycle with milestones and revisions, dedup pipeline, event study with matched controls, contamination blocking, placebo and calendar-clustered inference, MDE, leave-future-out evaluation and strict point-in-time `as_of`, power analysis, API, dashboard, browser tests ([spec](specs/international-corporate-expansion.md)). Research gate enforced by the API. Register of 87 events, each citing a specific release (Antigravity's audit) | D1–D5 (P1). The register was compiled and checked by agents; an analyst still has to verify it before any result is used |
 | School district module | ~75% | ACS district profiles, rankings, comparisons; intelligence rankings and detail with as-of; NCES EDGE/CCD parsers, comparability and enrollment tables; approval-gated catalog entry and build hook; dashboard, browser tests ([spec](specs/school-district-migration.md)) | D1 (P2): pin and ingest NCES files. D2: add B26001 and decide the flag. D3: outcomes stay out. The home-value premium study is disabled as outside the spec |
 
@@ -47,6 +47,21 @@ An independent pass over the core engine (forecasting, as-of handling, compariso
 - Rankings and maps use one release and period; ACS change signals compare one geography vintage only, consecutive 1-year or non-overlapping 5-year windows.
 
 **Handed to Antigravity (intelligence modules, not changed here).** `backend/app/intelligence/power.load_panel(available_by=…)` filtered on first-publication dates, so an as-of event study used later FHFA revisions. Fixed after the merge in `55a921f` (below).
+
+## Final corrective pass (2026-12-06)
+
+Findings from Antigravity's independent release audit, each reproduced by a test that fails on the old code before the fix. Validation, benchmarks and coverage below are at `de6774d`.
+
+| Commit | Finding | Verdict | Fix and evidence |
+|---|---|---|---|
+| `2aba91d` | Expansion `as_of` leakage | Confirmed. With `as_of`, events, summary and event study dropped only later announcements; they still showed today's status, later milestones and history, later evidence, revised figures and realized outcomes, and the event study excluded events cancelled after `as_of` and used anchor dates after it | `as_of_view` rebuilds each event from dated facts: "reported" at the announcement, then status-history entries and milestones dated on or before `as_of` (later stage wins on the same day); an undated current status counts only from the register's verification date (2026-12-06). Later milestones, history, evidence and realized figures are removed; figures revised later fall back to the initial announcement. Used by the event list and detail, the summary, status filters, `exclude_cancelled` and event-study anchors. Example: Toyota Plano is `confirmed` as of 2015, `operational` from 2017-07-01 |
+| `ddf00eb` | CCD 052 ZIP member selection | Confirmed: the membership parser used the EDGE hint `_lea_county`, so a 052 archive with a documentation member beside its CSV failed | Selects the `052` member, as the directory parser selects `029` |
+| `24a1d65` | School district institutional inputs, ranks, `change_metric` | Confirmed, all three: the flag used 2020–2024 shares (published 2026) for an as-of 2025 ranking; ranks and percentiles were computed before flagged districts were excluded; `change_metric` took any string | Strict `available_from` for the flag inputs in rankings and detail; ranks and percentiles recomputed over the remaining districts (same semantics as SQL `rank()` and `percent_rank()`); `change_metric` must be a catalogued ACS metric (404 `unknown_metric`, 422 `invalid_change_metric`) |
+| `ac8c8fa` | SQL path handling | Two sites still escaped paths by hand (national HMDA extraction, school district export); not exploitable | Both use `path_literal`; a test exports under a quoted path |
+| `de6774d` | FHFA derived summary identifiers | Confirmed in the build summary only: keys `parent:metric` would merge two frequencies of one metric. Observation rows were never affected | Keys are `parent:metric:frequency`. The existing v2 build of `snap-18ef46a8de0ed31f` keeps its summary (not rewritten: builds are immutable); the next build writes the new keys |
+| this commit | Stale figures in the docs | Confirmed | Test counts, coverage, accessibility counts and benchmarks updated below and in the README, installation guide, checklist and [handover](handover.md) |
+
+The retrospective expansion results (no `as_of`) are unchanged by these fixes.
 
 ## Integration of `alex/agy-final-audit` and its review (2026-12-06)
 
@@ -144,7 +159,7 @@ Reconciliations are recorded in [0002](decisions/0002-data-infrastructure.md). E
 
 ## Benchmarks
 
-Measured 2026-12-05 and, after the core audit and again after the integration (transform version 2), 2026-12-06 on an Apple M2 (8 GB), macOS 26.2, Python 3.12.16 and Node 22.22.2, against `snap-18ef46a8de0ed31f` (national HMDA included). Concurrency was last measured on `snap-91d89872f4c90d81`. Rerun with `bash scripts/benchmark.sh` (Node must be on `PATH` for the page-load step).
+Measured 2026-12-05 and, after the core audit, after the integration (transform version 2) and again after the final corrective pass, 2026-12-06 on an Apple M2 (8 GB), macOS 26.2, Python 3.12.16 and Node 22.22.2, against `snap-18ef46a8de0ed31f` (national HMDA included). Concurrency was last measured on `snap-91d89872f4c90d81`. Rerun with `bash scripts/benchmark.sh` (Node must be on `PATH` for the page-load step).
 
 | Step | Wall time | Peak RSS | Target |
 |---|---|---|---|
@@ -155,7 +170,7 @@ Measured 2026-12-05 and, after the core audit and again after the integration (t
 | Build processed snapshot, uncached | 145 s; 152 s in the clean clone (2026-12-06) | 1.55 GB; 1.31 GB | < 4 GB |
 | Forecast run (3 targets, 3 interval methods, DM tests, ledger) | 24 s (version 5) | 1.64 GB | — |
 | API cold start (after the merge) | 51 ms | — | — |
-| In-process serving, all routes incl. intelligence | — | 195 MB (2026-12-06, transform version 2) | < 4 GB |
+| In-process serving, all routes incl. intelligence | — | 195 MB (2026-12-06, transform version 2; same after the final pass) | < 4 GB |
 | School district export, 13k districts (synthetic, `scripts/benchmark_intelligence.py`) | 0.13 s (was 13.5 s) | — | — |
 | Event study, 150 metros × 40 events × 999 placebos (synthetic) | 4.2 s | 233 MB (whole script) | — |
 | Power simulation route (real panel, 10 trials) | 3.0 s | — | — |
@@ -186,7 +201,7 @@ Measured 2026-12-05 and, after the core audit and again after the integration (t
 | observations, one metric for all counties (500 rows) | 38 ms (91) | — |
 | rankings, Texas school districts (ACS 5-year) | 28 ms | 28 ms |
 
-**Browser page loads** (Playwright, Chrome, `E2E_PERF=1`; rerun 2026-12-06 after the integration, earlier run in brackets).
+**Browser page loads** (Playwright, Chrome, `E2E_PERF=1`; rerun 2026-12-06 after the integration, earlier run in brackets). The final-pass run at `de6774d` was within noise: profile 210 ms cold, comparison 192 ms, forecasts 140 ms, county map 1,222 ms.
 
 | Page | Cold | Warm | Target |
 |---|---|---|---|
@@ -207,7 +222,7 @@ Before the DuckDB thread cap, the 16-client p95 was 1.33 s.
 
 ## Test coverage
 
-Branch coverage of `pipelines/` and `backend/app/`, measured 2026-12-06 after the integration with 227 backend tests (earlier: 214 after the core audit, 204 after the first merge, 180 before it). coverage.py runs as a one-off tool and is not a project dependency:
+Branch coverage of `pipelines/` and `backend/app/`, measured 2026-12-06 at `de6774d` with 234 backend tests (earlier: 227 after the integration, 214 after the core audit, 204 after the first merge, 180 before it). coverage.py runs as a one-off tool and is not a project dependency:
 
 ```sh
 uv run --with 'coverage[toml]>=7.6' coverage run --branch --source=pipelines,backend/app -m pytest -q -p no:cacheprovider
@@ -216,12 +231,12 @@ uv run --with 'coverage[toml]>=7.6' coverage report -m
 
 | Area | Statements and branches covered |
 |---|---|
-| All measured code | 90% (91% after the core audit; the final-audit merge added intelligence code, `intelligence/power.py` at 58%) |
+| All measured code | 91% (90% after the integration, 91% after the core audit; `intelligence/power.py` is the lowest at 58%) |
 | Everything outside the intelligence modules | 95% (94%); `fhfa/divisions.py` 97%, `common/sql.py` 100% |
 | `pipelines/` | 92% |
 | `backend/app/` | 90% (88% after the merge) |
 | Core modules raised by the audit | `reporting/render.py` 76 → 98%, `forecasting/run.py` 91 → 98%, `api/forecasts.py` 92 → 98%, `api/v1.py` 89 → 93%, `analytics/stats.py` 91 → 100% |
-| Intelligence: `intelligence/expansion.py` 89%, `intelligence/school_districts.py` 82%, `pipelines/intelligence/` 79–90%, `api/expansion.py` 79%, `api/school_districts.py` 66% | The lowest are the disabled premium analysis (no route) and the power-analysis CLI |
+| Intelligence: `intelligence/expansion.py` 92%, `intelligence/school_districts.py` 83%, `pipelines/intelligence/` 76–90%, `api/expansion.py` 82%, `api/school_districts.py` 68% | The lowest are the disabled premium analysis (no route) and the power-analysis CLI |
 | `pipelines/build.py` | 95% (including the school district hook) |
 | Ingestion guards: `pipelines/common/` validation, observations, snapshot, manifest | 100% (validation was 85%, snapshot 94%) |
 | Build orchestration, `pipelines/build.py` | 93% (was 80%) |
@@ -283,6 +298,9 @@ All are additive. No field was removed or renamed, and existing clients keep wor
 | Metrics (2026-12-06, integration) | `irs_outflow_agi` is catalogued. Uncatalogued metric codes answer 404 `unknown_metric` even when a snapshot holds them |
 | `GET /segments` (2026-12-06, integration) | `segments[].fitted_medians`; `SEGMENTS_VERSION` 3 |
 | Expansion event study (2026-12-06, integration) | With `as_of`, outcomes come only from releases available by then (strict `available_from`); FHFA metro panels therefore answer 404 `no_panel_data` for any as-of date until owner item 9 is decided. `calendar_clustered_p_value` uses Student t with G − 1 df |
+| Expansion `as_of` (2026-12-06, final pass) | `events`, `events/{id}` (new `as_of` parameter), `summary` and `event-study` return each event as known on the date: status from dated history and milestones, later milestones, history, evidence and realized figures removed, revised figures replaced by the initial announcement. Status filters and `exclude_cancelled` use that status. `events/{id}` answers 404 for an event announced after `as_of` |
+| School district rankings and detail (2026-12-06, final pass) | Institutional flags use only releases available by `as_of`; `rank` and `percentile` are recomputed after flagged districts are excluded; detail `change_metric` must be a catalogued ACS metric (404 `unknown_metric`, 422 `invalid_change_metric`) |
+| `build.json` (2026-12-06, final pass) | `transforms.fhfa.division_parents` keys are `parent:metric:frequency` from the next build; the existing v2 build keeps `parent:metric` |
 
 ## MVP release readiness
 
@@ -290,11 +308,11 @@ All are additive. No field was removed or renamed, and existing clients keep wor
 
 | Release check ([checklist](release-checklist.md)) | State |
 |---|---|
-| `validate.sh --audit` | Passes at `97758bb` (2026-12-06, after the integration): 227 backend tests; 24 unit tests; the real-data route sweep (200 requests, no failures); 49 browser tests on real data with 1 skipped (performance, run by `benchmark.sh`); pip-audit and npm audit clean. Earlier pass at `bf8b4e4` |
+| `validate.sh --audit` | Passes at `de6774d` (2026-12-06, after the final corrective pass): 234 backend tests; 24 unit tests; the static production build; the real-data route sweep (200 requests, no failures); 49 browser tests on real data with 1 skipped (performance, run by `benchmark.sh`); pip-audit and npm audit clean. Earlier passes at `97758bb` and `bf8b4e4` |
 | Clean clone, full re-download | 2026-12-06 at `bf8b4e4`, empty uv and npm caches, new data directory: every source but BLS downloaded and validated (2.2 GB); build 152 s, forecasts and segments ran; `validate.sh --audit` passed every step except the one browser test that needs BLS data. BLS was refused because the keyless daily quota was already used that day; [installation.md](installation.md) now gives the two-step ingest for that case |
 | Clean clone install | Passes in 114 s with empty caches (commit `95e35e9`) |
-| Runtimes | Python 3.12 (pinned), 3.13 and 3.14 run 227 tests (2026-12-06, after the integration). Node 22.22.2 (pinned) and 24.14.1 run typecheck, unit tests and the build |
-| PRD performance targets | Met (2026-12-06, transform version 2). Pages under 250 ms cold, the county map 1.23 s (target 3 s), standard queries under 105 ms, the expansion event study 0.7 s, serving memory 195 MB (target 4 GB) |
+| Runtimes | Python 3.12 (pinned), 3.13 and 3.14 run 234 tests (2026-12-06, at `de6774d`). Node 22.22.2 (pinned) and 24.14.1 run typecheck, unit tests and the build |
+| PRD performance targets | Met (2026-12-06, transform version 2; rerun at `de6774d`). Pages under 250 ms cold, the county map 1.22 s (target 3 s), standard queries under 110 ms, the expansion event study 0.7 s, serving memory 195 MB (target 4 GB) |
 | Security review | Current (2026-12-06, rows 12–13). The routes use bound parameters, regex-checked ids and bounded query sizes, and make no network calls. Parquet paths are bound or quoted (item 9) |
 | Forecast labeling and horizon | Every forecast is labeled experimental. Property-value horizons are 1–3 quarters, at most about 7 months after the information date |
 | Budget and scope | $0: public data only, no keys used, no paid services. Aggregate geographies only; HMDA protected fields are never read; no school ratings or premiums |
