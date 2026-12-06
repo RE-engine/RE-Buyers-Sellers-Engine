@@ -364,3 +364,42 @@ export interface MortgageScenario {
   input_range: { low: number | null; high: number | null } | null;
   seed: { price: ScenarioSeedValue; income: ScenarioSeedValue; geo_vintage: string } | null;
 }
+
+export interface SegmentSummary {
+  segment: number;
+  members: number;
+  fitted_members: number;
+  description: string;
+  centroid_z: Record<string, number>;
+  medians: Record<string, number>;
+}
+
+export interface Segments {
+  geo_type: "county" | "metro";
+  release_id: string;
+  available_from: string | null;
+  features: string[];
+  k: number;
+  stable: boolean;
+  structure: "strong" | "reasonable" | "weak" | "no_substantial_structure";
+  structure_text: string;
+  candidates: { k: number; silhouette: number; davies_bouldin: number; stability_mean_ari: number; stability_p10_ari: number }[];
+  n_fit: number;
+  n_assigned_low_reliability: number;
+  n_without_segment: number;
+  segments: SegmentSummary[];
+}
+
+export interface GeoSegment {
+  geo_type: "county" | "metro";
+  geo_id: string;
+  name: string | null;
+  release_id: string;
+  segment: number;
+  fitted: boolean;
+  distance: number;
+  margin: number;
+  profile: Record<string, number>;
+  segment_summary: SegmentSummary;
+  peers: { geo_id: string; geo_vintage: string; name: string | null; segment: number; fitted: boolean; distance: number }[];
+}

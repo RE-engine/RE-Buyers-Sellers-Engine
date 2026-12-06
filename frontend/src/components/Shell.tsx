@@ -15,6 +15,7 @@ const NAV = [
   ["/map/", "Map"],
   ["/compare/", "Compare"],
   ["/rankings/", "Rankings"],
+  ["/segments/", "Segments"],
   ["/forecasts/", "Forecasts"],
   ["/scenarios/", "Scenarios"],
   ["/data/", "Data & methods"],

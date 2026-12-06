@@ -103,3 +103,15 @@ test("mortgage scenario starts from the market's medians and labels itself arith
   await expect(page.getByText("Scenario, not a forecast")).toBeVisible();
   await expect(page).toHaveURL(/rate_pct=6\.5/);
 });
+
+test("segments state their separation honestly and peers link back to profiles", async ({ page }) => {
+  await page.goto("/segments/?seg_geo=metro");
+  await expect(page.getByRole("note").filter({ hasText: "separation:" })).toContainText("Silhouette");
+  await expect(page.getByRole("table", { name: "Segment medians" })).toContainText("Median home value");
+  await page.goto("/explore/?geo=county:48453&tab=peers");
+  const peers = page.getByRole("region", { name: "Similar markets" });
+  await expect(peers.getByRole("row")).toHaveCount(11);
+  await expect(page.getByRole("region", { name: "Feature profile" })).toContainText(/above average|below average|about average/);
+  await peers.getByRole("button").first().click();
+  await expect(page).toHaveURL(/geo=county(:|%3A)(?!48453)\d{5}/);
+});

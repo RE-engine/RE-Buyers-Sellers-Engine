@@ -27,7 +27,7 @@ ATTRIBUTION = {
     "geography": "U.S. Census Bureau cartographic boundaries; OMB metropolitan delineation (July 2023).",
 }
 
-VIEWS = ("observations", "geographies", "metro_members", "series_breaks", "forecasts", "forecast_evaluations")
+VIEWS = ("observations", "geographies", "metro_members", "series_breaks", "forecasts", "forecast_evaluations", "segments")
 
 
 class SnapshotNotFound(KeyError):

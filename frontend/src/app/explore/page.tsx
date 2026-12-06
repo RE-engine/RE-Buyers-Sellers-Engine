@@ -7,6 +7,7 @@ import { GeoSearch } from "@/components/GeoSearch";
 import { LineChart } from "@/components/LineChart";
 import { MetricCard } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
+import { SegmentPeers } from "@/components/SegmentPeers";
 import { Tabs } from "@/components/Tabs";
 import { formatGrowth, formatMoe, formatValue, missingReasonText, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
 import { geoKey, useSelection, type GeoRef } from "@/lib/selection";
@@ -19,6 +20,7 @@ const TABS = [
   { id: "homeowners", label: "Homeowners" },
   { id: "housing", label: "Housing" },
   { id: "migration", label: "Migration" },
+  { id: "peers", label: "Peers" },
   { id: "signals", label: "Signals" },
   { id: "trends", label: "Trends" },
 ];
@@ -198,6 +200,8 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
       );
     case "migration":
       return <MigrationTab geo={geo} />;
+    case "peers":
+      return <SegmentPeers geo={geo} />;
     case "signals":
       return <SignalsTab geo={geo} names={names} />;
     default:
