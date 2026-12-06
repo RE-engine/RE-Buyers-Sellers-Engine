@@ -2,7 +2,7 @@
 
 Run on the declared hardware. Record the output in `docs/progress.md`.
 
-- [x] `bash scripts/validate.sh --audit` passes (2026-12-05, after the merge: 204 backend, 21 unit, 49 browser tests on real data, audits clean). It covers the lockfile, the backend suite including end-to-end ingest → build → API, typecheck, unit tests, the static build, the browser journey on real data, and both dependency audits.
+- [x] `bash scripts/validate.sh --audit` passes (2026-12-05, at `829afbf`: 205 backend, 21 unit, 49 browser tests on real data, audits clean). It covers the lockfile, the backend suite including end-to-end ingest → build → API, typecheck, unit tests, the static build, the browser journey on real data, and both dependency audits.
 - [x] `bash scripts/benchmark.sh` meets the PRD targets (2026-12-05, Apple M2; see progress.md) on recorded hardware: cached dashboard < 2 s, standard query < 1 s, map < 3 s, cached forecast < 1 s, serving memory < 4 GB.
 - [ ] Fresh install from a clean clone follows `docs/installation.md` exactly, including ingest and build. Done with empty caches against existing data, in 114 s (commit `95e35e9`); a full re-download (about 2.1 GB) has not been repeated since the national HMDA file was added.
 - [ ] The PRD §27 journey works by hand: select a market; view buyer, homeowner, housing and migration data; compare three markets; inspect forecasts and their validation; export a CSV.
