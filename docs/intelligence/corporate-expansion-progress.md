@@ -57,3 +57,12 @@ Measured via `uv run python scripts/benchmark_intelligence.py` on macOS (Apple S
 | **D4 (Announced jobs/capex display)** | Open | Displayed with mandatory `company_announced_unverified` disclaimer. |
 | **D5 (UI exposure)** | Open | UI route built under explicit `Research-only` banner; 40-event threshold met (76 total / 66 international), awaiting owner sign-off and empirical run on production snapshot `snap-91d89872f4c90d81`. |
 | **Real-snapshot empirical run** | Pending local `data/` | Worktree contains no `data/` raw/processed snapshot (`data/` is git-ignored); running `scripts/ingest.py` + `pipelines.build` + `/api/v1/intelligence/expansion/event-study` will produce empirical coefficients on real FHFA/PEP history. |
+
+## Integration status (2026-12-05)
+
+Merged into `alex/development` by `d121174`, with follow-ups `8527d0a`, `d6fe86f` and `5c56288`. The core-engine side made these changes at integration; see `docs/progress.md`, "Integration of the intelligence modules":
+- Expansion routes are behind a server-side research gate (403 `owner_approval_pending` unless `RE_RESEARCH_PREVIEW=1`), because D5 is open.
+- The register is labeled an unreviewed draft. 72 of 76 events cite only a news index, and `evidence_specific` marks them.
+- `as_of` limits event-study outcomes as well as events. The `fhfa_county_annual` and `pep_metro_v2025` panels were fixed.
+- `premium-analysis` is disabled as outside the school district spec. The institutional flag is `null` ("not assessed") without inputs. District detail honors `as_of` and one ACS product.
+- An approval-gated NCES entry in `configs/catalog.yaml` and a build hook replace the manual CLI step for snapshots.

@@ -59,3 +59,12 @@ Measured via `uv run python scripts/benchmark_intelligence.py` on national-scale
 | **D3 / B5 (School performance & outcomes)** | **Deferred** | Test scores, ratings, graduation rates, and college admission probabilities are strictly excluded due to fair-housing steering risk. |
 | **B3 (School attendance zones)** | **Blocked** | No comprehensive national public source exists; house-to-school assignment remains unavailable. |
 | **`B26001` in core ACS catalog** | Pending 1-line config | `configs/catalog.yaml` was left untouched to avoid core merge conflicts; see `docs/intelligence/integration-guide.md`. |
+
+## Integration status (2026-12-05)
+
+Merged into `alex/development` by `d121174`, with follow-ups `8527d0a`, `d6fe86f` and `5c56288`. The core-engine side made these changes at integration; see `docs/progress.md`, "Integration of the intelligence modules":
+- Expansion routes are behind a server-side research gate (403 `owner_approval_pending` unless `RE_RESEARCH_PREVIEW=1`), because D5 is open.
+- The register is labeled an unreviewed draft. 72 of 76 events cite only a news index, and `evidence_specific` marks them.
+- `as_of` limits event-study outcomes as well as events. The `fhfa_county_annual` and `pep_metro_v2025` panels were fixed.
+- `premium-analysis` is disabled as outside the school district spec. The institutional flag is `null` ("not assessed") without inputs. District detail honors `as_of` and one ACS product.
+- An approval-gated NCES entry in `configs/catalog.yaml` and a build hook replace the manual CLI step for snapshots.

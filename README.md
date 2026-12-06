@@ -9,7 +9,8 @@ A local application for aggregate residential real estate demographic research, 
 - [Original PRD](docs/prd/Real_Estate_Demographic_Intelligence_PRD.md): supplied baseline, unchanged.
 - [Baseline review](docs/reviews/2026-11-30-baseline-review.md) and [work plan](docs/superpowers/plans/2026-11-30-demographic-intelligence.md).
 - Decisions: [0001 release scope](docs/decisions/0001-release-scope.md) (owner gates open), [0002 data infrastructure](docs/decisions/0002-data-infrastructure.md), [0003 frontend stack](docs/decisions/0003-frontend-stack.md) and [0004 proposals for the blocked work](docs/decisions/0004-blocked-work-proposals.md).
-- [Progress and audit](docs/progress.md): status by milestone, benchmarks, security review and open owner decisions.
+- [Architecture](docs/architecture.md): layers, data flow, the rules each layer enforces and the merged intelligence modules.
+- [Progress and audit](docs/progress.md): status by milestone, benchmarks, real-data validation, security review and open owner decisions.
 
 ## Quick start
 
@@ -17,9 +18,10 @@ Needs uv and Node 22.22.2 (`frontend/.nvmrc`). The full guide is [docs/installat
 
 ```sh
 uv sync --frozen && npm --prefix frontend ci     # Python 3.12 (.python-version) and frontend, from lockfiles
-uv run python scripts/ingest.py                  # download, validate, promote a snapshot (~1.6 GB raw)
-uv run python -m pipelines.build                 # processed Parquet for the current snapshot (~70 s, ~1.4 GB peak)
-uv run python -m backend.app.forecasting.run     # walk-forward evaluation + experimental forecasts (~16 s)
+uv run python scripts/ingest.py                  # download, validate, promote a snapshot (~2.1 GB raw)
+uv run python -m pipelines.build                 # processed Parquet for the current snapshot (~145 s first time, ~77 s cached; ~1.55 GB peak)
+uv run python -m backend.app.forecasting.run     # walk-forward evaluation + experimental forecasts (~24 s)
+uv run python -m backend.app.analytics.segments  # market segments and peers
 bash scripts/dev.sh                              # UI + API on http://127.0.0.1:8000/ (API docs at /api/v1/docs)
 bash scripts/validate.sh                         # all tests, typecheck, build and the browser journey
 bash scripts/benchmark.sh                        # API latency, memory, page and map load times
@@ -44,9 +46,9 @@ bash scripts/benchmark.sh                        # API latency, memory, page and
 | Refresh | `scripts/refresh.py`, `configs/refresh.yaml`, `POST /api/v1/data/refresh` | Ingest, build and forecast as one idempotent job with per-source minimum intervals; the endpoint is off unless `RE_ADMIN_TOKEN` is set. See [operations](docs/operations.md) |
 | Read API | `backend/app/api/` | Search, profiles, observations, segmented series, comparisons, migration, signals, rankings, map values, coverage, CSV export, boundaries, snapshots and releases, forecasts and evaluations, mortgage scenarios, segments and peers, market reports |
 | Web UI | `frontend/`, [decision 0003](docs/decisions/0003-frontend-stack.md) | Next.js static export served by the API. Covers profiles with peers, a MapLibre choropleth, comparisons, rankings, segments, forecasts, mortgage scenarios, and data dates and coverage. Printable market reports. No external tiles. Audited with axe (WCAG 2.1 A/AA) and at 320 px reflow. |
-| Release checks | `scripts/{dev,validate,benchmark}.sh`, `.github/workflows/ci.yml` | Lockfile check, about 180 backend tests (92% branch coverage), frontend unit tests and build on Python 3.12/3.14 and Node 22/24, Playwright journeys plus accessibility and reflow checks on real data, dependency audits |
+| Release checks | `scripts/{dev,validate,benchmark}.sh`, `.github/workflows/ci.yml` | Lockfile check, about 200 backend tests (90% branch coverage), frontend unit tests and build on Python 3.12/3.14 and Node 22/24, Playwright journeys plus accessibility and reflow checks on real data, dependency audits |
 | Forecasting | `backend/app/forecasting/` | Property-value change at 1–3 quarters (under 12 months); population growth at 1–5 years. Point-in-time gated, with an immutable ledger for real-time scoring. See [evaluation](docs/research/model-evaluation.md). Experimental; not approved. |
 | Segments and reports | `backend/app/analytics/segments.py`, `backend/app/reporting/`, specs: [segments](docs/specs/segmentation.md), [reports](docs/specs/reports.md) | Fixed-seed k-means with stability checks and an honest structure label; nearest peers; reproducible JSON and HTML reports |
-| Corporate expansion | `backend/app/intelligence/`, [spec](docs/specs/international-corporate-expansion.md) | Contracts, lifecycle, event-study harness and its power analysis on real panels; no approved event source |
-| School districts | [spec](docs/specs/school-district-migration.md) | ACS district profiles and rankings live; change over time, enrollment and attendance zones blocked |
+| Corporate expansion | `backend/app/intelligence/expansion.py`, `backend/app/api/expansion.py`, `pipelines/intelligence/`, `/expansion/`, [spec](docs/specs/international-corporate-expansion.md), [module notes](docs/intelligence/corporate-expansion-progress.md) | Event contract and lifecycle, dedup pipeline, event study with placebo inference, power analysis, dashboard. **Research-only:** the API answers 403 until the owner decides D1–D5; set `RE_RESEARCH_PREVIEW=1` to review locally. The 76-event register is an unreviewed draft |
+| School districts | `backend/app/intelligence/school_districts.py`, `backend/app/api/school_districts.py`, `/school-districts/`, [spec](docs/specs/school-district-migration.md), [module notes](docs/intelligence/school-districts-progress.md) | ACS district profiles, rankings and detail with as-of; NCES crosswalk and enrollment parsers with an approval-gated catalog entry and build hook (P2 D1); institutional flag shown as not assessed until D2; no school quality or home-value premium output (spec, steering risk) |
 
