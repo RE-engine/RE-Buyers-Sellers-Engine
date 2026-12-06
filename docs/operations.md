@@ -37,7 +37,7 @@ Jobs are recorded in `data/metadata/jobs.sqlite`. Stored errors drop key and tok
   - `POST /api/v1/data/refresh` with `Authorization: Bearer <token>` and an optional body `{"sources": ["bls_laus"]}` starts a background job. It answers 202 with `job_id`, or 409 while a refresh or a CLI ingest runs.
   - `GET /api/v1/jobs/{id}` with the same header returns the job's status, snapshots and sanitized error.
   - The token is compared in constant time. The API binds to loopback by default; do not expose these endpoints without TLS.
-- **BLS key.** With `BLS_API_KEY` set, the BLS catalog covers every county and metro (about 300 requests, inside the keyed limit of 500 a day). The key is sent in the request body only and never written to manifests, raw files or job records.
+- **BLS key.** With `BLS_API_KEY` set, the BLS catalog covers every county and metro (294 requests, inside the keyed limit of 500 a day, spaced at least 0.25 s apart). The key is sent in the request body only and never written to manifests, raw files or job records. Registration and setup: [bls-api-key.md](bls-api-key.md).
 
 ## HMDA national files
 

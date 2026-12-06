@@ -65,6 +65,24 @@ def test_key_is_sent_but_never_stored(tmp_path, monkeypatch):
     assert b"secret-test-key" not in stored
 
 
+def test_api_requests_are_spaced_to_stay_under_the_rate_limit(tmp_path, monkeypatch):
+    from pipelines.common import download
+    monkeypatch.setattr(download, "_last_api_call", {})
+    sleeps = []
+    monkeypatch.setattr(download.time, "sleep", sleeps.append)
+    specs = laus.build_specs([("state", s, None) for s in ("01", "02", "04")], "t", False, date(2026, 12, 5))
+    specs = [specs[0], specs[0].model_copy(update={"release_id": "laus_t_002"})]
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        ids = json.loads(req.content)["seriesid"]
+        return httpx.Response(200, text=payload({s: [point(2026, "M10", "4.1")] for s in ids}))
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    for sp in specs:
+        fetch_release(sp, tmp_path, client=client, backoff=0)
+    # The first request goes at once; the second waits out most of the interval (at most 50 requests per 10 s).
+    assert len(sleeps) == 1 and 0 < sleeps[0] <= download.API_MIN_INTERVAL and 10 / download.API_MIN_INTERVAL <= 50
+
+
 def validate(tmp_path, mk, text, requested):
     spec = laus.build_specs([("state", "48", None)], "t", False, date(2026, 12, 5))[0]
     spec = spec.model_copy(update={"attributes": {**spec.attributes, "series": ",".join(requested)}})
