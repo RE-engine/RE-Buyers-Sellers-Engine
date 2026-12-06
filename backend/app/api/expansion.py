@@ -27,9 +27,9 @@ RESEARCH_NOTES = [
 
 PANEL_SPECS = {
     "fhfa_metro_quarterly": ("fhfa_hpi_at_nsa", "metro", "quarterly", None, 4, 4, "quarters", [0, 0.01, 0.02, 0.05]),
-    "fhfa_county_annual": ("fhfa_hpi_county_2000_base", "county", "annual", None, 2, 2, "years", [0, 0.01, 0.02, 0.05]),
+    "fhfa_county_annual": ("fhfa_hpi_county_2000_base", "county", "", None, 2, 2, "years", [0, 0.01, 0.02, 0.05]),
     "pep_metro_v2019": ("pep_population", "metro", "", "pep_v2019", 2, 2, "years", [0, 0.0025, 0.005, 0.01]),
-    "pep_metro_v2025": ("pep_population", "metro", "", "co_est2025", 2, 2, "years", [0, 0.0025, 0.005, 0.01]),
+    "pep_metro_v2025": ("pep_population", "metro", "", "pep_v2025", 2, 2, "years", [0, 0.0025, 0.005, 0.01]),
 }
 
 

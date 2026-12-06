@@ -231,3 +231,11 @@ def test_expansion_api_endpoints(tmp_path):
     # Power route (labeled simulation)
     pw = client.get("/api/v1/intelligence/expansion/power", params={"trials": 10})
     assert pw.status_code == 200 and pw.json()["data"]["kind"] == "simulation_synthetic_effects_only"
+
+
+def test_panel_specs_match_production_observation_schema():
+    from backend.app.api.expansion import PANEL_SPECS
+    assert PANEL_SPECS["fhfa_county_annual"][0:4] == ("fhfa_hpi_county_2000_base", "county", "", None)
+    assert PANEL_SPECS["pep_metro_v2025"][0:4] == ("pep_population", "metro", "", "pep_v2025")
+    assert PANEL_SPECS["pep_metro_v2019"][0:4] == ("pep_population", "metro", "", "pep_v2019")
+    assert PANEL_SPECS["fhfa_metro_quarterly"][0:4] == ("fhfa_hpi_at_nsa", "metro", "quarterly", None)

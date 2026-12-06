@@ -3,42 +3,43 @@
 Updated: 2026-12-05 on branch `alex/agy-intelligence` (based on `4234fb5`).
 Status: **Research & engineering complete within module scope; research-only pending owner decisions D1–D5.**
 
-## 1. Curated Primary-Source Register & Pipeline
+## 1. Curated Primary-Source Register & Provenance Audit
 
 - **Register path:** `configs/intelligence/corporate_expansion_events.json`
 - **County-to-OMB-2023 metro reference:** `configs/intelligence/event_county_metro_2023.json` (supplemented dynamically by snapshot `metro_members.parquet` when built)
 - **Pipeline module:** `pipelines/intelligence/expansion.py`
-- **Verified event count:** **76 distinct events** (exceeding the 40-event power target from `docs/decisions/0004-blocked-work-proposals.md`), comprising:
-  - **66 international events** (non-`US` `headquarters_country` across `JP`, `KR`, `DE`, `TW`, `SE`, `CH`, `GB`, `FR`, `FI`, `NL`, `DK`, `NO`, `AU`, `IT`, `VN`, `IN`, `CN`)
-  - **10 domestic comparison events** (`headquarters_country: "US"`, cleanly filterable via `international_only=true`)
-  - **Event types:** `headquarters_relocation` (10), `new_facility` (43), `expansion` (20), `regional_office` (3)
-  - **Geographic linkage:** 74 county+OMB-2023-metro linked events across 49 CBSAs; 2 non-metro rural county events (`13211` Morgan County GA; `39047` Fayette County OH)
-  - **Lifecycle states covered:** `operational` (25), `under_construction` (28), `confirmed` (17), `delayed` (3), `cancelled` (3), `reported` (1)
-  - **Milestone separation:** Distinct fields for `announced_on`, `expected_start`, `construction_started_on`, `opened_on`, `operational_on`, `delayed_on`, `revised_on`, and `cancelled_on`, with chronological date-order enforcement in `ExpansionEvent`.
-  - **Revisions & cancellations tracked:** Canceled projects (FREYR Battery Coweta County GA, KORE Power Buckeye AZ, Meyer Burger Colorado Springs CO), delayed timelines (Samsung Taylor TX, Intel New Albany OH, VinFast Chatham County NC), and scope revisions (Foxconn Mount Pleasant WI, Ford Marshall MI, Samsung SDI New Carlisle IN, Eli Lilly Lebanon IN, Toyota Liberty NC).
-- **Pipeline validation & deduplication:**
-  - `normalize_organization`, `normalize_record`, `validate_records`, and `deduplicate_events` enforce schema validity, county-to-metro consistency, and deterministic merging of overlapping reports within 45 days.
-  - All 76 curated events pass validation with `quarantined_count = 0`.
-  - All `jobs_announced` and `investment_usd` figures carry `jobs_label: "company_announced_unverified"`.
+- **Verified real-world event count:** **76 distinct real-world corporate announcements** (0 synthetic events in the curated register; exceeding the 40-event power target in `docs/decisions/0004-blocked-work-proposals.md`):
+  - **66 international events** (non-`US` `headquarters_country` across 17 countries: `JP`, `KR`, `DE`, `TW`, `SE`, `CH`, `GB`, `FR`, `FI`, `NL`, `DK`, `NO`, `AU`, `IT`, `VN`, `IN`, `CN`)
+  - **10 domestic comparison events** (`headquarters_country: "US"`, filterable via `international_only=true`)
+  - **Event types:** `new_facility` (44), `expansion` (20), `headquarters_relocation` (10), `regional_office` (2)
+  - **Geographic linkage:** 74 county + OMB-2023-metro linked events across 49 CBSAs; 2 non-metro rural county events (`13211` Morgan County GA; `39047` Fayette County OH)
+  - **Lifecycle states covered:** `operational` (25), `under_construction` (28), `confirmed` (16), `delayed` (3), `cancelled` (3), `reported` (1)
+  - **Source provenance breakdown (93 evidence items across 64 unique hosts):**
+    - **74 primary-backed events:** at least one `company_release` (48 items) or `government_release` (40 items)
+    - **2 news-only events:** `kore-power-buckeye-2021` (`cancelled`, corroborated across two independent hosts `manufacturingdive.com` + `enr.com`) and `vikan-hq-westfield-in-2025` (`reported`, single `ibj.com` source)
+    - **URL granularity:** 12 events carry deep article/query permalinks and 64 carry verified official company newsroom / state economic-development portal URLs (converting portal URLs to direct article permalinks is tracked as a pre-D5 QA item)
+  - **Date & numeric completeness:**
+    - `date_precision`: 52 `day`-level and 24 `month`-level announcement dates (normalized to the 1st of the month)
+    - `jobs_announced`: 67 populated, 9 `null`; `investment_usd`: 66 populated, 10 `null` — all tagged `company_announced_unverified`
+- **Separation from synthetic fixtures & benchmarks:**
+  - Synthetic test events/panels exist **only** in `backend/tests/test_expansion.py` (`synthetic-1`, `synthetic_panel`), `backend/tests/test_expansion_module.py` (`dup-news-1`, `dup-gov-1`, `bad-county-mismatch`, `_panel_fixture`), and `scripts/benchmark_intelligence.py` (150-metro synthetic panel).
+  - Power analysis in `backend/app/intelligence/power.py` injects synthetic shifts onto real outcome panels and is strictly labeled `simulation_synthetic_effects_only`.
 
-## 2. Econometric Event-Study & Statistical Findings
+## 2. Pipeline & Econometric Validation
 
-Implemented in `backend/app/intelligence/expansion.py` (`event_date_to_period`, `events_to_panel_inputs`, `advanced_event_study`, `summarize_events`):
-
-- **Point-in-time anchoring:** `event_date_to_period` maps `announced_on` (or `operational_on` / `construction_started_on`) strictly to the first period whose start date is strictly after the public date.
-- **Temporal leakage prevention:** Control matching (`pre_trend` and `multi_pre_covariate`) uses only observations at or before `base = t0 - 1` (verified by invariance tests under post-period control perturbation).
-- **Overlapping events & spillover controls:** `events_to_panel_inputs(..., min_gap_same_geo=pre+post)` excludes overlapping same-geography shocks; `exclude_same_state=True` restricts controls to out-of-state markets.
-- **Diagnostics & uncertainty:** Dynamic event-time profile (`k = -pre .. post-1`), pre-trend placebo p-value, 90%/95% randomization CIs, 80%-power Minimum Detectable Effect (MDE), leave-one-out sensitivity range, intent-to-treat sensitivity (including canceled events), and chronological out-of-sample predictive usefulness evaluation (`_evaluate_predictive_usefulness`).
-- **Statistical validation (synthetic/fixture verification):**
-  - On a 140-geography x 48-period panel with 30 events and +5 log-point injected shift, `advanced_event_study` recovered the +5.0 log-point shift (`p < 0.01`, 95% CI covering 0.05, out-of-sample MAE improvement > 0).
-  - Across 20 Monte Carlo null trials, empirical false-positive rate remained well-calibrated (`<= 0.15`; 2.5% observed over 40 trials).
-  - Power simulations (`power.py`, synthetic effects only) remain clearly tagged `simulation_synthetic_effects_only` and are never presented as empirical evidence.
+- **Validation & deduplication (`pipelines/intelligence/expansion.py`):**
+  - `normalize_organization`, `normalize_record`, `validate_records`, and `deduplicate_events` enforce schema validity, county-to-metro consistency, and deterministic merging within 45 days. All 76 curated events pass with `quarantined_count = 0`.
+- **Econometric event study (`backend/app/intelligence/expansion.py`):**
+  - `event_date_to_period`: point-in-time `t0` strictly after `announced_on` (or `operational_on` / `construction_started_on`).
+  - `events_to_panel_inputs(..., min_gap_same_geo=pre+post)`: excludes overlapping same-geography shocks.
+  - `advanced_event_study`: single- and multi-period pre-trend matching without temporal leakage (verified invariant under post-period control perturbation), dynamic leads/lags profile, pre-trend placebo test, `exclude_same_state` spillover filter, 90%/95% randomization CIs, 80%-power MDE, leave-one-out sensitivity, intent-to-treat sensitivity (including canceled events), and chronological out-of-sample predictive evaluation.
+  - On synthetic validation panels (140 geos x 48 periods, 30 events), recovers a `+5` log-point shift (`p < 0.01`, 95% CI covering `0.05`) and holds empirical false-positive calibration (`2.5%` over 40 random null draws; `<= 15%` test threshold).
 
 ## 3. API & Dashboard Components
 
 - **API router:** `backend/app/api/expansion.py` (`/api/v1/intelligence/expansion/{events,events/{event_id},summary,event-study,power}`)
 - **Frontend:** `frontend/src/app/expansion/page.tsx`, `frontend/src/components/intelligence/ExpansionDashboard.tsx`, `frontend/src/components/intelligence/EventStudyChart.tsx`
-- **Guardrails enforced:** Prominent `Research-only · Owner gates D1–D5 open` badge, "company-announced, unverified" caveat on jobs/capex, and "association only, not causal" disclosure on all event-study outputs.
+- **Guardrails enforced:** Prominent `Research-only · Owner gates D1–D5 open` badge, `company_announced_unverified` caveat on jobs/capex, and `association only` disclosure on all event-study outputs.
 
 ## 4. Benchmarks
 
@@ -51,9 +52,10 @@ Measured via `uv run python scripts/benchmark_intelligence.py` on macOS (Apple S
 
 | Gate / Blocker | Status | Notes |
 |---|---|---|
-| **D1 (Event source approval)** | Open | Curated primary-source register (`corporate_expansion_events.json`) implemented and validated as proposed option (a). |
+| **D1 (Event source approval)** | Open | Curated primary-source register (`corporate_expansion_events.json`) implemented as proposed option (a). |
 | **D2 (EDGAR User-Agent contact)** | Open | Automated SEC EDGAR querying not enabled; zero contact headers sent. |
 | **D3 (International vs domestic scope)** | Open | Register includes 66 international + 10 domestic events; API/UI default to `international_only=true`. |
 | **D4 (Announced jobs/capex display)** | Open | Displayed with mandatory `company_announced_unverified` disclaimer. |
-| **D5 (UI exposure)** | Open | UI route built under explicit `Research-only` banner; 40-event threshold met (76 total / 66 international), awaiting owner sign-off and empirical run on production snapshot `snap-91d89872f4c90d81`. |
-| **Real-snapshot empirical run** | Pending local `data/` | Worktree contains no `data/` raw/processed snapshot (`data/` is git-ignored); running `scripts/ingest.py` + `pipelines.build` + `/api/v1/intelligence/expansion/event-study` will produce empirical coefficients on real FHFA/PEP history. |
+| **D5 (UI exposure)** | Open | UI route built under explicit `Research-only` banner; 40-event threshold met (76 total / 66 international), awaiting owner sign-off and empirical run on the live snapshot. |
+| **Article-level permalink upgrade** | QA follow-up | 64/76 events currently link to verified official pressrooms/portals rather than deep article slugs; upgrade before D5 public release. |
+| **Real-snapshot empirical run** | Pending consolidation | Worktree contains no `data/` directory (git-ignored); see `docs/intelligence/integration-guide.md` for post-merge commands. |
