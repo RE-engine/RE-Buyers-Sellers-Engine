@@ -89,7 +89,10 @@ def _fhfa(cfg: dict) -> list[SourceSpec]:
     return [SourceSpec(
         source_id="fhfa_hpi", release_id="hpi_master", url=cfg["url"], terms_url=cfg["terms_url"],
         required_columns=["hpi_type", "hpi_flavor", "frequency", "level", "place_name", "place_id", "yr", "period", "index_nsa", "index_sa"],
-        attributes={"kind": "fhfa_master", "release_lag_days": cfg["release_lag_days"], "release_lag_evidence": cfg["release_lag_evidence"]})]
+        attributes={"kind": "fhfa_master", "release_lag_days": cfg["release_lag_days"], "release_lag_evidence": cfg["release_lag_evidence"]})] + (
+        [SourceSpec(source_id="fhfa_hpi", release_id="hpi_county_annual", url=cfg["county_annual_url"], terms_url=cfg["terms_url"],
+                    required_members=["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"],
+                    attributes={"kind": "fhfa_county_annual"})] if cfg.get("county_annual_url") else [])
 
 
 def _geography(cfg: dict) -> list[SourceSpec]:

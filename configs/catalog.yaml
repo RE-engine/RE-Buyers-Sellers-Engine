@@ -68,6 +68,9 @@ fhfa_hpi:
   # shows quarterly and monthly releases 54-62 days after the last included period ends.
   release_lag_days: 63
   release_lag_evidence: https://www.fhfa.gov/data/hpi
+  # Annual county indexes (developmental, all-transactions, NSA), listed on https://www.fhfa.gov/data/hpi/datasets.
+  # Published only as .xlsx; the workbook states its own update date.
+  county_annual_url: https://www.fhfa.gov/hpi/download/annual/hpi_at_county.xlsx
 
 geography:
   terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
