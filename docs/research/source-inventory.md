@@ -1,6 +1,6 @@
 # Source inventory (PRD §6, 15 sources)
 
-Recovery rerun (2026-11-30): the 2023 ACS 5-year B25003 bulk table contains paired tenure estimates and MOEs for the sample. The 2023 Loving HMDA CSV contains one loan. The publisher-listed One Year national CSV ZIP returned HTTP 200 and Content-Length 630,258,465 on HEAD; its contents remain unchecked. The IRS state files give Texas US-and-foreign inflow of 624,552 individuals and outflow of 441,206. Artifact URLs, sizes and payload hashes are in `configs/sources.yaml`. Earlier run evidence below is retained for provenance.
+Recovery rerun (2026-11-30): the 2023 ACS 5-year B25003 bulk table contains paired tenure estimates and MOEs for the sample. The 2023 Loving HMDA CSV contains one loan. The publisher-listed One Year national CSV ZIP returned HTTP 200 and Content-Length 630,258,465 on HEAD; its contents remain unchecked. The IRS state files give Texas US-and-foreign inflow of 624,552 individuals and outflow of 441,206. Artifact URLs, sizes and payload hashes are in `configs/sources.yaml`. For 2018–2019, both IRS county files were retrieved and the Travis County totals were verified. Earlier run evidence below is retained for provenance.
 
 Date: 2026-11-30. The evidence is in [feasibility.md §3](feasibility.md#3-original-worker-retrieval-results) and in the `evidence` blocks of [`configs/sources.yaml`](../../configs/sources.yaml). Status values:
 
