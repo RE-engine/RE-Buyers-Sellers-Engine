@@ -292,6 +292,27 @@ def test_end_to_end_forecasts_and_api(tmp_path):
     assert c.get("/api/v1/geographies/metro/10000/forecasts", params={"as_of": str(newest)}).status_code == 200
     ev = c.get("/api/v1/forecasts/evaluations", params={"target": "population_growth", "split": "test", "limit": 5}).json()
     assert ev["page"]["total"] > 5 and len(ev["data"]) == 5
+    # Coverage carries its clustered standard error wherever the test window has three origins.
+    assert all(r["test_interval_coverage_se"] is not None for r in t["data"] if (r["test_origins"] or 0) >= 3 and r["test_interval_coverage"] is not None)
+    # The real-time record: this snapshot's own forecasts are never scored against it, so nothing has matured.
+    pr = c.get("/api/v1/forecasts/prospective").json()["data"]
+    assert pr["ledger_files"] == sum(1 for v in report["targets"].values() if v["cases"]) and pr["first_snapshot"] == sid and pr["integrity_problems"] == []
+    assert all(h["matured"] == 0 for hs in pr["targets"].values() for h in hs)
+
+
+def test_forecast_cli(tmp_path, monkeypatch, capsys):
+    import json as _json
+    import sys as _sys
+
+    from backend.app.forecasting import run as run_mod
+    from backend.tests.api_fixture import build_fixture
+    monkeypatch.setattr(_sys, "argv", ["run", "--data-dir", str(tmp_path / "empty")])
+    assert run_mod.main() == 2 and "no current snapshot" in capsys.readouterr().err
+    sid = build_fixture(tmp_path, extra=_fixture_series)
+    monkeypatch.setattr(_sys, "argv", ["run", "--data-dir", str(tmp_path), "--target", "population_growth"])
+    assert run_mod.main() == 0
+    out = _json.loads(capsys.readouterr().out)
+    assert out["snapshot_id"] == sid and list(out["targets"]) == ["population_growth"] and out["forecast_version"] == run_mod.FORECAST_VERSION
 
 
 def test_forecast_run_is_reproducible(tmp_path):

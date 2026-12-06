@@ -25,6 +25,8 @@ def test_moe_formulas_hand_computed():
     assert stats.moe_sum([3, 4]) == 5
     assert stats.moe_sum([3, None]) is None
     assert stats.moe_proportion(1, 0, 1, 1) == (None, False)
+    assert stats.moe_ratio(1, 0, 1, 1) is None and stats.moe_percent_change(1, None, 1, 1) is None
+    assert stats.ratio(3, 4) == 0.75 and stats.ratio(3, 0) is None and stats.ratio(None, 4) is None
 
 
 def test_reliability_bands():

@@ -256,3 +256,25 @@ def test_overlap_of_geography_pairs():
     assert overlap(("state", "48"), ("school_district_unified", "4800001"), m) is True
     assert overlap(("county", "48453"), ("school_district_unified", "4800001"), m) is None
     assert overlap(("county", "06001"), ("school_district_unified", "4800001"), m) is False
+
+
+def test_request_validation_branches(api):
+    c, sid = api
+    err(c.get(f"{API}/geographies/nation/2"), 422, "invalid_geography")
+    assert c.get(f"{API}/geographies/nation/US").status_code in (200, 404)  # "US" is accepted as the nation id
+    err(c.get(f"{API}/snapshots/snap-0000000000000000/releases"), 404, "snapshot_not_found")
+    err(c.get(f"{API}/export.csv", params={"geo_id": "48453"}), 422, "invalid_geography")
+    err(c.get(f"{API}/export.csv"), 422, "query_too_broad")
+    err(c.get(f"{API}/boundaries/metro"), 404, "no_boundaries")
+    r = c.get(f"{API}/compare", params=[("geo", "county:48453"), ("geo", "county:48491"), ("metric", "acs_homeownership_rate"),
+                                        ("product", "acs1")]).json()
+    assert r["data"]["product"] == "acs1"
+    err(c.get(f"{API}/compare", params=[("geo", "county:48453"), ("geo", "county:48491"), ("metric", "acs_homeownership_rate"),
+                                        ("product", "acs5")]), 404, "no_common_release")
+
+
+def test_health_reports_unreadable_data_as_invalid(tmp_path):
+    sid = build_fixture(tmp_path)
+    (tmp_path / "processed" / sid / "v1" / "observations.parquet").write_bytes(b"not parquet")
+    h = TestClient(create_app(tmp_path)).get(f"{API}/health").json()
+    assert (h["data_status"], h["built"]) == ("invalid", False) and "parquet" not in (h.get("detail") or "").lower()
