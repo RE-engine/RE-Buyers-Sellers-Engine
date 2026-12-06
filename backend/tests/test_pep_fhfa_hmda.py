@@ -107,7 +107,7 @@ def test_hmda_rejects_rows_outside_request(tmp_path, mk):
 
 def test_fhfa_parent_metro_derived_from_its_divisions(tmp_path, mk):
     """Synthetic: FHFA publishes metro 19100 only as two divisions. The parent chains the owner-unit-weighted mean of
-    the divisions' log changes from 100; a parent missing a division, or published by FHFA itself, is not derived."""
+    the divisions' log changes, on FHFA's base (the weighted geometric mean of division levels); a parent missing a division, or published by FHFA itself, is not derived."""
     import math
 
     import duckdb
@@ -152,7 +152,7 @@ def test_fhfa_parent_metro_derived_from_its_divisions(tmp_path, mk):
     assert (d["from"], d["to"], d["weights_release"]) == ("2024Q1", "2024Q4", "acs5_2019p")
     vals = [v for (v,) in con.execute("SELECT value FROM observations WHERE geo_id='19100' ORDER BY period_end").fetchall()]
     step = 0.75 * math.log(1.02) + 0.25 * math.log(1.01)
-    assert vals[0] == 100 and all(abs(math.log(b / a) - step) < 1e-7 for a, b in zip(vals, vals[1:]))  # values are rounded to 6 decimals
+    assert abs(vals[0] - 102 ** 0.75 * 202 ** 0.25) < 1e-5 and all(abs(math.log(b / a) - step) < 1e-7 for a, b in zip(vals, vals[1:]))  # values are rounded to 6 decimals
     t, flags, fa = one(con, "SELECT observation_type, quality_flags, first_available_from FROM observations WHERE geo_id='19100' AND period_label='2024Q4'")
     assert t == "derived" and {"derived_from_metropolitan_divisions", "division_weights:acs5_2019p", "revised_vintage_values"} <= set(flags)
     assert str(fa) == "2025-03-04"  # same first-publication lag as published series

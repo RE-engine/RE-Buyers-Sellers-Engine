@@ -5,8 +5,10 @@ Dallas, Washington and others): only one series per division. Leaving them out d
 markets from metro rankings, momentum signals, forecasts and the expansion event study.
 
 The parent is derived from its divisions, never from a partial set: for each quarter the parent's log change is the
-weighted mean of its divisions' log changes, chained from 100 at the first quarter of the latest run in which every
-division is published. Weights are fixed: each division's share of owner-occupied housing units (ACS 5-year
+weighted mean of its divisions' log changes, over the latest run in which every division is published. The chain starts
+at the weighted geometric mean of the division levels; with fixed weights the chain telescopes, so every level equals
+that geometric mean and the parent keeps FHFA's own base period (100 wherever every division is 100), making it
+comparable with the published metros in rankings and maps. Weights are fixed: each division's share of owner-occupied housing units (ACS 5-year
 households times homeownership rate), from the earliest ACS 5-year release in the snapshot that covers every member
 county. Fixed shares keep the chain free of compositional jumps; the earliest release keeps later information out
 of the weights as far as the snapshot allows. Rows are `observation_type = derived` and flagged
@@ -72,7 +74,7 @@ def derive(series: dict[tuple[str, str], dict[str, dict[tuple[int, int], float |
             if len(run) < 2:
                 skipped[f"{parent}:{metric}"] = "no_common_run"
                 continue
-            level = math.log(100.0)
+            level = sum(share[d] * math.log(by_div[d][run[0]]) for d in divs)  # FHFA's base period, not a new one
             for i, k in enumerate(run):
                 if i:
                     prev = run[i - 1]
