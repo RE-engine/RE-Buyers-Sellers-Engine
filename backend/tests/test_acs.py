@@ -127,3 +127,40 @@ def test_decode_rules():
     assert c.est == 1200 and c.moe is None and c.flags == ("moe_unavailable:not_computable",)
     assert acs.decode("", "").reason == "not_published"
     assert acs.decode("0", "11").est == 0.0  # true zero stays a value
+
+
+def test_decode_marks_unparseable_cells_as_schema_drift():
+    assert acs.decode("12a", "5").reason == "schema_drift"
+    c = acs.decode("12", "n/a")
+    assert c.est == 12 and c.moe is None and c.flags == ("moe_unavailable:schema_drift",)
+    assert acs.decode("(X)", "(X)").reason == "not_published"
+
+
+@pytest.mark.parametrize("row,needle", [
+    ("0500000US48453|1|2|3", "malformed row"),  # a column short: never silently shifted
+    ("0500000US48453|100|5\n0500000US48453|101|5", "duplicate GEO_ID"),
+])
+def test_malformed_or_duplicate_rows_fail_the_release(tmp_path, mk, row, needle):
+    ms = release(mk, "acs1_2024", "acs1", 2024, {"B11001": {"0500000US48453": [(100, 5)]}})
+    t = next(m for m in ms if m.attributes.get("table") == "B11001")
+    (tmp_path / t.artifact_path).write_text(f"GEO_ID|B11001_E001|B11001_M001\n{row}\n")
+    with pytest.raises(ValueError, match=needle):
+        run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
+
+
+def test_rate_and_ratio_inputs_that_cannot_give_a_value(tmp_path, mk):
+    v = base_values()
+    v["B25003"] = {"0500000US48453": [(0, 5), (0, 5), (0, 5)], "0400000US48": [(100, 5), ("-666666666", "-222222222"), (40, 3)]}
+    v["B19013"]["0500000US48453"] = [(0, 1)]
+    ms = release(mk, "acs1_2024", "acs1", 2024, v)
+    con = run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
+    q = "SELECT value, missing_reason FROM observations WHERE metric_code=? AND geo_id=?"
+    assert one(con, q, "acs_homeownership_rate", "48453") == (None, "zero_denominator")
+    assert one(con, q, "acs_homeownership_rate", "48") == (None, "not_computable")  # the input's own reason carries over
+    assert one(con, q, "acs_price_to_income", "48453") == (None, "zero_denominator")
+
+
+def test_release_without_geography_list_is_skipped(tmp_path, mk):
+    ms = [m for m in release(mk, "acs1_2024", "acs1", 2024, base_values()) if m.attributes["kind"] != "acs_geos"]
+    con = run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
+    assert one(con, "SELECT count(*) FROM observations") == (0,)

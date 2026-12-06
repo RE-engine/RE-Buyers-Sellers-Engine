@@ -95,6 +95,33 @@ Measured 2026-12-05 on an Apple M2 (8 GB), macOS 26.2, Python 3.12.16 and Node 2
 
 Before the DuckDB thread cap, the 16-client p95 was 1.33 s.
 
+## Test coverage
+
+Branch coverage of `pipelines/` and `backend/app/`, measured 2026-12-05 with 180 backend tests. coverage.py runs as a one-off tool and is not a project dependency:
+
+```sh
+uv run --with 'coverage[toml]>=7.6' coverage run --branch --source=pipelines,backend/app -m pytest -q -p no:cacheprovider
+uv run --with 'coverage[toml]>=7.6' coverage report -m
+```
+
+| Area | Statements and branches covered |
+|---|---|
+| All measured code | 92% (91% before the guard tests) |
+| `pipelines/` | 93% |
+| `backend/app/` (excluding Antigravity's `intelligence/`) | 93% |
+| Ingestion guards: `pipelines/common/` validation, observations, snapshot, manifest | 100% (validation was 85%, snapshot 94%) |
+| Build orchestration, `pipelines/build.py` | 93% (was 80%) |
+| ACS transform, `pipelines/census/acs.py` | 89% (was 85%) |
+| HMDA county and national, IRS migration | 94–99% |
+
+Tests now cover each failure path of these guards:
+
+- `test_integrity_guards.py`: every quarantine reason, CRC corruption and tampered artifacts, writer rejections, duplicate keys, refused promotions, atomic-write cleanup.
+- `test_acs.py`: malformed and duplicate rows, unparseable cells, zero denominators, a missing geography list.
+- `test_snapshots.py`: a failed build leaves no partial directory, and the build CLI.
+
+Uncovered lines that remain are mostly defensive branches for source layouts no current release uses. The lowest modules are the report renderer (76%; its HTML branches are covered by the browser journey) and `intelligence/power.py` (Antigravity's module, not changed here).
+
 ## Security and privacy review
 
 | # | Area | Finding | Status |

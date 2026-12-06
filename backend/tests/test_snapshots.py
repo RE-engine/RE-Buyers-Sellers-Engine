@@ -133,4 +133,16 @@ def test_build_is_atomic_and_reused(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         build_mod.build(snap, tmp_path, force=True)
     assert (out / "build.json").stat().st_mtime_ns == stamp  # previous good build kept
-    assert not list(out.parent.glob(".tmp-*"))
+    assert [p.name for p in out.parent.iterdir()] == [out.name]  # and no half-built directory left behind
+    monkeypatch.undo()
+    assert build_mod.build(snap, tmp_path, force=True) == out and (out / "build.json").stat().st_mtime_ns != stamp
+
+
+def test_build_cli(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["build", "--data-dir", str(tmp_path)])
+    assert build_mod.main() == 2 and "no current snapshot" in capsys.readouterr().err
+    m = make_manifest(tmp_path, "irs_soi_migration", "countyinflow2122",
+                      "y2_statefips,y2_countyfips,y1_statefips,y1_countyfips,y1_state,y1_countyname,n1,n2,agi\n48,453,96,000,TX,T,1,120,1\n",
+                      {"release": "2122", "kind": "irs_countyinflow"})
+    promote_snapshot([m], tmp_path)
+    assert build_mod.main() == 0 and '"snapshot_id"' in capsys.readouterr().out
