@@ -1,6 +1,6 @@
 # Progress, benchmarks and audit
 
-Updated 2026-12-05 on `alex/development`. Nothing is pushed; commits up to `fd732d8` and later are local only. All owner gates in decision 0001 are still open.
+Updated 2026-12-05 on `alex/development`. Nothing is pushed; every commit on this branch, up to the latest, is local only. All owner gates in decision 0001 are still open.
 
 ## Status by plan task
 
@@ -12,28 +12,28 @@ Updated 2026-12-05 on `alex/development`. Nothing is pushed; commits up to `fd73
 | 4 ACS analytics | ~95% | 23 ACS metrics with MOE and reliability inputs; growth and demand pressure | Top-code constants to confirm against the technical docs |
 | 5 HMDA and IRS | ~90% | IRS national, HMDA aggregates for 7 sample counties and their metros | National HMDA extraction (size and budget decision) |
 | 6 Read API | 100% | 23 routes incl. map, series, scenarios and operator endpoints; OpenAPI; contract tests | — |
-| 7 UI | ~90% | Next.js static UI served by the API: overview, profile (7 tabs), map, compare, rankings, forecasts, scenarios, data; 6 browser journeys | Owner sign-off on the stack ([0003](decisions/0003-frontend-stack.md)); P2 saved settings |
-| 8 Forecasting | ~85% | Baselines, ridge, walk-forward, empirical and adaptive conformal intervals chosen by interval score, evaluation, API, UI | Household growth blocked; population growth under-covers (`poor_calibration`); real-time FHFA evaluation needs archived vintages |
-| 9 Coverage and refresh | ~80% | National ACS, PEP, IRS, FHFA; BLS LAUS for all states plus samples; refresh script, job and admin endpoint ([coverage](research/coverage-report.md)) | BLS counties and metros need a registered key; national HMDA |
-| 10 P1 analytics | ~35% | Change detection, peer ranks, rankings, mortgage scenarios ([spec](specs/scenarios.md)) | Indices (BDI weights need owner policy on scores), segmentation, reports |
+| 7 UI | ~95% | Next.js static UI served by the API: overview, profile (8 tabs incl. peers), map, compare, rankings, segments, forecasts, scenarios, data. Browser tests on real data: journeys, 16 axe WCAG 2.1 A/AA scans and 10 checks of reflow at 320 px | Owner sign-off on the stack ([0003](decisions/0003-frontend-stack.md), proposal P6 in [0004](decisions/0004-blocked-work-proposals.md)); P2 saved settings |
+| 8 Forecasting | ~90% | Baselines, ridge, walk-forward, empirical and adaptive conformal intervals chosen by interval score, point-in-time gating, an immutable forecast ledger scored as forecasts mature, API, UI | Household growth blocked; population growth under-covers (`poor_calibration`); the real-time record needs matured horizons, the first in early 2027 |
+| 9 Coverage and refresh | ~85% | National ACS, PEP, IRS, FHFA (including annual county indexes for 2,795 counties); BLS LAUS for all states plus samples; refresh script, job and admin endpoint ([coverage](research/coverage-report.md)) | BLS counties and metros need a registered key (P4); national HMDA (P3) |
+| 10 P1 analytics | ~85% | Change detection, peer ranks, rankings, mortgage scenarios ([spec](specs/scenarios.md)), segments and nearest peers ([spec](specs/segmentation.md)), market reports in JSON and printable HTML ([spec](specs/reports.md)) | Indices need the owner's scoring policy (P5) |
 | 11 Release validation | ~90% | CI, `validate.sh` (with audits), `dev.sh`, end-to-end tests, benchmarks, install and operations docs | Clean-machine install record; coverage measure for critical modules |
-| Corporate expansion module | ~35% | Contracts, lifecycle, mapping, event-study harness ([spec](specs/international-corporate-expansion.md)) | Blocked on D1–D5: event source, EDGAR contact header, scope |
-| School district module | ~40% | ACS district profiles, rankings, comparisons ([spec](specs/school-district-migration.md)) | Blocked on D1–D3: NCES and relationship files, flags, exclusions |
+| Corporate expansion module | ~45% | Contracts, lifecycle, mapping, event-study harness, power analysis on real panels ([spec](specs/international-corporate-expansion.md)) | Blocked on D1–D5 (P1): event source, EDGAR contact header, scope |
+| School district module | ~40% | ACS district profiles, rankings, comparisons ([spec](specs/school-district-migration.md)) | Blocked on D1–D3 (P2): NCES and relationship files, flags, exclusions |
 
-**Overall: about 76%** of the planned engineering scope, as the unweighted mean of the 13 rows. It is 0% of the required owner approvals.
+**Overall: about 85%** of the planned engineering scope, as the unweighted mean of the 13 rows. It is 0% of the required owner approvals.
 
 M1–M3 now have a working UI over the real backend and a passing release validation, so their exit evidence is complete except owner approval.
 
-## Data (snapshot `snap-2708c92ed9b76105`)
+## Data (snapshot `snap-91d89872f4c90d81`)
 
-The snapshot holds about 1.6 GB of raw data, which builds to 26 MB of Parquet.
+The snapshot holds about 1.5 GB of raw data, which builds to 73 MB of processed output, including forecasts and segments.
 
 | Source | Observations |
 |---|---|
 | ACS 1-year 2018–2025 (2018 and 2019 are prototype releases; no 2020) and 5-year 2015–2019 (prototype) and 2020–2024 | 2.02M |
 | PEP vintages 2011–2025 | 1.77M |
 | IRS county and state migration, 2018–19 through 2022–23 | 281k |
-| FHFA HPI | 92k |
+| FHFA HPI (national, state and metro series; annual county indexes 1975–2025) | 291k |
 | HMDA | 760 |
 | BLS LAUS (52 states, 7 counties, 2 metros; 2017-01 to 2026-10) | 31k |
 
@@ -47,7 +47,7 @@ Reconciliations are recorded in [0002](decisions/0002-data-infrastructure.md). E
 
 ## Benchmarks
 
-Measured 2026-12-05 on an Apple M2 (8 GB), macOS 26.2, Python 3.12.16 and Node 22.22.2, against `snap-2708c92ed9b76105`. Rerun with `bash scripts/benchmark.sh`.
+Measured 2026-12-05 on an Apple M2 (8 GB), macOS 26.2, Python 3.12.16 and Node 22.22.2. Build and forecast times were measured against `snap-2708c92ed9b76105`; API and page times against `snap-91d89872f4c90d81`. Rerun with `bash scripts/benchmark.sh`.
 
 | Step | Wall time | Peak RSS | Target |
 |---|---|---|---|
@@ -64,22 +64,26 @@ Measured 2026-12-05 on an Apple M2 (8 GB), macOS 26.2, Python 3.12.16 and Node 2
 | profile | 15 ms | 15 ms |
 | compare (3 metros) | 17 ms | 17 ms |
 | migration | 25 ms | 25 ms |
-| signals | 97 ms | 98 ms |
-| rankings | 34 ms | 34 ms |
+| signals | 108 ms | 109 ms |
+| rankings | 33 ms | 33 ms |
 | forecasts | 6 ms | 6 ms |
 | series | 11 ms | 11 ms |
-| county map values | 93 ms | 94 ms |
+| county map values | 98 ms | 99 ms |
 | CSV export | 29 ms | 30 ms |
 | county boundaries (1.5 MB) | 6 ms | 6 ms |
+| segments (county) | 2 ms | 2 ms |
+| segment and 10 peers | 8 ms | 9 ms |
+| market report, HTML (metro) | 132 ms | 134 ms |
+| market report, JSON (county) | 275 ms | 277 ms |
 
 **Browser page loads** (Playwright, Chrome, `E2E_PERF=1`).
 
 | Page | Cold | Warm | Target |
 |---|---|---|---|
-| Profile (metro) | 283 ms | 95 ms | < 2 s |
-| Comparison (3 metros) | 144 ms | 83 ms | < 2 s |
-| Forecasts (metro) | 139 ms | 70 ms | < 2 s |
-| County map (3,222 counties) | 1,216 ms | 1,163 ms | < 3 s |
+| Profile (metro) | 223 ms | 88 ms | < 2 s |
+| Comparison (3 metros) | 174 ms | 119 ms | < 2 s |
+| Forecasts (metro) | 142 ms | 75 ms | < 2 s |
+| County map (3,222 counties) | 1,198 ms | 1,199 ms | < 3 s |
 
 **Concurrency.** Mixed routes against a uvicorn server on loopback, 2 DuckDB threads per connection.
 
@@ -108,6 +112,8 @@ Before the DuckDB thread cap, the 16-client p95 was 1.33 s.
 
 ## Open owner decisions
 
+Specific options and recommendations for each blocked item are in [0004](decisions/0004-blocked-work-proposals.md).
+
 - **Decision 0001 gates:** sample markets, hardware and budget, MVP split, credential registration, metric and display policies, and the workflow benchmark.
 - **Credentials.** A free BLS API key unlocks BLS LAUS for every county and metro. BLS flat files would need a contact User-Agent; no personal contact is sent without approval.
 - **Forecast targets.**
@@ -124,6 +130,6 @@ Before the DuckDB thread cap, the 16-client p95 was 1.33 s.
 
 ## Next stage
 
-1. **Task 10:** segmentation (`/segments`, fixed-seed k-means with stability checks) and reports (HTML/CSV with methodology), each after a short subsystem spec.
+1. **Owner decisions P1–P6** in [0004](decisions/0004-blocked-work-proposals.md). Each lists the work that follows approval.
 2. **Task 11:** a clean-machine install record and a coverage measure for critical pipeline modules.
-3. **After owner decisions:** the BLS key, national HMDA, the index policy, school district relationship files and an expansion event source.
+3. **Task 8:** score the forecast ledger as horizons mature. The first one-quarter FHFA horizons (target 2026Q4) mature when FHFA publishes that quarter in early 2027.

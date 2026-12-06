@@ -8,7 +8,7 @@ A local application for aggregate residential real estate demographic research, 
 
 - [Original PRD](docs/prd/Real_Estate_Demographic_Intelligence_PRD.md): supplied baseline, unchanged.
 - [Baseline review](docs/reviews/2026-11-30-baseline-review.md) and [work plan](docs/superpowers/plans/2026-11-30-demographic-intelligence.md).
-- Decisions: [0001 release scope](docs/decisions/0001-release-scope.md) (owner gates open) and [0002 data infrastructure](docs/decisions/0002-data-infrastructure.md).
+- Decisions: [0001 release scope](docs/decisions/0001-release-scope.md) (owner gates open), [0002 data infrastructure](docs/decisions/0002-data-infrastructure.md), [0003 frontend stack](docs/decisions/0003-frontend-stack.md) and [0004 proposals for the blocked work](docs/decisions/0004-blocked-work-proposals.md).
 - [Progress and audit](docs/progress.md): status by milestone, benchmarks, security review and open owner decisions.
 
 ## Quick start
@@ -40,12 +40,13 @@ bash scripts/benchmark.sh                        # API latency, memory, page and
 |---|---|---|
 | Ingestion and snapshots | `scripts/ingest.py`, `pipelines/common/` | Conditional requests, hash and schema validation, quarantine, atomic incremental promotion, point-in-time availability |
 | Geography | `pipelines/geography/` | Type + GEOID + vintage keys; OMB 2023 metros; series-break detection; approval-gated crosswalks; local GeoJSON boundaries |
-| Transforms | `pipelines/{census,irs,fhfa,hmda,bls}/`, `pipelines/build.py` | About 4.2M observations with MOE, quality flags, missing reasons and lineage. BLS LAUS covers every state plus sample markets without a key, and every county and metro with `BLS_API_KEY` |
+| Transforms | `pipelines/{census,irs,fhfa,hmda,bls}/`, `pipelines/build.py` | About 4.4M observations with MOE, quality flags, missing reasons and lineage. FHFA includes annual county indexes nationally. BLS LAUS covers every state plus sample markets without a key, and every county and metro with `BLS_API_KEY` |
 | Refresh | `scripts/refresh.py`, `configs/refresh.yaml`, `POST /api/v1/data/refresh` | Ingest, build and forecast as one idempotent job with per-source minimum intervals; the endpoint is off unless `RE_ADMIN_TOKEN` is set. See [operations](docs/operations.md) |
-| Read API | `backend/app/api/` | Search, profiles, observations, segmented series, comparisons, migration, signals, rankings, map values, coverage, CSV export, boundaries, snapshots and releases, forecasts and evaluations, mortgage scenarios |
-| Web UI | `frontend/`, [decision 0003](docs/decisions/0003-frontend-stack.md) | Next.js static export served by the API. Covers profiles, a MapLibre choropleth, comparisons, rankings, forecasts, mortgage scenarios, and data dates and coverage. No external tiles. |
-| Release checks | `scripts/{dev,validate,benchmark}.sh`, `.github/workflows/ci.yml` | Lockfile check, about 130 backend tests, frontend unit tests and build, six Playwright journeys on real data, dependency audits |
-| Forecasting | `backend/app/forecasting/` | Property-value change at 1–3 quarters (under 12 months); population growth at 1–5 years. See [evaluation](docs/research/model-evaluation.md). Experimental; not approved. |
-| Corporate expansion | `backend/app/intelligence/`, [spec](docs/specs/international-corporate-expansion.md) | Contracts, lifecycle and event-study harness; no approved event source |
+| Read API | `backend/app/api/` | Search, profiles, observations, segmented series, comparisons, migration, signals, rankings, map values, coverage, CSV export, boundaries, snapshots and releases, forecasts and evaluations, mortgage scenarios, segments and peers, market reports |
+| Web UI | `frontend/`, [decision 0003](docs/decisions/0003-frontend-stack.md) | Next.js static export served by the API. Covers profiles with peers, a MapLibre choropleth, comparisons, rankings, segments, forecasts, mortgage scenarios, and data dates and coverage. Printable market reports. No external tiles. Audited with axe (WCAG 2.1 A/AA) and at 320 px reflow. |
+| Release checks | `scripts/{dev,validate,benchmark}.sh`, `.github/workflows/ci.yml` | Lockfile check, about 150 backend tests, frontend unit tests and build, Playwright journeys plus accessibility and reflow checks on real data, dependency audits |
+| Forecasting | `backend/app/forecasting/` | Property-value change at 1–3 quarters (under 12 months); population growth at 1–5 years. Point-in-time gated, with an immutable ledger for real-time scoring. See [evaluation](docs/research/model-evaluation.md). Experimental; not approved. |
+| Segments and reports | `backend/app/analytics/segments.py`, `backend/app/reporting/`, specs: [segments](docs/specs/segmentation.md), [reports](docs/specs/reports.md) | Fixed-seed k-means with stability checks and an honest structure label; nearest peers; reproducible JSON and HTML reports |
+| Corporate expansion | `backend/app/intelligence/`, [spec](docs/specs/international-corporate-expansion.md) | Contracts, lifecycle, event-study harness and its power analysis on real panels; no approved event source |
 | School districts | [spec](docs/specs/school-district-migration.md) | ACS district profiles and rankings live; change over time, enrollment and attendance zones blocked |
 
