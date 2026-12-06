@@ -16,6 +16,7 @@ The unit of analysis is an organization's announced activity in a county or metr
 | Status lifecycle (`TRANSITIONS`, `transition`) | `backend/app/intelligence/expansion.py` | Implemented, tested |
 | Geography mapping to county and 2023 metro keys | same | Implemented, tested |
 | Event-study harness (matched controls, placebo p-value) | same | Implemented, tested on labeled synthetic effects |
+| Power analysis on real outcome panels (synthetic effects only) | `backend/app/intelligence/power.py` | Implemented, tested; results in [0004](../decisions/0004-blocked-work-proposals.md#p1-corporate-expansion-spec-d1d5) |
 | Aggregate international-arrival context | `/geographies/{t}/{id}/signals`, `/migration` | Live on real data (see below) |
 | Event ingestion, storage, API routes, UI | — | **Not built.** Blocked on source approval (D1) |
 

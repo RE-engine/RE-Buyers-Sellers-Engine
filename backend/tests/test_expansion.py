@@ -92,3 +92,29 @@ def test_event_study_exclusions_and_power_warning():
     reasons = {e["geo"]: e["reason"] for e in r.excluded}
     assert reasons == {"10000": "incomplete_window", "10001": "incomplete_window", "99999": "incomplete_window"}
     assert r.n_events == 1 and any("underpowered" in w for w in r.warnings)
+
+
+def test_power_simulation_detects_large_effects_and_holds_size():
+    from backend.app.intelligence.power import simulate
+    panel = synthetic_panel(n=120, T=30)
+    rows = {r["effect"]: r for r in simulate(panel, 25, [0, 0.05], pre=4, post=4, trials=30, seed=1)}
+    assert rows[0.05]["detection_rate"] == 1.0 and abs(rows[0.05]["bias"]) < 0.01
+    assert rows[0]["detection_rate"] <= 0.2 and abs(rows[0]["mean_estimate"]) < 0.01
+    # The injected shift lives in copies: the caller's panel is unchanged.
+    assert np.array_equal(panel["10000"], synthetic_panel(n=120, T=30)["10000"])
+    with pytest.raises(ValueError, match="usable geographies"):
+        simulate(synthetic_panel(n=30, T=30), 25, [0], 4, 4, trials=1)
+
+
+def test_power_panel_loader_keeps_one_vintage(tmp_path):
+    import duckdb
+    from backend.app.intelligence.power import load_panel
+    f = tmp_path / "obs.parquet"
+    duckdb.connect().execute(f"""COPY (SELECT * FROM (VALUES
+        ('a', 'pop', 'metro', '', '2010', 100.0, 'v1'), ('a', 'pop', 'metro', '', '2011', 110.0, 'v1'),
+        ('a', 'pop', 'metro', '', '2011', 999.0, 'v2'), ('b', 'pop', 'metro', '', '2010', 50.0, 'v1'),
+        ('b', 'pop', 'metro', '', '2010', 0.0, 'v2'))
+        t(geo_id, metric_code, geo_type, category, period_label, value, release_id)) TO '{f}' (FORMAT parquet)""")
+    panel, periods = load_panel(f, "pop", "metro", "", "v1")
+    assert periods == ["2010", "2011"] and np.allclose(panel["a"], np.log([100, 110]))
+    assert np.isnan(panel["b"][1]) and np.isclose(panel["b"][0], np.log(50))
