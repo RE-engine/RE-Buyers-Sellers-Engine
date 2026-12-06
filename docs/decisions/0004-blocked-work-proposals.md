@@ -103,7 +103,7 @@ Spread of the estimate under no effect (SD, percent): 10 events 0.30, 20 events 
 
 **With a key.** A free registration raises the limit to 500 requests, 50 series and 20 years, enough for every county and metro in one refresh. Registration needs an email address, which counts as a credential decision under 0001.
 
-**Recommendation.** Register under a project or role address rather than a personal one. Store it only in `BLS_API_KEY` in the local environment. It is never logged or committed; the fetcher already adds it to the request body only.
+**Recommendation.** Register under a project or role address rather than a personal one. Store it only in `BLS_API_KEY` in the local environment. It is never logged or committed; the fetcher already adds it to the request body only. Step-by-step registration, configuration and first-refresh instructions are in [bls-api-key.md](../bls-api-key.md); registration itself remains the owner's action.
 
 ## P5. Index and scoring policy
 

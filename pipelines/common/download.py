@@ -22,6 +22,19 @@ class NotModified(Exception):
     pass
 
 
+# API (POST) requests to one host are spaced at least this far apart. BLS allows 50 requests per 10 seconds; a keyed
+# LAUS refresh sends about 300 in a row, so a fast server could otherwise trip that limit.
+API_MIN_INTERVAL = 0.25
+_last_api_call: dict[str, float] = {}
+
+
+def _pace(host: str, interval: float) -> None:
+    wait = _last_api_call.get(host, -interval) + interval - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    _last_api_call[host] = time.monotonic()
+
+
 def _download_to_temp(client: httpx.Client, url: str, tmp_dir: Path, headers: dict | None = None, method: str = "GET",
                       body: dict | None = None) -> tuple[Path, str, int, datetime | None]:
     fd, tmp = tempfile.mkstemp(dir=tmp_dir, prefix=".part-")
@@ -82,6 +95,8 @@ def fetch_release(
         tmp, last = None, None
         for attempt in range(retries):
             try:
+                if spec.method == "POST":
+                    _pace(urlsplit(spec.url).netloc, API_MIN_INTERVAL)
                 tmp, sha, n, last_modified = _download_to_temp(client, spec.url, release_dir, headers, spec.method, body)
                 break
             except NotModified:

@@ -77,3 +77,4 @@ Clean-environment check (2026-12-05, commit 4eb8920): a fresh `git clone` with e
 | `RE_DUCKDB_THREADS` | `2` | DuckDB threads per open snapshot |
 | `RE_UI_DIR` | `frontend/out` | Built UI served at `/`; the API runs alone if it is absent |
 | `RE_API_URL` | `http://127.0.0.1:8000` | API address for `next dev` |
+| `BLS_API_KEY` | unset | Optional free BLS key; extends LAUS to every county and metro. Owner registration required: [bls-api-key.md](bls-api-key.md) |
