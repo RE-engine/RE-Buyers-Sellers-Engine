@@ -196,8 +196,8 @@ Uncovered lines that remain are mostly defensive branches for source layouts no 
 | 7 | Secrets | No credentials in the repo. `.env` is ignored. `BLS_API_KEY` is read from the environment, sent in the request body only, and never written to manifests, raw files or job records (tested). | OK, tested |
 | 8 | Dependency vulnerabilities | `pip-audit` and `npm audit` report none (2026-12-05). Run by `scripts/validate.sh --audit` and CI. | OK |
 | 9 | Data-dir paths in view SQL | Built with f-strings from the operator's data directory. A quote in the path would break startup. Not reachable from requests. | Low; documented |
-| 11 | Intelligence modules (merged) | Routes use bound parameters, regex-checked or enum parameters, bounded `q`, `limit` and `trials`, and make no network calls. Expansion is behind a server-side research gate. The school premium study is disabled (steering risk). NCES enrollment parsers keep only totals and grade bands, never race, ethnicity or sex | OK, tested |
 | 10 | Fair housing and privacy | Aggregates only. HMDA race, ethnicity and sex fields are never read. Signals are descriptive with no scores. The school spec excludes quality data and admission claims. Forecasts are labeled experimental. | OK |
+| 11 | Intelligence modules (merged) | Routes use bound parameters, regex-checked or enum parameters, bounded `q`, `limit` and `trials`, and make no network calls. Expansion is behind a server-side research gate. The school premium study is disabled (steering risk). NCES enrollment parsers keep only totals and grade bands, never race, ethnicity or sex | OK, tested |
 
 ## Interface changes in this stage
 
