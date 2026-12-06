@@ -27,7 +27,8 @@ ATTRIBUTION = {
     "geography": "U.S. Census Bureau cartographic boundaries; OMB metropolitan delineation (July 2023).",
 }
 
-VIEWS = ("observations", "geographies", "metro_members", "series_breaks", "forecasts", "forecast_evaluations", "segments")
+VIEWS = ("observations", "observations_by_metric", "geographies", "metro_members", "series_breaks", "forecasts",
+         "forecast_evaluations", "segments")
 
 
 class SnapshotNotFound(KeyError):
@@ -87,6 +88,8 @@ class Store:
             con = duckdb.connect(config={"memory_limit": "1GB", "threads": int(os.environ.get("RE_DUCKDB_THREADS", "2"))})
             for name in files:
                 con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{(path / f'{name}.parquet').as_posix()}')")
+            if "observations" in files and "observations_by_metric" not in files:  # built before the metric-ordered copy
+                con.execute("CREATE VIEW observations_by_metric AS SELECT * FROM observations")
             snap = Snapshot(sid, path, con, json.loads((path / "build.json").read_text()))
             self._open.pop(sid, None)
             self._open[sid] = snap

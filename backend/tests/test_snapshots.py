@@ -127,6 +127,17 @@ def test_build_is_atomic_and_reused(tmp_path, monkeypatch):
     import duckdb
     listed = duckdb.sql(f"SELECT geo_id FROM '{out / 'series_breaks.parquet'}' WHERE event = 'boundary_changed' ORDER BY 1").fetchall()
     assert [g for (g,) in listed] == sorted(b["geo_id"] for b in build_mod.boundary_changes())  # the Census change list
+    # The metric-ordered copy holds exactly the same rows.
+    q = "SELECT * FROM '{}' EXCEPT ALL SELECT * FROM '{}'"
+    by_metric = out / "observations_by_metric.parquet"
+    assert duckdb.sql(f"SELECT count(*) FROM '{by_metric}'").fetchall() == duckdb.sql(f"SELECT count(*) FROM '{out / 'observations.parquet'}'").fetchall()
+    assert duckdb.sql(q.format(by_metric, out / "observations.parquet")).fetchall() == []
+    assert duckdb.sql(q.format(out / "observations.parquet", by_metric)).fetchall() == []
+    from backend.app.services.store import Store
+    assert Store(tmp_path).get(snap).cursor().execute("SELECT count(*) FROM observations_by_metric").fetchone()[0] > 0
+    by_metric.unlink()  # a snapshot built before the copy existed: the view falls back to the observations file
+    s2 = Store(tmp_path).get(snap)
+    assert s2.cursor().execute("SELECT count(*) FROM observations_by_metric").fetchone() == s2.cursor().execute("SELECT count(*) FROM observations").fetchone()
     stamp = (out / "build.json").stat().st_mtime_ns
     assert build_mod.build(snap, tmp_path) == out and (out / "build.json").stat().st_mtime_ns == stamp
 
