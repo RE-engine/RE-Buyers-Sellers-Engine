@@ -21,12 +21,23 @@
 | Ingest exit 1 with `schema drift` | The source changed its layout | Inspect the quarantined file under `data/raw/`; update the catalog or parser |
 | Ingest exit 1 with `artifact hash differs` | A stored raw file was modified | Restore it, or delete it and its manifest, then re-ingest |
 | Ingest exit 2 | Another ingest holds `data/.ingest.lock` | Wait for it; the lock is released when the process exits |
+| BLS release quarantined with `BLS limited the request` | The anonymous daily limit (25 requests) or the series/year limit was hit | Wait a day, or set `BLS_API_KEY`; the current snapshot is unchanged |
 
 Jobs are recorded in `data/metadata/jobs.sqlite`. Stored errors drop key and token query parameters.
 
 ## Refresh
 
-`POST /api/v1/data/refresh` is not implemented; see the Task 9 status in `docs/progress.md`. Refresh by rerunning ingest, build and forecast. Each step is incremental and idempotent: an unchanged source is answered 304 and its stored copy is reused after re-hashing.
+`scripts/refresh.py` runs ingest, build and forecast as one step under the ingest lock. Exit codes: 0 succeeded (including nothing new), 1 failed, 2 another ingest or refresh is running.
+
+- **Policy.** `configs/refresh.yaml` lists the sources and `min_interval_hours`. A release downloaded more recently than that is not fetched again. This protects quotas: anonymous BLS API use allows 25 requests a day, and one LAUS refresh uses 10. Use `--source X` to refresh another source and `--force` to ignore the interval.
+- **Idempotent.** Snapshot ids are content-addressed. An unchanged payload promotes nothing new, and a built snapshot is not rebuilt or re-forecast. GET sources are asked with If-Modified-Since.
+- **Failures.** If any fetched release fails or is quarantined, `CURRENT` is unchanged. If the build or forecast fails after promotion, the job fails and `/health` reports `not_built` until a rerun succeeds.
+- **Schedule.** A daily cron entry is enough: `15 6 * * * cd /path/to/repo && uv run python scripts/refresh.py >> data/metadata/refresh.log 2>&1`.
+- **API.** Set `RE_ADMIN_TOKEN` to a long random value to enable the operator endpoints. Without it they answer 404.
+  - `POST /api/v1/data/refresh` with `Authorization: Bearer <token>` and an optional body `{"sources": ["bls_laus"]}` starts a background job. It answers 202 with `job_id`, or 409 while a refresh or a CLI ingest runs.
+  - `GET /api/v1/jobs/{id}` with the same header returns the job's status, snapshots and sanitized error.
+  - The token is compared in constant time. The API binds to loopback by default; do not expose these endpoints without TLS.
+- **BLS key.** With `BLS_API_KEY` set, the BLS catalog covers every county and metro (about 300 requests, inside the keyed limit of 500 a day). The key is sent in the request body only and never written to manifests, raw files or job records.
 
 ## Backups
 

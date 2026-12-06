@@ -1,0 +1,11 @@
+# Automated refresh policy (scripts/refresh.py and POST /api/v1/data/refresh). Proposed, not an approved operating
+# schedule. A refresh ingests the sources below, promotes a snapshot only when every fetched release validates, then
+# builds it and runs the forecasts. It holds the ingest lock throughout, so it never overlaps another ingest.
+#
+# min_interval_hours: a release downloaded more recently than this is not fetched again (the current snapshot keeps
+# it). This protects source quotas: anonymous BLS API use allows 25 requests a day and one LAUS refresh uses 10.
+# Annual sources (ACS, PEP, IRS, HMDA, geography) are refreshed on demand with --source.
+schema_version: 1
+sources:
+  bls_laus: {min_interval_hours: 24}
+  fhfa_hpi: {min_interval_hours: 24}

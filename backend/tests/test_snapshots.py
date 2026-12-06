@@ -112,7 +112,7 @@ def test_second_ingest_process_is_refused(tmp_path):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         r = subprocess.run([sys.executable, str(ROOT / "scripts" / "ingest.py"), "--release", "hpi_master", "--data-dir", str(tmp_path)],
                            capture_output=True, text=True, timeout=60)
-    assert r.returncode == 2 and "another ingest is running" in r.stderr
+    assert r.returncode == 2 and "another ingest or refresh is running" in r.stderr
 
 
 def test_build_is_atomic_and_reused(tmp_path, monkeypatch):
