@@ -139,8 +139,12 @@ def international_migration(cur, geo_type, geo_id, as_of=None) -> dict | None:
 
 
 def price_momentum(cur, geo_type, geo_id, as_of=None) -> dict | None:
-    """Four-quarter FHFA HPI change at the latest quarter (purchase-only SA where published, else all-transactions)."""
-    extra, params = _avail(as_of, "first_available_from")
+    """Four-quarter FHFA HPI change at the latest quarter (purchase-only SA where published, else all-transactions).
+
+    FHFA revises its whole history with each release, so an older quarter's value here is today's revision, not what
+    was published then. With as_of, only releases available by that date count (strict `available_from`, as in every
+    other route); first-publication timing (`first_available_from`) would show revised values as if known earlier."""
+    extra, params = _avail(as_of)
     for metric in ("fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"):
         rows = _rows(cur, f"""SELECT period_end, value FROM observations WHERE geo_type = ? AND geo_id = ? AND metric_code = ?
                               AND category = 'quarterly' AND value IS NOT NULL {extra} ORDER BY period_end DESC LIMIT 5""",
