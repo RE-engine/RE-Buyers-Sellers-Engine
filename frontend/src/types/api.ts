@@ -159,7 +159,8 @@ export interface Comparison {
   release_id: string;
   product: string;
   values: Observation[];
-  differences: { a: string; b: string; difference: number | null; significant_90: boolean | null }[];
+  /** overlap: the two areas share territory (true), are disjoint (false) or nesting is unknown (null). */
+  differences: { a: string; b: string; difference: number | null; overlap?: boolean | null; significant_90: boolean | null }[];
 }
 
 export interface RankingRow {

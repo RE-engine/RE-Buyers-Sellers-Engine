@@ -5,6 +5,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
+import duckdb
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
@@ -296,15 +297,54 @@ def compare(store: Annotated[Store, Depends(store)], snap: Snap, geo: Annotated[
                          ORDER BY o.geo_type, o.geo_id""",
                 [metric, category, best["release_id"]] + gparams + params)
     from backend.app.analytics.stats import significant_difference
+    members = _metro_members(cur, {g for t, g in geos if t == "metro"})
     pairs = []
     for i, a in enumerate(data):
         for b in data[i + 1:]:
+            ov = overlap((a["geo_type"], a["geo_id"]), (b["geo_type"], b["geo_id"]), members)
             pairs.append({"a": f"{a['geo_type']}:{a['geo_id']}", "b": f"{b['geo_type']}:{b['geo_id']}",
                           "difference": None if a["value"] is None or b["value"] is None else a["value"] - b["value"],
-                          "significant_90": significant_difference(a["value"], b["value"], a["moe"], b["moe"])})
+                          "overlap": ov,
+                          "significant_90": None if ov else significant_difference(a["value"], b["value"], a["moe"], b["moe"])})
     return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions(r["source_id"] for r in data),
                     data={"release_id": best["release_id"], "product": best["product"], "values": data, "differences": pairs},
-                    notes=["significant_90 is null when either MOE is unavailable; overlapping geographies are not independent."])
+                    notes=["significant_90 is null when either MOE is unavailable, or when one geography contains or shares area "
+                           "with the other (overlap true): the test assumes independent samples, which nested areas are not.",
+                           "overlap is null where nesting is unknown (school districts against counties or metros in the same state)."])
+
+
+def _metro_members(cur, cbsas: set[str]) -> dict[str, set[str]]:
+    if not cbsas:
+        return {}
+    try:
+        got = cur.execute(f"SELECT cbsa, county FROM metro_members WHERE cbsa IN ({', '.join('?' * len(cbsas))})", sorted(cbsas)).fetchall()
+    except duckdb.Error:  # a snapshot without the delineation table: nesting unknown
+        return {c: None for c in cbsas}
+    out: dict[str, set[str]] = {c: set() for c in cbsas}
+    for cb, co in got:
+        out[cb].add(co)
+    return out
+
+
+def overlap(a: tuple[str, str], b: tuple[str, str], members: dict[str, set[str] | None]) -> bool | None:
+    """Whether two geographies share area: True (nested or intersecting), False (disjoint), None (unknown)."""
+    if a[0] == b[0]:
+        return False  # one geography type and vintage tiles without overlap (ids are distinct)
+    if "nation" in (a[0], b[0]):
+        return True
+    order = {"state": 0, "metro": 1, "county": 2}
+    (t1, g1), (t2, g2) = sorted((a, b), key=lambda x: order.get(x[0], 3))
+    if t1 == "state":
+        if t2 == "metro":
+            m = members.get(g2)
+            return None if m is None else any(c[:2] == g1 for c in m)
+        return g2[:2] == g1  # counties and school districts carry their state's FIPS prefix
+    if t1 == "metro" and t2 == "county":
+        m = members.get(g1)
+        return None if m is None else g2 in m
+    if t1 in ("metro", "county") and t2.startswith("school_district"):
+        return None if g1[:2] == g2[:2] or t1 == "metro" else False
+    return None
 
 
 @router.get("/geographies/{geo_type}/{geo_id}/migration", tags=["profiles"])
