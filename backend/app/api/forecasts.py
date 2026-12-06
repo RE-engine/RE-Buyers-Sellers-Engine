@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
-from backend.app.api.v1 import GEO_TYPES, ApiError, Limit, Offset, Snap, check_geo, rows
+from backend.app.api.v1 import GEO_TYPES, ApiError, AsOf, Limit, Offset, Snap, check_geo, rows
 from backend.app.forecasting.backtest import STATUS_TEXT
 from backend.app.forecasting.targets import TARGETS
 from backend.app.schemas.api import Envelope, Page
@@ -28,6 +28,17 @@ def _need(snap):
         raise ApiError(404, "no_forecasts", f"snapshot {snap.snapshot_id} has no forecasts; run `uv run python -m backend.app.forecasting.run`")
 
 
+def _as_of_gate(snap, as_of) -> None:
+    """Forecasts are fitted on the whole snapshot. For a date before the newest data they used, nothing in them was
+    knowable yet, so they are withheld rather than shown as if they had been available then."""
+    if not as_of:
+        return
+    newest = snap.cursor().execute("SELECT CAST(max(origin_date) AS DATE) FROM forecasts").fetchone()[0]
+    if newest and as_of < newest:
+        raise ApiError(404, "forecasts_postdate_as_of",
+                       f"these forecasts use data available from {newest}; none existed on {as_of}")
+
+
 def _check_target(target):
     if target is not None and target not in TARGETS:
         raise ApiError(404, "unknown_target", f"forecast target {target!r} is not defined", {"targets": sorted(TARGETS)})
@@ -40,9 +51,10 @@ TEST_COLS = """e.n AS test_cases, e.n_origins AS test_origins, e.mae AS test_mae
 
 
 @router.get("/forecasts/targets")
-def forecast_targets(snap: Snap):
+def forecast_targets(snap: Snap, as_of: AsOf = None):
     """Each target and horizon: the published model, its status and its out-of-sample test metrics."""
     _need(snap)
+    _as_of_gate(snap, as_of)
     data = rows(snap.cursor(), f"""SELECT f.target, f.metric_code, f.horizon, f.horizon_unit, f.model, f.validation_status,
                                    f.evaluation_id, count(*) AS geographies, max(f.origin_period) AS origin_period,
                                    max(f.months_ahead) AS max_months_ahead, any_value(f.flags) AS flags, {TEST_COLS}
@@ -55,8 +67,9 @@ def forecast_targets(snap: Snap):
 
 @router.get("/geographies/{geo_type}/{geo_id}/forecasts")
 def geography_forecasts(snap: Snap, geo_type: GEO_TYPES, geo_id: str, target: Target = None,
-                        role: Literal["published", "baseline", "all"] = "published"):
+                        role: Literal["published", "baseline", "all"] = "published", as_of: AsOf = None):
     _need(snap)
+    _as_of_gate(snap, as_of)
     _check_target(target)
     geo_id = check_geo(geo_type, geo_id)
     where, params = "f.geo_type = ? AND f.geo_id = ?", [geo_type, geo_id]
