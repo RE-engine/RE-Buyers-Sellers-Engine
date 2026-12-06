@@ -72,6 +72,7 @@ const PRODUCTS: Record<string, string> = {
   irs_soi: "IRS SOI migration",
   hmda_lar: "HMDA",
   fhfa_hpi: "FHFA HPI",
+  bls_laus: "BLS LAUS",
 };
 
 export function productName(p: string): string {
@@ -123,6 +124,10 @@ const FLAG_TEXT: Record<string, string> = {
   intra_metro_pairs_unresolved: "Moves within the metro cannot be separated",
   intra_metro_flows_cancel: "Moves within the metro cancel out",
   cumulative_window_change: "Change between 5-year windows",
+  not_seasonally_adjusted: "Not seasonally adjusted",
+  preliminary: "Preliminary; BLS revises it",
+  bls_metro_delineation: "BLS metro definition",
+  available_from_retrieval: "Available-from date is our retrieval date",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */

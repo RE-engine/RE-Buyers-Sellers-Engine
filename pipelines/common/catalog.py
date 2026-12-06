@@ -105,8 +105,25 @@ def _hmda(cfg: dict) -> list[SourceSpec]:
             for y in cfg["years"] for c in cfg["counties"]]
 
 
+def _bls(cfg: dict) -> list[SourceSpec]:
+    import json
+    import os
+    from datetime import date
+
+    from pipelines.bls import laus
+    areas = json.loads((ROOT / cfg["areas_file"]).read_text())
+    keyed = bool(os.environ.get("BLS_API_KEY"))
+    if keyed:
+        chosen = [("state", s, None) for s in areas["states"]] + [("county", c, None) for c in areas["counties"]] + \
+                 [("metro", m, st) for m, st in areas["metros"].items()]
+    else:
+        chosen = [("state", s, None) for s in areas["states"]] + [("county", c, None) for c in cfg["sample_counties"]] + \
+                 [("metro", m, areas["metros"][m]) for m in cfg["sample_metros"]]
+    return laus.build_specs(chosen, "national" if keyed else "sample", keyed, date.today())
+
+
 BUILDERS = {"acs": _acs, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
-            "geography": _geography, "hmda": _hmda}
+            "geography": _geography, "hmda": _hmda, "bls_laus": _bls}
 
 
 def catalog_specs(path: Path = ROOT / "configs" / "catalog.yaml") -> list[SourceSpec]:

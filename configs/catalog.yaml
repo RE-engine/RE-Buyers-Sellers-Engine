@@ -84,3 +84,13 @@ hmda:
   counties: ["48021", "48055", "48209", "48453", "48491", "48301", "09003"]
   years: [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
   required_columns: [activity_year, state_code, county_code, action_taken, loan_purpose, lien_status, reverse_mortgage, open-end_line_of_credit, business_or_commercial_purpose, derived_dwelling_category, occupancy_type, loan_amount, income, applicant_age]
+
+bls_laus:
+  # BLS Public Data API v2 (LAUS, not seasonally adjusted). Without BLS_API_KEY: every state plus the sample markets,
+  # inside the anonymous limits (25 series and 10 years per request, 25 requests a day; about 12 requests here).
+  # With BLS_API_KEY (free registration; owner decision 0001): every state, county and 2023 metro in areas_file.
+  areas_file: configs/bls_laus_areas.json
+  # Sample markets: Austin metro members, Loving County, and Connecticut's Capitol planning region (which replaced
+  # Hartford County, 09003, in 2022; LAUS has no series for the legacy county).
+  sample_counties: ["48021", "48055", "48209", "48453", "48491", "48301", "09110"]
+  sample_metros: ["12420", "25540"]

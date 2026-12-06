@@ -41,6 +41,9 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
                         errors.append(f"archive member {bad} is corrupt")
             except zipfile.BadZipFile:
                 errors.append("not a valid zip archive")
+    if path.is_file() and spec.attributes.get("kind") == "bls_laus_api":
+        from pipelines.bls.laus import payload_errors
+        errors += payload_errors(path, str(spec.attributes.get("series") or "").split(","))
     report = ValidationReport(
         source_id=manifest.source_id,
         release_id=manifest.release_id,

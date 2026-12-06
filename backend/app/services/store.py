@@ -22,6 +22,8 @@ ATTRIBUTION = {
     "irs_soi_migration": "Internal Revenue Service, Statistics of Income, SOI Tax Stats - Migration Data.",
     "hmda": "FFIEC Home Mortgage Disclosure Act data (CFPB Data Browser).",
     "fhfa_hpi": "Federal Housing Finance Agency, FHFA House Price Index (FHFA HPI).",
+    "bls_laus": "U.S. Bureau of Labor Statistics, Local Area Unemployment Statistics (not seasonally adjusted). "
+                "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.",
     "geography": "U.S. Census Bureau cartographic boundaries; OMB metropolitan delineation (July 2023).",
 }
 

@@ -29,6 +29,10 @@ test("select a market and inspect its profile and trends", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Buyers" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("region", { name: "Purchase-loan applicants by age" })).toBeVisible();
 
+  await page.getByRole("tab", { name: "Housing" }).click();
+  const labor = page.getByRole("region", { name: "Labor market" });
+  await expect(labor.getByRole("article", { name: "Unemployment rate (BLS LAUS), latest month" })).toContainText("%");
+
   await page.getByRole("tab", { name: "Migration" }).click();
   await expect(page.getByText("IRS filer migration")).toBeVisible();
 

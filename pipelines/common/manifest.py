@@ -33,6 +33,12 @@ class SourceSpec(BaseModel):
     delimiter: str = ","
     expected_sha256: str | None = None  # pinned payload; a revised payload is quarantined, not promoted
     attributes: dict[str, str | int | bool | None] = {}
+    # POST APIs (BLS): the JSON body is part of the request identity; a credential named by key_env is added from the
+    # environment at request time only, so it never reaches a URL, manifest, log or snapshot.
+    method: Literal["GET", "POST"] = "GET"
+    body: dict | None = None
+    key_env: str | None = None
+    key_field: str | None = None
 
 
 class ValidationReport(BaseModel):
