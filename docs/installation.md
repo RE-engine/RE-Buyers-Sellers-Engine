@@ -58,14 +58,16 @@ The pinned versions are what development, `validate.sh` and the benchmarks use. 
 | Runtime | Version | Checks that passed |
 |---|---|---|
 | Python | 3.12.x (pinned) | Full `validate.sh --audit` |
-| Python | 3.13.18 | 174 backend tests (`uv run --python 3.13 pytest -q`) |
-| Python | 3.14.0 | 174 backend tests |
+| Python | 3.13.18 | 204 backend tests after the merge (`uv run --python 3.13 pytest -q`) |
+| Python | 3.14.0 | 204 backend tests after the merge |
 | Node.js | 22.22.2 (pinned) | Full `validate.sh --audit` |
 | Node.js | 24.14.1 | `npm ci`, typecheck, unit tests, static build |
 
 Python 3.15 and Node 25 are outside the declared ranges until they are tested. Package versions are the same for every Python version: `uv.lock` resolves one set.
 
-Clean-environment check (2026-12-05, commit 4eb8920): a fresh `git clone` with empty uv and npm caches, followed by `uv sync --frozen`, `npm --prefix frontend ci` and `bash scripts/validate.sh --audit` against the existing data directory, finished in 91 s with every step passing. That covered 158 backend tests (174 since then), 16 unit tests, and 36 browser-journey tests passed with 1 skipped. Both audits reported no known vulnerabilities.
+Clean-environment check after the intelligence merge (2026-12-05, commit 95e35e9): a fresh clone with empty uv and npm caches, `uv sync --frozen`, `npm --prefix frontend ci` and `RE_DATA_DIR=<existing data> bash scripts/validate.sh --audit` passed every step in 114 s: 204 backend tests, 21 unit tests, and 49 browser tests passed with 1 skipped. Both audits found no known vulnerabilities.
+
+Earlier clean-environment check (2026-12-05, commit 4eb8920): a fresh `git clone` with empty uv and npm caches, followed by `uv sync --frozen`, `npm --prefix frontend ci` and `bash scripts/validate.sh --audit` against the existing data directory, finished in 91 s with every step passing. That covered 158 backend tests (174 since then), 16 unit tests, and 36 browser-journey tests passed with 1 skipped. Both audits reported no known vulnerabilities.
 
 ## Configuration
 
@@ -78,3 +80,4 @@ Clean-environment check (2026-12-05, commit 4eb8920): a fresh `git clone` with e
 | `RE_UI_DIR` | `frontend/out` | Built UI served at `/`; the API runs alone if it is absent |
 | `RE_API_URL` | `http://127.0.0.1:8000` | API address for `next dev` |
 | `BLS_API_KEY` | unset | Optional free BLS key; extends LAUS to every county and metro. Owner registration required: [bls-api-key.md](bls-api-key.md) |
+| `RE_RESEARCH_PREVIEW` | unset | `1` lets the operator review the corporate expansion module locally. Without it those routes answer 403 `owner_approval_pending` (decision 0004 P1, D5) |
