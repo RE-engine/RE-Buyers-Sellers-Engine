@@ -306,3 +306,175 @@ def test_nces_sources_are_not_fetched_until_approved_and_the_build_hook_uses_the
     assert json.loads((out / "build.json").read_text())["transforms"]["school_districts"]
     r = TestClient(create_app(data)).get("/api/v1/intelligence/school-districts/in-market", params={"geo_type": "county", "geo_id": "48453"})
     assert r.status_code == 200 and [d["geo_id"] for d in r.json()["data"]["districts"]] == ["4808940"]
+
+
+def _minimal_xlsx_bytes(headers: list[str], rows: list[list[str]]) -> bytes:
+    """Build a minimal valid in-memory XLSX workbook using stdlib zipfile + XML."""
+    import io
+    import zipfile
+
+    def col_letter(i: int) -> str:
+        s = ""
+        i += 1
+        while i:
+            i, rem = divmod(i - 1, 26)
+            s = chr(65 + rem) + s
+        return s
+
+    lines = []
+    for r_i, vals in enumerate([headers, *rows], start=1):
+        cells = "".join(
+            f'<c r="{col_letter(c_i)}{r_i}" t="inlineStr"><is><t>{v}</t></is></c>'
+            for c_i, v in enumerate(vals)
+        )
+        lines.append(f'<row r="{r_i}">{cells}</row>')
+    sheet_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        f'<sheetData>{"".join(lines)}</sheetData></worksheet>'
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as xf:
+        xf.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+        xf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+    return buf.getvalue()
+
+
+def test_multi_table_edge_xlsx_zip_and_ccd_directory_inference(tmp_path):
+    import zipfile
+
+    from pipelines.intelligence.school_districts import (
+        build_multi_vintage_comparability,
+        parse_ccd_directory_csv,
+        parse_edge_grf_cbsa,
+    )
+
+    # Simulate official GRF25.zip multi-table bundle where _lea_aiannh appears alphabetically before _lea_county
+    aiannh_xlsx = _minimal_xlsx_bytes(["LEAID", "NAME_LEA25", "AIANNH", "LANDAREA"], [["0600001", "Wrong AIANNH", "9999R", "1.0"]])
+    county_xlsx = _minimal_xlsx_bytes(
+        ["LEAID", "NAME_LEA25", "STCOUNTY", "NAME_COUNTY25", "COUNT", "LANDAREA", "WATERAREA"],
+        [["0600001", "Sample Elem SD", "06037", "Los Angeles County", "1", "42.5", "0.2"]],
+    )
+    cbsa_xlsx = _minimal_xlsx_bytes(
+        ["LEAID", "NAME_LEA25", "CBSA", "NAME_CBSA25", "COUNT", "LANDAREA", "WATERAREA"],
+        [["0600001", "Sample Elem SD", "31080", "Los Angeles-Long Beach-Anaheim, CA", "1", "42.5", "0.2"]],
+    )
+    grf_zip = tmp_path / "GRF25.zip"
+    with zipfile.ZipFile(grf_zip, "w") as zf:
+        zf.writestr("grf25_lea_aiannh.xlsx", aiannh_xlsx)
+        zf.writestr("grf25_lea_cbsa.xlsx", cbsa_xlsx)
+        zf.writestr("grf25_lea_county.xlsx", county_xlsx)
+
+    dir_csv = tmp_path / "ccd_lea_029_2324.csv"
+    dir_csv.write_text(
+        "LEAID,LEA_NAME,LEA_TYPE,GSLO,GSHI\n"
+        "0600001,Sample SD,1,PK,06\n"
+        "0600002,High SD,1,09,12\n"
+        "4800001,Unified ISD,1,KG,12\n"
+    )
+    dtypes = parse_ccd_directory_csv(dir_csv)
+    assert dtypes == {
+        "0600001": "school_district_elementary",
+        "0600002": "school_district_secondary",
+        "4800001": "school_district_unified",
+    }
+
+    links = parse_edge_grf_county(grf_zip, "sd2025", district_types=dtypes)
+    assert len(links) == 1
+    assert links[0].geo_id == "0600001"
+    assert links[0].geo_type == "school_district_elementary"
+    assert links[0].market_id == "06037"
+
+    cbsa_links = parse_edge_grf_cbsa(grf_zip, "sd2025", district_types=dtypes)
+    assert len(cbsa_links) == 1 and cbsa_links[0].market_id == "31080"
+
+    comp = build_multi_vintage_comparability([
+        ("sd2023", [{"LEAID": "0600001", "LANDAREA": "40.0"}]),
+        ("sd2024", [{"LEAID": "0600001", "LANDAREA": "40.0"}]),
+        ("sd2025", [{"LEAID": "0600001", "LANDAREA": "42.5"}]),
+    ])
+    assert [(c.from_vintage, c.to_vintage, c.comparable) for c in comp] == [
+        ("sd2023", "sd2024", True),
+        ("sd2024", "sd2025", False),
+    ]
+
+
+def test_in_market_elem_flags_detail_product_passthrough_and_cluster_se(tmp_path):
+    from pipelines.intelligence.school_districts import export_school_district_artifacts
+
+    data = tmp_path / "data"
+    m_acs = make_manifest(data, "acs", "acs5_2023_sd", "s", published_at=date(2024, 12, 12))
+    prov_acs5 = Provenance.of([m_acs], "acs5_2023", "acs5")
+    prov_acs1_21 = Provenance.of([m_acs], "acs1_2021", "acs1")
+    prov_acs1_23 = Provenance.of([m_acs], "acs1_2023", "acs1")
+
+    def extra_obs(w):
+        w.add(prov_acs5, geo_type="school_district_elementary", geo_id="4800099", geo_vintage="sd2023",
+              metric_code="acs_armed_forces_share", period_start=date(2019, 1, 1), period_end=date(2023, 12, 31),
+              period_label="2019-2023", value=14.0, moe=1.0, unit="%", observation_type="estimate")
+        w.add(prov_acs5, geo_type="school_district_elementary", geo_id="4800099", geo_vintage="sd2023",
+              metric_code="acs_group_quarters_share", period_start=date(2019, 1, 1), period_end=date(2023, 12, 31),
+              period_label="2019-2023", value=2.0, moe=0.5, unit="%", observation_type="estimate")
+        w.add(prov_acs1_21, geo_type="school_district_unified", geo_id="4800001", geo_vintage="sd2021",
+              metric_code="acs_moved_past_year_rate", period_start=date(2021, 1, 1), period_end=date(2021, 12, 31),
+              period_label="2021", value=11.0, moe=1.0, unit="%", observation_type="estimate")
+        w.add(prov_acs1_23, geo_type="school_district_unified", geo_id="4800001", geo_vintage="sd2023",
+              metric_code="acs_moved_past_year_rate", period_start=date(2023, 1, 1), period_end=date(2023, 12, 31),
+              period_label="2023", value=15.0, moe=1.0, unit="%", observation_type="estimate")
+
+    sid = build_fixture(data, extra=extra_obs)
+    snap_dir = data / "processed" / sid / "v1"
+
+    from backend.app.schemas.school_districts import DistrictBoundaryRelation, DistrictMarketLink
+    export_school_district_artifacts(
+        snap_dir,
+        crosswalk_links=[
+            DistrictMarketLink(
+                geo_id="4800099", geo_type="school_district_elementary", district_name="Elem Mil SD",
+                market_type="county", market_id="48453", market_name="Travis",
+                overlap_land_sqmi=10.0, district_land_share=1.0, market_land_share=0.1,
+                population_weight=None, weight_basis="land_area", geo_vintage="sd2023",
+            )
+        ],
+        comparability=[
+            DistrictBoundaryRelation(
+                geo_id="4800001", geo_type="school_district_unified",
+                from_vintage="sd2021", to_vintage="sd2023",
+                status="unchanged", comparable=True,
+            )
+        ],
+        enrollment=[],
+    )
+    client = TestClient(create_app(data))
+    st = client.get("/api/v1/intelligence/school-districts/status").json()["data"]
+    assert st["attendance_zone_gap"]["blocked_item"] == "B3"
+    assert st["attendance_zone_gap"]["sabs_available_school_years"] == ["2013-2014", "2015-2016"]
+
+    mkt = client.get("/api/v1/intelligence/school-districts/in-market", params={"geo_type": "county", "geo_id": "48453"})
+    assert mkt.status_code == 200
+    d0 = mkt.json()["data"]["districts"][0]
+    assert d0["institutional_flag"]["flagged"] is True
+
+    det = client.get(
+        "/api/v1/intelligence/school-districts/school_district_unified/4800001/detail",
+        params={"product": "acs1", "from_vintage": "sd2021", "to_vintage": "sd2023"},
+    )
+    assert det.status_code == 200
+    assert det.json()["data"]["cross_vintage_change"]["change"] == pytest.approx(4.0)
+    assert det.json()["data"]["cross_vintage_change"]["comparability_status"] == "unchanged"
+
+    # Confirm CR1 cluster SE is returned on investigate_housing_premium and /premium-analysis remains 403-gated
+    assert client.get("/api/v1/intelligence/school-districts/premium-analysis").status_code == 403
+    rows = []
+    for mkt_id in ("M1", "M2"):
+        for i in range(4):
+            inc = 60000 + i * 15000
+            rows.append({
+                "geo_id": f"{mkt_id}{i:05d}", "market_id": mkt_id,
+                "median_home_value": inc * 4.0, "median_home_value_moe": 10000,
+                "median_household_income": inc, "homeownership_rate": 60.0 + i, "vacancy_rate": 5.0,
+            })
+    prem = investigate_housing_premium(rows, market_col="market_id")
+    assert prem["within_market_clustered_se"] is True
+    assert "cluster_se" in prem["wls_coefficients"][0]
+
