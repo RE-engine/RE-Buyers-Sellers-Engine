@@ -41,7 +41,7 @@ from backend.app.schemas.school_districts import (
     DistrictGeoType,
     DistrictMarketLink,
 )
-from backend.app.services.store import Store
+from backend.app.services.store import PRODUCT_PRECEDENCE, Store
 
 router = APIRouter(prefix="/api/v1/intelligence/school-districts", tags=["intelligence-school-districts"])
 ROOT = Path(__file__).resolve().parents[3]
@@ -99,16 +99,20 @@ def _metro_members(snap) -> dict[str, set[str]]:
     return out
 
 
-def _institutional_inputs_by_geo(snap, geo_type: str, state: str | None = None,
-                                 as_of: date | None = None) -> dict[str, dict[str, tuple[float | None, float | None]]]:
+def _institutional_inputs_by_geo(snap, geo_type: str, state: str | None = None, as_of: date | None = None,
+                                 product: str = "acs5", geo_id: str | None = None) -> dict[str, dict[str, tuple[float | None, float | None]]]:
     """Fetch any available armed forces / group quarters / population metrics per district from observations.
+    One ACS product only (the one the caller shows), so a district's flag never mixes 1- and 5-year estimates.
     With as_of, only releases available by then count (strict `available_from`; unknown dates never qualify)."""
     metrics = ("acs_armed_forces_share", "acs_group_quarters_share", "acs_armed_forces_16p", "acs_pop_16p", "acs_group_quarters_pop", "acs_population")
-    extra = (" AND starts_with(geo_id, ?)" if state else "") + (" AND available_from IS NOT NULL AND available_from <= ?" if as_of else "")
-    params: list[Any] = [geo_type, *metrics] + ([state] if state else []) + ([as_of] if as_of else [])
-    q = f"""SELECT geo_id, metric_code, value, moe FROM observations
-            WHERE geo_type = ? AND metric_code IN ({', '.join('?' * len(metrics))}) {extra}
-            QUALIFY row_number() OVER (PARTITION BY geo_id, metric_code ORDER BY period_end DESC, release_id DESC) = 1"""
+    extra = (" AND starts_with(geo_id, ?)" if state else "") + (" AND available_from IS NOT NULL AND available_from <= ?" if as_of else "") \
+        + (" AND geo_id = ?" if geo_id else "")
+    params: list[Any] = [geo_type, product, *metrics] + ([state] if state else []) + ([as_of] if as_of else []) + ([geo_id] if geo_id else [])
+    # One district: the geography-sorted table prunes to its row groups. Many: the metric-sorted copy does.
+    q = f"""SELECT geo_id, metric_code, value, moe FROM {'observations' if geo_id else 'observations_by_metric'}
+            WHERE geo_type = ? AND product = ? AND category = '' AND metric_code IN ({', '.join('?' * len(metrics))}) {extra}
+            QUALIFY row_number() OVER (PARTITION BY geo_id, metric_code
+                                       ORDER BY period_end DESC, available_from DESC NULLS LAST, release_id DESC) = 1"""
     out: dict[str, dict[str, tuple[float | None, float | None]]] = {}
     for gid, mc, val, moe in snap.cursor().execute(q, params).fetchall():
         out.setdefault(gid, {})[mc] = (val, moe)
@@ -271,7 +275,7 @@ def district_rankings(
     all_rows = rows(cur, f"""SELECT *, rank() OVER (ORDER BY value {order.upper()}) AS rank,
                              round(100 * percent_rank() OVER (ORDER BY value), 1) AS percentile FROM ({graded}) {keep}
                              ORDER BY rank, geo_id""", p)
-    inst_inputs = _institutional_inputs_by_geo(snap, geo_type, state, as_of)
+    inst_inputs = _institutional_inputs_by_geo(snap, geo_type, state, as_of, latest[2] if latest[2] in PRODUCT_PRECEDENCE else "acs5")
     out_rows = []
     flagged_count = 0
     for r in all_rows:
@@ -336,7 +340,7 @@ def district_detail(
         raise ApiError(404, "geography_not_found", f"{geo_type} {geo_id} not in snapshot {snap.snapshot_id}")
 
     name_row = cur.execute("SELECT name FROM geographies WHERE geo_type = ? AND geo_id = ? ORDER BY geo_vintage DESC LIMIT 1", [geo_type, geo_id]).fetchone()
-    inst_inputs = _institutional_inputs_by_geo(snap, geo_type, as_of=as_of)
+    inst_inputs = _institutional_inputs_by_geo(snap, geo_type, as_of=as_of, product=product, geo_id=geo_id)
     inst_flag = _flag_for_geo(geo_id, inst_inputs.get(geo_id, {}))
 
     comp = [c for c in _load_comparability(snap) if c.geo_id == geo_id]

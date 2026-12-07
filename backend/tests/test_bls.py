@@ -130,6 +130,7 @@ def test_transform_annual_monthly_preliminary_and_dedupe(tmp_path, mk):
         ("2025", "", 3.3, None), ("2025-12", "monthly", 3.1, None), ("2026-09", "monthly", None, "not_published"),
         ("2026-10", "monthly", 3.4, None)]
     assert {r[5] for r in rows} == {"laus_2026m10"} and {r[6] for r in rows} == {date(2026, 12, 6)}
+    assert {r[0] for r in con.execute("SELECT DISTINCT availability_basis FROM observations").fetchall()} == {"retrieval_date"}
     assert "preliminary" in rows[-1][4] and "preliminary" not in rows[1][4] and "not_seasonally_adjusted" in rows[0][4]
     assert one(con, "SELECT value, release_id FROM observations WHERE metric_code='bls_labor_force'") == (700000.0, "laus_2025m12")
     gv, flags = one(con, "SELECT geo_vintage, quality_flags FROM observations WHERE geo_type='metro'")

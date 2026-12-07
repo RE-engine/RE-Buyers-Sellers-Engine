@@ -24,6 +24,73 @@ Updated 2026-12-06 on `alex/development` after an independent audit of the core 
 
 M1–M3 now have a working UI over the real backend and a passing release validation, so their exit evidence is complete except owner approval.
 
+## Third backend pass (2026-12-06, `alex/backend-intelligence`)
+
+Summary: [handover](handover.md#third-backend-pass-2026-12-06-branch-alexbackend-intelligence). Benchmarks (warm, in
+process, 15 runs, snapshot `snap-ad524afffd000e96`, transform version 5, Apple arm64):
+
+| Route | p95 ms |
+|---|---|
+| Screen, counties, 2 filters and a sort | 71 |
+| Screen, metros, as of 2025-06-30 | 41 (p50) |
+| Distribution (3,201 counties) | 29 |
+| Relationship with 3,196 scatter points | 99 |
+| Data quality (398 series) | 256 |
+| Price-risk history, one metro | 70 (single request) |
+| School district detail (was 80 ms before the narrowed query) | 18 |
+| School district rankings, Texas | 35 |
+
+- The slowest route is still the expansion event study, at 708 ms (unchanged, research gate).
+- Peak RSS is 233 MB (195 MB before; the larger set of routes exercised).
+
+## Second backend pass (2026-12-06, `alex/backend-intelligence`)
+
+Summary and integration status: [handover](handover.md#second-backend-pass-2026-12-06-branch-alexbackend-intelligence).
+
+Benchmarks (warm, in process, 20 runs, snapshot `snap-ad524afffd000e96`):
+
+| Route | p95 ms |
+|---|---|
+| Index rankings | 5.5 |
+| Opportunity for counties as of 2024-06-30 | 9.1 |
+| One geography's indices | 5.4 |
+| Freshness | 77 |
+
+- The first index request per snapshot builds the table, in about 0.7 s.
+- Other routes are unchanged; the slowest is the expansion event study, at 726 ms.
+- Peak RSS is 195 MB.
+
+Other results:
+
+- **Covariate research:** about 8 s for four covariate sets.
+- **Backup verify:** 2.3 s over 2.4 GB.
+- **Leakage checks:**
+  - Walk-forward truths are observed by the origin.
+  - Covariates enter only by their first-availability date.
+  - Expansion revisions count from their revision date (enforced by a register test).
+  - Forecasts stay under 12 months on both clocks (asserted at run time and in the sweep).
+
+## Backend intelligence pass (2026-12-06, `alex/backend-intelligence`)
+
+| Commit | Area | Result |
+|---|---|---|
+| `e931d89` | Data | BPS, QCEW and PMMS ingested through the existing validated, content-addressed pipeline. Realtor.com gated. Transform version 3: 123,375 BPS, 132,114 QCEW and 4,747 PMMS rows |
+| `6e7c4f3` | Indices | Buyer demand, seller pressure, liquidity, migration, affordability, supply-demand imbalance, risk and opportunity; 0.3–0.8 s per geography type cold, under 10 ms cached |
+| `feede63` | Validation | 8 June origins for buyer demand, 2018–2025 (the inputs are not available as of earlier origins). Mean Spearman with later 9-month FHFA change: buyer demand 0.160 (95% CI −0.073 to 0.394); momentum baseline 0.431 (0.300 to 0.562). Difference −0.197 (−0.365 to −0.028) |
+| `b5eb8ea` | Operations | Freshness monitor and proposed thresholds |
+| `aebf011` | Docs | Architecture, methodology, operations, owner items 13, 18 and 19, frontend API note |
+| `17b4ef2` | Expansion | Citation corroboration and county outcome comparison |
+
+Forecast evaluation on the new snapshot, unchanged in method (test window, selected models, 80% intervals):
+
+- Property-value change, purchase-only:
+  - skill against no change: 0.40, 0.47 and 0.47 at 1, 2 and 3 quarters;
+  - Diebold–Mariano p < 0.001, 0.0009 and 0.006;
+  - coverage 0.80, 0.76 and 0.75 (SE 0.03 to 0.08).
+- All-transactions: skill 0.24 to 0.40, p ≤ 0.006, coverage 0.76 to 0.78.
+- Population, one year: skill 0.11 and coverage 0.63 on 4 origins. That is under-covered, so it stays experimental;
+  2 to 5 years have too few test origins.
+
 ## Core engine audit (2026-12-06)
 
 An independent pass over the core engine (forecasting, as-of handling, comparisons, HMDA, serving performance, tests), on `alex/development` from `0efff30`. Antigravity's intelligence modules were not changed; one finding there is handed off below. Each fix is its own commit with a regression test that fails on the old code.
@@ -268,6 +335,7 @@ Uncovered lines that remain are mostly defensive branches for source layouts no 
 | 12 | Core audit changes (2026-12-06) | The comparison overlap lookup binds its metro ids; the metric-ordered view name is fixed; `scripts/sweep.py` runs in-process with no network. No new route or mutation. | OK, tested |
 | 13 | Integration changes (2026-12-06) | No new route or mutation. The FHFA derivation reads only the snapshot's own files. Metric codes are now checked against the catalog before any query, so a code outside `configs/metrics.yaml` never reaches SQL. File paths are bound or quoted (row 9). The research gate (403 without `RE_RESEARCH_PREVIEW=1`), the premium study's 403 and NCES `approved: false` are unchanged and checked by tests and the sweep. | OK, tested |
 | 11 | Intelligence modules (merged) | Routes use bound parameters, regex-checked or enum parameters, bounded `q`, `limit` and `trials`, and make no network calls. Expansion is behind a server-side research gate. The school premium study is disabled (steering risk). NCES enrollment parsers keep only totals and grade bands, never race, ethnicity or sex | OK, tested |
+| 14 | Third pass (2026-12-06): screen, analytics, quality, risk, calculators, rollback | Read-only GET routes. Metric tokens are regex-checked (`[a-z0-9_]` with an optional `@category`) and catalog-checked before any query; thresholds are parsed numbers; every value is bound. Bounded: at most 6 filters, 8 metrics, 3 sort keys and 5 shocks, `limit` ≤ 500, CSV ≤ 10,000 rows (formula-safe). Calculators read no data. Rollback is a CLI under the ingest lock, re-verifies hashes and deletes nothing. The as-of disclosure rewrites only this API's own JSON envelopes. No new mutation route, no network call, no secret. | OK, tested |
 
 ## Interface changes in this stage
 

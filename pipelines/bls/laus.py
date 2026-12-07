@@ -135,6 +135,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
             # were certainly public then, so point-in-time queries never see them earlier than that.
             prov.available_from = m.retrieved_at.date()
             prov.flags.append("available_from_retrieval")
+            prov.availability_basis = "retrieval_date"
         for s in series:
             seen.add(s["seriesID"])
             geo_type, geo_id, measure = parse_series_id(s["seriesID"])

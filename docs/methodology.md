@@ -16,7 +16,7 @@ These rules hold across the API, the UI and exports. Definitions live in `config
 
 ## Uncertainty and reliability
 
-- **Margins of error.** ACS estimates carry published 90% margins of error. Derived ratios and shares use Census approximation formulas and are flagged `moe_approximate`.
+- **Margins of error.** ACS estimates carry published 90% margins of error. Derived ratios and shares use Census approximation formulas; those built from summed components are flagged `moe_approximate`, and a ratio that falls back to the ratio formula is flagged `moe_ratio_fallback`. From transform version 5 derived values are graded like survey estimates (a `cv:` flag), so a grade is as approximate as the margin it comes from; without a margin there is no grade.
 - **Reliability grades (proposed policy).** The grade uses CV = MOE / 1.645 / |estimate|:
   - CV ≤ 15%: reliable;
   - 15–30%: use with caution;
@@ -37,8 +37,30 @@ These rules hold across the API, the UI and exports. Definitions live in `config
 
 ## Point in time
 
-- **As-of cutoff.** `as_of` (the UI's "Data available as of") keeps only releases whose `available_from` is on or before the date. Releases with no known date are excluded. The availability rules are in decision 0002.
+- **As-of cutoff.** `as_of` (the UI's "Data available as of") keeps only releases whose `available_from` is on or before the date. Releases with no known date are excluded, and every as-of response names them (`excluded_undated_releases`). The availability rules are in decision 0002.
+- **Availability basis.** Each row says what its `available_from` rests on (`availability_basis`): a documented publication date (catalog `published_at` with its evidence page), the file's Last-Modified date when no publication date is documented, a later Last-Modified date when the file was re-posted after publication (`republished_file`; the later date governs), a per-row release date (PMMS), an update date stated inside the file (FHFA county, `source_stated_date`), the retrieval date as an upper bound (BLS LAUS, whose API sends no date: `retrieval_date`) or nothing (`unknown`). A release built from several files takes its weakest file's basis. No date is estimated.
+- **Product precedence.** When one query can see two products of a metric with the same period and availability (ACS 1- and 5-year), the 5-year estimate is used (`store.PRODUCT_PRECEDENCE`). An explicit `product` always wins.
 - **Revision look-ahead.** FHFA history is the latest revision. Backtests on it are flagged `revised_vintage_values` because they flatter accuracy. Historical views never show it: signals, peers and the expansion event study use the strict `available_from` cutoff, not first-publication dates (`first_available_from`), which would show today's revision of an old quarter as if known then.
+
+## Supply, employment and mortgage rates
+
+- **Building permits (Census BPS).** Units authorized, from the annual county estimates (which include Census
+  imputation for non-reporting offices). Permits are authorizations, not starts or completions. Counties with no
+  permit-issuing office are absent, not zero. A metro value is the sum of its 2023 member counties, only when every
+  member is present.
+- **Covered employment (BLS QCEW).** Annual average jobs covered by unemployment insurance, by place of work. They
+  are never mixed with LAUS (residents) or ACS. Metros are summed from complete, disclosed member counties.
+- **Mortgage rates (Freddie Mac PMMS).** A weekly national average contract rate, stored unaltered and attributed.
+  Each weekly figure is published on its own date and never revised, so a row is available from its week date
+  (flag `available_from_release_week`). This is the one source whose rows carry a per-row availability earlier than
+  the file's Last-Modified date; the exception rests on the absence of revisions.
+
+## Market indices
+
+Experimental, equal-weighted means of percentile ranks of named components, under the same release, period and
+as-of rules as rankings. The details are in [specs/market-indices.md](specs/market-indices.md). They describe
+relative position. The [validation](research/index-validation.md) found no short-run predictive skill beyond price
+momentum.
 
 ## Migration universes
 
@@ -47,6 +69,29 @@ IRS SOI counts people on matched tax returns, PEP counts residents, and ACS coun
 ## Forecasts
 
 Walk-forward evaluation against naive baselines, residual-based intervals, and the status rules are described in [research/model-evaluation.md](research/model-evaluation.md).
+
+**Horizon policy (forecast version 6).** A published forecast must end less than 12 months after both clocks:
+
+- the origin period: target period minus origin period, under 11.5 months;
+- the date its data became available (`months_ahead`).
+
+`forecasting.run` asserts both, and `scripts/sweep.py` checks every target served.
+
+- **Published targets:**
+
+  | Target | Data | Horizons |
+  |---|---|---|
+  | Purchase-only index | Quarterly | 1–3 quarters |
+  | All-transactions index | Quarterly | 1–3 quarters |
+  | National purchase-only index | Monthly | 1, 3, 6 and 9 months |
+
+  The monthly 1-month horizon is a nowcast: its target month has ended before FHFA publishes it (`months_ahead` about
+  −1).
+- **Population is research-only.** The earlier population target (1–5 years ahead) broke the policy. Even its
+  1-year horizon ends 12 months after the origin year, although only about 3 months after the vintage's release. It
+  is evaluated on request (`--target population_growth`, written to `research_*` files) and never published. The
+  coverage figures below are kept as research results.
+- **Covariates:** tested and not adopted. See [research/forecast-covariates.md](research/forecast-covariates.md).
 
 **Interval calibration (forecast version 2).**
 - Three interval methods are computed for every model:

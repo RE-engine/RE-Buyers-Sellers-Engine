@@ -84,6 +84,19 @@ def promote_snapshot(manifests: list[ReleaseManifest], data_dir: Path, base: str
     return snapshot_id
 
 
+def rollback(data_dir: Path, snapshot_id: str) -> str:
+    """Point CURRENT back at an earlier snapshot after re-checking every one of its artifacts (hash and validation).
+    Returns the snapshot it replaced. Nothing is deleted: the later snapshot stays listed and can be restored the same way."""
+    if snapshot_id not in list_snapshots(data_dir):
+        raise PromotionError(f"unknown snapshot {snapshot_id!r}")
+    with _promotion_lock(data_dir):
+        for m in snapshot_releases(snapshot_id, data_dir):
+            _check_promotable(m, data_dir)
+        previous = current_snapshot(data_dir)
+        write_atomic(_snapshots(data_dir) / "CURRENT", snapshot_id + "\n")
+    return previous
+
+
 def current_snapshot(data_dir: Path) -> str | None:
     p = _snapshots(data_dir) / "CURRENT"
     return p.read_text().strip() if p.is_file() else None

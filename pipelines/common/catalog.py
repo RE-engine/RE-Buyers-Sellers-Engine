@@ -145,9 +145,67 @@ def _school_districts(cfg: dict) -> list[SourceSpec]:
     return out
 
 
+def _bps(cfg: dict) -> list[SourceSpec]:
+    cols = ["Survey", "FIPS", "County", "1-unit", "5+ units"]
+    specs = [SourceSpec(source_id="building_permits", release_id=f"co{y}a", url=f"{cfg['base']}co{y}a.txt",
+                        terms_url=cfg["terms_url"], required_columns=cols, attributes={"kind": "bps_county_annual", "year": y})
+             for y in cfg["annual_years"]]
+    mo = cfg.get("monthly")
+    if mo:
+        specs += [SourceSpec(source_id="building_permits", release_id=f"co{y % 100:02d}{m:02d}c",
+                             url=f"{cfg['base']}co{y % 100:02d}{m:02d}c.txt", terms_url=cfg["terms_url"], required_columns=cols,
+                             attributes={"kind": "bps_county_monthly", "year": y, "month": m})
+                  for y, m in _months(mo["from"], mo["through"]) if f"{y}-{m:02d}" not in mo.get("exclude", [])]
+    return specs
+
+
+def _months(first: str, last: str) -> list[tuple[int, int]]:
+    y, m = map(int, first.split("-"))
+    ly, lm = map(int, last.split("-"))
+    out = []
+    while (y, m) <= (ly, lm):
+        out.append((y, m))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def _qcew(cfg: dict) -> list[SourceSpec]:
+    from pipelines.bls.qcew import REQUIRED, REQUIRED_Q
+    specs = [SourceSpec(source_id="bls_qcew", release_id=f"qcew_{y}_annual", url=cfg["base"].format(year=y),
+                        terms_url=cfg["terms_url"], required_columns=REQUIRED,
+                        attributes={"kind": "bls_qcew_annual", "year": y})
+             for y in cfg["annual_years"]]
+    q = cfg.get("quarterly")
+    if q:
+        fy, fq = map(int, q["from"].split("Q"))
+        ly, lq = map(int, q["through"].split("Q"))
+        y, qq = fy, fq
+        while (y, qq) <= (ly, lq):
+            specs.append(SourceSpec(source_id="bls_qcew", release_id=f"qcew_{y}_q{qq}", url=q["base"].format(year=y, quarter=qq),
+                                    terms_url=cfg["terms_url"], required_columns=REQUIRED_Q,
+                                    attributes={"kind": "bls_qcew_quarterly", "year": y, "quarter": qq}))
+            y, qq = (y + 1, 1) if qq == 4 else (y, qq + 1)
+    return specs
+
+
+def _pmms(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="freddie_pmms", release_id="pmms_weekly", url=cfg["url"], terms_url=cfg["terms_url"],
+                       required_members=["xl/worksheets/sheet1.xml"], attributes={"kind": "freddie_pmms_weekly"})]
+
+
+def _realtor(cfg: dict) -> list[SourceSpec]:
+    """Approval-gated (owner decision 18): nothing is fetched unless approved: true."""
+    if cfg.get("approved") is not True:
+        return []
+    return [SourceSpec(source_id="realtor_inventory", release_id=kind, url=url, terms_url=cfg["terms_url"],
+                       required_columns=["month_date_yyyymm", "quality_flag"], attributes={"kind": kind})
+            for kind, url in cfg["files"].items()]
+
+
 BUILDERS = {"acs": _acs, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
             "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
-            "school_districts": _school_districts}
+            "school_districts": _school_districts, "building_permits": _bps, "bls_qcew": _qcew,
+            "freddie_pmms": _pmms, "realtor_inventory": _realtor}
 
 
 def catalog_specs(path: Path = ROOT / "configs" / "catalog.yaml") -> list[SourceSpec]:

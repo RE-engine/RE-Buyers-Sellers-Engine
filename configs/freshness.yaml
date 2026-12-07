@@ -1,0 +1,16 @@
+# Data freshness policy (GET /api/v1/data/freshness, scripts/sweep.py). Proposed, not an approved operating schedule.
+# max_period_age_days: the newest period in the current snapshot is older than this many days -> stale_period
+#   (the publisher has most likely released a newer period; set from each publisher's usual lag plus one cycle).
+# max_retrieval_age_days: the newest download of the source is older than this -> refresh_overdue.
+schema_version: 1
+sources:
+  acs:                  {cadence: annual,    max_period_age_days: 700,  max_retrieval_age_days: 400}   # 1-year: period end + ~9-10 months
+  population_estimates: {cadence: annual,    max_period_age_days: 640,  max_retrieval_age_days: 400}   # July 1 + ~9 months
+  irs_soi_migration:    {cadence: annual,    max_period_age_days: 1200, max_retrieval_age_days: 400}   # ~27 months after year 2 ends
+  hmda:                 {cadence: annual,    max_period_age_days: 820,  max_retrieval_age_days: 400}
+  fhfa_hpi:             {cadence: monthly,   max_period_age_days: 160,  max_retrieval_age_days: 35}
+  bls_laus:             {cadence: monthly,   max_period_age_days: 100,  max_retrieval_age_days: 35}
+  building_permits:     {cadence: annual,    max_period_age_days: 560,  max_retrieval_age_days: 400}   # annual county file ~May of the next year
+  bls_qcew:             {cadence: annual,    max_period_age_days: 640,  max_retrieval_age_days: 400}   # annual averages ~September of the next year
+  freddie_pmms:         {cadence: weekly,    max_period_age_days: 14,   max_retrieval_age_days: 10}
+  realtor_inventory:    {cadence: monthly,   max_period_age_days: 60,   max_retrieval_age_days: 35}    # approval-gated (owner decision 18)

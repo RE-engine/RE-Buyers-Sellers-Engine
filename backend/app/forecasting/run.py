@@ -22,7 +22,7 @@ import numpy as np
 from backend.app.forecasting import ledger
 from backend.app.forecasting.backtest import (ACI_GAMMAS, Cases, adaptive_intervals, diebold_mariano, empirical_intervals, interval_score,
                                               metrics, select_model, status, walk_forward)
-from backend.app.forecasting.targets import TARGETS, Target, build_cases
+from backend.app.forecasting.targets import ALL_TARGETS, MAX_MONTHS_AHEAD, RESEARCH_TARGETS, TARGETS, Target, build_cases
 from pipelines.build import output_dir
 from pipelines.common.snapshot import current_snapshot
 from pipelines.common.sql import path_literal
@@ -31,7 +31,9 @@ from pipelines.common.sql import path_literal
 # 3: Diebold-Mariano significance gate on skill; known structural breaks kept out of selection, calibration and status.
 # 4: break-aware calibration (boundary changes), hash-verified ledger.
 # 5: the selection window holds only cases whose truth period ends before the test window starts.
-FORECAST_VERSION = "5"
+# 6: every published horizon under 12 months on both clocks; population moved to research targets; national monthly
+#    property-value target (1, 3, 6 and 9 months).
+FORECAST_VERSION = "6"
 LEVEL = 0.8
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -117,10 +119,17 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
     con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet({path_literal(out / 'observations.parquet')})")
     if (out / "series_breaks.parquet").is_file():
         con.execute(f"CREATE VIEW series_breaks AS SELECT * FROM read_parquet({path_literal(out / 'series_breaks.parquet')})")
+    codes = targets or list(TARGETS)
+    research_only = all(code in RESEARCH_TARGETS for code in codes)
+    if not research_only and any(code in RESEARCH_TARGETS for code in codes):
+        raise ValueError("research targets run on their own: they publish nothing and write separate files")
+    # Research runs never replace the published files: their backtests and evaluations go to research_* files.
+    pre = "research_" if research_only else ""
     backtests, evals, forecasts, summary, prospective = [], [], [], {}, {}
     ledger_ok, ledger_problems = ledger.verify(data_dir)  # once per run: unchanged files only are scored
-    for code in targets or list(TARGETS):
-        t = TARGETS[code]
+    for code in codes:
+        t = ALL_TARGETS[code]
+        research = code in RESEARCH_TARGETS
         t0 = time.perf_counter()
         c = build_cases(con, t)
         if not len(c):
@@ -128,7 +137,8 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
             continue
         preds, ev, intervals, choice = evaluate(c, t)
         truth = {(c.geo[i], str(c.origin_period[i])[:10], int(c.h[i])): float(c.y[i]) for i in np.flatnonzero(np.isfinite(c.y))}
-        prospective[code] = ledger.score(ledger.load(data_dir, code, snapshot_id, ledger_ok), truth)
+        if not research:
+            prospective[code] = ledger.score(ledger.load(data_dir, code, snapshot_id, ledger_ok), truth)
         eval_id = f"{code}@{snapshot_id}/f{FORECAST_VERSION}"
         for e in ev:
             evals.append({"evaluation_id": eval_id, "target": code, "metric_code": t.metric, "nominal_level": LEVEL, **e})
@@ -140,7 +150,7 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
                               "target_period": _dt(c.target_period[keep]), "horizon": c.h[keep], "pred_log": p[keep],
                               "lower_log": lo[keep], "upper_log": hi[keep], "actual_log": c.y[keep], "level0": c.level0[keep]})
         latest = c.origin_t == c.origin_t.max()  # geographies whose data stopped earlier get no forecast
-        for h in t.horizons:
+        for h in ([] if research else t.horizons):
             st = choice["status"][h]
             model = "naive" if st in ("baseline_only", "skill_not_significant", "insufficient_history", "insufficient_test_origins") \
                 else choice["selected"][h]
@@ -162,9 +172,11 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
                     "evaluation_id": np.full(n, eval_id, object), "training_snapshot": np.full(n, snapshot_id, object),
                     "flags": c.flags[r], "forecast_version": np.full(n, FORECAST_VERSION, object),
                 })
-        if t.horizon_unit == "quarter":
-            months = [f["months_ahead"] for f in forecasts if f["target"].size and f["target"][0] == code]
-            assert all((m < 12).all() for m in months if m.size), "property-value horizons must stay below 12 months"
+        for f in forecasts:  # every published forecast: strictly under 12 months from the period and from the data date
+            if f["target"].size and f["target"][0] == code:
+                span = (f["target_period"] - f["origin_period"]).astype("timedelta64[D]").astype(float) / 30.4375
+                assert (f["months_ahead"] < MAX_MONTHS_AHEAD).all() and (span < MAX_MONTHS_AHEAD - 0.5).all(), \
+                    f"{code}: published horizons must stay below {MAX_MONTHS_AHEAD} months"
         summary[code] = {"cases": len(c), "labeled": int(np.isfinite(c.y).sum()), "seconds": round(time.perf_counter() - t0, 1),
                          "selected": {str(k): v for k, v in choice["selected"].items()},
                          "status": {str(k): v for k, v in choice["status"].items()},
@@ -178,16 +190,17 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
     if not evals:  # no target has data in this snapshot (e.g. a partial ingest): record that, write no tables
         report = {"snapshot_id": snapshot_id, "forecast_version": FORECAST_VERSION, "interval_level": LEVEL,
                   "built_at": datetime.now(timezone.utc).isoformat(), "targets": summary, "note": "no target had data"}
-        tmp = out / f".forecast_run.json.{os.getpid()}.tmp"
+        tmp = out / f".{pre}forecast_run.json.{os.getpid()}.tmp"
         tmp.write_text(json.dumps(report, indent=2))
-        os.replace(tmp, out / "forecast_run.json")
+        os.replace(tmp, out / f"{pre}forecast_run.json")
         con.close()
         return report
-    _write(con, "bt", cat(backtests), out / "forecast_backtests.parquet")
-    _write(con, "fc", cat(forecasts), out / "forecasts.parquet")
+    _write(con, "bt", cat(backtests), out / f"{pre}forecast_backtests.parquet")
     built_at = datetime.now(timezone.utc).isoformat()
     fc = cat(forecasts)
-    ledger.write(data_dir, snapshot_id, FORECAST_VERSION, {
+    if not research_only:
+        _write(con, "fc", fc, out / "forecasts.parquet")
+        ledger.write(data_dir, snapshot_id, FORECAST_VERSION, {
         "target": fc["target"], "geo": np.array([f"{a}:{b}:{v}" for a, b, v in zip(fc["geo_type"], fc["geo_id"], fc["geo_vintage"])], object),
         "origin_period": fc["origin_period"], "target_period": fc["target_period"], "horizon": fc["horizon"], "model": fc["model"],
         "role": fc["role"], "point_log": np.log1p(fc["point"]), "lower_log": np.log1p(fc["lower"]), "upper_log": np.log1p(fc["upper"]),
@@ -201,12 +214,12 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
             ev_cols[k] = np.array([np.nan if v is None else v for v in vals], dtype=float)
         else:
             ev_cols[k] = np.array(vals, dtype=object if any(isinstance(v, str) for v in vals) else None)
-    _write(con, "ev", ev_cols, out / "forecast_evaluations.parquet")
+    _write(con, "ev", ev_cols, out / f"{pre}forecast_evaluations.parquet")
     report = {"snapshot_id": snapshot_id, "forecast_version": FORECAST_VERSION, "interval_level": LEVEL,
               "built_at": built_at, "targets": summary, "prospective": prospective, "ledger_integrity_problems": ledger_problems}
-    tmp = out / f".forecast_run.json.{os.getpid()}.tmp"
+    tmp = out / f".{pre}forecast_run.json.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(report, indent=2))
-    os.replace(tmp, out / "forecast_run.json")
+    os.replace(tmp, out / f"{pre}forecast_run.json")
     con.close()
     return report
 
@@ -215,7 +228,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--snapshot")
     ap.add_argument("--data-dir", type=Path, default=Path(os.environ.get("RE_DATA_DIR", ROOT / "data")))
-    ap.add_argument("--target", action="append", choices=sorted(TARGETS))
+    ap.add_argument("--target", action="append", choices=sorted(ALL_TARGETS),
+                    help="default: every published target; research targets (population_growth) only when named")
     a = ap.parse_args()
     data = a.data_dir.resolve()
     snap = a.snapshot or current_snapshot(data)

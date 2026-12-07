@@ -19,18 +19,21 @@ from pathlib import Path
 import duckdb
 import yaml
 
-from pipelines.bls import laus
-from pipelines.census import acs, pep
+from pipelines.bls import laus, qcew
+from pipelines.census import acs, bps, pep
 from pipelines.common.observations import ObservationWriter, load_observations
 from pipelines.common.snapshot import current_snapshot, snapshot_releases
 from pipelines.common.sql import path_literal
 from pipelines.fhfa import county, divisions, hpi
+from pipelines.freddie import pmms
 from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
 from pipelines.geography.reference import parse_delineation, series_breaks
 from pipelines.hmda import lar
 from pipelines.irs import migration
+from pipelines.realtor import inventory
 
-TRANSFORM_VERSION = "2"  # 2: parent metros derived from FHFA metropolitan divisions
+TRANSFORM_VERSION = "5"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
+# 5: CV reliability flags on derived ACS rates and ratios
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -78,6 +81,11 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
             ("hmda", lambda: lar.transform(manifests, data_dir, w, metros)),
             ("bls", lambda: laus.transform(manifests, data_dir, w, titles)),
             ("fhfa_county", lambda: county.transform(manifests, data_dir, w)),
+            ("bps", lambda: bps.transform(manifests, data_dir, w, metros)),
+            ("qcew", lambda: qcew.transform(manifests, data_dir, w, metros)),
+            ("qcew_quarterly", lambda: qcew.transform_quarterly(manifests, data_dir, w, metros)),
+            ("pmms", lambda: pmms.transform(manifests, data_dir, w)),
+            ("realtor", lambda: inventory.transform(manifests, data_dir, w, set(metros))),
         ):
             t = time.perf_counter()
             summary[name] = fn()

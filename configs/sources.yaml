@@ -396,7 +396,7 @@ sources:
     name: Building Permits Survey
     publisher: U.S. Census Bureau
     role: expansion_supply
-    evidence_status: unverified        # not probed
+    evidence_status: integrated        # probed and ingested 2026-12-06 (configs/catalog.yaml building_permits)
     landing_url: https://www.census.gov/construction/bps/
     access:
       - method: bulk_text
@@ -437,3 +437,38 @@ sources:
     evidence_status: optional
     landing_url: https://www.census.gov/programs-surveys/cps.html
     caveats: ["HVS homeownership for largest MSAs is a P2 homeownership candidate"]
+
+  # ---------- Added 2026-12-06 (docs/research/market-data-sources.md) ----------
+  bls_qcew:
+    name: Quarterly Census of Employment and Wages (open data slices)
+    publisher: U.S. Bureau of Labor Statistics
+    role: expansion_employment
+    evidence_status: integrated        # annual all-industry slices 2014-2025 ingested 2026-12-06
+    landing_url: https://www.bls.gov/cew/
+    terms_url: https://www.bls.gov/cew/additional-resources/open-data/
+    access:
+      - method: bulk_csv
+        endpoint: "https://data.bls.gov/cew/data/api/{year}/a/industry/10.csv"
+
+  freddie_pmms:
+    name: Primary Mortgage Market Survey
+    publisher: Freddie Mac
+    role: affordability_context
+    evidence_status: integrated        # weekly history ingested 2026-12-06; "may be used with proper attribution"
+    landing_url: https://www.freddiemac.com/pmms
+    terms_url: https://www.freddiemac.com/pmms
+    access:
+      - method: bulk_xlsx
+        endpoint: "https://www.freddiemac.com/pmms/docs/historicalweeklydata.xlsx"
+
+  realtor_inventory:
+    name: Realtor.com Economic Research inventory data
+    publisher: Move, Inc. (Realtor.com)
+    role: market_listings
+    evidence_status: approval_gated    # transform built and tested; not fetched until owner decision 18
+    landing_url: https://www.realtor.com/research/data/
+    terms_url: https://www.realtor.com/research/data/
+    access:
+      - method: bulk_csv
+        endpoint: "https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_{County,Metro}_History.csv"
+    caveats: ["attribution requested; no explicit redistribution or commercial-use license", "history restated each release"]
