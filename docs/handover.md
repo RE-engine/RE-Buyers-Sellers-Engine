@@ -15,6 +15,25 @@ State of `alex/development` at the end of the final corrective pass (2026-12-06)
 | Gates | Expansion routes 403 `owner_approval_pending` without `RE_RESEARCH_PREVIEW=1`; premium study 403 `out_of_approved_scope`; NCES sources `approved: false`. Checked by the sweep |
 | Scope | $0 budget, public data, no keys, aggregate geographies only. Property-value forecasts 1–3 quarters (at most about 7 months after the information date), all labeled experimental |
 
+## Backend intelligence pass (2026-12-06, branch `alex/backend-intelligence`)
+
+Worked in the separate worktree `../RE-Engine-Backend`, so the uncommitted frontend work in the main checkout was
+not touched. Not pushed or merged. Verified on snapshot `snap-53e41776cc505032`, transform version 3: `bash
+scripts/validate.sh` passed with 257 backend tests, typecheck, 24 frontend unit tests, build, a sweep of 262
+requests and 49 browser tests on real data. `pip-audit` is clean.
+
+| Area | Result |
+|---|---|
+| New data | Census BPS county permits 2014–2025 (3,073 counties; metros from complete members), BLS QCEW covered jobs 2014–2025, Freddie Mac PMMS weekly rates since 1971. Realtor.com listings built but gated (owner item 18). [Sources](research/market-data-sources.md) |
+| Indices | Seven experimental indices and an opportunity ranking at `/api/v1/indices*` ([spec](specs/market-indices.md)). Out of sample, none beats price momentum on 9-month metro price change ([validation](research/index-validation.md)) |
+| Freshness | `/api/v1/data/freshness`: 9 sources fresh, Realtor.com missing (gated) |
+| Expansion | 78 of 87 events corroborated by a primary source, 5 by news only, 4 leads for the analyst ([report](research/expansion-verification.md)) |
+| Schools | The premium study stays disabled; the reasons are in [school-premium-evaluation.md](research/school-premium-evaluation.md) |
+| Frontend | No frontend file changed. The additive API changes for Antigravity are in [intelligence/backend-api-changes-2026-12-06.md](intelligence/backend-api-changes-2026-12-06.md) |
+
+**After merging, rebuild:** `TRANSFORM_VERSION` 3 reads `processed/<snap>/v3/`, so ingest the new sources and run the
+build, forecasts and segments. The steps are in the API-changes note.
+
 ## Final corrective pass (Antigravity release audit)
 
 Each finding was reproduced by a regression test that failed on the old code. Commits: `2aba91d` expansion as-of views, `ddf00eb` CCD 052 ZIP member, `24a1d65` school district as-of flags, re-ranking and `change_metric` validation, `ac8c8fa` SQL path quoting, `de6774d` FHFA summary keys with frequency; the docs commit follows. Details in [progress.md](progress.md#final-corrective-pass-2026-12-06).

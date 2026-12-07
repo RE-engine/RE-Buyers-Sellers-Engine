@@ -24,6 +24,27 @@ Updated 2026-12-06 on `alex/development` after an independent audit of the core 
 
 M1–M3 now have a working UI over the real backend and a passing release validation, so their exit evidence is complete except owner approval.
 
+## Backend intelligence pass (2026-12-06, `alex/backend-intelligence`)
+
+| Commit | Area | Result |
+|---|---|---|
+| `e931d89` | Data | BPS, QCEW and PMMS ingested through the existing validated, content-addressed pipeline. Realtor.com gated. Transform version 3: 123,375 BPS, 132,114 QCEW and 4,747 PMMS rows |
+| `6e7c4f3` | Indices | Buyer demand, seller pressure, liquidity, migration, affordability, supply-demand imbalance, risk and opportunity; 0.3–0.8 s per geography type cold, under 10 ms cached |
+| `feede63` | Validation | 8 June origins for buyer demand, 2018–2025 (the inputs are not available as of earlier origins). Mean Spearman with later 9-month FHFA change: buyer demand 0.160 (95% CI −0.073 to 0.394); momentum baseline 0.431 (0.300 to 0.562). Difference −0.197 (−0.365 to −0.028) |
+| `b5eb8ea` | Operations | Freshness monitor and proposed thresholds |
+| `aebf011` | Docs | Architecture, methodology, operations, owner items 13, 18 and 19, frontend API note |
+| `17b4ef2` | Expansion | Citation corroboration and county outcome comparison |
+
+Forecast evaluation on the new snapshot, unchanged in method (test window, selected models, 80% intervals):
+
+- Property-value change, purchase-only:
+  - skill against no change: 0.40, 0.47 and 0.47 at 1, 2 and 3 quarters;
+  - Diebold–Mariano p < 0.001, 0.0009 and 0.006;
+  - coverage 0.80, 0.76 and 0.75 (SE 0.03 to 0.08).
+- All-transactions: skill 0.24 to 0.40, p ≤ 0.006, coverage 0.76 to 0.78.
+- Population, one year: skill 0.11 and coverage 0.63 on 4 origins. That is under-covered, so it stays experimental;
+  2 to 5 years have too few test origins.
+
 ## Core engine audit (2026-12-06)
 
 An independent pass over the core engine (forecasting, as-of handling, comparisons, HMDA, serving performance, tests), on `alex/development` from `0efff30`. Antigravity's intelligence modules were not changed; one finding there is handed off below. Each fix is its own commit with a regression test that fails on the old code.
