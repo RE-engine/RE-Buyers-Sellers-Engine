@@ -241,3 +241,19 @@ def test_build_refuses_a_county_shared_by_two_groups(tmp_path, mk, monkeypatch):
         "K1,1,2025-05-05,700000,NA,RESIDENTIAL,Res-Improved property"]), {**ATT, "kind": "property_king_sales"}, suffix=".csv.gz")
     with pytest.raises(ValueError, match="two jurisdiction groups"):
         pb.build([ct, king], tmp_path, tmp_path / "out", tmp_path / "scratch")
+
+
+def test_sales_file_is_in_county_order_across_groups(tmp_path, mk):
+    king = mk("king_county_sales", "king_county_sales_2026-12", _gz([
+        "PIN,ExciseTaxNum,SaleDate,SalePrice,Property_Type,Principal_Use,Property_Class",
+        "K2,2,2025-06-05,700000,NA,RESIDENTIAL,Res-Improved property",
+        "K1,1,2025-05-05,700000,NA,RESIDENTIAL,Res-Improved property"]), {**ATT, "kind": "property_king_sales"}, suffix=".csv.gz")
+    ct = mk("ct_opm_sales", "ct_opm_sales_2026-12", _gz([
+        "serialnumber,listyear,daterecorded,town,saleamount,propertytype,residentialtype,nonusecode",
+        "2,2023,2023-11-01T00:00:00.000,Stamford,300000,Residential,Single Family,",
+        "1,2023,2023-11-01T00:00:00.000,Hartford,300000,Residential,Single Family,"]),
+        {**ATT, "kind": "property_ct_sales"}, suffix=".csv.gz")
+    out = tmp_path / "out"
+    pb.build([king, ct], tmp_path, out, tmp_path / "scratch")
+    got = duckdb.sql(f"SELECT county_fips, sale_date::VARCHAR FROM read_parquet('{out / 'property_sales.parquet'}')").fetchall()
+    assert got == [("09110", "2023-11-01"), ("09190", "2023-11-01"), ("53033", "2025-05-05"), ("53033", "2025-06-05")]

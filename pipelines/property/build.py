@@ -175,8 +175,7 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
             row = {**row, "grp": g}
             (ws if what == "sale" else wp).writerow([_cell(row.get(c)) for c in (sale_cols if what == "sale" else parcel_cols)])
     con = duckdb.connect(str(scratch / "property.duckdb"), config={"memory_limit": "1GB", "temp_directory": str(scratch / "spill"),
-                                                                   "max_temp_directory_size": SPILL_CAP,
-                                                                   "preserve_insertion_order": False})
+                                                                   "max_temp_directory_size": SPILL_CAP})
     try:
         opts = "delim='\t', header=true, nullstr='\\N', quote='', escape='', all_varchar=true"
         con.execute(f"CREATE TABLE raw_s AS SELECT * FROM read_csv({path_literal(sales_tsv)}, {opts})")
@@ -208,13 +207,21 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
         shared = con.execute("SELECT county_fips FROM raw_s GROUP BY 1 HAVING count(DISTINCT grp) > 1 LIMIT 5").fetchall()
         if shared:
             raise ValueError(f"counties in two jurisdiction groups: {[c for c, in shared]}")
-        for i, g in enumerate(groups):
-            con.execute(("CREATE TABLE s AS " if i == 0 else "INSERT INTO s ") + sales_sql, [g])
-        con.execute("""CREATE TABLE p AS SELECT grp, county_fips, jurisdiction, parcel_id, residential = 'True' AS residential,
+        # Groups go in county order, each sorted, so the tables are in (county, ...) order without one global sort
+        # (a group's counties lie in one state; insertion order is preserved by the plain COPY below).
+        order = lambda t: [g for g, in con.execute(f"SELECT grp FROM {t} GROUP BY 1 ORDER BY min(county_fips)").fetchall()]
+        con.execute("CREATE TABLE s AS " + sales_sql, [None])  # typed and empty (grp = NULL matches nothing)
+        for g in order("raw_s"):
+            con.execute("INSERT INTO s " + sales_sql + " ORDER BY county_fips, sale_date, parcel_id", [g])
+        parcels_sql = """SELECT grp, county_fips, jurisdiction, parcel_id, residential = 'True' AS residential,
                        property_type, TRY_CAST(year_built AS DOUBLE) AS year_built, TRY_CAST(building_area_sqft AS DOUBLE) AS building_area_sqft,
                        TRY_CAST(land_area_sqft AS DOUBLE) AS land_area_sqft, TRY_CAST(assessed_land AS DOUBLE) AS assessed_land,
                        TRY_CAST(assessed_improvements AS DOUBLE) AS assessed_improvements, TRY_CAST(assessed_total AS DOUBLE) AS assessed_total,
-                       TRY_CAST(assessment_year AS INTEGER) AS assessment_year, tract, zip FROM raw_p""")
+                       TRY_CAST(assessment_year AS INTEGER) AS assessment_year, tract, zip FROM raw_p
+                         WHERE grp = ? ORDER BY county_fips, parcel_id"""
+        con.execute("CREATE TABLE p AS " + parcels_sql.replace("WHERE grp = ?", "WHERE false"))  # typed, also when empty
+        for g in order("raw_p"):
+            con.execute("INSERT INTO p " + parcels_sql, [g])
         summary = {g: {"input_sales": 0, "parcels": 0, "usable": 0, **{f"excluded_{k}": 0 for k in
                                                                   ("missing_date", "missing_price", "nominal_price", "non_market", "multi_parcel")}}
                    for g in groups}
@@ -228,8 +235,8 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
             summary[g]["duplicates"] = summary[g]["input_sales"] - sum(v for k, v in summary[g].items()
                                                                        if k.startswith(("excluded_", "usable")))
             summary[g]["usable_residential"] = con.execute("SELECT count(*) FROM s WHERE grp = ? AND status = 'usable' AND residential", [g]).fetchone()[0]
-        con.execute(f"COPY (SELECT * FROM s ORDER BY county_fips, sale_date, parcel_id) TO {path_literal(out / 'property_sales.parquet')} (FORMAT parquet, COMPRESSION zstd)")
-        con.execute(f"COPY (SELECT * FROM p ORDER BY county_fips, parcel_id) TO {path_literal(out / 'property_parcels.parquet')} (FORMAT parquet, COMPRESSION zstd)")
+        con.execute(f"COPY s TO {path_literal(out / 'property_sales.parquet')} (FORMAT parquet, COMPRESSION zstd)")
+        con.execute(f"COPY p TO {path_literal(out / 'property_parcels.parquet')} (FORMAT parquet, COMPRESSION zstd)")
         stats = _statistics(con, groups, vintage)
     finally:
         con.close()
