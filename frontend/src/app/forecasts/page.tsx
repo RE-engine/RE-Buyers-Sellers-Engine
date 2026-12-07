@@ -35,8 +35,9 @@ export default function ForecastsPage() {
         three quarters (under 12 months). Intervals are 80% ranges from past out-of-sample errors and can miss sudden market changes. This is not an appraisal or a
         price guarantee.
       </Notice>
+      <p className="text-sm text-ink-2">Household growth forecasts need a longer run of comparable annual Census estimates.</p>
       {sel.asOf && <Notice kind="info">Forecasts are fitted on the whole snapshot, so they are withheld for dates before the newest data they use.</Notice>}
-      <Async state={targets} empty="This snapshot has no forecasts. Run `uv run python -m backend.app.forecasting.run`.">
+      <Async state={targets}>
         {(env) => (
           <section>
             <h2 className="mb-2 text-sm font-semibold">Published model by target and horizon, with out-of-sample test results</h2>

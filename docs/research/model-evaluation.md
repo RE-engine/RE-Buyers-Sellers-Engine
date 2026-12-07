@@ -133,9 +133,20 @@ The "Geo-holdout skill" column is for ridge. Where drift was selected, ridge is 
   - The one-year pass rests on 3 regular test origins (2019, 2023 and 2024). With 2 degrees of freedom the test is weak, so the pass should be read as "not contradicted", not as "established".
   - The two-to-five-year horizons have one or no regular test origin, and stay unjudged until later vintages arrive.
   - Splicing the 2010-based and 2020-based series, for example with Census intercensal estimates, would lengthen the history. That is an owner decision because it changes the estimates base.
-- **Household growth is not evaluated.** It is conditional per decision 0001: ACS 1-year has a 2020 gap and too few comparable annual observations for walk-forward evaluation.
 - **No causal claims.** These are statistical extrapolations of a series' own history. They are not appraisals, property-level valuations or investment advice, and no protected characteristic or individual-level data is used.
 
+### Household growth feasibility
+
+A feasibility check on `snap-da9a5540c59292e0` found positive ACS 1-year household totals with known availability for all 52 state-level areas in 2018–2019 and 2021–2025. The 2020 gap splits those runs. Within the newer run, we compared no change from the origin level with repeating the last observed annual growth rate. Each case required a prior-year release available at the origin and an observed outcome published afterward. No five-year survey products were used.
+
+| Horizon | Distinct origins | State-period cases | No-change MAE (percentage points) | Last-growth MAE (percentage points) |
+|---|---:|---:|---:|---:|
+| 1 year | 3 | 156 | 1.157 | 0.999 |
+| 2 years | 2 | 104 | 2.147 | 1.845 |
+| 3 years | 1 | 52 | 3.270 | 3.625 |
+| 4–5 years | 0 | 0 | — | — |
+
+These errors are descriptive. The three one-year origins cannot support separate model selection, interval calibration, and a test window with at least three origins. More state rows do not add independent calendar origins. Counties and metros also require geography checks. Keep the target out of the forecast API and UI until comparable history supports validation.
 ## Performance
 
 The full run takes 25 s wall time with 1.63 GB peak RSS on an Apple M2 (version 5, three targets, three interval methods, the Diebold–Mariano tests and ledger scoring). It produces 407k cases. Forecast API responses take 5–55 ms against the real snapshot.

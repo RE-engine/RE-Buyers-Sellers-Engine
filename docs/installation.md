@@ -31,6 +31,18 @@ uv run python -m backend.app.analytics.segments # optional: market segments and 
 
 `scripts/ingest.py --list` shows what will be downloaded. A failed or partial download never replaces the current snapshot.
 
+**If the network allows only some data providers.** HMDA filtered extracts redirect from `ffiec.cfpb.gov` to `files.ffiec.cfpb.gov`, which also hosts the national file. FHFA uses `www.fhfa.gov` and BLS uses `api.bls.gov`. If a proxy blocks any of these destinations, you can start with a Census and IRS snapshot, then add the other sources once access is available:
+
+```sh
+uv run python scripts/ingest.py --source geography --source population_estimates --source irs_soi_migration
+uv run python scripts/ingest.py --prefix acs1_2025 --prefix acs5_2024
+uv run python -m pipelines.build
+uv run python -m backend.app.analytics.segments
+uv run python -m backend.app.forecasting.run --target population_growth
+```
+
+The ACS 5-year release supplies the comparable housing measures needed for segments and peers. Population backtests need multiple Population Estimates vintages. Add `--source hmda`, `--source fhfa_hpi`, and `--source bls_laus` in separate ingestion runs as each becomes reachable, then rebuild and rerun the analytics on the new snapshot. National county and metro employment coverage still requires a [BLS API key](bls-api-key.md).
+
 **If BLS refuses the first ingest.** Without `BLS_API_KEY`, BLS allows 25 requests a day per address and one LAUS download uses 10. If that quota is already used (another checkout on the same network, or a second ingest the same day), the BLS batches are quarantined with `BLS limited the request` and, because a snapshot is promoted only when every selected release validates, the first ingest promotes nothing. Ingest the other sources now and add BLS on a later day; the second run promotes on top of the first:
 
 ```sh

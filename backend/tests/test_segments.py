@@ -92,6 +92,17 @@ def api(tmp_path):
     return TestClient(create_app(tmp_path)), rep
 
 
+def test_segment_run_without_acs5_explains_unavailability(tmp_path):
+    sid = build_fixture(tmp_path)
+    seg.run(sid, tmp_path)
+    response = TestClient(create_app(tmp_path)).get(f"{API}/segments")
+    assert response.status_code == 404
+    error = response.json()["error"]
+    assert error["code"] == "no_segments"
+    assert "ACS 5-year" in error["message"]
+    assert "scripts/ingest.py" in error["message"]
+
+
 def test_segment_step_and_routes(api):
     c, rep = api
     county = rep["geo_types"]["county"]
@@ -115,6 +126,9 @@ def test_segment_step_and_routes(api):
     assert c.get(f"{API}/geographies/county/48195/segment").json()["error"]["code"] == "no_segment"
     assert c.get(f"{API}/segments", params={"as_of": "2025-12-31"}).json()["error"]["code"] == "no_data"
     assert c.get(f"{API}/segments", params={"geo_type": "state"}).status_code == 422
+    missing_metro = c.get(f"{API}/segments", params={"geo_type": "metro"})
+    assert missing_metro.status_code == 404
+    assert "too few comparable markets" in missing_metro.json()["error"]["message"]
 
 
 def test_segments_with_unknown_availability_are_hidden_for_any_as_of(api):
