@@ -1,0 +1,72 @@
+# Deterministic checks on synthetic fixtures only: no source downloads, no secrets, no deployment.
+# The Playwright journey needs a real processed snapshot (~1.6 GB of public downloads) and runs locally via
+# `bash scripts/validate.sh`; the backend end-to-end test covers ingest -> build -> API on fixtures here.
+name: ci
+
+on:
+  push:
+    branches: [main, "alex/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.12 is the pinned development version (.python-version); 3.14 is the newest allowed by requires-python.
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv python install ${{ matrix.python }}
+      - run: uv lock --check
+      - run: uv sync --frozen --python ${{ matrix.python }}
+      - run: uv run --frozen --python ${{ matrix.python }} pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The pinned LTS (.nvmrc) and the newest major allowed by package.json engines.
+        node: [".nvmrc", "24"]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ${{ matrix.node == '.nvmrc' && 'frontend/.nvmrc' || '' }}
+          node-version: ${{ matrix.node != '.nvmrc' && matrix.node || '' }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - run: npm run typecheck
+      - run: npm test -- --run
+      - run: npm run build
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+      - run: uv export --frozen --no-hashes --no-emit-project > "$RUNNER_TEMP/requirements.txt"
+      - run: uvx pip-audit --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
+      - run: npm --prefix frontend audit --audit-level=low

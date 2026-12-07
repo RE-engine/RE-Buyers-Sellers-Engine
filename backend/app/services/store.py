@@ -1,0 +1,118 @@
+"""Read access to processed snapshots (DuckDB views over Parquet). One read-only connection per snapshot."""
+import json
+import os
+import re
+import threading
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+
+import duckdb
+import yaml
+
+from pipelines.build import output_dir
+from pipelines.common.snapshot import current_snapshot, list_snapshots, snapshot_releases
+from pipelines.common.sql import path_literal
+
+ROOT = Path(__file__).resolve().parents[3]
+SNAPSHOT_RE = re.compile(r"snap-[0-9a-f]{16}")
+
+ATTRIBUTION = {
+    "acs": "U.S. Census Bureau, American Community Survey. This product uses Census Bureau data but is not endorsed or certified by the Census Bureau.",
+    "population_estimates": "U.S. Census Bureau, Population Estimates Program.",
+    "irs_soi_migration": "Internal Revenue Service, Statistics of Income, SOI Tax Stats - Migration Data.",
+    "hmda": "FFIEC Home Mortgage Disclosure Act data (CFPB Data Browser).",
+    "fhfa_hpi": "Federal Housing Finance Agency, FHFA House Price Index (FHFA HPI).",
+    "bls_laus": "U.S. Bureau of Labor Statistics, Local Area Unemployment Statistics (not seasonally adjusted). "
+                "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.",
+    "geography": "U.S. Census Bureau cartographic boundaries; OMB metropolitan delineation (July 2023).",
+}
+
+VIEWS = ("observations", "observations_by_metric", "geographies", "metro_members", "series_breaks", "forecasts",
+         "forecast_evaluations", "segments")
+
+
+class SnapshotNotFound(KeyError):
+    pass
+
+
+class SnapshotNotBuilt(RuntimeError):
+    pass
+
+
+@dataclass
+class Snapshot:
+    snapshot_id: str
+    path: Path
+    con: duckdb.DuckDBPyConnection
+    build: dict
+
+    def cursor(self) -> duckdb.DuckDBPyConnection:
+        return self.con.cursor()  # one cursor per request; DuckDB cursors are safe to use from one thread each
+
+    def has(self, name: str) -> bool:
+        return (self.path / f"{name}.parquet").is_file()
+
+
+class Store:
+    def __init__(self, data_dir: Path):
+        self.data_dir = data_dir
+        self._lock = threading.Lock()
+        self._open: dict[str, Snapshot] = {}
+        self._files: dict[str, tuple[str, ...]] = {}
+
+    def current(self) -> str | None:
+        return current_snapshot(self.data_dir)
+
+    def snapshots(self) -> list[str]:
+        return list_snapshots(self.data_dir)
+
+    def resolve(self, snapshot_id: str | None) -> str:
+        sid = snapshot_id or self.current()
+        if sid is None:
+            raise SnapshotNotFound("no snapshot has been promoted")
+        if not SNAPSHOT_RE.fullmatch(sid) or sid not in self.snapshots():
+            raise SnapshotNotFound(f"unknown snapshot {sid!r}")
+        return sid
+
+    def get(self, snapshot_id: str | None = None) -> Snapshot:
+        sid = self.resolve(snapshot_id)
+        path = output_dir(self.data_dir, sid)
+        # Forecasts are written after the build; a snapshot opened in between is reopened once they appear. The old
+        # connection is not closed here: a request may still hold it, and it closes when its last reference goes.
+        files = tuple(n for n in VIEWS if (path / f"{n}.parquet").is_file())
+        with self._lock:
+            if sid in self._open and self._files.get(sid) == files:
+                return self._open[sid]
+            if not (path / "build.json").is_file():
+                raise SnapshotNotBuilt(f"snapshot {sid} has not been built; run `uv run python -m pipelines.build --snapshot {sid}`")
+            con = duckdb.connect(config={"memory_limit": "1GB", "threads": int(os.environ.get("RE_DUCKDB_THREADS", "2"))})
+            for name in files:
+                con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet({path_literal(path / f'{name}.parquet')})")
+            if "observations" in files and "observations_by_metric" not in files:  # built before the metric-ordered copy
+                con.execute("CREATE VIEW observations_by_metric AS SELECT * FROM observations")
+            snap = Snapshot(sid, path, con, json.loads((path / "build.json").read_text()))
+            self._open.pop(sid, None)
+            self._open[sid] = snap
+            self._files[sid] = files
+            if len(self._open) > 4:  # bound memory: keep a few snapshots open
+                old = next(k for k in self._open if k != sid)
+                self._files.pop(old, None)
+                self._open.pop(old).con.close()
+            return snap
+
+    def releases(self, snapshot_id: str):
+        return snapshot_releases(snapshot_id, self.data_dir)
+
+    @cached_property
+    def metric_catalog(self) -> dict[str, dict]:
+        doc = yaml.safe_load((ROOT / "configs" / "metrics.yaml").read_text())
+        return doc["metrics"]
+
+    @cached_property
+    def display_names(self) -> dict[str, str]:
+        return yaml.safe_load((ROOT / "configs" / "metrics.yaml").read_text()).get("display_names", {})
+
+    @cached_property
+    def forecast_targets(self) -> dict[str, dict]:
+        return yaml.safe_load((ROOT / "configs" / "metrics.yaml").read_text())["forecast_targets"]

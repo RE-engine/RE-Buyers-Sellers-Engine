@@ -1,0 +1,193 @@
+"""Expand configs/catalog.yaml (and verified M0 evidence in configs/sources.yaml) into SourceSpecs."""
+from pathlib import Path
+
+import yaml
+
+from pipelines.common.manifest import SourceSpec
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def acs_column(table: str, line: int, kind: str, style: str = "prefix") -> str:
+    """B25003_E001 (table-based SF) or B25003_001E (2018 prototype, column_style: suffix)."""
+    return f"{table}_{line:03d}{kind}" if style == "suffix" else f"{table}_{kind}{line:03d}"
+
+
+def acs_columns(table: str, lines: list[int], style: str = "prefix") -> list[str]:
+    geo = "#GEO_ID" if style == "suffix" else "GEO_ID"
+    return [geo] + [acs_column(table, n, k, style) for n in lines for k in ("E", "M")]
+
+
+def _acs(cfg: dict) -> list[SourceSpec]:
+    specs = []
+    base = cfg["base"]
+    for rel, r in cfg["releases"].items():
+        common = dict(
+            source_id="acs",
+            terms_url=cfg["terms_url"],
+            published_at=r.get("published_at"),
+            publication_evidence=r.get("publication_evidence"),
+        )
+        style = r.get("column_style", "prefix")
+        attrs = {"release": rel, "product": r["product"], "end_year": r["end_year"],
+                 "cbsa_vintage": r["cbsa_vintage"], "prototype": bool(r.get("prototype")), "column_style": style}
+        tables = cfg["core_tables"] if r["tables"] == "core" else list(cfg["tables"])
+        for t in tables:
+            specs.append(SourceSpec(
+                release_id=f"{rel}_{t.lower()}",
+                url=f"{base}{r['dir']}{r['prefix']}-{t.lower()}.dat",
+                required_columns=acs_columns(t, cfg["tables"][t], style),
+                delimiter="|",
+                attributes={**attrs, "kind": "acs_table", "table": t},
+                **common,
+            ))
+        geo_cols = ["SUMLEVEL", "COMPONENT", "MEMI", "NAME", "GEO_ID" if r["geos"].endswith(".txt") else "GEOID"]
+        specs.append(SourceSpec(release_id=f"{rel}_geos", url=base + r["geos"], required_columns=geo_cols,
+                                delimiter="|" if r["geos"].endswith(".txt") else ",",
+                                attributes={**attrs, "kind": "acs_geos"}, **common))
+        if r.get("shells"):
+            specs.append(SourceSpec(release_id=f"{rel}_shells", url=base + r["shells"],
+                                    required_columns=["Table ID", "Indent", "Unique ID", "Label"], delimiter="|",
+                                    attributes={**attrs, "kind": "acs_shells"}, **common))
+    return specs
+
+
+def _irs(cfg: dict) -> list[SourceSpec]:
+    cols = {
+        "countyinflow": ["y2_statefips", "y2_countyfips", "y1_statefips", "y1_countyfips", "n1", "n2", "agi"],
+        "countyoutflow": ["y1_statefips", "y1_countyfips", "y2_statefips", "y2_countyfips", "n1", "n2", "agi"],
+        "stateinflow": ["y2_statefips", "y1_statefips", "n1", "n2", "agi"],
+        "stateoutflow": ["y1_statefips", "y2_statefips", "n1", "n2", "agi"],
+    }
+    return [
+        SourceSpec(source_id="irs_soi_migration", release_id=f"{kind}{rel}", url=f"{cfg['base']}{kind}{rel}.csv",
+                   terms_url=cfg["terms_url"], required_columns=c,
+                   attributes={"kind": f"irs_{kind}", "release": rel, "year1": 2000 + int(rel[:2]), "year2": 2000 + int(rel[2:])})
+        for rel in cfg["releases"] for kind, c in cols.items()
+    ]
+
+
+def _pep(cfg: dict) -> list[SourceSpec]:
+    specs = []
+    for v in cfg["county_vintages"]:
+        start = 2010 if v <= 2020 else 2020
+        cols = ["SUMLEV", "STATE", "COUNTY", "STNAME", "CTYNAME", f"POPESTIMATE{v}", f"INTERNATIONALMIG{v}", f"DOMESTICMIG{v}"]
+        specs.append(SourceSpec(
+            source_id="population_estimates", release_id=f"co_est{v}",
+            url=f"{cfg['base']}{start}-{v}/counties/totals/co-est{v}-alldata.csv", terms_url=cfg["terms_url"],
+            required_columns=cols, attributes={"kind": "pep_county", "vintage": v}))
+    for v in cfg["cbsa_vintages"]:
+        specs.append(SourceSpec(
+            source_id="population_estimates", release_id=f"cbsa_est{v}",
+            url=f"{cfg['base']}2020-{v}/metro/totals/cbsa-est{v}-alldata.csv", terms_url=cfg["terms_url"],
+            required_columns=["CBSA", "MDIV", "STCOU", "NAME", "LSAD", f"POPESTIMATE{v}"],
+            attributes={"kind": "pep_cbsa", "vintage": v}))
+    return specs
+
+
+def _fhfa(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(
+        source_id="fhfa_hpi", release_id="hpi_master", url=cfg["url"], terms_url=cfg["terms_url"],
+        required_columns=["hpi_type", "hpi_flavor", "frequency", "level", "place_name", "place_id", "yr", "period", "index_nsa", "index_sa"],
+        attributes={"kind": "fhfa_master", "release_lag_days": cfg["release_lag_days"], "release_lag_evidence": cfg["release_lag_evidence"]})] + (
+        [SourceSpec(source_id="fhfa_hpi", release_id="hpi_county_annual", url=cfg["county_annual_url"], terms_url=cfg["terms_url"],
+                    required_members=["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"],
+                    attributes={"kind": "fhfa_county_annual"})] if cfg.get("county_annual_url") else [])
+
+
+def _geography(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="geography", release_id=k, url=a["url"], terms_url=cfg["terms_url"],
+                       required_members=a["members"], attributes={"kind": a["kind"]})
+            for k, a in cfg["artifacts"].items()]
+
+
+def _hmda(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="hmda", release_id=f"lar_{y}_{c}", url=cfg["base"].format(year=y, county=c),
+                       terms_url=cfg["terms_url"], required_columns=cfg["required_columns"],
+                       attributes={"kind": "hmda_lar_county", "year": y, "county": c})
+            for y in cfg["years"] for c in cfg["counties"]] + \
+        [SourceSpec(source_id="hmda", release_id=f"lar_{y}_national_{n['dataset']}", url=n["url"], terms_url=cfg["terms_url"],
+                    required_members=[n["member"]],
+                    attributes={"kind": "hmda_lar_national", "year": int(y), "dataset": n["dataset"], "member": n["member"]})
+         for y, n in sorted((cfg.get("national") or {}).items())]
+
+
+def _bls(cfg: dict) -> list[SourceSpec]:
+    import json
+    import os
+    from datetime import date
+
+    from pipelines.bls import laus
+    areas = json.loads((ROOT / cfg["areas_file"]).read_text())
+    keyed = bool(os.environ.get("BLS_API_KEY"))
+    if keyed:
+        chosen = [("state", s, None) for s in areas["states"]] + [("county", c, None) for c in areas["counties"]] + \
+                 [("metro", m, st) for m, st in areas["metros"].items()]
+    else:
+        chosen = [("state", s, None) for s in areas["states"]] + [("county", c, None) for c in cfg["sample_counties"]] + \
+                 [("metro", m, areas["metros"][m]) for m in cfg["sample_metros"]]
+    return laus.build_specs(chosen, "national" if keyed else "sample", keyed, date.today())
+
+
+def _school_districts(cfg: dict) -> list[SourceSpec]:
+    """NCES EDGE relationship files and CCD membership. Nothing is fetched until the owner approves the sources
+    (0004 P2 D1) by setting approved: true; each release must then pin its file URL."""
+    if cfg.get("approved") is not True:
+        return []
+    kinds = {"edge_grf_county": "nces_edge_grf_county", "ccd_membership": "nces_ccd_membership"}
+    out = []
+    for r in cfg.get("releases") or []:
+        out.append(SourceSpec(source_id="school_districts", release_id=r["release_id"], url=r["url"],
+                              terms_url=cfg.get("terms_url"), expected_sha256=r.get("sha256"),
+                              required_members=[r["member"]] if r.get("member") else None,
+                              attributes={"kind": kinds[r["kind"]], "vintage": r.get("vintage"),
+                                          "school_year": r.get("school_year"), "member": r.get("member")}))
+    return out
+
+
+BUILDERS = {"acs": _acs, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
+            "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
+            "school_districts": _school_districts}
+
+
+def catalog_specs(path: Path = ROOT / "configs" / "catalog.yaml") -> list[SourceSpec]:
+    doc = yaml.safe_load(path.read_text())
+    specs = [s for source, build in BUILDERS.items() if source in doc for s in build(doc[source])]
+    ids = [(s.source_id, s.release_id) for s in specs]
+    if len(ids) != len(set(ids)):
+        raise ValueError("duplicate release ids in catalog")
+    return specs
+
+
+def evidence_specs(path: Path = ROOT / "configs" / "sources.yaml") -> list[SourceSpec]:
+    """Pinned M0 artifacts (status verified, sha256 recorded)."""
+    doc = yaml.safe_load(path.read_text())
+    specs = []
+    for source_id, src in doc["sources"].items():
+        ev = src.get("evidence") or {}
+        for a in ev.get("artifacts", []) if isinstance(ev, dict) else ev:
+            if a.get("status") != "verified" or not a.get("url") or not a.get("sha256"):
+                continue
+            schema = a.get("schema_observed")
+            header = schema.split(",") if isinstance(schema, str) and all(p.replace("_", "").isalnum() for p in schema.split(",")) and "," in schema else None
+            specs.append(SourceSpec(source_id=source_id, release_id=a["artifact"], url=a["url"],
+                                    terms_url=src.get("terms_url"), expected_columns=header, expected_sha256=a["sha256"]))
+    return specs
+
+
+def all_specs() -> list[SourceSpec]:
+    """Catalog specs, with M0 sha256 pins applied to matching releases; unmatched M0 artifacts kept as is."""
+    pins = {(s.source_id, s.release_id): s for s in evidence_specs()}
+    specs = []
+    for s in catalog_specs():
+        pin = pins.pop((s.source_id, s.release_id), None)
+        specs.append(s.model_copy(update={"expected_sha256": pin.expected_sha256}) if pin else s)
+    return specs + list(pins.values())
+
+
+def select(specs: list[SourceSpec], sources: set[str], releases: set[str], prefixes: tuple[str, ...] = ()) -> list[SourceSpec]:
+    return [s for s in specs
+            if (not sources or s.source_id in sources)
+            and (not releases or s.release_id in releases)
+            and (not prefixes or s.release_id.startswith(prefixes))]
+

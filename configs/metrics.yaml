@@ -304,6 +304,7 @@ metrics:
   irs_outflow_returns: {source: irs_soi_migration, direction: outflow, field: n1, unit: returns, observation_type: observed, aggregation: flow, priority: P0}
   irs_outflow_individuals: {source: irs_soi_migration, direction: outflow, field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
   irs_inflow_agi: {source: irs_soi_migration, direction: inflow, field: agi, unit: thousand USD, dollar_basis: nominal, observation_type: observed, aggregation: flow, priority: P1}
+  irs_outflow_agi: {source: irs_soi_migration, direction: outflow, field: agi, unit: thousand USD, dollar_basis: nominal, observation_type: observed, aggregation: flow, priority: P1}
   irs_net_migration_individuals:
     source: irs_soi_migration
     inputs: [irs_inflow_individuals, irs_outflow_individuals]
@@ -342,6 +343,153 @@ metrics:
     reason: "Mixed universe and period mismatch. Owner must approve a population denominator and alignment before definition or use."
     priority: P0
 
+  # ---------- Added in M1 implementation (2026-12-05); proposed, same conventions ----------
+  acs_moved_from_different_state_rate:
+    source: acs
+    table: B07001
+    numerator: [B07001_065E]
+    denominator: B07001_001E
+    moe_method: proportion
+    universe: population 1 year and over in the United States
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    label: inferred_proxy
+    priority: P0
+  acs_moved_from_abroad_rate:
+    source: acs
+    table: B07001
+    numerator: [B07001_081E]
+    denominator: B07001_001E
+    moe_method: proportion
+    universe: population 1 year and over in the United States
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "international in-movers resident one year later; excludes emigration"
+    priority: P0
+  acs_household_income_distribution:
+    source: acs
+    table: B19001
+    bins: [B19001_002E, B19001_003E, B19001_004E, B19001_005E, B19001_006E, B19001_007E, B19001_008E, B19001_009E, B19001_010E, B19001_011E, B19001_012E, B19001_013E, B19001_014E, B19001_015E, B19001_016E, B19001_017E]
+    universe: households
+    unit: households
+    dollar_basis: inflation-adjusted to final survey year of the release
+    observation_type: survey
+    aggregation: sum
+    priority: P0
+  acs_unemployment_rate:
+    source: acs
+    table: B23025
+    numerator: [B23025_005E]
+    denominator: B23025_003E
+    moe_method: proportion
+    universe: civilian labor force 16 years and over
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    priority: P1
+  acs_households_with_children_share:
+    source: acs
+    table: B11005
+    numerator: [B11005_002E]
+    denominator: B11005_001E
+    moe_method: proportion
+    universe: households
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "context for school-district analysis; not a measure of school demand or quality"
+    priority: P1
+  irs_domestic_inflow_individuals: {source: irs_soi_migration, direction: inflow, row: "97/000", field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
+  irs_domestic_outflow_individuals: {source: irs_soi_migration, direction: outflow, row: "97/000", field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
+  irs_foreign_inflow_individuals: {source: irs_soi_migration, direction: inflow, row: "98/000", field: n2, unit: individuals, observation_type: observed, aggregation: sum, caveat: "filers whose prior address was abroad; filer universe", priority: P0}
+  irs_foreign_outflow_individuals: {source: irs_soi_migration, direction: outflow, row: "98/000", field: n2, unit: individuals, observation_type: observed, aggregation: sum, priority: P0}
+  irs_net_domestic_migration_individuals: {source: irs_soi_migration, formula: "domestic inflow - domestic outflow", unit: individuals, observation_type: derived, aggregation: recompute, priority: P0}
+  irs_net_international_migration_individuals: {source: irs_soi_migration, formula: "foreign inflow - foreign outflow", unit: individuals, observation_type: derived, aggregation: sum, priority: P0}
+  irs_nonmigrant_individuals: {source: irs_soi_migration, row: "focal = focal", field: n2, unit: individuals, observation_type: observed, aggregation: sum, priority: P0}
+  pep_population_growth_rate: {source: population_estimates, formula: "growth_rate of consecutive July 1 estimates within one vintage", unit: percent, observation_type: derived, aggregation: ratio, priority: P0}
+  pep_international_migration: {source: population_estimates, universe: resident population, unit: persons, period: "July 1 to June 30", observation_type: observed, aggregation: sum, priority: P0}
+  pep_domestic_migration: {source: population_estimates, universe: resident population, unit: persons, period: "July 1 to June 30", observation_type: observed, aggregation: sum, priority: P0}
+  pep_net_migration: {source: population_estimates, unit: persons, observation_type: observed, aggregation: sum, priority: P0}
+  pep_natural_change: {source: population_estimates, unit: persons, observation_type: observed, aggregation: sum, priority: P1}
+  fhfa_hpi_po_sa: {source: fhfa_hpi, variant: "traditional purchase-only, seasonally adjusted", unit: index, frequencies: [quarterly, monthly], geographies: [nation, state, metro], observation_type: observed, aggregation: none, caveat: "100 largest MSAs only; every release revises history", priority: P0}
+  fhfa_hpi_at_nsa: {source: fhfa_hpi, variant: "traditional all-transactions, not seasonally adjusted (includes refinance appraisals)", unit: index, frequencies: [quarterly], geographies: [nation, state, metro], observation_type: observed, aggregation: none, priority: P0}
+
+  # FHFA annual county HPI (developmental, all-transactions, NSA). The change is comparable across counties; the index
+  # level compares a county only with itself. Every release revises history.
+  fhfa_hpi_county_annual_change: {source: fhfa_hpi, variant: "annual all-transactions county index, developmental, NSA", unit: percent, frequencies: [annual], geographies: [county], observation_type: observed, aggregation: none, caveat: "developmental index; small counties suppressed; revised every release", priority: P1}
+  fhfa_hpi_county_2000_base: {source: fhfa_hpi, variant: "annual all-transactions county index, 2000 = 100, developmental, NSA", unit: index, frequencies: [annual], geographies: [county], observation_type: observed, aggregation: none, caveat: "levels compare a county with itself over time, not with other counties", priority: P1}
+  # BLS LAUS (not seasonally adjusted). Category "" is the annual average (M13); "monthly" holds M01-M12.
+  # The latest months are preliminary and every release revises the previous year: one release label per retrieval.
+  bls_unemployment_rate: {source: bls_laus, universe: civilian labor force, unit: percent, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: ratio, caveat: "not seasonally adjusted; model-based estimates for substate areas; BLS metro definitions", priority: P1}
+  bls_unemployed: {source: bls_laus, universe: civilian labor force, unit: persons, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: sum, priority: P1}
+  bls_employed: {source: bls_laus, universe: civilian labor force, unit: persons, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: sum, priority: P1}
+  bls_labor_force: {source: bls_laus, universe: civilian noninstitutional population 16 and over, unit: persons, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: sum, priority: P1}
+
+# Display names for the UI and exports. Every metric needs one (backend/tests/test_api.py).
+display_names:
+  pep_population: "Population (PEP estimate)"
+  acs_population: "Population (ACS)"
+  acs_households: "Households"
+  acs_housing_units: "Housing units"
+  acs_owner_occupied_units: "Owner-occupied units"
+  acs_homeownership_rate: "Homeownership rate"
+  acs_vacancy_rate: "Vacancy rate"
+  acs_owner_age_distribution: "Owner householders by age"
+  acs_year_moved_in_distribution: "Owner units by year householder moved in"
+  acs_median_household_income: "Median household income"
+  acs_median_home_value: "Median home value (owner-reported)"
+  acs_moved_past_year_rate: "Moved in the past year"
+  acs_mobility_by_tenure: "Movers by tenure"
+  acs_price_to_income: "Home value to income ratio"
+  acs_owner_cost_burden_share: "Owner cost burden (30%+ of income)"
+  acs_renter_cost_burden_share: "Renter cost burden (30%+ of income)"
+  household_growth_rate: "Household growth"
+  housing_unit_growth_rate: "Housing unit growth"
+  demand_pressure: "Household vs housing-unit growth gap"
+  hmda_purchase_originations: "Home-purchase mortgage originations"
+  hmda_owner_occupied_share: "Owner-occupied share of purchase loans"
+  hmda_purchase_origination_growth: "Purchase origination growth"
+  hmda_median_applicant_income: "Median purchase-loan applicant income"
+  hmda_median_loan_amount: "Median purchase loan amount"
+  hmda_applicant_age_distribution: "Purchase-loan applicants by age"
+  irs_inflow_returns: "IRS in-migration (returns)"
+  irs_inflow_individuals: "IRS in-migration (individuals)"
+  irs_outflow_returns: "IRS out-migration (returns)"
+  irs_outflow_individuals: "IRS out-migration (individuals)"
+  irs_inflow_agi: "IRS in-migrant AGI"
+  irs_outflow_agi: "IRS out-migrant AGI"
+  irs_net_migration_individuals: "IRS net migration (individuals)"
+  irs_year2_matched_individuals: "IRS matched filer base"
+  irs_net_migration_rate_filer: "IRS net migration rate (filers)"
+  net_migration_rate_population: "Net migration rate (population denominator)"
+  acs_moved_from_different_state_rate: "Moved from a different state"
+  acs_moved_from_abroad_rate: "Moved from abroad"
+  acs_household_income_distribution: "Households by income"
+  acs_unemployment_rate: "Unemployment rate (ACS)"
+  acs_households_with_children_share: "Households with children"
+  irs_domestic_inflow_individuals: "IRS domestic in-migration"
+  irs_domestic_outflow_individuals: "IRS domestic out-migration"
+  irs_foreign_inflow_individuals: "IRS in-migration from abroad"
+  irs_foreign_outflow_individuals: "IRS out-migration abroad"
+  irs_net_domestic_migration_individuals: "IRS net domestic migration"
+  irs_net_international_migration_individuals: "IRS net international migration"
+  irs_nonmigrant_individuals: "IRS non-migrants"
+  pep_population_growth_rate: "Population growth (PEP)"
+  pep_international_migration: "Net international migration (PEP)"
+  pep_domestic_migration: "Net domestic migration (PEP)"
+  pep_net_migration: "Net migration (PEP)"
+  pep_natural_change: "Natural change (PEP)"
+  fhfa_hpi_po_sa: "FHFA purchase-only house price index"
+  fhfa_hpi_at_nsa: "FHFA all-transactions house price index"
+  fhfa_hpi_county_annual_change: "FHFA county house price change (annual)"
+  fhfa_hpi_county_2000_base: "FHFA county house price index (2000 = 100)"
+  bls_unemployment_rate: "Unemployment rate (BLS LAUS)"
+  bls_unemployed: "Unemployed persons (BLS LAUS)"
+  bls_employed: "Employed persons (BLS LAUS)"
+  bls_labor_force: "Civilian labor force (BLS LAUS)"
+
 forecast_targets:
   # P0 growth targets are cumulative percent changes over h calendar years from the origin level.
   # HMDA targets the annual origination growth rate at t+h; other P1 targets forecast their metric at t+h.
@@ -355,3 +503,6 @@ forecast_targets:
   demand_pressure: {metric: demand_pressure, priority: P1, horizons_years: [1, 2, 3, 4, 5], decision: conditional}
   homeownership: {metric: acs_homeownership_rate, priority: P2, decision: deferred}
   housing_turnover: {priority: conditional, horizons_years: [1, 2, 3], decision: no_go, reason: "no observed turnover labels"}
+  # Requested 2026-12-05: property-value change with horizons strictly below 12 months.
+  property_value_change: {metric: fhfa_hpi_po_sa, priority: P1, horizons_quarters: [1, 2, 3], decision: evaluation_only, note: "FHFA HPI; final-vintage values with first-publication timing (revision look-ahead disclosed)"}
+  property_value_change_all_transactions: {metric: fhfa_hpi_at_nsa, priority: P1, horizons_quarters: [1, 2, 3], decision: evaluation_only, note: "FHFA all-transactions (not seasonally adjusted) for metros without a purchase-only index; same caveats"}

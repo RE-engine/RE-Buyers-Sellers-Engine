@@ -203,7 +203,7 @@ sources:
     name: IRS SOI Migration Data
     publisher: Internal Revenue Service, Statistics of Income
     role: first_slice
-    evidence_status: verified          # county in/out 2021-2022 payloads verified; 2021-2022 state sample verified; other years unchecked
+    evidence_status: verified          # county in/out verified for 1819 and 2122; state sample verified for 2122
     landing_url: https://www.irs.gov/statistics/soi-tax-stats-migration-data
     terms_url: null                    # no separate terms page recorded
     user_guide_url: "https://www.irs.gov/pub/irs-soi/2122inpublicmigdoc.pdf"
@@ -216,13 +216,13 @@ sources:
           - {request_url: "https://www.irs.gov/pub/irs-soi/stateinflow2122.csv", method: HEAD, by: worker, curl_exit: 56, http_status: null, bytes: 0, effective_url: null, outcome: "proxy denied (CONNECT 403)"}
           - {request_url: "https://www.irs.gov/pub/irs-soi/countyinflow2122.csv", method: HEAD, by: worker, curl_exit: 56, http_status: null, bytes: 0, effective_url: null, outcome: "proxy denied; status/Last-Modified of the verified payload still uncaptured"}
     state_total_status: "Texas statewide flows from county files are partial (in: 177 of 254 counties have a Different-State row; out: 174). Published state US-and-foreign totals give Texas net +183346 individuals."
-    releases_selected: ["1819", "1920", "2021", "2122"]   # only 2122 county files verified
+    releases_selected: ["1819", "1920", "2021", "2122"]   # 1819 and 2122 county files verified
     geographies: [state, county]       # metro derived from counties; 12420 conditional on verified CBSA membership, exact flows null (pooled 58 rows)
     universe: "individual income tax returns; not total population"
     schema_observed:
       inflow_header: [y2_statefips, y2_countyfips, y1_statefips, y1_countyfips, y1_state, y1_countyname, n1, n2, agi]
       outflow_header: [y1_statefips, y1_countyfips, y2_statefips, y2_countyfips, y2_state, y2_countyname, n1, n2, agi]
-      fips_encoding: "unpadded integers (e.g. 9,110 and 1,1); loader must zero-pad to string GEOIDs SS and SSCCC"
+      fips_encoding: "2018-2019 county files use padded codes; 2021-2022 uses unpadded integers (e.g. 9,110 and 1,1); loader must zero-pad to string GEOIDs SS and SSCCC"
       encoding: "decoded as cp1252 (and latin-1) without error; declared encoding unverified"
       summary_codes:
         "96": "Total Migration-US and Foreign"
@@ -257,6 +257,24 @@ sources:
         bytes: 100808
         sha256: 4f3924b115ad605b6b91eef2b394ad7ebfed23bc441b13fef9d167113e1c7e42
         schema_observed: "y2_statefips,y1_statefips,y1_state,y1_state_name,n1,n2,AGI"
+      - artifact: countyinflow1819
+        url: "https://www.irs.gov/pub/irs-soi/countyinflow1819.csv"
+        status: verified
+        http_status: 200
+        last_modified: "Tue, 25 May 2021 02:11:16 GMT"
+        bytes: 4268559
+        data_rows: 83762
+        sha256: e547e8b75d6792c37a55d5f02623f16108de5f91d97784d70c8af1190a83792f
+        schema_observed: "y2_statefips,y2_countyfips,y1_statefips,y1_countyfips,y1_state,y1_countyname,n1,n2,agi"
+      - artifact: countyoutflow1819
+        url: "https://www.irs.gov/pub/irs-soi/countyoutflow1819.csv"
+        status: verified
+        http_status: 200
+        last_modified: "Tue, 25 May 2021 02:11:17 GMT"
+        bytes: 4275091
+        data_rows: 83878
+        sha256: ca26084b492c3c0152c82494ecb42fe24e044421351a8a36cd353d1102d05688
+        schema_observed: "y1_statefips,y1_countyfips,y2_statefips,y2_countyfips,y2_state,y2_countyname,n1,n2,agi"
       - artifact: countyinflow2122
         url: "https://www.irs.gov/pub/irs-soi/countyinflow2122.csv"
         effective_url: null
@@ -277,7 +295,7 @@ sources:
         sha256: 51b988a3b170e37a45f1598bfbe18e136ef3236dcda7227b458e6714cf0535e4
         release_label_observed: "filename 2122"
         publication_evidence: null
-    unchecked: [http_status, response_headers, last_modified, releases_1819_1920_2021, newer_release_2223, n2_definition_by_release]
+    unchecked: [http_status, response_headers, last_modified, releases_1920_2021, newer_release_2223, n2_definition_by_release]
     probe: "https://www.irs.gov/pub/irs-soi/stateinflow2122.csv"
 
   population_estimates:

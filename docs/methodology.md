@@ -1,0 +1,79 @@
+# Methodology
+
+These rules hold across the API, the UI and exports. Definitions live in `configs/metrics.yaml`; all are *proposed* until approved under decision 0001.
+
+## Values and missingness
+
+- **A missing value is null with a `missing_reason`, never zero.** The reasons are:
+  - `not_published`: absent from the source;
+  - `suppressed_by_source`;
+  - `unaggregatable`: cannot be derived for this geography;
+  - `incomplete_members`;
+  - `not_computable`;
+  - `zero_denominator`.
+- **Absent and published-null are different.** A geography that is absent from a release (for example, ACS 1-year below 65,000 people) is not published. A published null keeps its reason. The UI shows both as "Unavailable", and the reason appears on hover or in the table.
+- **Every value carries its provenance:** source, release, product, geography vintage, period, publication date, the date it became available, quality flags and the snapshot id.
+
+## Uncertainty and reliability
+
+- **Margins of error.** ACS estimates carry published 90% margins of error. Derived ratios and shares use Census approximation formulas and are flagged `moe_approximate`.
+- **Reliability grades (proposed policy).** The grade uses CV = MOE / 1.645 / |estimate|:
+  - CV ≤ 15%: reliable;
+  - 15–30%: use with caution;
+  - over 30%: unreliable.
+- **Rankings** exclude unreliable estimates by default.
+- **Differences** (comparisons and change signals) use the Census test at 90% confidence. When either value has no margin of error, the test is reported as not possible rather than as a pass.
+
+## Comparability
+
+- **Comparisons** use one release and one period for every geography. When no single release covers them all, the API says so instead of mixing releases.
+- **Time series** are split into segments that share one product and one geography vintage:
+  - ACS 1-year and ACS 5-year are never joined.
+  - A metro re-delineated in 2023 starts a new segment.
+  - For releases that revise history (PEP vintages, FHFA), only the latest release is drawn. Splicing PEP's 2010-based and 2020-based estimates is an open owner decision.
+- **Metros FHFA publishes only as divisions.** For the 13 metros the 2023 delineation splits into metropolitan divisions (Atlanta, Boston, Chicago, Dallas, Detroit, Los Angeles, Miami, New York, Philadelphia, San Francisco, Seattle, Tampa and Washington; listed in `build.json` under `transforms.fhfa.division_parents`), FHFA publishes one index per division and none for the metro. The metro index is derived (`observation_type = derived`, flagged `derived_from_metropolitan_divisions`): each quarter's log change is the mean of its divisions' log changes, weighted by fixed shares of owner-occupied units from the earliest ACS 5-year release covering every member county (2015–2019). With fixed weights the chain is the weighted geometric mean of the division indexes, so it sits on FHFA's own base period and is comparable with published metros. It is never built from a partial set of divisions: the purchase-only index is not derived for Boston, Chicago and San Francisco, where a division lacks it. The 2015–2019 weights carry information later than the early quarters they weight, a look-ahead in the weights only, of the same kind as FHFA's revised history.
+- **Overlapping ACS 5-year windows** share sample years. Change is tested only between non-overlapping windows.
+- **Dollar values** are nominal unless a flag says otherwise.
+
+## Point in time
+
+- **As-of cutoff.** `as_of` (the UI's "Data available as of") keeps only releases whose `available_from` is on or before the date. Releases with no known date are excluded. The availability rules are in decision 0002.
+- **Revision look-ahead.** FHFA history is the latest revision. Backtests on it are flagged `revised_vintage_values` because they flatter accuracy. Historical views never show it: signals, peers and the expansion event study use the strict `available_from` cutoff, not first-publication dates (`first_available_from`), which would show today's revision of an old quarter as if known then.
+
+## Migration universes
+
+IRS SOI counts people on matched tax returns, PEP counts residents, and ACS counts people who moved in the past year. They are reported side by side and never summed or used as one another's denominators.
+
+## Forecasts
+
+Walk-forward evaluation against naive baselines, residual-based intervals, and the status rules are described in [research/model-evaluation.md](research/model-evaluation.md).
+
+**Interval calibration (forecast version 2).**
+- Three interval methods are computed for every model:
+  - the empirical quantiles of past scaled residuals;
+  - adaptive conformal intervals (Gibbs and Candès, 2021) with γ = 0.05;
+  - the same with γ = 0.25.
+- **Adaptive update.** The adaptive method moves each origin's miscoverage level by the misses of earlier origins, using only origins whose truths were observable by then.
+- **Choice of method.** For each target and horizon the engine keeps the method with the lowest mean Winkler interval score for the selected model, measured on the selection window only (from forecast version 5, only cases whose truth period ends before the test window). The Winkler score is a proper scoring rule: it adds the interval width to 2/α times each miss. Ties keep the empirical method, and the test window is never used.
+- **Outcome on `snap-2708c92ed9b76105`.**
+  - Adaptive intervals won only for property-value change at one quarter ahead. Test coverage there rose from 0.78 to 0.80, and the mean width from 0.039 to 0.043.
+  - Everywhere else the empirical method scored better.
+  - Population growth under-covered in the test window, at 0.57–0.67 against a nominal 0.80 for one to two years ahead. Forecast version 3 traced this to cases spanning the 2020 estimates-base change. Origin 2020 at one year covered 0.30, while clean origins on both sides covered 0.74–0.82. Those cases are now a reported slice that does not calibrate or decide status (see [model evaluation](research/model-evaluation.md)). The rule was fixed from the vintages' documented bases, not tuned on test outcomes.
+- **Significance.** A model replaces the naive forecast only if a one-sided Diebold–Mariano test across forecast origins finds its gain significant (p < 0.05). Otherwise the status is `skill_not_significant` and naive is published.
+
+- Property-value change horizons are 1–3 quarters, always under 12 months.
+- Every forecast is experimental until an owner approves its target.
+
+## Out of scope by design
+
+- No individual records, seller propensity, protected-class fields, lending eligibility or appraisal.
+- HMDA race, ethnicity and sex fields are never read.
+- School district values describe residents (ACS), not school enrollment or quality.
+
+**Real-time record (forecast ledger).**
+- **Recording.** Each forecast run writes its published and baseline forecasts once to `data/metadata/forecast_ledger/`, one immutable file per snapshot, forecast version and target. A rerun never rewrites an existing file.
+- **Scoring.** Later runs score entries issued by earlier snapshots whose truth has since been observed. They use the backtests' own truth definitions and count only the first issue of each forecast.
+- **Output.** The scores are interval coverage, MAE in log change, and skill against the naive forecast issued alongside. Once three origins have matured, a Diebold–Mariano p-value is added. The output also shows what is pending: the count, and the earliest target period.
+- **Integrity.** `index.jsonl` records each file's sha256 when it is written (append only). A file that changed, disappeared or was never indexed is reported (`integrity_problems` in the API and `ledger_integrity_problems` in `forecast_run.json`) and is not scored. Files written before the index existed were adopted at first sight.
+- **Status.** This is the real-time evaluation that revised FHFA history cannot provide. The ledger started with `snap-2708c92ed9b76105` on 2026-12-05, so nothing has matured yet. Ledger results never feed model fitting or selection.
+
