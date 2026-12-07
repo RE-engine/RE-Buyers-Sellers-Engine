@@ -9,7 +9,7 @@ import { GeoSearch } from "@/components/GeoSearch";
 import { LineChart } from "@/components/LineChart";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { Notice } from "@/components/QualityNotice";
-import { formatDate, formatGrowth, formatMoe, formatValue, GEO_TYPE_LABEL, productName, reliabilityOf, sourceName } from "@/lib/format";
+import { formatDate, formatGrowth, formatMoe, formatObservationValue, formatValue, GEO_TYPE_LABEL, productName, reliabilityOf, sourceName } from "@/lib/format";
 import { summarizeReleases } from "@/lib/releases";
 import { geoKey, useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
@@ -94,7 +94,7 @@ function PillarRow({ label, obs, extra }: { label: string; obs?: Observation; ex
         </div>
         <div className="shrink-0 text-right">
           <span className={`text-sm font-semibold tabular ${obs?.value === null || obs === undefined ? "text-na" : "text-ink"}`}>
-            {obs ? formatValue(obs.value, obs.unit) : "Unavailable"}
+            {obs ? formatObservationValue(obs.value, obs.unit, obs.quality_flags, obs.metric_code) : "Unavailable"}
           </span>
           {obs?.moe != null && (
             <span className="ml-1 text-[10px] text-ink-2 tabular">{formatMoe(obs.moe, obs.unit)}</span>
@@ -221,8 +221,10 @@ export default function OverviewPage() {
             </h2>
           </div>
           <div className="flex flex-wrap gap-3 text-xs">
+            <Link href={sel.href("/coverage/")}>50-state coverage →</Link>
             <Link href={sel.href("/explore/", { geo: activeKey })}>Open full profile →</Link>
             <Link href={sel.href("/map/")}>Spatial heatmap →</Link>
+            <Link href={sel.href("/rentals/", { geo: activeKey })}>Rental intelligence →</Link>
             <Link href={sel.href("/indices/")}>Experimental indices →</Link>
             <Link href={sel.href("/scenarios/", { geo: activeKey })}>Affordability stress test →</Link>
           </div>

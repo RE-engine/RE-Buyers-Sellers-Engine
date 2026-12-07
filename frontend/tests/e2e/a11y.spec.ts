@@ -22,6 +22,13 @@ const PAGES: [string, string, (p: Page) => Promise<void>][] = [
   ["workspace", "/workspace/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
   ["reports", "/reports/?geos=metro:12420,county:48453", (p) => p.getByRole("article", { name: "Generated research report" }).waitFor()],
   ["historical replay", "/history/?geo=metro:12420", (p) => p.getByTestId("historical-diff-table").waitFor()],
+  ["coverage command center", "/coverage/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
+  ["zcta intelligence", "/zcta/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
+  ["census tracts", "/tracts/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
+  ["property transactions", "/transactions/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
+  ["parcel explorer", "/parcels/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
+  ["inventory and listings", "/listings/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
+  ["rental intelligence", "/rentals/?geo=county:15003", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
 ];
 
 for (const [name, url, ready] of PAGES) {

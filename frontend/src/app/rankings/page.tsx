@@ -6,7 +6,7 @@ import { Async, useMetrics } from "@/components/Async";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { defaultCategoryForMetric, formatMoe, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL } from "@/lib/format";
+import { defaultCategoryForMetric, formatMoe, formatObservationValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import type { Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
@@ -58,10 +58,10 @@ export default function RankingsPage() {
         </Link>
       </div>
 
-      <form className="panel flex flex-wrap items-end gap-3 p-3" onSubmit={(e) => e.preventDefault()}>
-        <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+      <form className="panel flex flex-wrap items-end gap-3 p-3 min-w-0" onSubmit={(e) => e.preventDefault()}>
+        <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
           Measure
-          <select className="control-input max-w-[min(24rem,calc(100vw-2rem))]" value={metric} onChange={(e) => sel.update({ metric: e.target.value, category: null, page: null })}>
+          <select className="control-input max-w-[min(24rem,100%)]" value={metric} onChange={(e) => sel.update({ metric: e.target.value, category: null, page: null })}>
             {options.map((m) => (
               <option key={m.metric_code} value={m.metric_code}>
                 {m.name}
@@ -209,7 +209,7 @@ export default function RankingsPage() {
                             </Link>
                             <span className="ml-1.5 font-mono text-[11px] text-ink-2">{row.geo_id}</span>
                           </td>
-                          <td className="num font-semibold">{formatValue(row.value, row.unit)}</td>
+                          <td className="num font-semibold">{formatObservationValue(row.value, row.unit, row.quality_flags, metric)}</td>
                           <td className="num">{formatMoe(row.moe, row.unit) ?? "—"}</td>
                           <td className="num">{row.percentile}</td>
                           <td>

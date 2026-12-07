@@ -8,7 +8,7 @@ import { GeoSearch } from "@/components/GeoSearch";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv, downloadText, escapeHtml } from "@/lib/export";
-import { formatDate, formatGrowth, formatMoe, formatValue, GEO_TYPE_LABEL, missingReasonText, productName, reliabilityOf, sourceName } from "@/lib/format";
+import { formatDate, formatGrowth, formatMoe, formatObservationValue, formatValue, GEO_TYPE_LABEL, missingReasonText, productName, reliabilityOf, sourceName } from "@/lib/format";
 import { geoKey, parseGeo, useSelection } from "@/lib/selection";
 import { useWorkspace } from "@/lib/workspace";
 import { apiUrl, getJson, useApi } from "@/services/api";
@@ -29,8 +29,13 @@ const REPORT_SECTIONS: SectionDef[] = [
   },
   {
     id: "affordability",
-    label: "Housing Affordability",
-    metrics: ["acs_median_household_income", "acs_price_to_income", "acs_owner_cost_burden_share", "acs_renter_cost_burden_share", "hmda_median_applicant_income"],
+    label: "Housing Affordability & Taxes",
+    metrics: ["acs_median_household_income", "acs_price_to_income", "acs_owner_cost_burden_share", "acs_renter_cost_burden_share", "acs_median_real_estate_taxes", "hmda_median_applicant_income"],
+  },
+  {
+    id: "rental",
+    label: "Rental Market Indicators",
+    metrics: ["acs_median_gross_rent", "acs_renter_cost_burden_share", "acs_renter_occupied_units", "acs_vacancy_rate"],
   },
   {
     id: "migration",
@@ -81,6 +86,7 @@ export default function ReportsPage() {
   const [enabledSections, setEnabledSections] = useState<string[]>([
     "buyer_seller",
     "affordability",
+    "rental",
     "migration",
     "employment",
     "supply",
@@ -169,6 +175,7 @@ export default function ReportsPage() {
           item.metric,
           metrics.name(item.metric),
           obs?.value ?? null,
+          obs ? formatObservationValue(obs.value, obs.unit, obs.quality_flags, item.metric) : "",
           obs?.moe ?? null,
           obs?.unit ?? "",
           obs?.period_label ?? "",
@@ -181,7 +188,7 @@ export default function ReportsPage() {
       }
     }
     const csv = buildCsv(
-      ["geo_key", "geo_name", "section", "metric_code", "metric_name", "value", "moe", "unit", "period", "product", "release_id", "available_from", "missing_reason", "reliability"],
+      ["geo_key", "geo_name", "section", "metric_code", "metric_name", "value", "display_value", "moe", "unit", "period", "product", "release_id", "available_from", "missing_reason", "reliability"],
       rows,
       { snapshotId: snapId, asOf: sel.asOf, disclaimer: "reproducible_research_report_export", attribution: allAttr },
     );
@@ -199,7 +206,7 @@ export default function ReportsPage() {
                 const b = bundles[gk];
                 const obs = b ? pickObs(b.profile, code) : undefined;
                 if (!obs) return "<td>Unavailable</td>";
-                const val = formatValue(obs.value, obs.unit);
+                const val = formatObservationValue(obs.value, obs.unit, obs.quality_flags, code);
                 const sub = obs.value === null ? missingReasonText(obs.missing_reason) : `${obs.period_label} · ${productName(obs.product)}`;
                 return `<td><strong>${escapeHtml(val)}</strong><br><small>${escapeHtml(sub)}</small></td>`;
               })
@@ -357,7 +364,7 @@ ${secHtml}</body></html>`;
                           const grade = reliabilityOf(obs.quality_flags, obs.value, obs.moe);
                           return (
                             <td key={gk} className="num">
-                              <span className="font-semibold tabular">{formatValue(obs.value, obs.unit)}</span>
+                              <span className="font-semibold tabular">{formatObservationValue(obs.value, obs.unit, obs.quality_flags, code)}</span>
                               {obs.moe !== null && (
                                 <span className="block text-[10px] text-ink-2 tabular">{formatMoe(obs.moe, obs.unit)}</span>
                               )}
@@ -527,6 +534,8 @@ ${secHtml}</body></html>`;
             attribution={allAttr.length ? allAttr : undefined}
             notes={[
               "Reproducible institutional extract: cite snapshot_id and available_as_of when distributing.",
+              "Capped Census medians (such as $3,500+ gross rent or $10,000+ property taxes) reflect open-ended top-coded intervals rather than exact point values.",
+              "Restricted & excluded datasets: Realtor.com listing metrics await Owner Decision 18; Redfin Data Center is non-commercial only; nationwide parcel dumps exceed storage/licensing scope.",
               "FHFA HPI backtests are retrospective on revised history; all predictive models remain pending owner approval.",
             ]}
           />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { Distribution } from "@/components/Distribution";
+import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { GeoIndicesPanel } from "@/components/GeoIndicesPanel";
 import { GeoSearch } from "@/components/GeoSearch";
 import { LineChart } from "@/components/LineChart";
@@ -12,7 +13,7 @@ import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { SegmentPeers } from "@/components/SegmentPeers";
 import { Tabs } from "@/components/Tabs";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { formatGrowth, formatMoe, formatValue, missingReasonText, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
+import { formatGrowth, formatMoe, formatObservationValue, formatValue, missingReasonText, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
 import { geoKey, useSelection, type GeoRef } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, GeographyDetail, Migration, Observation, Profile, Series, Signals } from "@/types/api";
@@ -28,14 +29,14 @@ const TABS = [
   { id: "trends", label: "Trends" },
 ];
 
-const OVERVIEW = ["pep_population", "acs_households", "acs_homeownership_rate", "acs_median_home_value", "acs_median_household_income",
+const OVERVIEW = ["pep_population", "acs_households", "acs_homeownership_rate", "acs_median_home_value", "acs_median_gross_rent", "acs_median_household_income",
   "acs_price_to_income", "acs_vacancy_rate", "irs_net_migration_rate_filer", "acs_moved_past_year_rate", "hmda_purchase_originations"];
 const BUYERS = ["hmda_purchase_originations", "hmda_purchase_origination_growth", "hmda_median_loan_amount", "hmda_median_applicant_income",
   "hmda_owner_occupied_share", "acs_median_household_income", "acs_moved_from_different_state_rate", "acs_moved_from_abroad_rate"];
-const OWNERS = ["acs_homeownership_rate", "acs_owner_occupied_units", "acs_median_home_value", "acs_price_to_income", "acs_owner_cost_burden_share",
+const OWNERS = ["acs_homeownership_rate", "acs_owner_occupied_units", "acs_median_home_value", "acs_median_real_estate_taxes", "acs_price_to_income", "acs_owner_cost_burden_share",
   "acs_moved_past_year_rate", "bps_units_total", "bps_units_single_family"];
 const HOUSING = ["acs_housing_units", "acs_vacancy_rate", "acs_households", "household_growth_rate", "housing_unit_growth_rate", "demand_pressure",
-  "bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_renter_cost_burden_share", "acs_households_with_children_share",
+  "bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_median_gross_rent", "acs_renter_cost_burden_share", "acs_households_with_children_share",
   "acs_unemployment_rate", "qcew_employment", "qcew_avg_annual_pay", "acs_population", "pep_population", "pep_population_growth_rate"];
 const HPI = ["fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"];
 const COUNTY_HPI = ["fhfa_hpi_county_annual_change", "fhfa_hpi_county_2000_base"];
@@ -106,10 +107,14 @@ function ProfileView({ geo }: { geo: GeoRef }) {
     <div className="space-y-4">
       <div className="panel p-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <p className="font-mono text-xs uppercase tracking-wider text-accent">
-              {GEO_TYPE_LABEL[geo.type]} · {geo.id}
-            </p>
+          <div className="space-y-1.5">
+            <GeoBreadcrumbs
+              geoType={geo.type}
+              geoId={geo.id}
+              geoName={name}
+              geoVintage={detail.data?.data.vintages[0]?.geo_vintage}
+              metros={detail.data?.data.metros}
+            />
             <h1 className="text-xl font-semibold tracking-tight text-ink" data-testid="profile-title">
               {name}
             </h1>
@@ -347,21 +352,27 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
             <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
               <div className="rounded border border-line bg-surface-2 p-2.5">
                 <span className="text-ink-2">ACS Median Household Income</span>
-                <p className="mt-1 text-base font-semibold tabular">{formatValue(medIncome?.value, medIncome?.unit)}</p>
+                <p className="mt-1 text-base font-semibold tabular">
+                  {formatObservationValue(medIncome?.value, medIncome?.unit, medIncome?.quality_flags, "acs_median_household_income")}
+                </p>
+                <span className="text-[10px] text-good">Direct survey estimate (all households)</span>
               </div>
               <div className="rounded border border-line bg-surface-2 p-2.5">
                 <span className="text-ink-2">HMDA Median Applicant Income</span>
                 <p className="mt-1 text-base font-semibold tabular">{formatValue(hmdaIncome?.value, hmdaIncome?.unit)}</p>
+                <span className="text-[10px] text-accent">Direct loan-applicant measurement</span>
               </div>
               <div className="rounded border border-line bg-surface-2 p-2.5">
                 <span className="text-ink-2">Median Purchase Loan</span>
                 <p className="mt-1 text-base font-semibold tabular">{formatValue(hmdaLoan?.value, hmdaLoan?.unit)}</p>
+                <span className="text-[10px] text-warn">Proxy: excludes cash purchases</span>
               </div>
               <div className="rounded border border-line bg-surface-2 p-2.5">
                 <span className="text-ink-2">Loan-to-Median-Value Ratio</span>
                 <p className="mt-1 text-base font-semibold tabular">
                   {hmdaLoan?.value && medHome?.value ? `${((100 * hmdaLoan.value) / medHome.value).toFixed(1)}%` : "Unavailable"}
                 </p>
+                <span className="text-[10px] text-warn">Derived proxy (different universes)</span>
               </div>
             </div>
           </section>
@@ -377,6 +388,10 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
       return (
         <div className="space-y-4">
           {productToggle}
+          <Notice kind="info" title="Seller & Supply Taxonomy (Aggregate Only — Never Individual Intent)">
+            Homeowner tenure, age distributions, and vacancy are <strong>aggregate demographic proxies</strong>, never predictors of an individual
+            homeowner&apos;s intent to sell. ACS home values are owner-reported estimates, not recorded sale prices.
+          </Notice>
           {(totalMoved > 0 || totalOwnerAge > 0) && (
             <section className="panel p-3" aria-label="Seller tenure and age indicators">
               <h2 className="panel-title border-b border-line pb-2">Owner Tenure, Mobility &amp; Demographic Turnover Signals</h2>
