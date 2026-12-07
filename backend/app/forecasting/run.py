@@ -175,9 +175,9 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
     def cat(parts):
         return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]} if parts else {}
 
-    if not evals:  # no target has data in this snapshot (e.g. a partial ingest): record that, write no tables
+    if not evals:  # a partial ingest can have origins without any observed outcomes to evaluate
         report = {"snapshot_id": snapshot_id, "forecast_version": FORECAST_VERSION, "interval_level": LEVEL,
-                  "built_at": datetime.now(timezone.utc).isoformat(), "targets": summary, "note": "no target had data"}
+                  "built_at": datetime.now(timezone.utc).isoformat(), "targets": summary, "note": "no target had evaluable history"}
         tmp = out / f".forecast_run.json.{os.getpid()}.tmp"
         tmp.write_text(json.dumps(report, indent=2))
         os.replace(tmp, out / "forecast_run.json")

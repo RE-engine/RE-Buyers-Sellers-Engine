@@ -1,5 +1,6 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import OverviewPage from "@/app/page";
 import { CompareResult } from "@/components/CompareResult";
 import { MetricCard } from "@/components/MetricCard";
 import { QualityNotice } from "@/components/QualityNotice";
@@ -51,6 +52,30 @@ describe("QualityNotice", () => {
     expect(screen.getByText(/U.S. Census Bureau\./)).toBeInTheDocument();
     expect(screen.getByText("snap-0123456789abcdef")).toBeInTheDocument();
   });
+});
+
+it("shows mortgage coverage by release without mixing the national and sample counts", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => {
+    const url = new URL(path, "http://localhost");
+    if (url.pathname.endsWith("/health")) {
+      return Response.json({ data_status: "ready", current_snapshot: "snap-0123456789abcdef" });
+    }
+    if (url.pathname.endsWith("/releases")) return Response.json({ data: [] });
+    if (!url.pathname.endsWith("/coverage")) throw new Error(`Unexpected request: ${path}`);
+    const metro = url.searchParams.get("geo_type") === "metro";
+    const national = { release_id: "hmda_2024_national_one_year", available: metro ? 387 : 3144 };
+    const sample = { release_id: "hmda_2025", available: 7 };
+    return Response.json({ data: { releases: metro ? [national] : [national, sample] } });
+  }));
+  try {
+    render(<OverviewPage />);
+    const national = await screen.findByRole("row", { name: /hmda_2024_national_one_year/ });
+    const sample = screen.getByRole("row", { name: /hmda_2025/ });
+    expect(within(national).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["3,144", "387"]);
+    expect(within(sample).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["7", "0"]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 describe("CompareResult", () => {

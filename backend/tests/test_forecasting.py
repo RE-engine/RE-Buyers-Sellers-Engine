@@ -268,6 +268,21 @@ def _fixture_series(w):
                       unit="persons", observation_type="estimate")
 
 
+def test_forecast_run_without_evaluable_history_explains_unavailability(tmp_path):
+    from backend.app.forecasting.run import run
+    from backend.app.main import create_app
+    from backend.tests.api_fixture import build_fixture
+
+    sid = build_fixture(tmp_path)
+    run(sid, tmp_path)
+    response = TestClient(create_app(tmp_path)).get("/api/v1/forecasts/targets")
+    assert response.status_code == 404
+    error = response.json()["error"]
+    assert error["code"] == "no_forecasts"
+    assert "insufficient comparable history" in error["message"]
+    assert "scripts/ingest.py" in error["message"]
+
+
 def test_end_to_end_forecasts_and_api(tmp_path):
     from backend.app.forecasting.run import run
     from backend.app.main import create_app

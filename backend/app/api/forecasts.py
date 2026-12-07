@@ -1,4 +1,5 @@
 """Forecast routes. Every forecast travels with its validation status, evaluation evidence and caveats."""
+import json
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
@@ -29,6 +30,13 @@ Target = Annotated[str | None, Query(pattern=r"^[a-z_]{1,64}$")]
 
 def _need(snap):
     if not (snap.has("forecasts") and snap.has("forecast_evaluations")):
+        run_path = snap.path / "forecast_run.json"
+        if run_path.is_file() and json.loads(run_path.read_text()).get("note") in (
+            "no target had data", "no target had evaluable history",
+        ):
+            raise ApiError(404, "no_forecasts", "The forecast run found insufficient comparable history. "
+                           "Use `uv run python scripts/ingest.py --source population_estimates --source fhfa_hpi` "
+                           "to add the input releases, then rebuild the snapshot and rerun forecasts.")
         raise ApiError(404, "no_forecasts", f"snapshot {snap.snapshot_id} has no forecasts; run `uv run python -m backend.app.forecasting.run`")
 
 
@@ -133,8 +141,6 @@ def forecast_evaluations(snap: Snap, target: Target = None, horizon: Annotated[i
 @router.get("/forecasts/prospective")
 def forecast_prospective(snap: Snap):
     """Real-time record: forecasts as first issued by earlier snapshots, scored against truth observed since."""
-    import json
-
     from backend.app.forecasting.ledger import summary
     _need(snap)
     run = json.loads((snap.path / "forecast_run.json").read_text())
