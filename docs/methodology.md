@@ -40,6 +40,26 @@ These rules hold across the API, the UI and exports. Definitions live in `config
 - **As-of cutoff.** `as_of` (the UI's "Data available as of") keeps only releases whose `available_from` is on or before the date. Releases with no known date are excluded. The availability rules are in decision 0002.
 - **Revision look-ahead.** FHFA history is the latest revision. Backtests on it are flagged `revised_vintage_values` because they flatter accuracy. Historical views never show it: signals, peers and the expansion event study use the strict `available_from` cutoff, not first-publication dates (`first_available_from`), which would show today's revision of an old quarter as if known then.
 
+## Supply, employment and mortgage rates
+
+- **Building permits (Census BPS).** Units authorized, from the annual county estimates (which include Census
+  imputation for non-reporting offices). Permits are authorizations, not starts or completions. Counties with no
+  permit-issuing office are absent, not zero. A metro value is the sum of its 2023 member counties, only when every
+  member is present.
+- **Covered employment (BLS QCEW).** Annual average jobs covered by unemployment insurance, by place of work. They
+  are never mixed with LAUS (residents) or ACS. Metros are summed from complete, disclosed member counties.
+- **Mortgage rates (Freddie Mac PMMS).** A weekly national average contract rate, stored unaltered and attributed.
+  Each weekly figure is published on its own date and never revised, so a row is available from its week date
+  (flag `available_from_release_week`). This is the one source whose rows carry a per-row availability earlier than
+  the file's Last-Modified date; the exception rests on the absence of revisions.
+
+## Market indices
+
+Experimental, equal-weighted means of percentile ranks of named components, under the same release, period and
+as-of rules as rankings. The details are in [specs/market-indices.md](specs/market-indices.md). They describe
+relative position. The [validation](research/index-validation.md) found no short-run predictive skill beyond price
+momentum.
+
 ## Migration universes
 
 IRS SOI counts people on matched tax returns, PEP counts residents, and ACS counts people who moved in the past year. They are reported side by side and never summed or used as one another's denominators.

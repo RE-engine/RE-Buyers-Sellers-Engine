@@ -1,6 +1,6 @@
 # Outstanding owner decisions
 
-Updated 2026-12-06 after the core audit, the merge of Antigravity's final audit and the fixes to the defects it reported, on `alex/development`. **No owner approval is recorded.** Every item below is open. The detailed options and evidence are in [0001](decisions/0001-release-scope.md), [0003](decisions/0003-frontend-stack.md) and [0004](decisions/0004-blocked-work-proposals.md). Every option stays within the $0 budget, aggregate research scope, sub-12-month property-value horizon and experimental labeling of forecasts.
+Updated 2026-12-06 after the core audit, the merge of Antigravity's final audit and the fixes to the defects it reported, on `alex/development`; items 13, 18 and 19 updated on `alex/backend-intelligence` (new data sources, market indices, freshness monitor). **No owner approval is recorded.** Every item below is open. The detailed options and evidence are in [0001](decisions/0001-release-scope.md), [0003](decisions/0003-frontend-stack.md) and [0004](decisions/0004-blocked-work-proposals.md). Every option stays within the $0 budget, aggregate research scope, sub-12-month property-value horizon and experimental labeling of forecasts.
 
 ## Needed for an MVP release
 
@@ -23,8 +23,10 @@ Updated 2026-12-06 after the core audit, the merge of Antigravity's final audit 
 | 10 | **Real-time FHFA evaluation.** Daily refreshes now keep each distinct FHFA release, so a vintage archive accrues from 2026-12 | Evaluate on it once a year of vintages exists; until then the ledger is the real-time record | Status stays "retrospective" |
 | 11 | **PEP splice** across the 2010- and 2020-based estimates | Do not splice; wait for later vintages | Population 2–5 years stays unjudged until about 2028 |
 | 12 | **Crosswalks** (0001 §10): no metric-specific crosswalk is approved | Approve only if a user need appears (for example Connecticut planning regions) | Boundary changes break series, as shown in the UI |
-| 13 | **Indices** (P5): PRD buyer demand index | No composite score; keep descriptive signals, peers and segments | Task 10 indices stay closed without a score |
+| 13 | **Indices** (P5): PRD buyer demand index | Updated 2026-12-06: at the owner's request, seven transparent indices and an opportunity ranking were built as **experimental** (equal-weighted percentile ranks of named public-data components, [spec](specs/market-indices.md)). Approve them as experimental, descriptive research only: in the [validation](research/index-validation.md) none beats a price-momentum baseline at ranking later 9-month price change | Served at `/api/v1/indices*` with experimental labels; no UI yet |
 | 17 | **Derived FHFA metro indexes.** FHFA publishes no index for 13 large metros split into divisions (New York, Los Angeles, Chicago, Dallas and others), only one per division | Accept the derived index as built: all divisions, fixed ACS owner-occupied-unit weights, on FHFA's base, labeled `derived` ([methodology](methodology.md#comparability)) | Without it these metros drop out of rankings, momentum signals, forecasts and the event study. Rejecting it leaves them out, as before; showing the division series instead would need division geographies, which the application does not have |
+| 18 | **Realtor.com listing data** (active, new and pending listings; days on market; price cuts) | The publisher asks for attribution but states no license for redistribution or commercial use. Confirm the terms with Realtor.com, or approve local, non-redistributed research use with attribution, then set `approved: true` under `realtor_inventory` in `configs/catalog.yaml` | Built and tested, not fetched. Liquidity and seller pressure use slower proxies; four index components stay unavailable |
+| 19 | **Freshness thresholds** (`configs/freshness.yaml`) | Approve as the monitoring default | `/api/v1/data/freshness` applies them, labeled proposed |
 
 ## Research modules
 

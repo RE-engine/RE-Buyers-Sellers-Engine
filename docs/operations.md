@@ -25,6 +25,14 @@
 
 Jobs are recorded in `data/metadata/jobs.sqlite`. Stored errors drop key and token query parameters.
 
+## Freshness
+
+`GET /api/v1/data/freshness` lists, per source, the newest period and download in the current snapshot. It flags
+`stale_period` (the publisher has most likely released a newer period), `refresh_overdue` (not downloaded within
+the interval) and `missing`. The thresholds are in `configs/freshness.yaml` (proposed). PMMS is refreshed with FHFA
+and BLS (`configs/refresh.yaml`). BPS and QCEW are annual and are refreshed on demand:
+`uv run python scripts/ingest.py --source building_permits --source bls_qcew`, then build.
+
 ## Refresh
 
 `scripts/refresh.py` runs ingest, build and forecast as one step under the ingest lock. Exit codes: 0 succeeded (including nothing new), 1 failed, 2 another ingest or refresh is running.
