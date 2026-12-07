@@ -145,9 +145,39 @@ def _school_districts(cfg: dict) -> list[SourceSpec]:
     return out
 
 
+def _bps(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="building_permits", release_id=f"co{y}a", url=f"{cfg['base']}co{y}a.txt",
+                       terms_url=cfg["terms_url"], required_columns=["Survey", "FIPS", "County", "1-unit", "5+ units"],
+                       attributes={"kind": "bps_county_annual", "year": y})
+            for y in cfg["annual_years"]]
+
+
+def _qcew(cfg: dict) -> list[SourceSpec]:
+    from pipelines.bls.qcew import REQUIRED
+    return [SourceSpec(source_id="bls_qcew", release_id=f"qcew_{y}_annual", url=cfg["base"].format(year=y),
+                       terms_url=cfg["terms_url"], required_columns=REQUIRED,
+                       attributes={"kind": "bls_qcew_annual", "year": y})
+            for y in cfg["annual_years"]]
+
+
+def _pmms(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="freddie_pmms", release_id="pmms_weekly", url=cfg["url"], terms_url=cfg["terms_url"],
+                       required_members=["xl/worksheets/sheet1.xml"], attributes={"kind": "freddie_pmms_weekly"})]
+
+
+def _realtor(cfg: dict) -> list[SourceSpec]:
+    """Approval-gated (owner decision 18): nothing is fetched unless approved: true."""
+    if cfg.get("approved") is not True:
+        return []
+    return [SourceSpec(source_id="realtor_inventory", release_id=kind, url=url, terms_url=cfg["terms_url"],
+                       required_columns=["month_date_yyyymm", "quality_flag"], attributes={"kind": kind})
+            for kind, url in cfg["files"].items()]
+
+
 BUILDERS = {"acs": _acs, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
             "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
-            "school_districts": _school_districts}
+            "school_districts": _school_districts, "building_permits": _bps, "bls_qcew": _qcew,
+            "freddie_pmms": _pmms, "realtor_inventory": _realtor}
 
 
 def catalog_specs(path: Path = ROOT / "configs" / "catalog.yaml") -> list[SourceSpec]:

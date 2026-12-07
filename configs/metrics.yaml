@@ -426,6 +426,22 @@ metrics:
   bls_unemployed: {source: bls_laus, universe: civilian labor force, unit: persons, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: sum, priority: P1}
   bls_employed: {source: bls_laus, universe: civilian labor force, unit: persons, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: sum, priority: P1}
   bls_labor_force: {source: bls_laus, universe: civilian noninstitutional population 16 and over, unit: persons, frequencies: [annual, monthly], geographies: [state, county, metro], observation_type: observed, aggregation: sum, priority: P1}
+  # ---------- Supply, employment, mortgage rates (added 2026-12-06) ----------
+  bps_units_total: {source: building_permits, universe: "housing units authorized by building permits, all structure types", unit: housing_units, frequencies: [annual], geographies: [county, metro], observation_type: observed, aggregation: sum, caveat: "estimates include Census imputation for non-reporting permit offices; permits are not starts or completions; metros derived from complete member counties", priority: P1}
+  bps_units_single_family: {source: building_permits, universe: "units in 1-unit structures authorized by building permits", unit: housing_units, frequencies: [annual], geographies: [county, metro], observation_type: observed, aggregation: sum, caveat: "includes imputation; permits are not completions", priority: P1}
+  bps_units_multifamily_5plus: {source: building_permits, universe: "units in structures with 5 or more units authorized by building permits", unit: housing_units, frequencies: [annual], geographies: [county, metro], observation_type: observed, aggregation: sum, caveat: "includes imputation; permits are not completions", priority: P1}
+  qcew_employment: {source: bls_qcew, universe: "annual average jobs covered by unemployment insurance, all industries and ownerships, by place of work", unit: jobs, frequencies: [annual], geographies: [nation, state, county, metro], observation_type: observed, aggregation: sum, caveat: "place of work, not residents; not comparable with LAUS or ACS employment; metros derived from complete disclosed member counties", priority: P1}
+  qcew_avg_annual_pay: {source: bls_qcew, universe: "total annual wages / annual average employment, covered jobs", unit: usd_nominal, frequencies: [annual], geographies: [nation, state, county, metro], observation_type: observed, aggregation: ratio, caveat: "nominal dollars; place of work", priority: P1}
+  qcew_establishments: {source: bls_qcew, universe: "annual average covered establishments", unit: establishments, frequencies: [annual], geographies: [nation, state, county, metro], observation_type: observed, aggregation: sum, priority: P2}
+  pmms_30yr_fixed_rate: {source: freddie_pmms, universe: "U.S. weekly average 30-year fixed contract rate, conventional conforming", unit: percent, frequencies: [weekly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national average; Freddie Mac, used with attribution, values unaltered", priority: P1}
+  pmms_15yr_fixed_rate: {source: freddie_pmms, universe: "U.S. weekly average 15-year fixed contract rate", unit: percent, frequencies: [weekly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national average; begins 1991", priority: P2}
+  rdc_active_listing_count: {source: realtor_inventory, universe: "active for-sale listings (excluding pending) in the month", unit: listings, frequencies: [monthly], geographies: [county, metro], observation_type: observed, aggregation: none, caveat: "listing-based, approval-gated source (owner decision 18); history restated each release", priority: P1}
+  rdc_new_listing_count: {source: realtor_inventory, universe: "listings new to the market in the month", unit: listings, frequencies: [monthly], geographies: [county, metro], observation_type: observed, aggregation: none, caveat: "approval-gated source", priority: P1}
+  rdc_pending_listing_count: {source: realtor_inventory, universe: "listings in pending status in the month", unit: listings, frequencies: [monthly], geographies: [county, metro], observation_type: observed, aggregation: none, caveat: "approval-gated source", priority: P1}
+  rdc_median_days_on_market: {source: realtor_inventory, universe: "median days listed, active listings", unit: days, frequencies: [monthly], geographies: [county, metro], observation_type: observed, aggregation: none, caveat: "approval-gated source", priority: P1}
+  rdc_price_reduced_share: {source: realtor_inventory, universe: "share of active listings with a price reduction in the month", unit: share, frequencies: [monthly], geographies: [county, metro], observation_type: observed, aggregation: none, caveat: "approval-gated source", priority: P1}
+  rdc_median_listing_price: {source: realtor_inventory, universe: "median list price of active listings", unit: usd_nominal, frequencies: [monthly], geographies: [county, metro], observation_type: observed, aggregation: none, caveat: "asking prices, not sale prices; approval-gated source", priority: P2}
+  rdc_pending_ratio: {source: realtor_inventory, universe: "pending listings / active listings", unit: ratio, frequencies: [monthly], geographies: [county, metro], observation_type: observed, aggregation: none, caveat: "approval-gated source", priority: P1}
 
 # Display names for the UI and exports. Every metric needs one (backend/tests/test_api.py).
 display_names:
@@ -489,6 +505,21 @@ display_names:
   bls_unemployed: "Unemployed persons (BLS LAUS)"
   bls_employed: "Employed persons (BLS LAUS)"
   bls_labor_force: "Civilian labor force (BLS LAUS)"
+  bps_units_total: "Housing units permitted (Census BPS)"
+  bps_units_single_family: "Single-family units permitted (Census BPS)"
+  bps_units_multifamily_5plus: "Units in 5+ unit buildings permitted (Census BPS)"
+  qcew_employment: "Covered employment (BLS QCEW)"
+  qcew_avg_annual_pay: "Average annual pay (BLS QCEW)"
+  qcew_establishments: "Establishments (BLS QCEW)"
+  pmms_30yr_fixed_rate: "30-year fixed mortgage rate (Freddie Mac PMMS)"
+  pmms_15yr_fixed_rate: "15-year fixed mortgage rate (Freddie Mac PMMS)"
+  rdc_active_listing_count: "Active listings (Realtor.com)"
+  rdc_new_listing_count: "New listings (Realtor.com)"
+  rdc_pending_listing_count: "Pending listings (Realtor.com)"
+  rdc_median_days_on_market: "Median days on market (Realtor.com)"
+  rdc_price_reduced_share: "Share of listings with price cuts (Realtor.com)"
+  rdc_median_listing_price: "Median listing price (Realtor.com)"
+  rdc_pending_ratio: "Pending-to-active listing ratio (Realtor.com)"
 
 forecast_targets:
   # P0 growth targets are cumulative percent changes over h calendar years from the origin level.

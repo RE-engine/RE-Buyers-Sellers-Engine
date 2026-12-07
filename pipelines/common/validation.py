@@ -50,6 +50,19 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
     if path.is_file() and spec.attributes.get("kind") == "bls_laus_api":
         from pipelines.bls.laus import payload_errors
         errors += payload_errors(path, str(spec.attributes.get("series") or "").split(","))
+    kind = spec.attributes.get("kind")
+    if path.is_file() and not errors and kind == "bps_county_annual":
+        from pipelines.census.bps import payload_errors as bps_errors
+        errors += bps_errors(path, int(spec.attributes["year"]))
+    if path.is_file() and not errors and kind == "bls_qcew_annual":
+        from pipelines.bls.qcew import payload_errors as qcew_errors
+        errors += qcew_errors(path, int(spec.attributes["year"]))
+    if path.is_file() and not errors and kind == "freddie_pmms_weekly":
+        from pipelines.freddie.pmms import payload_errors as pmms_errors
+        errors += pmms_errors(path)
+    if path.is_file() and not errors and kind in ("rdc_county", "rdc_metro"):
+        from pipelines.realtor.inventory import payload_errors as rdc_errors
+        errors += rdc_errors(path, str(kind))
     report = ValidationReport(
         source_id=manifest.source_id,
         release_id=manifest.release_id,

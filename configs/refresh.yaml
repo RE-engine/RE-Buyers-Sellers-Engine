@@ -9,3 +9,4 @@ schema_version: 1
 sources:
   bls_laus: {min_interval_hours: 24}
   fhfa_hpi: {min_interval_hours: 24}
+  freddie_pmms: {min_interval_hours: 24}
