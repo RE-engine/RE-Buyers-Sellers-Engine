@@ -109,6 +109,39 @@ fhfa_uad:
     uad_ent_sf_county: {level: county, file: UADAggs_ent_sf_county_v3_3}
     uad_ent_sf_tract: {level: tract, file: UADAggs_ent_sf_tract_v3_3}
 
+fhfa_nmdb:
+  # FHFA National Mortgage Database aggregate statistics (5% credit-bureau sample of first-lien closed-end mortgages),
+  # page https://www.fhfa.gov/data/national-mortgage-database-aggregate-statistics (read 2026-12-07; files dated
+  # 2026-09-24, Last-Modified 2026-09-30; U.S. government work, no licence terms stated). Definitions: the data
+  # dictionary and technical notes, nmdb-aggregate-statistics-data-dictionary-technical-notes-2026q1.pdf. Sizes by HEAD
+  # 2026-12-07: outstanding 3.7 MB, performance 1.4 MB, new originations 21.1 MB (zipped CSV; streamed, never extracted).
+  terms_url: https://www.fhfa.gov/data/national-mortgage-database-aggregate-statistics
+  publication_evidence: https://www.fhfa.gov/document/d/nmdb/nmdb-aggregate-statistics-data-dictionary-technical-notes-2026q1.pdf
+  base: https://www.fhfa.gov/document/d/nmdb/
+  files:
+    nmdb_outstanding: nmdb-outstanding-mortgage-statistics-all-quarterly
+    nmdb_performance: nmdb-mortgage-performance-statistics-all-quarterly
+    nmdb_new: nmdb-new-mortgage-statistics-all-annual
+
+fhfa_loan_limits:
+  # FHFA conforming loan limits, full county list (HERA-based), page https://www.fhfa.gov/data/conforming-loan-limit
+  # (read 2026-12-07; U.S. government work, no licence terms stated). Each file covers mortgages acquired in its
+  # calendar year; the 2027 list was announced in November 2026. 2022-2023 are workbooks, 2024 on CSV (about 0.2 MB each).
+  terms_url: https://www.fhfa.gov/data/conforming-loan-limit
+  base: https://www.fhfa.gov/document/d/cll/fullcountyloanlimitlist
+  files: {2022: xlsx, 2023: xlsx, 2024: csv, 2025: csv, 2026: csv, 2027: csv}
+
+lehd_lodes:
+  # Census LEHD LODES8 Workplace Area Characteristics, all jobs (JT00), all workers (S000), by 2020 block.
+  # https://lehd.ces.census.gov/data/lodes/LODES8/ (Census Bureau public data; tech document LODESTechDoc8.5, rev.
+  # 2026-10-19). No WAC files: Alaska 2017 on, Michigan 2022 on (tech document table; directory listings checked
+  # 2026-12-07), so their latest available years are added. About 4-6 MB per large state-year (gzip CSV).
+  terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
+  base: https://lehd.ces.census.gov/data/lodes/LODES8/
+  years: [2014, 2019, 2024]
+  unavailable: {ak: [2019, 2024], mi: [2024]}
+  latest_available: {ak: 2016, mi: 2021}
+
 geography:
   terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
   artifacts:

@@ -24,8 +24,8 @@ from pipelines.census import acs, bps, pep
 from pipelines.common.observations import ObservationWriter, load_observations
 from pipelines.common.snapshot import current_snapshot, snapshot_releases
 from pipelines.common.sql import SPILL_CAP, copy_sorted, path_literal
-from pipelines.fhfa import county, divisions, hpi, uad
-from pipelines.census import newhomes
+from pipelines.fhfa import county, divisions, hpi, loan_limits, nmdb, uad
+from pipelines.census import lodes, newhomes
 from pipelines.freddie import pmms
 from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
 from pipelines.geography.reference import parse_delineation, series_breaks
@@ -35,11 +35,12 @@ from pipelines.realtor import inventory
 from pipelines import coverage, small_area, stages
 from pipelines.property import build as property_build
 
-TRANSFORM_VERSION = "9"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
+TRANSFORM_VERSION = "10"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
 # 5: CV reliability flags on derived ACS rates and ratios; 6: small-area store (pipelines/small_area.py), new ACS housing
 # tables, FHFA ZIP and tract indexes, Gazetteer and relationship files, coverage registry; 7: FHFA UAD, BPS permit
 # offices, coverage registry keyed by product (ACS 1-year and 5-year apart); 8: permit offices' county in geographies;
-# 9: property records (pipelines/property/build.py), stage cache (pipelines/stages.py)
+# 9: property records (pipelines/property/build.py), stage cache (pipelines/stages.py); 10: FHFA NMDB (pipelines/fhfa/nmdb.py) and
+# conforming loan limits (pipelines/fhfa/loan_limits.py), LEHD LODES (pipelines/census/lodes.py)
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -68,6 +69,9 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         metros = {c.code: set(c.counties) for c in cbsas.values() if c.kind == "metro"}
         titles = {c.code: c.title for c in cbsas.values() if c.kind == "metro"}
         names: dict[tuple[str, str, str], str] = {("metro", c, "cbsa2023"): t for c, t in titles.items()}
+        # 2023 metropolitan divisions (FHFA NMDB publishes 33 of its 100 metros as divisions): named, members below.
+        names.update({("metro_division", d, "cbsa2023"): t for c in cbsas.values() if c.kind == "metro"
+                      for d, (t, _) in c.divisions.items()})
         boundaries = {}
         for kind, gt in (("cb_state", "state"), ("cb_county", "county"), ("cb_cbsa", "metro")):
             if kind in geo:
@@ -94,6 +98,8 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
             ("pmms", lambda: pmms.transform(manifests, data_dir, w)),
             ("census_housing", lambda: newhomes.transform(manifests, data_dir, w, names)),
             ("fhfa_uad", lambda: uad.transform(manifests, data_dir, core=w)),
+            ("fhfa_nmdb", lambda: nmdb.transform(manifests, data_dir, w, metros, division_titles)),
+            ("fhfa_loan_limits", lambda: loan_limits.transform(manifests, data_dir, w)),
             ("realtor", lambda: inventory.transform(manifests, data_dir, w, set(metros))),
         ):
             t = time.perf_counter()
@@ -112,6 +118,17 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
             stages.link_tree(pdir, tmp, exclude=("core_rows.tsv.gz",))
             shutil.rmtree(tmp / "property_scratch", ignore_errors=True)
         timings["property"] = time.perf_counter() - t
+        # LEHD LODES workplace jobs (pipelines/census/lodes.py): cached like property; county and state rows join the core
+        # load, tract rows are a file of the small-area tract partition.
+        t = time.perf_counter()
+        with progress.stage("lodes") as st:
+            ldir, summary["lodes"], reused = stages.cached(
+                "lodes", stages.stage_key("lodes", manifests), data_dir,
+                lambda d: lodes.build(manifests, data_dir, d, tmp / "lodes_scratch"))
+            st["status_override"] = "reused" if reused else "done"
+            stages.link_tree(ldir, tmp, exclude=("core_rows.tsv.gz",))
+            shutil.rmtree(tmp / "lodes_scratch", ignore_errors=True)
+        timings["lodes"] = time.perf_counter() - t
 
         t = time.perf_counter()
         # An on-disk database keeps the loaded table compressed instead of spilling it whole; the spill cap makes a
@@ -120,8 +137,9 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
                                                                "max_temp_directory_size": SPILL_CAP})
         with progress.stage("load"):
             load_observations(con, tmp / "observations.tsv.gz")
-            if (pdir / "core_rows.tsv.gz").is_file():
-                load_observations(con, pdir / "core_rows.tsv.gz", append=True)
+            for stage_dir in (pdir, ldir):
+                if (stage_dir / "core_rows.tsv.gz").is_file():
+                    load_observations(con, stage_dir / "core_rows.tsv.gz", append=True)
         if fhfa_divisions.get("series"):
             w2 = ObservationWriter(tmp / "derived.tsv.gz")
             summary["fhfa"]["division_parents"] = divisions.derive(
@@ -137,10 +155,13 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         # Geographies that have observations but no name source keep a null name rather than being dropped.
         con.execute("""INSERT INTO geographies SELECT DISTINCT o.geo_type, o.geo_id, o.geo_vintage, NULL FROM observations o
                        ANTI JOIN geographies g USING (geo_type, geo_id, geo_vintage)""")
-        con.execute("CREATE TABLE metro_members (cbsa VARCHAR, county VARCHAR, geo_vintage VARCHAR, central_outlying VARCHAR, cbsa_title VARCHAR)")
-        members = [(c.code, cty, role, c.title) for c in cbsas.values() if c.kind == "metro" for cty, role in sorted(c.counties.items())]
+        con.execute("""CREATE TABLE metro_members (cbsa VARCHAR, county VARCHAR, geo_vintage VARCHAR, central_outlying VARCHAR,
+                       cbsa_title VARCHAR, division VARCHAR)""")  # division: the county's metropolitan division (null if none)
+        division_of = {cty: d for c in cbsas.values() if c.kind == "metro" for d, (_, cs) in c.divisions.items() for cty in cs}
+        members = [(c.code, cty, role, c.title, division_of.get(cty)) for c in cbsas.values() if c.kind == "metro"
+                   for cty, role in sorted(c.counties.items())]
         if members:
-            con.executemany("INSERT INTO metro_members VALUES (?, ?, 'cbsa2023', ?, ?)", members)
+            con.executemany("INSERT INTO metro_members VALUES (?, ?, 'cbsa2023', ?, ?, ?)", members)
         ids = {}
         for rel, gid in con.execute("""SELECT release_id, geo_id FROM observations WHERE geo_type = 'county'
                                        AND metric_code IN ('acs_population', 'pep_population')""").fetchall():

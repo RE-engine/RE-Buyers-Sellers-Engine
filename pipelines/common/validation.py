@@ -70,6 +70,16 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
                                                             "census_new_residential_construction", "census_hvs"):
         from pipelines.census.newhomes import payload_errors as census_housing_errors
         errors += census_housing_errors(path, str(kind))
+    if path.is_file() and not errors and spec.source_id == "fhfa_loan_limits":
+        from pipelines.fhfa.loan_limits import payload_errors as cll_errors
+        errors += cll_errors(path)
+    if path.is_file() and not errors and spec.source_id == "lehd_lodes":
+        from pipelines.census.lodes import payload_errors as lodes_errors
+        from pipelines.geography.keys import STATE_FIPS
+        errors += lodes_errors(path, STATE_FIPS[str(spec.attributes["state"]).upper()])
+    if path.is_file() and not errors and spec.source_id == "fhfa_nmdb":
+        from pipelines.fhfa.nmdb import payload_errors as nmdb_errors
+        errors += nmdb_errors(path, str(kind))
     if path.is_file() and not errors and str(kind or "").startswith("property_"):
         from pipelines.property.sources import payload_errors as property_errors
         errors += property_errors(path, str(spec.attributes.get("fields") or "").split(","))

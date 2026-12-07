@@ -39,6 +39,9 @@ ATTRIBUTION = {
     "freddie_pmms": "Freddie Mac, Primary Mortgage Market Survey (PMMS). Used with attribution; values unaltered.",
     "realtor_inventory": "Realtor.com Economic Research.",
     "fhfa_uad": "Federal Housing Finance Agency, Uniform Appraisal Dataset (UAD) Aggregate Statistics.",
+    "fhfa_nmdb": "Federal Housing Finance Agency, National Mortgage Database (NMDB®) Aggregate Statistics.",
+    "fhfa_loan_limits": "Federal Housing Finance Agency, Conforming Loan Limits (full county list).",
+    "lehd_lodes": "U.S. Census Bureau, LEHD Origin-Destination Employment Statistics (LODES), version 8.",
 }
 
 # Explicit product precedence, applied after period and availability and before release_id, wherever one query can
@@ -59,7 +62,9 @@ VIEWS = ("observations", "observations_by_metric", "geographies", "metro_members
          "forecast_evaluations", "segments")
 # Small-area store (pipelines/small_area.py, transform version 6+): one hive-partitioned observation set plus tables.
 SMALL_AREA_TABLES = ("small_area_releases", "small_area_geographies", "small_area_members", "small_area_relationships",
-                     "coverage_registry", "property_releases", "property_sales", "property_parcels")
+                     "coverage_registry", "property_releases", "property_sales", "property_parcels", "lodes_releases")
+# Build stages that add tract rows to the small-area partitions also write their releases (version 9+ property, 10+ LODES).
+STAGE_RELEASES = ("property_releases", "lodes_releases")
 
 
 class SnapshotNotFound(KeyError):
@@ -137,9 +142,10 @@ class Store:
                 raise SnapshotNotBuilt(f"snapshot {sid} has not been built; run `uv run python -m pipelines.build --snapshot {sid}`")
             con = duckdb.connect(config={"memory_limit": "1GB", "threads": int(os.environ.get("RE_DUCKDB_THREADS", "2"))})
             for name in files:
-                if name == "small_area_releases" and "property_releases" in files:  # property tract rows (version 9+)
-                    con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet([{path_literal(path / 'small_area_releases.parquet')}, "
-                                f"{path_literal(path / 'property_releases.parquet')}])")
+                extra = [r for r in STAGE_RELEASES if r in files]
+                if name == "small_area_releases" and extra:  # stage tract rows (property, LODES) join their releases
+                    parts = ", ".join(path_literal(path / f"{n}.parquet") for n in (name, *extra))
+                    con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet([{parts}], union_by_name = true)")
                     continue
                 con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet({path_literal(path / f'{name}.parquet')})")
             if (path / "small_area").is_dir():

@@ -32,7 +32,8 @@ def _period(freq: str, yr: int, p: int) -> tuple[date, date, str]:
 def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWriter, names: dict,
               cbsa_titles: dict[str, str], divisions: dict[str, str] | None = None, collect: dict | None = None) -> dict:
     """divisions: 2023 metropolitan division code -> title. Series of those divisions (FHFA title "<title> (MSAD)")
-    are not written; they go into `collect` for `divisions.derive`, which builds the parent metro after the load:
+    are written as geo type `metro_division` (transform version 10) and also go into `collect` for `divisions.derive`,
+    which builds the parent metro after the load:
     collect["series"][(metric, frequency)][division][(year, period)] = index, collect["periods"][(year, period,
     frequency)] = (start, end, label) and collect["lag"]."""
     ms = [m for m in manifests if m.attributes.get("kind") == "fhfa_master"]
@@ -42,6 +43,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
     lag = timedelta(days=int(m.attributes["release_lag_days"]))
     prov = Provenance.of([m], "fhfa_hpi_master", "fhfa_hpi", ["revised_each_release"])
     excluded: dict[str, int] = {}
+    divisions_written: dict[str, int] = {}
     seen = set()
     n0 = w.rows
     with open(data_dir / m.artifact_path, encoding="latin-1", newline="") as f:
@@ -71,11 +73,13 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
                         collect.setdefault("series", {}).setdefault((metric, r["frequency"]), {}).setdefault(pid, {})[(yr, p)] = \
                             float(raw) if raw else None
                         collect.setdefault("periods", {})[(yr, p, r["frequency"])] = _period(r["frequency"], yr, p)
-                        excluded["metropolitan_division_for_parent"] = excluded.get("metropolitan_division_for_parent", 0) + 1
+                        divisions_written[pid] = divisions_written.get(pid, 0) + 1
+                        gt, gid, gv = "metro_division", pid, "cbsa2023"
+                    else:
+                        excluded["msa_not_2023_cbsa"] = excluded.get("msa_not_2023_cbsa", 0) + 1
                         continue
-                    excluded["msa_not_2023_cbsa"] = excluded.get("msa_not_2023_cbsa", 0) + 1
-                    continue
-                gt, gid, gv = "metro", pid, "cbsa2023"
+                else:
+                    gt, gid, gv = "metro", pid, "cbsa2023"
             else:
                 continue
             yr, p = int(r["yr"]), int(r["period"])
@@ -94,4 +98,5 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
                   first_available_from=end + lag, flags=["revised_vintage_values"])
     if collect is not None:
         collect["lag"], collect["provenance"] = lag, prov
-    return {"rows": w.rows - n0, "excluded": excluded}
+    return {"rows": w.rows - n0, "excluded": excluded, "metropolitan_division_rows": sum(divisions_written.values()),
+            "metropolitan_divisions": len(divisions_written)}

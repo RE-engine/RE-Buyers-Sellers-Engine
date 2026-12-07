@@ -15,6 +15,9 @@ sources:
   freddie_pmms:         {cadence: weekly,    max_period_age_days: 14,   max_retrieval_age_days: 10}
   realtor_inventory:    {cadence: monthly,   max_period_age_days: 60,   max_retrieval_age_days: 35}    # approval-gated (owner decision 18)
   fhfa_uad:             {cadence: annual,    max_period_age_days: 640,  max_retrieval_age_days: 400}   # files 2024-12-18 cover through 2024Q3 (annual through 2023)
+  fhfa_nmdb:            {cadence: quarterly, max_period_age_days: 270,  max_retrieval_age_days: 120}   # quarterly; 2026-09 files reach 2026Q2 (outstanding, performance), 2025 (new, annual)
+  fhfa_loan_limits:     {cadence: annual,    max_period_age_days: 0,    max_retrieval_age_days: 400}   # next year's limits announced each November: the latest period is the coming year
+  lehd_lodes:           {cadence: annual,    max_period_age_days: 1100, max_retrieval_age_days: 400}   # LODES8 year Y is released about two years after Y
   census_new_residential_sales:        {cadence: monthly,   max_period_age_days: 75,  max_retrieval_age_days: 35}    # month M published ~25 days after; prices quarterly
   census_new_residential_construction: {cadence: monthly,   max_period_age_days: 75,  max_retrieval_age_days: 35}    # ~17 business days after month end
   census_hvs:                          {cadence: quarterly, max_period_age_days: 150, max_retrieval_age_days: 100}   # ~4 weeks after quarter end

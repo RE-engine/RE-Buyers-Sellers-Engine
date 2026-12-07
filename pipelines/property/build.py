@@ -301,7 +301,7 @@ def _write_small(out: Path, rows: list[dict]) -> None:
         tsv.unlink(missing_ok=True)
 
 
-def _write_releases(out: Path, prov: dict) -> None:
+def _write_releases(out: Path, prov: dict, name: str = "property") -> None:
     con = duckdb.connect()
     try:
         con.execute("""CREATE TABLE rel (release_id VARCHAR, source_id VARCHAR, product VARCHAR, published_at DATE,
@@ -309,6 +309,6 @@ def _write_releases(out: Path, prov: dict) -> None:
         con.executemany("INSERT INTO rel VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
             (p.release_id, p.source_id, p.product, p.published_at, p.available_from, p.retrieved_at, p.lineage,
              p.availability_basis, sorted(p.flags)) for p in prov.values()])
-        con.execute(f"COPY (SELECT * FROM rel ORDER BY release_id) TO {path_literal(out / 'property_releases.parquet')} (FORMAT parquet, COMPRESSION zstd)")
+        con.execute(f"COPY (SELECT * FROM rel ORDER BY release_id) TO {path_literal(out / f'{name}_releases.parquet')} (FORMAT parquet, COMPRESSION zstd)")
     finally:
         con.close()

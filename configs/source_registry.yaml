@@ -53,6 +53,28 @@ sources:
     history: "2013Q1-2024Q3 quarterly, 2013-2023 annual"
     quality: "appraised values for Enterprise loans; small cells suppressed by FHFA (about 31% of tract-year cells)"
     storage: "256 MB raw (tract file 4.9 GB uncompressed, streamed, never extracted)"
+  fhfa_nmdb:
+    publisher: FHFA, National Mortgage Database (NMDB) aggregate statistics
+    category: A
+    status: integrated
+    access: "https://www.fhfa.gov/data/national-mortgage-database-aggregate-statistics (zipped CSV, files dated 2026-09-24; revised quarterly)"
+    credentials: none
+    cost: 0
+    commercial_use: "U.S. government work; no terms stated on the page (attribution kept)"
+    redistribution: permitted with attribution
+    geography: "nation, 4 Census regions, 50 states + DC; mortgage performance also for FHFA's 100 largest areas (67 metros, 33 metropolitan divisions); divisions and rural splits not kept"
+    note: "5% credit-bureau sample of first-lien closed-end mortgages: outstanding loans (2013Q1 on: rates, mark-to-market LTV, credit score, payment), performance (2002Q1 on: 30-89 and 90+ days past due, foreclosure, forbearance) and annual originations (1998 on: all / purchase / refinance; first-time buyer share). Count-weighted (VALUE1) only; suppressed cells null; race, ethnicity and sex breakdowns not ingested"
+  fhfa_loan_limits:
+    publisher: FHFA, Conforming Loan Limit Values (full county list)
+    category: A
+    status: integrated
+    access: "https://www.fhfa.gov/data/conforming-loan-limit (CSV from 2024, workbooks 2022-2023)"
+    credentials: none
+    cost: 0
+    commercial_use: "U.S. government work; no terms stated on the page (attribution kept)"
+    redistribution: permitted with attribution
+    geography: "every county and county equivalent in the 50 states, DC and Puerto Rico"
+    note: "1- to 4-unit limits for mortgages acquired in each calendar year 2022-2027; the coming year's list is announced in November"
   hmda: {publisher: FFIEC / CFPB, category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "tract and up (2024 national; county extracts 2018-2025 for samples)", frequency: annual, lag: "about 6 months", note: "loans, not sales; cash purchases absent"}
   bls_laus: {publisher: BLS, category: "A (states and samples) / B (all counties and metros need a free key, owner decision 7)", status: integrated, credentials: "BLS_API_KEY for full coverage", cost: 0}
   bls_qcew: {publisher: BLS, category: A, status: integrated, credentials: none, cost: 0, geography: "county and up", frequency: quarterly}
@@ -108,7 +130,7 @@ sources:
   census_soma: {publisher: Census Survey of Market Absorption, category: A, status: documented, note: "national/regional absorption of new multifamily rentals; tables page lists no machine-readable files (checked 2026-12-07); not integrated"}
   cfpb_mortgage_performance: {publisher: CFPB Mortgage Performance Trends, category: A, status: blocked, note: "download page answers HTTP 403 to automated requests (Antigravity registry, 2026-12-07); not worked around"}
   fema_nri: {publisher: FEMA National Risk Index, category: A, status: blocked, note: "county table download answered HTTP 403 (Antigravity registry, 2026-12-07); not worked around"}
-  lehd_lodes: {publisher: Census LEHD LODES8, category: A, status: documented, note: "block-level jobs by workplace/residence, about 1-2 GB nationally; employment context, not a direct housing-market measure; deferred within the storage budget"}
+  lehd_lodes: {publisher: Census LEHD LODES8, category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "2020 tract, county, state (summed from blocks)", frequency: "annual; 2014, 2019, 2024 (Alaska 2016, Michigan 2021 latest)", note: "Workplace Area Characteristics, all jobs: total, monthly earnings bands, NAICS sectors (county and state); jobs by workplace, a demand-side context measure; race, ethnicity, sex, education and age not ingested; origin-destination flows not fetched"}
   sec_edgar: {publisher: SEC EDGAR, category: A, status: documented, note: "primary source for corporate events; SEC fair-access policy requires a User-Agent naming a contact, which is an owner action"}
   state_warn_notices: {publisher: state labor departments, category: "A to C by state", status: documented, note: "layoff/closure notices; fragmented formats and terms per state"}
   regrid_parcels: {publisher: Regrid (Loveland Technologies), category: D, status: gated, note: "nationwide parcels under paid licence; adapter contract only (docs/nationwide/parcels-transactions.md)"}

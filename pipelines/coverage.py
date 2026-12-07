@@ -34,7 +34,7 @@ def build_registry(out: Path) -> dict:
         zcta_state = "SELECT NULL::VARCHAR AS geo_id, NULL::VARCHAR AS st WHERE false"
         if (out / "small_area").is_dir():
             rel = [path_literal(out / "small_area_releases.parquet")] + \
-                ([path_literal(out / "property_releases.parquet")] if (out / "property_releases.parquet").is_file() else [])
+                [path_literal(out / f"{n}_releases.parquet") for n in ("property", "lodes") if (out / f"{n}_releases.parquet").is_file()]
             parts.append(f"""SELECT r.source_id, r.product, o.metric_code, o.geo_type, o.geo_vintage, o.geo_id,
                                     o.category, o.period_end, o.release_id, o.value, o.quality_flags
                              FROM read_parquet({path_literal(out / 'small_area' / '*' / '*.parquet')}, hive_partitioning = true, union_by_name = true) o
@@ -76,7 +76,7 @@ def build_registry(out: Path) -> dict:
                          CASE WHEN u.n > 0 THEN round(r.latest_with_value / u.n, 4) END AS coverage_share,
                          len(list_filter(r.states, lambda s: s IN {tuple(sorted(STATES_AND_DC))})) AS states_50_dc,
                          list_contains(r.states, '72') AS puerto_rico,
-                         CASE WHEN r.geo_type IN ('zip', 'zip3', 'nation', 'region', 'metro', 'micro') THEN NULL
+                         CASE WHEN r.geo_type IN ('zip', 'zip3', 'nation', 'region', 'metro', 'metro_division', 'micro') THEN NULL
                               ELSE list_sort(list_filter({sorted(STATES_AND_DC)}, lambda s: NOT list_contains(r.states, s))) END AS missing_states
                   FROM reg r LEFT JOIN uni u USING (geo_type, geo_vintage)
                   ORDER BY source_id, metric_code, geo_type, geo_vintage, product)

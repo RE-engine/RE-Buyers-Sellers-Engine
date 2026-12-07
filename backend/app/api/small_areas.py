@@ -43,7 +43,8 @@ CENSORED = ("top_coded", "bottom_coded", "unrecognized_censoring_code")
 
 def _source(metric: str) -> str:
     return "fhfa_hpi" if metric.startswith("fhfa") else "fhfa_uad" if metric.startswith("uad_") else \
-        "building_permits" if metric.startswith("bps_") else "property_records" if metric.startswith("property_") else "acs"
+        "building_permits" if metric.startswith("bps_") else "property_records" if metric.startswith("property_") else \
+        "lehd_lodes" if metric.startswith("lodes_") else "acs"
 
 
 def _require(snap: Snapshot) -> None:
@@ -206,7 +207,10 @@ def _cross_section(geo_type: str, metric: str, state: str | None, county: str | 
             params.append(v)
     pick = ["x.geo_type = ?", "x.metric_code = ?", "x.category = ''", "x.value IS NOT NULL"]
     pp: list = [geo_type, metric]
-    for col, v in (("x.release_id", release), ("x.period_label", period), ("x.geo_vintage", vintage)):
+    # The release is picked within the requested state/county: sources with releases per jurisdiction (property
+    # records) otherwise pick another state's release and return nothing.
+    for col, v in (("x.release_id", release), ("x.period_label", period), ("x.geo_vintage", vintage),
+                   ("x.state_fips", state), ("x.county_fips", county)):
         if v:
             pick.append(f"{col} = ?")
             pp.append(v)

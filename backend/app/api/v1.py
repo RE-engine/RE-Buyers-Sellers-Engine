@@ -16,7 +16,7 @@ from pipelines.geography.keys import REGION_STATES, STATE_REGION, WIDTHS
 
 router = APIRouter(prefix="/api/v1")
 
-GEO_TYPES = Literal["nation", "region", "state", "county", "metro", "school_district_unified", "school_district_elementary", "school_district_secondary"]
+GEO_TYPES = Literal["nation", "region", "state", "county", "metro", "metro_division", "school_district_unified", "school_district_elementary", "school_district_secondary"]
 METRIC_RE = re.compile(r"[a-z0-9_]{1,64}")
 OBS_COLS = ("o.geo_type, o.geo_id, o.geo_vintage, g.name AS geo_name, o.metric_code, o.category, o.period_label, o.period_start, "
             "o.period_end, o.value, o.moe, o.unit, o.observation_type, o.missing_reason, o.quality_flags, o.source_id, "
@@ -147,7 +147,7 @@ def search_geographies(snap: Snap, q: Annotated[str | None, Query(min_length=1, 
     w = " AND ".join(where)
     cur = snap.cursor()
     total = cur.execute(f"SELECT count(*) FROM (SELECT DISTINCT geo_type, geo_id, geo_vintage FROM geographies WHERE {w})", params).fetchone()[0]
-    order = "CASE geo_type WHEN 'nation' THEN 0 WHEN 'region' THEN 0.5 WHEN 'state' THEN 1 WHEN 'metro' THEN 2 WHEN 'county' THEN 3 ELSE 4 END, geo_vintage LIKE 'unverified%', name"
+    order = "CASE geo_type WHEN 'nation' THEN 0 WHEN 'region' THEN 0.5 WHEN 'state' THEN 1 WHEN 'metro' THEN 2 WHEN 'metro_division' THEN 2.5 WHEN 'county' THEN 3 ELSE 4 END, geo_vintage LIKE 'unverified%', name"
     data = rows(cur, f"""SELECT geo_type, geo_id, geo_vintage, any_value(name) AS name FROM geographies WHERE {w}
                          GROUP BY 1, 2, 3 ORDER BY {order} NULLS LAST, geo_id LIMIT ? OFFSET ?""", params + [limit, offset])
     return Envelope(snapshot_id=snap.snapshot_id, data=data, page=Page(limit=limit, offset=offset, total=total))
@@ -165,6 +165,9 @@ def geography(snap: Snap, geo_type: GEO_TYPES, geo_id: str):
     out = {"geo_type": geo_type, "geo_id": geo_id, "vintages": names}
     if geo_type == "metro":
         out["members"] = rows(cur, "SELECT county, central_outlying, geo_vintage FROM metro_members WHERE cbsa = ? ORDER BY county", [geo_id])
+    if geo_type == "metro_division":  # 2023 metropolitan division: its counties and the metro it divides
+        out["members"] = rows(cur, """SELECT county, central_outlying, cbsa, cbsa_title, geo_vintage FROM metro_members
+                                      WHERE division = ? ORDER BY county""", [geo_id])
     if geo_type == "county":
         out["metros"] = rows(cur, "SELECT cbsa, cbsa_title, geo_vintage FROM metro_members WHERE county = ?", [geo_id])
         out["series_breaks"] = rows(cur, "SELECT * FROM series_breaks WHERE geo_id = ?", [geo_id])
@@ -300,7 +303,7 @@ def compare(store: Annotated[Store, Depends(store)], snap: Snap, geo: Annotated[
                          ORDER BY o.geo_type, o.geo_id""",
                 [metric, category, best["release_id"]] + gparams + params)
     from backend.app.analytics.stats import significant_difference
-    members = _metro_members(cur, {g for t, g in geos if t == "metro"})
+    members = _metro_members(cur, {g for t, g in geos if t == "metro"}, {g for t, g in geos if t == "metro_division"})
     pairs = []
     for i, a in enumerate(data):
         for b in data[i + 1:]:
@@ -316,17 +319,24 @@ def compare(store: Annotated[Store, Depends(store)], snap: Snap, geo: Annotated[
                            "overlap is null where nesting is unknown (school districts against counties or metros in the same state)."])
 
 
-def _metro_members(cur, cbsas: set[str]) -> dict[str, set[str]]:
-    if not cbsas:
-        return {}
-    try:
-        got = cur.execute(f"SELECT cbsa, county FROM metro_members WHERE cbsa IN ({', '.join('?' * len(cbsas))})", sorted(cbsas)).fetchall()
-    except duckdb.Error:  # a snapshot without the delineation table: nesting unknown
-        return {c: None for c in cbsas}
-    out: dict[str, set[str]] = {c: set() for c in cbsas}
-    for cb, co in got:
-        out[cb].add(co)
+def _metro_members(cur, cbsas: set[str], divisions: set[str] = frozenset()) -> dict[str, set[str]]:
+    """Member counties of metros and of metropolitan divisions (their codes never collide)."""
+    out: dict[str, set[str] | None] = {}
+    for col, ids in (("cbsa", cbsas), ("division", divisions)):
+        if not ids:
+            continue
+        try:
+            got = cur.execute(f"SELECT {col}, county FROM metro_members WHERE {col} IN ({', '.join('?' * len(ids))})", sorted(ids)).fetchall()
+        except duckdb.Error:  # a snapshot without the delineation table (or without divisions): nesting unknown
+            out.update({c: None for c in ids})
+            continue
+        out.update({c: set() for c in ids})
+        for cb, co in got:
+            out[cb].add(co)
     return out
+
+
+MEMBERED = ("metro", "metro_division")  # county-built areas: nesting is read from their member counties
 
 
 def overlap(a: tuple[str, str], b: tuple[str, str], members: dict[str, set[str] | None]) -> bool | None:
@@ -335,24 +345,27 @@ def overlap(a: tuple[str, str], b: tuple[str, str], members: dict[str, set[str] 
         return False  # one geography type and vintage tiles without overlap (ids are distinct)
     if "nation" in (a[0], b[0]):
         return True
+    if a[0] in MEMBERED and b[0] in MEMBERED:  # a metro and a metropolitan division: shared counties
+        ma, mb = members.get(a[1]), members.get(b[1])
+        return None if ma is None or mb is None else bool(ma & mb)
     if "region" in (a[0], b[0]):
         (_, r), (t, g) = (a, b) if a[0] == "region" else (b, a)
-        if t == "metro":
+        if t in MEMBERED:
             m = members.get(g)
             return None if m is None else any(STATE_REGION.get(c[:2]) == r for c in m)
         return STATE_REGION.get(g[:2]) == r  # states, counties and school districts start with the state FIPS
-    order = {"state": 0, "metro": 1, "county": 2}
+    order = {"state": 0, "metro": 1, "metro_division": 1, "county": 2}
     (t1, g1), (t2, g2) = sorted((a, b), key=lambda x: order.get(x[0], 3))
     if t1 == "state":
-        if t2 == "metro":
+        if t2 in MEMBERED:
             m = members.get(g2)
             return None if m is None else any(c[:2] == g1 for c in m)
         return g2[:2] == g1  # counties and school districts carry their state's FIPS prefix
-    if t1 == "metro" and t2 == "county":
+    if t1 in MEMBERED and t2 == "county":
         m = members.get(g1)
         return None if m is None else g2 in m
-    if t1 in ("metro", "county") and t2.startswith("school_district"):
-        return None if g1[:2] == g2[:2] or t1 == "metro" else False
+    if t1 in (*MEMBERED, "county") and t2.startswith("school_district"):
+        return None if g1[:2] == g2[:2] or t1 in MEMBERED else False
     return None
 
 

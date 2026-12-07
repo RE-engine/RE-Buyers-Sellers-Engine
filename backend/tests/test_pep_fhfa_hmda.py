@@ -134,7 +134,9 @@ def test_fhfa_parent_metro_derived_from_its_divisions(tmp_path, mk):
     w.close()
     con = duckdb.connect()
     load_observations(con, tmp_path / "obs.tsv")
-    assert summary["excluded"]["metropolitan_division_for_parent"] == 9
+    assert "metropolitan_division_for_parent" not in summary["excluded"]
+    assert summary["metropolitan_division_rows"] == 9 and summary["metropolitan_divisions"] == 3  # published as metro_division
+    assert con.execute("SELECT count(*) FROM observations WHERE geo_type = 'metro_division' AND geo_vintage = 'cbsa2023'").fetchone()[0] == 9
     assert set(collect["series"][("fhfa_hpi_at_nsa", "quarterly")]) == {"19124", "23104", "99994"}
     assert ("12420", "fhfa_hpi_at_nsa", "quarterly") in collect["published"]
     parents = {"19100": {"19124": {"48113"}, "23104": {"48439"}}, "88888": {"99994": {"48001"}, "99995": {"48003"}},

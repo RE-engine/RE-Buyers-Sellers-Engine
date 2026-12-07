@@ -4,7 +4,7 @@ import re
 from backend.app.schemas.data import GeographyKey
 
 WIDTHS = {
-    "nation": 1, "region": 1, "state": 2, "county": 5, "metro": 5, "tract": 11, "place": 7, "zcta": 5, "block_group": 12,
+    "nation": 1, "region": 1, "state": 2, "county": 5, "metro": 5, "metro_division": 5, "tract": 11, "place": 7, "zcta": 5, "block_group": 12,
     "school_district_unified": 7, "school_district_elementary": 7, "school_district_secondary": 7,
     "county_subdivision": 10, "micro": 5, "zip": 5, "zip3": 3, "permit_office": 8,
 }

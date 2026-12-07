@@ -221,6 +221,23 @@ def _uad(cfg: dict) -> list[SourceSpec]:
             for k, f in cfg["files"].items()]
 
 
+def _nmdb(cfg: dict) -> list[SourceSpec]:
+    """FHFA NMDB zipped CSVs, revised in place each quarter: the release id is the file kind, each revision a manifest."""
+    return [SourceSpec(source_id="fhfa_nmdb", release_id=kind, url=f"{cfg['base']}{f}.zip", terms_url=cfg["terms_url"],
+                       publication_evidence=cfg.get("publication_evidence"), required_members=[f"{f}.csv"],
+                       attributes={"kind": kind}) for kind, f in cfg["files"].items()]
+
+def _loan_limits(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="fhfa_loan_limits", release_id=f"cll_{y}",
+                       url=f"{cfg['base']}{y}_hera-based_final_flat.{ext}", terms_url=cfg["terms_url"],
+                       attributes={"kind": "fhfa_loan_limits", "year": str(y)}) for y, ext in cfg["files"].items()]
+
+def _lodes(cfg: dict) -> list[SourceSpec]:
+    from pipelines.census.lodes import specs_for
+    return [SourceSpec(source_id="lehd_lodes", release_id=rid, url=f"{cfg['base']}{st}/wac/{st}_wac_S000_JT00_{y}.csv.gz",
+                       terms_url=cfg["terms_url"], attributes={"kind": "lodes_wac", "state": st, "year": str(y)})
+            for rid, st, y in specs_for(cfg)]
+
 def _census_housing(cfg: dict) -> list[SourceSpec]:
     from pipelines.census.newhomes import HVS, LAYOUTS
     out = []
@@ -254,7 +271,7 @@ def _property(cfg: dict) -> list[SourceSpec]:
     return out
 
 
-BUILDERS = {"property_records": _property, "acs": _acs, "fhfa_uad": _uad, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
+BUILDERS = {"property_records": _property, "acs": _acs, "fhfa_uad": _uad, "fhfa_nmdb": _nmdb, "fhfa_loan_limits": _loan_limits, "lehd_lodes": _lodes, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
             "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
             "school_districts": _school_districts, "building_permits": _bps, "bls_qcew": _qcew,
             "freddie_pmms": _pmms, "realtor_inventory": _realtor, "census_housing": _census_housing}
