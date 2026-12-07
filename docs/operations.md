@@ -43,6 +43,15 @@ fails the whole batch. A month the server refuses is listed under `exclude` (201
 - **Policy.** `configs/refresh.yaml` lists the sources and `min_interval_hours`. A release downloaded more recently than that is not fetched again. This protects quotas: anonymous BLS API use allows 25 requests a day, and one LAUS refresh uses 10. Use `--source X` to refresh another source and `--force` to ignore the interval.
 - **Idempotent.** Snapshot ids are content-addressed. An unchanged payload promotes nothing new, and a built snapshot is not rebuilt or re-forecast. GET sources are asked with If-Modified-Since.
 - **Failures.** If any fetched release fails or is quarantined, `CURRENT` is unchanged. If the build or forecast fails after promotion, the job fails and `/health` reports `not_built` until a rerun succeeds.
+- **Dry run.** `uv run python scripts/ingest.py --source X --dry-run` lists, for each selected release, the manifest
+  already held and what a real run would do (`download`, `conditional_get`, `download_and_compare_hash`,
+  `post_and_compare_hash`). It reads local metadata only: no network, no lock, no writes.
+- **Retries and checkpoints.** Each download retries 3 times with exponential backoff (client errors are not retried).
+  Payloads are content-addressed, so a rerun after a failure re-checks held files conditionally instead of fetching
+  them again.
+- **Rollback.** `uv run python scripts/rollback.py --list` shows every snapshot and whether it is built;
+  `scripts/rollback.py snap-…` re-verifies that snapshot's artifacts (hash and validation report) and only then points
+  `CURRENT` at it. Nothing is deleted, so rolling forward works the same way. Rebuild it first if it is not built.
 - **Schedule.** A daily cron entry is enough: `15 6 * * * cd /path/to/repo && uv run python scripts/refresh.py >> data/metadata/refresh.log 2>&1`.
 - **API.** Set `RE_ADMIN_TOKEN` to a long random value to enable the operator endpoints. Without it they answer 404.
   - `POST /api/v1/data/refresh` with `Authorization: Bearer <token>` and an optional body `{"sources": ["bls_laus"]}` starts a background job. It answers 202 with `job_id`, or 409 while a refresh or a CLI ingest runs.
