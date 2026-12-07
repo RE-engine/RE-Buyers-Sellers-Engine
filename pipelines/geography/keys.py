@@ -4,7 +4,7 @@ import re
 from backend.app.schemas.data import GeographyKey
 
 WIDTHS = {
-    "nation": 1, "region": 1, "state": 2, "county": 5, "metro": 5, "metro_division": 5, "tract": 11, "place": 7, "zcta": 5, "block_group": 12,
+    "nation": 1, "region": 1, "census_division": 1, "state": 2, "county": 5, "metro": 5, "metro_division": 5, "tract": 11, "place": 7, "zcta": 5, "block_group": 12,
     "school_district_unified": 7, "school_district_elementary": 7, "school_district_secondary": 7,
     "county_subdivision": 10, "micro": 5, "zip": 5, "zip3": 3, "permit_office": 8,
 }
@@ -57,6 +57,16 @@ REGION_STATES = {
     "4": ("02", "04", "06", "08", "15", "16", "30", "32", "35", "41", "49", "53", "56"),
 }
 STATE_REGION = {st: r for r, sts in REGION_STATES.items() for st in sts}
+# Census divisions (1 New England ... 9 Pacific), nine subdivisions of the regions: FHFA HPI and NMDB publish them.
+DIVISION_STATES = {
+    "1": ("09", "23", "25", "33", "44", "50"), "2": ("34", "36", "42"), "3": ("17", "18", "26", "39", "55"),
+    "4": ("19", "20", "27", "29", "31", "38", "46"), "5": ("10", "11", "12", "13", "24", "37", "45", "51", "54"),
+    "6": ("01", "21", "28", "47"), "7": ("05", "22", "40", "48"), "8": ("04", "08", "16", "30", "32", "35", "49", "56"),
+    "9": ("02", "06", "15", "41", "53"),
+}
+DIVISION_NAMES = {"1": "New England", "2": "Middle Atlantic", "3": "East North Central", "4": "West North Central",
+                  "5": "South Atlantic", "6": "East South Central", "7": "West South Central", "8": "Mountain", "9": "Pacific"}
+STATE_DIVISION = {st: d for d, sts in DIVISION_STATES.items() for st in sts}
 
 
 class GeographyError(ValueError):
@@ -74,6 +84,8 @@ def normalize_geoid(geo_type: str, raw: str | int) -> str:
         return "1"
     if geo_type == "region" and s not in REGION_STATES:
         raise GeographyError(f"invalid region id {raw!r}")
+    if geo_type == "census_division" and s not in DIVISION_STATES:
+        raise GeographyError(f"invalid census division id {raw!r}")
     width = WIDTHS[geo_type]
     if not s.isdigit() or len(s) > width:
         raise GeographyError(f"invalid {geo_type} id {raw!r}")

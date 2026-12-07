@@ -19,7 +19,8 @@ SERIES = {  # (hpi_type, hpi_flavor, frequency) -> (metric, column)
     ("traditional", "purchase-only", "monthly"): ("fhfa_hpi_po_sa", "index_sa"),
     ("traditional", "all-transactions", "quarterly"): ("fhfa_hpi_at_nsa", "index_nsa"),
 }
-
+CENSUS_DIVISIONS = {"DV_NE": "1", "DV_MA": "2", "DV_ENC": "3", "DV_WNC": "4", "DV_SA": "5", "DV_ESC": "6", "DV_WSC": "7",
+                    "DV_MT": "8", "DV_PAC": "9"}
 
 def _period(freq: str, yr: int, p: int) -> tuple[date, date, str]:
     if freq == "quarterly":
@@ -54,10 +55,13 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
             metric, col = SERIES[key]
             level, pid, name = r["level"], r["place_id"].strip(), r["place_name"].strip()
             if level == "USA or Census Division":
-                if pid != "USA":
-                    excluded["census_division"] = excluded.get("census_division", 0) + 1
+                if pid == "USA":
+                    gt, gid, gv = "nation", "1", "census"
+                elif pid in CENSUS_DIVISIONS:  # transform version 10: geo type census_division
+                    gt, gid, gv = "census_division", CENSUS_DIVISIONS[pid], "census"
+                else:
+                    excluded["census_division_unmapped"] = excluded.get("census_division_unmapped", 0) + 1
                     continue
-                gt, gid, gv = "nation", "1", "census"
             elif level == "State":
                 if pid not in STATE_FIPS:
                     excluded["state_unmapped"] = excluded.get("state_unmapped", 0) + 1

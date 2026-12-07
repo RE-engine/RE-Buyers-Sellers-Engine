@@ -21,6 +21,10 @@ answers `409 small_area_not_built` / `409 registry_not_built`; the UI should sho
 | `block_group` | 12 | tract | `census2010`, `census2020` | "Block group" |
 | `permit_office` | 8 | state (county from the file; `county` filter allowed) | `bps` | "Permit-issuing jurisdiction (BPS)"; links to place / county subdivision are relationships, not identities |
 
+Core type `census_division` (transform version 10): the nine Census divisions, ids 1 (New England) to 9 (Pacific),
+vintage `census`; they nest in regions. FHFA HPI (purchase-only and all-transactions) and every NMDB series are
+published for them.
+
 Core type `metro_division` (transform version 10; `GEO_TYPES` of the core routes): a 2023 metropolitan division,
 5 digits, vintage `cbsa2023`, display label "Metropolitan division". `GET /geographies/metro_division/{id}` lists its
 counties with the parent `cbsa` and `cbsa_title`. Only FHFA NMDB mortgage performance is published for divisions
@@ -128,7 +132,7 @@ FHFA UAD for nation, state and county: `uad_appraisal_count`, `uad_median_apprai
 ### Transform version 10 metrics (existing routes)
 
 - **FHFA NMDB** (`source_id` `fhfa_nmdb`), core routes:
-  - Quarterly, 2013 on, for `nation`, `region` and `state`:
+  - Quarterly, 2013 on, for `nation`, `region`, `census_division` and `state`:
     - `nmdb_outstanding_mortgages` (thousands) and `nmdb_outstanding_balance` (billion USD).
     - `nmdb_avg_mortgage_payment` and `nmdb_avg_mark_to_market_ltv`; `nmdb_share_ltv_60_or_less` and
       `nmdb_share_ltv_over_100`.

@@ -17,7 +17,8 @@ nation, the four Census regions and the states (outstanding and new), plus FHFA'
 67 metros and 33 metropolitan divisions (2023 delineation, geo type `metro_division`; FHFA publishes the divisions
 of New York, Los Angeles, Chicago, Dallas and other divided metros instead of the whole metro, and they are never
 combined into a parent value here).
-Not kept: Census divisions and rural/non-rural splits (no such geography here), conforming/jumbo/government
+Census divisions (geo type `census_division`, 1 New England ... 9 Pacific) are kept with the regions.
+Not kept: rural/non-rural splits (no such geography here), conforming/jumbo/government
 submarkets, VALUE2, race/ethnicity and sex breakdowns of originations (fair-housing safeguard: no outputs keyed to
 protected characteristics).
 """
@@ -35,7 +36,8 @@ from pipelines.geography.keys import STATE_FIPS
 HEADER = ["SOURCE", "FREQUENCY", "GEOLEVEL", "GEOID", "GEONAME", "MARKET", "PERIOD", "YEAR", "QUARTER", "MONTH",
           "SUPPRESSED", "SERIESID", "VALUE1"]
 REGIONS = {"RNE": "1", "RMW": "2", "RS": "3", "RW": "4"}
-SKIPPED_LEVELS = ("Census Division", "Rural/Non-Rural")
+DIVISIONS = {"DNE": "1", "DMA": "2", "DENC": "3", "DWNC": "4", "DSA": "5", "DESC": "6", "DWSC": "7", "DMTN": "8", "DPAC": "9"}
+SKIPPED_LEVELS = ("Rural/Non-Rural",)
 ALL = "All Mortgages"
 NEW_MARKETS = {ALL: "all", "All Mortgages (Home Purchase)": "purchase", "All Mortgages (Refinance)": "refinance"}
 
@@ -120,6 +122,8 @@ def _geo(level: str, gid: str, metros: set[str], divisions: set[str]) -> tuple[s
         return ("nation", "1") if gid == "USA" else None
     if level == "Census Region":
         return ("region", REGIONS[gid]) if gid in REGIONS else None
+    if level == "Census Division":
+        return ("census_division", DIVISIONS[gid]) if gid in DIVISIONS else None
     if level == "State":
         return ("state", STATE_FIPS[gid]) if gid in STATE_FIPS and gid != "PR" else None
     if level == "Metro":

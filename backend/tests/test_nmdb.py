@@ -60,9 +60,9 @@ def test_performance_maps_regions_states_metros_and_keeps_suppressed_null(tmp_pa
     w = Writer()
     s = nmdb.transform([_manifest("nmdb_performance", "p.zip")], tmp_path, w, {"12420": set()}, {"19124"})["nmdb_performance"]
     keys = {(r["geo_type"], r["geo_id"]) for r in w.rows}
-    assert keys == {("nation", "1"), ("region", "3"), ("state", "48"), ("state", "56"), ("metro", "12420"),
-                    ("metro_division", "19124")}
-    assert s["metro_division_rows"] == 4 and s["skipped_levels"] == 4 and s["suppressed"] == 4
+    assert keys == {("nation", "1"), ("region", "3"), ("census_division", "5"), ("state", "48"), ("state", "56"),
+                    ("metro", "12420"), ("metro_division", "19124")}
+    assert s["metro_division_rows"] == 4 and s["skipped_levels"] == 0 and s["suppressed"] == 4
     assert s["unmatched_geographies"] == []
     assert next(r for r in w.rows if r["geo_type"] == "metro_division")["geo_vintage"] == "cbsa2023"
     w2 = Writer()
@@ -131,3 +131,19 @@ def test_metro_division_geography_and_overlap():
     assert overlap(("county", "36059"), ("metro_division", "35614"), m) is False
     assert overlap(("state", "34"), ("metro_division", "35614"), m) is True and overlap(("region", "3"), ("metro_division", "35614"), m) is False
     assert overlap(("metro_division", "99994"), ("metro", "35620"), {"35620": {"1"}, "99994": None}) is None
+
+
+def test_census_division_geography_and_overlap():
+    import pytest
+
+    from backend.app.api.v1 import ApiError, check_geo, overlap
+    from pipelines.geography.keys import DIVISION_STATES, REGION_STATES, STATE_DIVISION, STATE_FIPS, STATE_REGION
+    assert sorted(s for sts in DIVISION_STATES.values() for s in sts) == sorted(v for k, v in STATE_FIPS.items() if k != "PR")
+    assert all(len({STATE_REGION[s] for s in sts}) == 1 for sts in DIVISION_STATES.values())  # each nests in one region
+    assert set(STATE_DIVISION) == {s for sts in REGION_STATES.values() for s in sts}
+    assert check_geo("census_division", "9") == "9"
+    with pytest.raises(ApiError):
+        check_geo("census_division", "0")
+    assert overlap(("census_division", "7"), ("state", "48"), {}) is True and overlap(("county", "06037"), ("census_division", "7"), {}) is False
+    assert overlap(("census_division", "2"), ("region", "1"), {}) is True and overlap(("region", "3"), ("census_division", "2"), {}) is False
+    assert overlap(("census_division", "2"), ("metro_division", "35614"), {"35614": {"36061"}}) is True

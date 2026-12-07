@@ -62,7 +62,8 @@ def test_fhfa_periods_lag_and_exclusions(tmp_path, mk):
     assert one(con, "SELECT geo_id, value FROM observations WHERE geo_type='state' AND metric_code='fhfa_hpi_po_sa'") == ("48", 401.0)
     assert one(con, "SELECT period_label, period_end FROM observations WHERE geo_type='nation'") == ("2026-09", date(2026, 9, 30))
     assert one(con, "SELECT value FROM observations WHERE metric_code='fhfa_hpi_at_nsa'") == (300.0,)
-    assert summary["excluded"] == {"msa_not_2023_cbsa": 1, "census_division": 1}
+    assert summary["excluded"] == {"msa_not_2023_cbsa": 1}  # DV_ENC is kept as census_division 3
+    assert con.execute("SELECT count(*) FROM observations WHERE geo_type = 'census_division' AND geo_id = '3'").fetchone()[0] == 1
 
 
 LAR_HDR = ("activity_year,lei,state_code,county_code,derived_dwelling_category,derived_race,derived_sex,action_taken,loan_purpose,lien_status,"

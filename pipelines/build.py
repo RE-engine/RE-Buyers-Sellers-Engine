@@ -28,6 +28,7 @@ from pipelines.fhfa import county, divisions, hpi, loan_limits, nmdb, uad
 from pipelines.census import lodes, newhomes
 from pipelines.freddie import pmms
 from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
+from pipelines.geography.keys import DIVISION_NAMES
 from pipelines.geography.reference import parse_delineation, series_breaks
 from pipelines.hmda import lar
 from pipelines.irs import migration
@@ -69,6 +70,7 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         metros = {c.code: set(c.counties) for c in cbsas.values() if c.kind == "metro"}
         titles = {c.code: c.title for c in cbsas.values() if c.kind == "metro"}
         names: dict[tuple[str, str, str], str] = {("metro", c, "cbsa2023"): t for c, t in titles.items()}
+        names.update({("census_division", d, "census"): n for d, n in DIVISION_NAMES.items()})
         # 2023 metropolitan divisions (FHFA NMDB publishes 33 of its 100 metros as divisions): named, members below.
         names.update({("metro_division", d, "cbsa2023"): t for c in cbsas.values() if c.kind == "metro"
                       for d, (t, _) in c.divisions.items()})

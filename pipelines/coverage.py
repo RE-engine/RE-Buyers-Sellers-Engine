@@ -76,7 +76,7 @@ def build_registry(out: Path) -> dict:
                          CASE WHEN u.n > 0 THEN round(r.latest_with_value / u.n, 4) END AS coverage_share,
                          len(list_filter(r.states, lambda s: s IN {tuple(sorted(STATES_AND_DC))})) AS states_50_dc,
                          list_contains(r.states, '72') AS puerto_rico,
-                         CASE WHEN r.geo_type IN ('zip', 'zip3', 'nation', 'region', 'metro', 'metro_division', 'micro') THEN NULL
+                         CASE WHEN r.geo_type IN ('zip', 'zip3', 'nation', 'region', 'census_division', 'metro', 'metro_division', 'micro') THEN NULL
                               ELSE list_sort(list_filter({sorted(STATES_AND_DC)}, lambda s: NOT list_contains(r.states, s))) END AS missing_states
                   FROM reg r LEFT JOIN uni u USING (geo_type, geo_vintage)
                   ORDER BY source_id, metric_code, geo_type, geo_vintage, product)
