@@ -9,6 +9,7 @@ import { QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import { defaultCategoryForMetric, formatGrowth, formatMoe, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL, missingReasonText, productName } from "@/lib/format";
 import { geoKey, useSelection } from "@/lib/selection";
+import { useWorkspace } from "@/lib/workspace";
 import { CLASS_COLORS, MarketMap, NA_COLOR, type Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
 import type { Coverage, Envelope, GeographyDetail, MapData, MapGeoType, Observation, Profile, Signals } from "@/types/api";
@@ -31,6 +32,7 @@ const QUICK_OVERLAYS: [string, string][] = [
 export default function MapPage() {
   const sel = useSelection();
   const metrics = useMetrics();
+  const ws = useWorkspace();
   const [tableQuery, setTableQuery] = useState("");
   const [sortBy, setSortBy] = useState<"value_desc" | "value_asc" | "name">("value_desc");
   const [benchmark, setBenchmark] = useState<string | null>(null);
@@ -319,6 +321,22 @@ export default function MapPage() {
                         Unavailable ({Math.max(0, missing).toLocaleString()}): not published or not in release
                       </li>
                     </ul>
+                    {(() => {
+                      const pubAll = d.values.filter((v): v is typeof v & { value: number } => v.value !== null).map((v) => v.value).sort((a, b) => a - b);
+                      const medAll = pubAll.length ? pubAll[Math.floor(pubAll.length / 2)] : null;
+                      const pubState = stateFilter
+                        ? d.values.filter((v): v is typeof v & { value: number } => v.geo_id.startsWith(stateFilter) && v.value !== null).map((v) => v.value).sort((a, b) => a - b)
+                        : [];
+                      const medState = pubState.length ? pubState[Math.floor(pubState.length / 2)] : null;
+                      return (
+                        <div className="mt-2.5 border-t border-line pt-2 text-[11px] text-ink-2 tabular space-y-0.5">
+                          <p>National {GEO_TYPE_LABEL[geoType].toLowerCase()} median: <strong className="text-ink">{formatValue(medAll, d.unit)}</strong></p>
+                          {stateFilter && (
+                            <p>State {stateFilter} median ({pubState.length} published): <strong className="text-ink">{formatValue(medState, d.unit)}</strong></p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </section>
 
                   {sel.geo && sel.geo.type !== geoType && (
@@ -433,6 +451,18 @@ export default function MapPage() {
                         <Link href={sel.href("/explore/")} className="btn-terminal flex-1 justify-center">
                           Open profile
                         </Link>
+                        <button
+                          type="button"
+                          className="btn-terminal"
+                          onClick={() =>
+                            ws.toggleWatchlist(
+                              geoKey(sel.geo!),
+                              selectedGeoDetail.data?.data.vintages[0]?.name ?? names.get(sel.geo!.id) ?? sel.geo!.id,
+                            )
+                          }
+                        >
+                          {ws.isWatched(geoKey(sel.geo)) ? "★ Watched" : "☆ Watch"}
+                        </button>
                         {!benchmark || benchmark === geoKey(sel.geo) ? (
                           <button
                             type="button"
@@ -449,6 +479,14 @@ export default function MapPage() {
                             Compare vs pinned
                           </Link>
                         )}
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-[11px]">
+                        <Link href={sel.href("/screener/")} className="text-accent underline">
+                          Open in Screener →
+                        </Link>
+                        <Link href={sel.href("/reports/", { geos: geoKey(sel.geo) })} className="text-accent underline">
+                          Build Report →
+                        </Link>
                       </div>
                     </section>
                   )}

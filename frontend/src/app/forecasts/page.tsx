@@ -6,6 +6,7 @@ import { Async, useMetrics } from "@/components/Async";
 import { GeoSearch } from "@/components/GeoSearch";
 import { LineChart } from "@/components/LineChart";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
+import { ForecastEvaluationPanel } from "@/components/StatCharts";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatDate, formatGrowth, formatValue, GEO_TYPE_LABEL } from "@/lib/format";
 import { useSelection, type GeoRef } from "@/lib/selection";
@@ -188,6 +189,8 @@ export default function ForecastsPage() {
       </Async>
 
       <Prospective />
+
+      <ForecastEvaluationPanel />
 
       <section className="space-y-3">
         <div className="panel p-3 flex flex-wrap items-end justify-between gap-3">

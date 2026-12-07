@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMetrics } from "@/components/Async";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
+import { CrossMarketScatter, ValueHistogram } from "@/components/StatCharts";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import {
   defaultCategoryForMetric,
@@ -131,6 +132,9 @@ export default function ScreenerPage() {
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
   const [nameFilter, setNameFilter] = useState("");
   const [extraPicker, setExtraPicker] = useState("qcew_avg_annual_pay");
+  const [showViz, setShowViz] = useState(false);
+  const [histMetricIdx, setHistMetricIdx] = useState(0);
+  const [scatterYIdx, setScatterYIdx] = useState(1);
 
   // Sync URL cfg when loaded cleanly via bookmark/shareable link
   useEffect(() => {
@@ -776,6 +780,111 @@ export default function ScreenerPage() {
           </div>
         </div>
       )}
+
+      {/* Statistical Visualizations Lab (Distribution, Outliers & Cross-Market Scatter) */}
+      <section className="panel p-3 space-y-3" aria-label="Statistical distribution and scatter visualizations">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="panel-title">Distribution, Geographic Outliers &amp; Cross-Market Scatter</h2>
+            <p className="text-[11px] text-ink-2">
+              Evaluates the {screened.length.toLocaleString()} matched {GEO_TYPE_LABEL[config.geoType].toLowerCase()}s using loaded release layers. Association only.
+            </p>
+          </div>
+          <button type="button" className="btn-terminal py-1" onClick={() => setShowViz((v) => !v)}>
+            {showViz ? "Hide charts" : "Show distribution & scatter charts"}
+          </button>
+        </div>
+
+        {showViz && allColumns.length > 0 && (
+          <div className="grid gap-4 lg:grid-cols-2 border-t border-line pt-3">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-ink">Distribution &amp; IQR Outliers</span>
+                <select
+                  aria-label="Histogram indicator"
+                  className="control-input py-1"
+                  value={Math.min(histMetricIdx, allColumns.length - 1)}
+                  onChange={(e) => setHistMetricIdx(Number(e.target.value))}
+                >
+                  {allColumns.map((c, i) => (
+                    <option key={c.key} value={i}>
+                      {metrics.name(c.metric)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {(() => {
+                const col = allColumns[Math.min(histMetricIdx, allColumns.length - 1)];
+                const matchedRows = screened
+                  .map((r) => r.cells[col.key])
+                  .filter((c): c is MapValue => !!c);
+                return (
+                  <ValueHistogram
+                    rows={matchedRows}
+                    label={metrics.name(col.metric)}
+                    unit={layers[col.key]?.data?.unit}
+                    geoType={config.geoType}
+                    names={geoNames}
+                  />
+                );
+              })()}
+            </div>
+
+            <div className="space-y-2">
+              {allColumns.length >= 2 ? (
+                (() => {
+                  const cx = allColumns[Math.min(histMetricIdx, allColumns.length - 1)];
+                  const cy = allColumns[Math.min(scatterYIdx === histMetricIdx ? (histMetricIdx + 1) % allColumns.length : scatterYIdx, allColumns.length - 1)];
+                  const pts = screened
+                    .map((r) => {
+                      const vx = r.cells[cx.key]?.value;
+                      const vy = r.cells[cy.key]?.value;
+                      if (vx === null || vx === undefined || vy === null || vy === undefined) return null;
+                      return {
+                        geoId: r.geoId,
+                        name: r.name,
+                        x: vx,
+                        y: vy,
+                        watched: watchedSet.has(r.geoKey),
+                        active: sel.geo?.type === config.geoType && sel.geo.id === r.geoId,
+                      };
+                    })
+                    .filter((p): p is NonNullable<typeof p> => p !== null);
+                  return (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-ink">Cross-Market Scatter (X vs Y)</span>
+                        <select
+                          aria-label="Scatter Y indicator"
+                          className="control-input py-1"
+                          value={Math.min(scatterYIdx, allColumns.length - 1)}
+                          onChange={(e) => setScatterYIdx(Number(e.target.value))}
+                        >
+                          {allColumns.map((c, i) => (
+                            <option key={c.key} value={i}>
+                              Y: {metrics.name(c.metric)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <CrossMarketScatter
+                        points={pts}
+                        xLabel={metrics.name(cx.metric)}
+                        yLabel={metrics.name(cy.metric)}
+                        xUnit={layers[cx.key]?.data?.unit}
+                        yUnit={layers[cy.key]?.data?.unit}
+                        geoType={config.geoType}
+                      />
+                    </>
+                  );
+                })()
+              ) : (
+                <p className="text-xs text-ink-2">Add at least two rule or display columns to plot cross-market scatter relationships.</p>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Results Table */}
       <section className="panel overflow-hidden" aria-label="Screening results">

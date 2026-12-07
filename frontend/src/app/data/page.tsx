@@ -50,11 +50,42 @@ export default function DataPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Data Transparency, Freshness &amp; Methodology</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Data Quality Command Center &amp; Methodology</h1>
         <p className="text-xs text-ink-2">
-          Immutable snapshot registry, automated freshness policy monitor, source release hashes and citations, geographic coverage, missing-data taxonomy, and full metric definitions.
+          Snapshot health, source freshness SLAs, governance restrictions, missing-data taxonomy, geographic coverage, release hashes, and metric definitions.
         </p>
       </div>
+
+      {/* Snapshot Health, Governance Statuses & Missing-Data Legend */}
+      <section className="grid gap-3 md:grid-cols-3" aria-label="Platform data health and governance status">
+        <div className="kpi-tile space-y-1">
+          <p className="kpi-label">Snapshot Health</p>
+          <p className={`kpi-value ${health.data?.data_status === "ready" ? "text-good" : "text-warn"}`}>
+            {health.data ? health.data.data_status.toUpperCase() : "CHECKING"}
+          </p>
+          <p className="text-[11px] text-ink-2">
+            Snapshot <code>{sid ?? "—"}</code> · {metrics.list.filter((m) => m.observations > 0).length} populated / {metrics.list.length} catalogued metrics
+          </p>
+        </div>
+
+        <div className="kpi-tile space-y-1 text-xs">
+          <p className="kpi-label">Restricted &amp; Unavailable Datasets</p>
+          <ul className="space-y-0.5 text-[11px] text-ink-2 pt-0.5">
+            <li><strong className="text-warn">Gated (Owner 18):</strong> Realtor.com active listing/DOM/inventory</li>
+            <li><strong className="text-warn">Research Gate (D1–D5):</strong> Corporate expansion requires <code>RE_RESEARCH_PREVIEW=1</code></li>
+            <li><strong className="text-warn">Deferred (D1–D3/B3):</strong> School scores &amp; attendance zones</li>
+            <li><strong className="text-na">Unsupported:</strong> ZCTA/ZIP polygons &amp; individual parcel sales</li>
+          </ul>
+        </div>
+
+        <div className="kpi-tile space-y-1 text-xs">
+          <p className="kpi-label">Missing &amp; Uncertainty Semantics</p>
+          <ul className="space-y-0.5 text-[11px] text-ink-2 pt-0.5">
+            <li><span className="text-good font-semibold">● CV ≤ 15%</span> Reliable · <span className="text-warn font-semibold">◐ 15–30%</span> Caution · <span className="text-critical font-semibold">○ &gt;30%</span> Unreliable</li>
+            <li>Null values carry <code>missing_reason</code> (<code>not_published</code>, <code>unaggregatable</code>, <code>suppressed_by_source</code>, <code>not_computable</code>) — never shown as <code>0</code>.</li>
+          </ul>
+        </div>
+      </section>
 
       {/* Snapshots & Reproducibility */}
       <section className="panel overflow-hidden">
