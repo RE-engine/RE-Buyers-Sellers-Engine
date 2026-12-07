@@ -91,6 +91,12 @@ def fetch_release(
         body = dict(spec.body or {})
         if spec.key_env and spec.key_field and os.environ.get(spec.key_env):
             body[spec.key_field] = os.environ[spec.key_env]
+    if spec.attributes.get("fetcher"):
+        try:
+            return _fetch_paged(spec, data_dir, release_dir, client)
+        finally:
+            if own:
+                client.close()
     try:
         tmp, last = None, None
         for attempt in range(retries):
@@ -125,6 +131,38 @@ def fetch_release(
     else:
         os.replace(tmp, final)
     return _record(spec, data_dir, sha, n, last_modified, final)
+
+
+def _fetch_paged(spec: SourceSpec, data_dir: Path, release_dir: Path, client: httpx.Client) -> ReleaseManifest:
+    """ArcGIS/Socrata query APIs (pipelines/common/paged.py): one gzip CSV of the selected columns per release.
+
+    The release id names its retrieval month, so a release already held with an intact artifact is that month's copy
+    and is reused, not fetched again: a rerun after a failure resumes with the releases that are still missing."""
+    from pipelines.common import paged
+    prior = _latest_manifest(data_dir, spec)
+    if prior is not None:
+        stored = data_dir / prior.artifact_path
+        if stored.is_file() and sha256_file(stored) == prior.sha256:
+            return _record(spec, data_dir, prior.sha256, prior.bytes, prior.last_modified, stored)
+    a = spec.attributes
+    fd, name = tempfile.mkstemp(dir=release_dir, prefix=".part-")
+    os.close(fd)
+    tmp = Path(name)
+    try:
+        paged.fetch_to(tmp, client, str(a["fetcher"]), spec.url, str(a["fields"]).split(","), a.get("where") or None,
+                       int(a["page"]) if a.get("page") else None, f"{spec.source_id}/{spec.release_id}")
+    except BaseException as e:
+        tmp.unlink(missing_ok=True)
+        if isinstance(e, (paged.PagedError, httpx.HTTPError)):
+            raise DownloadError(f"{spec.source_id}/{spec.release_id}: {e}") from e
+        raise
+    sha, n = sha256_file(tmp), tmp.stat().st_size
+    final = release_dir / f"{sha}.csv.gz"
+    if final.is_file() and sha256_file(final) == sha:
+        tmp.unlink()
+    else:  # absent, or a damaged copy under the same name
+        os.replace(tmp, final)
+    return _record(spec, data_dir, sha, n, None, final)
 
 
 def _latest_manifest(data_dir: Path, spec: SourceSpec) -> ReleaseManifest | None:

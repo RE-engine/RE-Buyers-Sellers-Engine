@@ -1,0 +1,202 @@
+"""Jurisdiction property sources: payload checks and parsers from the paged gzip CSVs into provider-independent rows.
+
+Each parser yields dicts with the columns of PROPERTY_SALE (sales) or PROPERTY_PARCEL (parcels); owner names and
+mailing addresses are never requested (configs/catalog.yaml `property_records`), and a header that carries one is
+refused. Arms-length typing comes only from the source's own documented code:
+- DC: QUALIFIED = Q (the Office of Tax and Revenue's qualified sale) -> arms_length, U -> non_market.
+- NYC, Maryland, New Jersey: no documented arms-length code in the fields read -> unknown; the price rules
+  (pipelines/property/transactions.py) then exclude missing, nominal and multi-parcel prices. The raw code is kept.
+Maryland and New Jersey rolls carry each parcel's most recent sale only, so their history is survivorship-biased:
+those sources are flagged `last_sale_per_parcel` and only recent years are published from them.
+Assessed values are kept in parcel rows and never fill a sale price.
+"""
+import csv
+import gzip
+import io
+from datetime import date
+from pathlib import Path
+
+from pipelines.common.paged import PERSONAL
+
+NYC_BOROUGH_COUNTY = {"1": "36061", "2": "36005", "3": "36047", "4": "36081", "5": "36085"}
+# SDAT jurisdiction codes (JURSCODE) to county FIPS; Baltimore City is 24510.
+MD_COUNTY = {"ALLE": "24001", "ANNE": "24003", "BACI": "24510", "BACO": "24005", "CALV": "24009", "CARO": "24011",
+             "CARR": "24013", "CECI": "24015", "CHAR": "24017", "DORC": "24019", "FRED": "24021", "GARR": "24023",
+             "HARF": "24025", "HOWA": "24027", "KENT": "24029", "MONT": "24031", "PRIN": "24033", "QUEE": "24035",
+             "STMA": "24037", "SOME": "24039", "TALB": "24041", "WASH": "24043", "WICO": "24045", "WORC": "24047"}
+NJ_COUNTY = {"ATLANTIC": "34001", "BERGEN": "34003", "BURLINGTON": "34005", "CAMDEN": "34007", "CAPE MAY": "34009",
+             "CUMBERLAND": "34011", "ESSEX": "34013", "GLOUCESTER": "34015", "HUDSON": "34017", "HUNTERDON": "34019",
+             "MERCER": "34021", "MIDDLESEX": "34023", "MONMOUTH": "34025", "MORRIS": "34027", "OCEAN": "34029",
+             "PASSAIC": "34031", "SALEM": "34033", "SOMERSET": "34035", "SUSSEX": "34037", "UNION": "34039", "WARREN": "34041"}
+# NYC Department of Finance building class categories that are homes or home units (1-3 family, condos, co-ops).
+NYC_RESIDENTIAL = ("01", "02", "03", "04", "09", "10", "12", "13", "15", "17")
+
+PROPERTY_SALE = ["source_id", "release_id", "county_fips", "jurisdiction", "parcel_id", "transaction_id", "sale_date",
+                 "sale_price", "transfer_type", "source_code", "residential", "property_type", "building_area_sqft",
+                 "tract", "zip", "history"]
+PROPERTY_PARCEL = ["source_id", "release_id", "county_fips", "jurisdiction", "parcel_id", "residential", "property_type",
+                   "year_built", "building_area_sqft", "land_area_sqft", "assessed_land", "assessed_improvements",
+                   "assessed_total", "assessment_year", "tract", "zip"]
+
+
+def _rows(path: Path):
+    with gzip.open(path, "rt", encoding="utf-8", newline="") as f:
+        yield from csv.DictReader(f)
+
+
+def payload_errors(path: Path, fields: list[str]) -> list[str]:
+    try:
+        with gzip.open(path, "rt", encoding="utf-8", newline="") as f:
+            r = csv.reader(f)
+            header = next(r, [])
+            first = next(r, None)
+    except (OSError, EOFError, UnicodeDecodeError) as e:
+        return [f"unreadable gzip csv: {type(e).__name__}"]
+    errors = []
+    if header != fields:
+        errors.append(f"schema drift: header {header} != requested {fields}")
+    if [h for h in header if PERSONAL.search(h)]:
+        errors.append("personal fields present")
+    if first is None:
+        errors.append("no rows")
+    return errors
+
+
+def _num(s: str | None) -> float | None:
+    try:
+        v = float(str(s).replace(",", "").replace("$", "").strip())
+    except (TypeError, ValueError):
+        return None
+    return v if v == v else None
+
+
+def _iso(s: str | None) -> date | None:
+    try:
+        return date.fromisoformat(str(s)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def _ymd(s: str | None) -> date | None:
+    """YYYYMMDD (Maryland TRADATE)."""
+    s = (s or "").strip()
+    try:
+        return date(int(s[:4]), int(s[4:6]), int(s[6:8])) if len(s) == 8 and s.isdigit() and s != "00000000" else None
+    except ValueError:
+        return None
+
+
+def _nj_deed_date(s: str | None, today: date) -> date | None:
+    """MOD-IV deed dates are YYMMDD; the century is the latest that is not in the future."""
+    s = (s or "").strip()
+    if len(s) != 6 or not s.isdigit():
+        return None
+    yy, mm, dd = int(s[:2]), int(s[2:4]), int(s[4:6])
+    year = 2000 + yy if 2000 + yy <= today.year else 1900 + yy
+    try:
+        d = date(year, mm, dd)
+    except ValueError:
+        return None
+    return d if d <= today else None
+
+
+def dc_sales(path: Path, release_id: str, residential: dict[str, float | None]):
+    """`residential` maps SSL -> gross building area for parcels in the residential CAMA file."""
+    for r in _rows(path):
+        ssl = " ".join((r["SSL"] or "").split())
+        if not ssl:
+            continue
+        q = (r["QUALIFIED"] or "").strip()
+        res = ssl in residential
+        yield {"county_fips": "11001", "jurisdiction": "dc_otr", "parcel_id": ssl,
+               "transaction_id": f"{ssl}|{r['SALE_DATE']}|{r['ROW_NUMBER']}", "sale_date": _iso(r["SALE_DATE"]),
+               "sale_price": _num(r["SALE_PRICE"]), "transfer_type": {"Q": "arms_length", "U": "non_market"}.get(q, "unknown"),
+               "source_code": f"{q}/{(r['SALE_CODE'] or '').strip()}", "residential": res,
+               "property_type": "residential_cama" if res else None,
+               "building_area_sqft": residential.get(ssl) if res else None, "tract": None, "zip": None, "history": "full"}
+
+
+def dc_cama(path: Path):
+    for r in _rows(path):
+        ssl = " ".join((r["SSL"] or "").split())
+        if ssl:
+            yield {"county_fips": "11001", "jurisdiction": "dc_otr", "parcel_id": ssl, "residential": True,
+                   "property_type": (r["STRUCT_D"] or "").strip() or None, "year_built": _num(r["AYB"]),
+                   "building_area_sqft": _num(r["GBA"]), "land_area_sqft": _num(r["LANDAREA"]), "assessed_land": None,
+                   "assessed_improvements": None, "assessed_total": None, "assessment_year": None, "tract": None, "zip": None}
+
+
+def nyc_sales(path: Path):
+    for r in _rows(path):
+        county = NYC_BOROUGH_COUNTY.get((r["borough"] or "").strip()[:1])
+        if not county:
+            continue
+        block, lot = (r["block"] or "").strip(), (r["lot"] or "").strip()
+        cat = (r["building_class_category"] or "").strip()[:2]
+        tract = (r.get("census_tract_2020") or "").strip()
+        tract11 = county + tract.zfill(6) if tract.isdigit() and len(tract) <= 6 else None
+        units = _num(r["total_units"])
+        parcel = f"{r['borough'].strip()[:1]}-{block}-{lot}"
+        sale = _iso(r["sale_date"])
+        yield {"county_fips": county, "jurisdiction": "nyc_dof", "parcel_id": parcel,
+               "transaction_id": f"{parcel}|{sale}|{r['sale_price']}", "sale_date": sale, "sale_price": _num(r["sale_price"]),
+               "transfer_type": "unknown", "source_code": cat, "residential": cat in NYC_RESIDENTIAL,
+               "property_type": (r["building_class_category"] or "").strip() or None,
+               # gross square feet describes the whole building: used per square foot only for single-unit homes
+               "building_area_sqft": _num(r["gross_square_feet"]) if units == 1 and cat in ("01",) else None,
+               "tract": tract11, "zip": (r["zip_code"] or "").strip()[:5] or None, "history": "full"}
+
+
+def md_parcels(path: Path):
+    """Yields ('parcel', row) and ('sale', row) for each SDAT account."""
+    for r in _rows(path):
+        county = MD_COUNTY.get((r["JURSCODE"] or "").strip())
+        acct = (r["ACCTID"] or "").strip()
+        if not county or not acct:
+            continue
+        res = bool((r["RESITYP"] or "").strip())
+        tract = (r["CT2020"] or "").strip()
+        tract = tract if len(tract) == 11 and tract.isdigit() else None
+        zip5 = (r["PREMZIP"] or "").strip()[:5] or None
+        area = _num(r["SQFTSTRC"])
+        land = _num(r["LANDAREA"])
+        land_sqft = land * 43560 if land is not None and (r["LUOM"] or "").strip().upper() == "A" else \
+            land if (r["LUOM"] or "").strip().upper() == "S" else None
+        last = (r["LASTASSD"] or "").strip()
+        yield "parcel", {"county_fips": county, "jurisdiction": "md_sdat", "parcel_id": acct, "residential": res,
+                         "property_type": (r["RESITYP"] or "").strip() or None, "year_built": _num(r["YEARBLT"]) or None,
+                         "building_area_sqft": area or None, "land_area_sqft": land_sqft, "assessed_land": _num(r["NFMLNDVL"]),
+                         "assessed_improvements": _num(r["NFMIMPVL"]), "assessed_total": _num(r["NFMTTLVL"]),
+                         "assessment_year": int(last[:4]) if last[:4].isdigit() else None, "tract": tract, "zip": zip5}
+        sale = _ymd(r["TRADATE"])
+        if sale:
+            yield "sale", {"county_fips": county, "jurisdiction": "md_sdat", "parcel_id": acct,
+                           "transaction_id": f"{acct}|{sale}", "sale_date": sale, "sale_price": _num(r["CONSIDR1"]),
+                           "transfer_type": "unknown", "source_code": (r["CONVEY1"] or "").strip(), "residential": res,
+                           "property_type": (r["RESITYP"] or "").strip() or None, "building_area_sqft": area or None,
+                           "tract": tract, "zip": zip5, "history": "last_sale_per_parcel"}
+
+
+def nj_parcels(path: Path, today: date):
+    for r in _rows(path):
+        county = NJ_COUNTY.get((r["COUNTY"] or "").strip().upper())
+        pin = (r["PAMS_PIN"] or "").strip()
+        if not county or not pin:
+            continue
+        cls = (r["PROP_CLASS"] or "").strip().upper()
+        res = cls == "2"  # MOD-IV class 2: residential, four families or fewer
+        acres = _num(r["CALC_ACRE"])
+        tax_year = (r["LAST_YR_TX"] or "").strip()
+        yield "parcel", {"county_fips": county, "jurisdiction": f"nj_mun_{(r['PCL_MUN'] or '').strip()}", "parcel_id": pin,
+                         "residential": res, "property_type": cls or None, "year_built": _num(r["YR_CONSTR"]) or None,
+                         "building_area_sqft": None, "land_area_sqft": acres * 43560 if acres else None,
+                         "assessed_land": _num(r["LAND_VAL"]), "assessed_improvements": _num(r["IMPRVT_VAL"]),
+                         "assessed_total": _num(r["NET_VALUE"]),
+                         "assessment_year": int(tax_year[:4]) if tax_year[:4].isdigit() else None, "tract": None, "zip": None}
+        sale = _nj_deed_date(r["DEED_DATE"], today)
+        if sale:
+            yield "sale", {"county_fips": county, "jurisdiction": f"nj_mun_{(r['PCL_MUN'] or '').strip()}", "parcel_id": pin,
+                           "transaction_id": f"{pin}|{sale}", "sale_date": sale, "sale_price": _num(r["SALE_PRICE"]),
+                           "transfer_type": "unknown", "source_code": (r["SALES_CODE"] or "").strip(), "residential": res,
+                           "property_type": cls or None, "building_area_sqft": None, "tract": None, "zip": None,
+                           "history": "last_sale_per_parcel"}

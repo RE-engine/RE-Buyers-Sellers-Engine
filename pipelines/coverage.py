@@ -33,12 +33,12 @@ def build_registry(out: Path) -> dict:
         geos = [f"SELECT geo_type, geo_vintage, geo_id FROM read_parquet({path_literal(out / 'geographies.parquet')})"]
         zcta_state = "SELECT NULL::VARCHAR AS geo_id, NULL::VARCHAR AS st WHERE false"
         if (out / "small_area").is_dir():
-            parts.append(f"""SELECT CASE WHEN o.metric_code LIKE 'fhfa_hpi%' THEN 'fhfa_hpi' WHEN o.metric_code LIKE 'uad_%' THEN 'fhfa_uad'
-                                         WHEN o.metric_code LIKE 'bps_%' THEN 'building_permits'
-                                         ELSE 'acs' END AS source_id, r.product, o.metric_code, o.geo_type, o.geo_vintage, o.geo_id,
+            rel = [path_literal(out / "small_area_releases.parquet")] + \
+                ([path_literal(out / "property_releases.parquet")] if (out / "property_releases.parquet").is_file() else [])
+            parts.append(f"""SELECT r.source_id, r.product, o.metric_code, o.geo_type, o.geo_vintage, o.geo_id,
                                     o.category, o.period_end, o.release_id, o.value, o.quality_flags
-                             FROM read_parquet({path_literal(out / 'small_area' / '*' / 'data.parquet')}, hive_partitioning = true) o
-                             JOIN read_parquet({path_literal(out / 'small_area_releases.parquet')}) r USING (release_id)""")
+                             FROM read_parquet({path_literal(out / 'small_area' / '*' / '*.parquet')}, hive_partitioning = true, union_by_name = true) o
+                             JOIN read_parquet([{', '.join(rel)}]) r USING (release_id)""")
             geos.append(f"SELECT geo_type, geo_vintage, geo_id FROM read_parquet({path_literal(out / 'small_area_geographies.parquet')})")
             zcta_state = f"""SELECT DISTINCT from_id AS geo_id, left(to_id, 2) AS st
                              FROM read_parquet({path_literal(out / 'small_area_relationships.parquet')}) WHERE from_type = 'zcta'"""

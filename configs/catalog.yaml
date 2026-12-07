@@ -210,3 +210,47 @@ realtor_inventory:
   files:
     rdc_county: https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_County_History.csv
     rdc_metro: https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_Metro_History.csv
+
+# Jurisdiction property records from query APIs (pipelines/common/paged.py). A source here is fetched only when
+# configs/property_sources.yaml marks it approved after a terms review. `fields` is the complete request: owner
+# names and mailing addresses are never requested. `vintage` names the retrieval month (one release per month).
+property_records:
+  vintage: "2026-12"
+  sources:
+    dc_otr_sales:
+      fetcher: arcgis
+      endpoint: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/MapServer/57
+      kind: property_dc_sales
+      fields: [SSL, SALE_DATE, SALE_PRICE, QUALIFIED, SALE_CODE, ROW_NUMBER]
+    dc_cama_residential:
+      fetcher: arcgis
+      endpoint: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/MapServer/25
+      kind: property_dc_cama_residential
+      fields: [SSL, GBA, AYB, EYB, BEDRM, BATHRM, ROOMS, STORIES, STYLE_D, STRUCT_D, GRADE_D, CNDTN_D, USECODE, LANDAREA, NUM_UNITS]
+    nyc_dof_annualized_sales:
+      fetcher: socrata
+      endpoint: https://data.cityofnewyork.us/resource/w2pb-icbu.json
+      kind: property_nyc_sales
+      fields: [borough, block, lot, bbl, building_class_category, tax_class_at_time_of_sale, building_class_at_time_of,
+               zip_code, residential_units, commercial_units, total_units, land_square_feet, gross_square_feet,
+               year_built, sale_price, sale_date, census_tract_2020]
+    nyc_dof_rolling_sales:
+      fetcher: socrata
+      endpoint: https://data.cityofnewyork.us/resource/usep-8jbt.json
+      kind: property_nyc_sales
+      fields: [borough, block, lot, building_class_category, tax_class_at_time_of_sale, building_class_at_time_of,
+               zip_code, residential_units, commercial_units, total_units, land_square_feet, gross_square_feet,
+               year_built, sale_price, sale_date]
+    md_sdat_parcels:
+      fetcher: arcgis
+      endpoint: https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_PropertyData/MapServer/0
+      kind: property_md_parcels
+      fields: [JURSCODE, ACCTID, CT2020, PREMZIP, RESITYP, LU, YEARBLT, SQFTSTRC, LANDAREA, LUOM, TRADATE, CONSIDR1,
+               CONVEY1, NFMLNDVL, NFMIMPVL, NFMTTLVL, LASTASSD, SDATDATE]
+    nj_modiv_parcels:
+      fetcher: arcgis
+      endpoint: https://maps.nj.gov/arcgis/rest/services/Framework/Cadastral/MapServer/0
+      kind: property_nj_parcels
+      page: 1000
+      fields: [PAMS_PIN, PCL_MUN, COUNTY, PROP_CLASS, BLDG_CLASS, YR_CONSTR, CALC_ACRE, LAND_VAL, IMPRVT_VAL, NET_VALUE,
+               LAST_YR_TX, DEED_DATE, SALE_PRICE, SALES_CODE, PCLLASTUPD]

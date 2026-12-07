@@ -221,7 +221,22 @@ def _uad(cfg: dict) -> list[SourceSpec]:
             for k, f in cfg["files"].items()]
 
 
-BUILDERS = {"acs": _acs, "fhfa_uad": _uad, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
+def _property(cfg: dict) -> list[SourceSpec]:
+    """Jurisdiction property records, each fetched only when approved in configs/property_sources.yaml."""
+    from pipelines.property import adapters
+    out = []
+    for sid, s in cfg["sources"].items():
+        if not adapters.enabled(sid):
+            continue
+        entry = adapters.require(sid)
+        out.append(SourceSpec(source_id=sid, release_id=f"{sid}_{cfg['vintage']}", url=s["endpoint"],
+                              terms_url=entry["terms_url"],
+                              attributes={"kind": s["kind"], "fetcher": s["fetcher"], "fields": ",".join(s["fields"]),
+                                          "where": s.get("where"), "page": s.get("page"), "vintage": cfg["vintage"]}))
+    return out
+
+
+BUILDERS = {"property_records": _property, "acs": _acs, "fhfa_uad": _uad, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
             "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
             "school_districts": _school_districts, "building_permits": _bps, "bls_qcew": _qcew,
             "freddie_pmms": _pmms, "realtor_inventory": _realtor}

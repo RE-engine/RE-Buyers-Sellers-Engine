@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parents[3]
 SNAPSHOT_RE = re.compile(r"snap-[0-9a-f]{16}")
 
 ATTRIBUTION = {
+    "property_records": "Recorded sales and assessor rolls: District of Columbia Office of Tax and Revenue via Open Data DC (CC BY 4.0); "
+                        "NYC Department of Finance via NYC Open Data; State of Maryland (SDAT, Department of Planning, MD iMAP); "
+                        "NJ Office of Information Technology, Office of GIS (NJOGIS), Parcels and MOD-IV Composite.",
     "acs": "U.S. Census Bureau, American Community Survey. This product uses Census Bureau data but is not endorsed or certified by the Census Bureau.",
     "population_estimates": "U.S. Census Bureau, Population Estimates Program.",
     "irs_soi_migration": "Internal Revenue Service, Statistics of Income, SOI Tax Stats - Migration Data.",
@@ -52,7 +55,7 @@ VIEWS = ("observations", "observations_by_metric", "geographies", "metro_members
          "forecast_evaluations", "segments")
 # Small-area store (pipelines/small_area.py, transform version 6+): one hive-partitioned observation set plus tables.
 SMALL_AREA_TABLES = ("small_area_releases", "small_area_geographies", "small_area_members", "small_area_relationships",
-                     "coverage_registry")
+                     "coverage_registry", "property_releases", "property_sales", "property_parcels")
 
 
 class SnapshotNotFound(KeyError):
@@ -130,10 +133,15 @@ class Store:
                 raise SnapshotNotBuilt(f"snapshot {sid} has not been built; run `uv run python -m pipelines.build --snapshot {sid}`")
             con = duckdb.connect(config={"memory_limit": "1GB", "threads": int(os.environ.get("RE_DUCKDB_THREADS", "2"))})
             for name in files:
+                if name == "small_area_releases" and "property_releases" in files:  # property tract rows (version 9+)
+                    con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet([{path_literal(path / 'small_area_releases.parquet')}, "
+                                f"{path_literal(path / 'property_releases.parquet')}])")
+                    continue
                 con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet({path_literal(path / f'{name}.parquet')})")
             if (path / "small_area").is_dir():
+                # every file of a type partition: data.parquet (small-area stage) and property.parquet (property stage)
                 con.execute("CREATE VIEW small_area_observations AS SELECT * FROM read_parquet("
-                            f"{path_literal(path / 'small_area' / '*' / 'data.parquet')}, hive_partitioning = true)")
+                            f"{path_literal(path / 'small_area' / '*' / '*.parquet')}, hive_partitioning = true, union_by_name = true)")
             if "observations" in files and "observations_by_metric" not in files:  # built before the metric-ordered copy
                 con.execute("CREATE VIEW observations_by_metric AS SELECT * FROM observations")
             snap = Snapshot(sid, path, con, json.loads((path / "build.json").read_text()))

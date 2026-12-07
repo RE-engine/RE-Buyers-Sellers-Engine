@@ -7,3 +7,55 @@ sources:
   county_open_data_csv: {kind: transactions, approved: false, category: "A-D by jurisdiction", decision: "owner decision N3: approve jurisdictions one at a time after a terms review", jurisdictions: []}
   redfin_data_center: {kind: market_aggregates, approved: false, category: D, decision: "owner decision N1 (non-commercial use only per Redfin)", terms_url: "https://www.redfin.com/news/data-center/downloads/"}
   hud_fmr: {kind: rental_benchmarks, approved: false, category: C, decision: "owner decision 24", terms_url: "https://www.huduser.gov/portal/datasets/fmr.html"}
+
+  # Jurisdiction open data named in the owner's brief of 2026-12-07 (decision N3: one jurisdiction at a time after a
+  # terms review). Approved only where the publisher's own terms, quoted below as read on 2026-12-07, permit reuse.
+  # Statistics are served; record-level rows stay local (serve_records: false keeps the aggregate research scope).
+  dc_otr_sales: &dc
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "11001 District of Columbia (Office of Tax and Revenue CAMA)"
+    decision: "N3, owner brief 2026-12-07; terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=ee35b5aa5ca643679fb37c141c532a92"
+    terms_quote: "This work is licensed under a Creative Commons Attribution 4.0 International License."
+    attribution: "District of Columbia Office of Tax and Revenue, via Open Data DC (CC BY 4.0)."
+    serve_records: false
+  dc_cama_residential:
+    <<: *dc
+    kind: parcels
+  nyc_dof_annualized_sales: &nyc
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "New York City, five boroughs (Department of Finance)"
+    decision: "N3, owner brief 2026-12-07; terms review 2026-12-07"
+    terms_url: "https://www.nyc.gov/opendata/get-started/FAQs"
+    terms_quote: "Open Data belongs to all New Yorkers. There are no restrictions on the use of Open Data."
+    terms_note: "An official statement of the Open Data program, not a formal licence; the datasets carry no licence field."
+    attribution: "NYC Department of Finance, via NYC Open Data."
+    serve_records: false
+  nyc_dof_rolling_sales:
+    <<: *nyc
+  md_sdat_parcels:
+    kind: parcels_and_last_sale
+    approved: true
+    category: A
+    jurisdiction: "Maryland, 24 counties (SDAT via Maryland Department of Planning)"
+    decision: "N3, owner brief 2026-12-07; terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=042c633a05df48fa8561f245fccdd750"
+    terms_quote: "The Data can be freely distributed as long as the metadata entry is not modified or deleted. Any data derived from the Data must acknowledge the State of Maryland in the metadata."
+    attribution: "State of Maryland: Department of Assessments and Taxation and Department of Planning (MD iMAP)."
+    serve_records: false
+    open_issue: "How Conveyed (CONVEY1) codes are not documented on any page read on 2026-12-07; sales are typed unknown until the MdProperty View guide is read"
+  nj_modiv_parcels:
+    kind: parcels_and_last_sale
+    approved: true
+    category: A
+    jurisdiction: "New Jersey, 21 counties (MOD-IV via NJOGIS)"
+    decision: "N3, owner brief 2026-12-07; terms review 2026-12-07"
+    terms_url: "https://www.nj.gov/nj/legal.shtml"
+    terms_quote: "The State of New Jersey has made the content of these pages available to the public and anyone may view, copy or distribute State information found here without obligation to the State, unless otherwise stated on particular material or information to which a restriction on free use may apply."
+    attribution: "NJ Office of Information Technology, Office of GIS (NJOGIS), Parcels and MOD-IV Composite."
+    serve_records: false
+    open_issue: "SALES_CODE letter codes are not documented in the layer metadata; sales are typed unknown"

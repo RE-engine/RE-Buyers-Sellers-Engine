@@ -66,6 +66,9 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
     if path.is_file() and not errors and kind == "freddie_pmms_weekly":
         from pipelines.freddie.pmms import payload_errors as pmms_errors
         errors += pmms_errors(path)
+    if path.is_file() and not errors and str(kind or "").startswith("property_"):
+        from pipelines.property.sources import payload_errors as property_errors
+        errors += property_errors(path, str(spec.attributes.get("fields") or "").split(","))
     if path.is_file() and not errors and kind in ("rdc_county", "rdc_metro"):
         from pipelines.realtor.inventory import payload_errors as rdc_errors
         errors += rdc_errors(path, str(kind))

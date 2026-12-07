@@ -43,7 +43,7 @@ CENSORED = ("top_coded", "bottom_coded", "unrecognized_censoring_code")
 
 def _source(metric: str) -> str:
     return "fhfa_hpi" if metric.startswith("fhfa") else "fhfa_uad" if metric.startswith("uad_") else \
-        "building_permits" if metric.startswith("bps_") else "acs"
+        "building_permits" if metric.startswith("bps_") else "property_records" if metric.startswith("property_") else "acs"
 
 
 def _require(snap: Snapshot) -> None:

@@ -31,12 +31,14 @@ from pipelines.geography.reference import parse_delineation, series_breaks
 from pipelines.hmda import lar
 from pipelines.irs import migration
 from pipelines.realtor import inventory
-from pipelines import coverage, small_area
+from pipelines import coverage, small_area, stages
+from pipelines.property import build as property_build
 
-TRANSFORM_VERSION = "8"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
+TRANSFORM_VERSION = "9"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
 # 5: CV reliability flags on derived ACS rates and ratios; 6: small-area store (pipelines/small_area.py), new ACS housing
 # tables, FHFA ZIP and tract indexes, Gazetteer and relationship files, coverage registry; 7: FHFA UAD, BPS permit
-# offices, coverage registry keyed by product (ACS 1-year and 5-year apart); 8: permit offices' county in geographies
+# offices, coverage registry keyed by product (ACS 1-year and 5-year apart); 8: permit offices' county in geographies;
+# 9: property records (pipelines/property/build.py), stage cache (pipelines/stages.py)
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -57,6 +59,7 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
     timings, summary = {}, {}
+    progress = stages.Progress(data_dir, snapshot_id)
     try:
         t0 = time.perf_counter()
         geo = {m.attributes.get("kind"): m for m in manifests if m.source_id == "geography"}
@@ -92,16 +95,31 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
             ("realtor", lambda: inventory.transform(manifests, data_dir, w, set(metros))),
         ):
             t = time.perf_counter()
-            summary[name] = fn()
+            with progress.stage(name):
+                summary[name] = fn()
             timings[name] = time.perf_counter() - t
         w.close()
+        # Property records (approved jurisdictions only): cached by input hashes; its state and county rows join the
+        # core load below, its files (records, parcel roll, tract statistics) are linked into the build.
+        t = time.perf_counter()
+        with progress.stage("property") as st:
+            pdir, summary["property"], reused = stages.cached(
+                "property", stages.stage_key("property", manifests), data_dir,
+                lambda d: property_build.build(manifests, data_dir, d, tmp / "property_scratch"))
+            st["status_override"] = "reused" if reused else "done"
+            stages.link_tree(pdir, tmp, exclude=("core_rows.tsv.gz",))
+            shutil.rmtree(tmp / "property_scratch", ignore_errors=True)
+        timings["property"] = time.perf_counter() - t
 
         t = time.perf_counter()
         # An on-disk database keeps the loaded table compressed instead of spilling it whole; the spill cap makes a
         # build fail loudly rather than outgrow the temporary-storage budget (docs/nationwide/storage.md).
         con = duckdb.connect(str(tmp / "core.duckdb"), config={"memory_limit": "1GB", "temp_directory": str(tmp / "spill"),
                                                                "max_temp_directory_size": SPILL_CAP})
-        load_observations(con, tmp / "observations.tsv.gz")
+        with progress.stage("load"):
+            load_observations(con, tmp / "observations.tsv.gz")
+            if (pdir / "core_rows.tsv.gz").is_file():
+                load_observations(con, pdir / "core_rows.tsv.gz", append=True)
         if fhfa_divisions.get("series"):
             w2 = ObservationWriter(tmp / "derived.tsv.gz")
             summary["fhfa"]["division_parents"] = divisions.derive(
@@ -172,10 +190,17 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         # FHFA ZIP and tract indexes, Gazetteer attributes and relationship files. Skip with RE_SKIP_SMALL_AREA=1.
         if os.environ.get("RE_SKIP_SMALL_AREA") != "1":
             t = time.perf_counter()
-            summary["small_area"] = small_area.build(manifests, data_dir, tmp, cbsas, tmp)
+            with progress.stage("small_area") as st:
+                key = stages.stage_key("small_area", manifests)
+                sdir, summary["small_area"], reused = stages.cached(
+                    "small_area", key, data_dir, lambda d: small_area.build(manifests, data_dir, d, cbsas, tmp),
+                    seed=lambda d: _seed_small_area(data_dir, key, d))
+                st["status_override"] = "reused" if reused else "done"
+                stages.link_tree(sdir, tmp)
             timings["small_area"] = time.perf_counter() - t
         t = time.perf_counter()
-        summary["coverage_registry"] = coverage.build_registry(tmp)
+        with progress.stage("coverage_registry"):
+            summary["coverage_registry"] = coverage.build_registry(tmp)
         timings["coverage_registry"] = time.perf_counter() - t
         report = {
             "snapshot_id": snapshot_id, "transform_version": TRANSFORM_VERSION,
@@ -187,10 +212,41 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         if out.exists():
             shutil.rmtree(out)
         tmp.rename(out)
+        progress.finish("succeeded", out)
         return out
     except BaseException:
+        progress.finish("failed")
         shutil.rmtree(tmp, ignore_errors=True)
         raise
+
+
+SMALL_AREA_FILES = ("small_area_releases.parquet", "small_area_geographies.parquet", "small_area_members.parquet",
+                    "small_area_relationships.parquet")
+
+
+def _seed_small_area(data_dir: Path, key: str, dest: Path) -> dict | None:
+    """Fill an empty small-area cache entry from an earlier build (transform version 8+, before the cache existed)
+    whose snapshot has the same small-area inputs; None if there is none."""
+    for bj in sorted(data_dir.glob("processed/snap-*/v*/build.json")):
+        try:
+            b = json.loads(bj.read_text())
+            if int(b.get("transform_version", 0)) < 8 or not b.get("transforms", {}).get("small_area"):
+                continue
+            if stages.stage_key("small_area", snapshot_releases(b["snapshot_id"], data_dir)) != key:
+                continue
+        except (OSError, ValueError, KeyError):
+            continue
+        src = bj.parent
+        if not (src / "small_area").is_dir() or not all((src / f).is_file() for f in SMALL_AREA_FILES):
+            continue
+        for f in sorted((src / "small_area").rglob("data.parquet")):
+            target = dest / f.relative_to(src)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            os.link(f, target)
+        for f in SMALL_AREA_FILES:
+            os.link(src / f, dest / f)
+        return {**b["transforms"]["small_area"], "seeded_from": str(src.relative_to(data_dir))}
+    return None
 
 
 def main() -> int:
