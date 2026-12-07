@@ -43,7 +43,9 @@ def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict
            ("/intelligence/expansion/event-study", {}), ("/intelligence/expansion/power", {"trials": 5}),
            ("/intelligence/school-districts/status", {}), ("/intelligence/school-districts/rankings", {"state": "48"}),
            ("/intelligence/school-districts/premium-analysis", {}), ("/indices", {}), ("/data/freshness", {}),
-           ("/screen", SCREEN), ("/screen.csv", SCREEN),
+           ("/screen", SCREEN), ("/screen.csv", SCREEN), ("/data/quality", {}), ("/data/quality", {"state": "unreliable"}),
+           ("/analytics/distribution", {"metric": "acs_median_home_value"}),
+           ("/analytics/relationship", {"x": "acs_median_home_value", "y": "acs_median_household_income", "points": "false"}),
            ("/screen", {"geo_type": "metro", "filter": ["bls_unemployment_rate:lt:5", "fhfa_hpi_po_sa@quarterly:gt:0"],
                         "sort": "bls_unemployment_rate:asc", "limit": 20})]
     out += [(f"/indices/{i}", {"geo_type": gt, "limit": 20}) for i in ("buyer_demand", "seller_pressure", "market_liquidity",

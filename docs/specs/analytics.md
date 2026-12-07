@@ -13,7 +13,7 @@ vintage, one ACS product, availability by `as_of`. Parameters `geo_type`, `state
 | `GET /analytics/relationship?x=&y=` | Pearson r with a 95% Fisher-z interval, R², Spearman ρ (average ranks for ties), over geographies having both values, and the scatter points (`points=false` to omit) |
 
 Already served elsewhere: forecast errors (`/forecasts/evaluations`, `/forecasts/prospective`), coverage (`/coverage`)
-and missing data by reason (`excluded` counts in `/screen`).
+and missing data by reason (`/data/quality`, and `excluded` counts in `/screen`).
 
 ## Rules
 

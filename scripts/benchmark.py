@@ -45,6 +45,9 @@ ROUTES = [
     "/api/v1/indices/opportunity?geo_type=county&as_of=2024-06-30",
     "/api/v1/geographies/metro/12420/indices",
     "/api/v1/data/freshness",
+    "/api/v1/data/quality",
+    "/api/v1/analytics/distribution?metric=acs_median_home_value",
+    "/api/v1/analytics/relationship?x=acs_median_home_value&y=acs_median_household_income",
     "/api/v1/screen?geo_type=county&filter=acs_median_home_value:lt:400000&filter=pep_population:gte:50000&sort=acs_median_home_value:asc",
     "/api/v1/screen?geo_type=metro&filter=bls_unemployment_rate:lt:5&column=acs_median_household_income&as_of=2025-06-30",
 ]

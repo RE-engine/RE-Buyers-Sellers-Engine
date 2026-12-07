@@ -94,6 +94,11 @@ owner decision 18.
 - **New: `GET /api/v1/analytics/distribution?metric=` and `GET /api/v1/analytics/relationship?x=&y=`.** Percentiles,
   histogram, robust outliers; Pearson (95% interval) and Spearman with scatter points. Statistics are `null` with a
   `withheld` reason below 30 geographies. Contract: [specs/analytics.md](../specs/analytics.md).
+- **New: `GET /api/v1/data/quality?geo_type=&source=&state=&checked_on=`.** One line per series (latest release of a
+  metric × geography type × category × product): `published_rows`, `with_value`, `missing_by_reason`, `graded`,
+  `unreliable`, `unreliable_share`, `availability_basis`, `states` (`ok`, `unavailable`, `undated`, `unreliable`,
+  `incomplete`, `stale`) and `by_design` (null by the engine's own rule, e.g. IRS gross flows for metros). Also
+  `summary`, `thresholds`, `sources` (the freshness rows), `undated_releases` and `restricted: {sources, metrics}`.
 
 - **`availability_basis`** on every observation row (`/observations`, profiles, compare, migration, series rows,
   exports that use the observation columns): `publication_date` (documented release date), `file_last_modified`,

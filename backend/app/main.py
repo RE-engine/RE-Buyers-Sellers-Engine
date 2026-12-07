@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.app.api import admin, analytics, expansion, forecasts, freshness, indices, reports, scenarios, school_districts, screening, segments
+from backend.app.api import admin, analytics, expansion, forecasts, freshness, indices, quality, reports, scenarios, school_districts, screening, segments
 from backend.app.api.v1 import ApiError, router
 from backend.app.services import http
 from backend.app.services.refresh import RefreshRunner
@@ -71,6 +71,7 @@ def create_app(data_dir: Path | None = None, ui_dir: Path | None = None) -> Fast
     app.include_router(freshness.router)
     app.include_router(screening.router)
     app.include_router(analytics.router)
+    app.include_router(quality.router)
     app.state.refresh = RefreshRunner(app.state.store.data_dir)
     http.configure_logging()
     # Per-client API request limit (requests per minute; 0 = off). Set it when the API is exposed beyond loopback.
