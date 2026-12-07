@@ -274,3 +274,28 @@ def fl_sdf(path: Path):
                    "source_code": q, "residential": uc in FL_RESIDENTIAL, "property_type": uc, "building_area_sqft": None,
                    "tract": None, "zip": None, "history": "roll_year_sales_file", "instrument": instrument,
                    "multi_parcel": bool((r.get("MULTI_PAR_SAL") or "").strip()) or q in FL_MULTI}
+
+
+NYC_PLUTO_RESIDENTIAL = ("1", "2", "3", "4")  # land use: one/two family, walk-up, elevator, mixed residential/commercial
+
+
+def nyc_pluto(path: Path):
+    """PLUTO tax lots (parcel roll). A condominium is one billing lot here but many unit lots in sales, so NYC parcel
+    counts are not a turnover denominator. Assessed values are NYC's fractional assessments, never prices."""
+    for r in _rows(path):
+        boro = (r["borocode"] or "").strip()[:1]
+        county = NYC_BOROUGH_COUNTY.get(boro)
+        block, lot = (r["block"] or "").strip(), (r["lot"] or "").strip()
+        if not county or not block or not lot:
+            continue
+        bct = (r["bct2020"] or "").strip()
+        tract = county + bct[1:] if len(bct) == 7 and bct.isdigit() and bct[0] == boro else None
+        land, total = _num(r["assessland"]), _num(r["assesstot"])
+        yb = _num(r["yearbuilt"])
+        yield {"county_fips": county, "jurisdiction": "nyc_dof", "parcel_id": f"{boro}-{block}-{lot}",
+               "residential": (r["landuse"] or "").strip() in NYC_PLUTO_RESIDENTIAL,
+               "property_type": (r["bldgclass"] or "").strip() or None, "year_built": yb if yb else None,
+               "building_area_sqft": _num(r["bldgarea"]) or None, "land_area_sqft": _num(r["lotarea"]) or None,
+               "assessed_land": land, "assessed_improvements": total - land if total is not None and land is not None else None,
+               "assessed_total": total, "assessment_year": None, "tract": tract,
+               "zip": (r["zipcode"] or "").strip()[:5] or None}

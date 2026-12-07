@@ -34,7 +34,7 @@ SOURCE_ID = "property_records"
 FIRST_YEAR = 2000
 GROUPS = {  # jurisdiction group -> (kinds, whole-state FIPS or None)
     "dc": (("property_dc_sales", "property_dc_cama_residential"), "11"),
-    "nyc": (("property_nyc_sales",), None),
+    "nyc": (("property_nyc_sales", "property_nyc_pluto"), None),
     "md": (("property_md_parcels",), "24"),
     "nj": (("property_nj_parcels",), "34"),
     "fl": (("property_fl_sdf",), "12"),
@@ -88,6 +88,9 @@ def _records(groups: dict, data_dir: Path, today: date):
             for m in by_kind.get("property_nyc_sales", []):
                 for s in src.nyc_sales(data_dir / m.artifact_path):
                     yield "sale", g, s
+            for m in by_kind.get("property_nyc_pluto", []):
+                for p in src.nyc_pluto(data_dir / m.artifact_path):
+                    yield "parcel", g, p
         else:
             parse = src.md_parcels if g == "md" else (lambda p: src.nj_parcels(p, today))
             for m in ms:
@@ -227,7 +230,7 @@ def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
                 rows.append({**base, "metric_code": "property_median_price_per_sqft", "value": float(ppsf) if ok else None,
                              "unit": "USD_per_sqft", "flags": flags, "missing_reason": None if ok else "below_display_threshold"})
                 denom = (tract_parcels if geo_type == "tract" else res_parcels).get(geo_id)
-                if y == last_year and denom and GROUPS[g][0] != ("property_nyc_sales",):
+                if y == last_year and denom and g != "nyc":  # NYC condos: one PLUTO lot, many sold units
                     rows.append({**base, "metric_code": "property_turnover_rate", "value": round(100.0 * n / denom, 4),
                                  "unit": "percent", "flags": flags + ["parcel_count_current_roll"], "missing_reason": None})
         # Parcel roll characteristics and assessments (assessments, never prices), at the roll's retrieval month.

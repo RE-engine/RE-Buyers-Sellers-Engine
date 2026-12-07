@@ -50,6 +50,11 @@ sources:
     serve_records: false
   nyc_dof_rolling_sales:
     <<: *nyc
+  nyc_dcp_pluto:
+    <<: *nyc
+    kind: parcels
+    jurisdiction: "New York City, five boroughs (Department of City Planning, PLUTO)"
+    attribution: "NYC Department of City Planning, PLUTO, via NYC Open Data."
   md_sdat_parcels:
     kind: parcels_and_last_sale
     approved: true

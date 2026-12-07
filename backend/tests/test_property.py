@@ -308,3 +308,38 @@ def test_florida_sdf_codes_instruments_and_month_dates(tmp_path, mk):
     assert "property_recorded_sales:county:2026" not in got and got["property_recorded_sales:state:2025"] == 36
     flags = con.execute("SELECT DISTINCT quality_flags FROM observations WHERE metric_code = 'property_recorded_sales'").fetchone()[0]
     assert "roll_year_sales_file" in flags and "last_sale_per_parcel" not in flags
+
+
+def test_nyc_pluto_parcels_tracts_and_no_turnover(tmp_path, mk):
+    import duckdb
+    from pipelines.common.observations import load_observations
+    from pipelines.property import build as pb
+    from pipelines.property import sources as src
+    hdr = "borocode,block,lot,bldgclass,landuse,unitsres,bldgarea,lotarea,yearbuilt,assessland,assesstot,bct2020,zipcode,version"
+    lots = [f"2,{4200 + i},{i},A1,1,1,1800,5300,1925,17160,49440,2028800,10461,26v3" for i in range(40)]
+    lots += ["2,9999,1,K1,5,0,9000,9000,1960,100,200,2028800,10461,26v3", "2,9999,2,A1,1,1,1800,5300,0,1,2,9028800,10461,26v3"]
+    rows = list(src.nyc_pluto(_write_gz(tmp_path / "p.csv.gz", [hdr] + lots)))
+    assert rows[0]["tract"] == "36005028800" and rows[0]["county_fips"] == "36005" and rows[0]["assessed_improvements"] == 32280
+    assert not rows[40]["residential"] and rows[41]["tract"] is None and rows[41]["year_built"] is None
+    sales_hdr = ("borough,block,lot,building_class_category,tax_class_at_time_of_sale,building_class_at_time_of,zip_code,"
+                 "residential_units,commercial_units,total_units,land_square_feet,gross_square_feet,year_built,sale_price,sale_date")
+    sales = [f"2,{4200 + i},{i},01 ONE FAMILY DWELLINGS,1,A1,10461,1,0,1,5300,1800,1925,{600000 + i},2025-0{1 + i % 9}-15T00:00:00.000"
+             for i in range(35)]
+    att = {"vintage": "2026-12"}
+    m1 = mk("nyc_dof_rolling_sales", "nyc_dof_rolling_sales_2026-12", _gz("\n".join([sales_hdr] + sales) + "\n"),
+            {**att, "kind": "property_nyc_sales"}, suffix=".csv.gz")
+    m2 = mk("nyc_dcp_pluto", "nyc_dcp_pluto_2026-12", _gz("\n".join([hdr] + lots) + "\n"), {**att, "kind": "property_nyc_pluto"},
+            suffix=".csv.gz")
+    out = tmp_path / "out"
+    s = pb.build([m1, m2], tmp_path, out, tmp_path / "scratch")["jurisdictions"]["nyc"]
+    assert s["parcels"] == 42 and s["usable"] == 35
+    con = duckdb.connect()
+    load_observations(con, out / "core_rows.tsv.gz")
+    got = dict(con.execute("SELECT metric_code || ':' || period_label, value FROM observations WHERE geo_id = '36005'").fetchall())
+    assert got["property_residential_parcels:2026-12"] == 41 and got["property_recorded_sales:2025"] == 35
+    assert not any(k.startswith("property_turnover_rate") for k in got)
+
+
+def _write_gz(path, lines):
+    path.write_bytes(_gz("\n".join(lines) + "\n"))
+    return path

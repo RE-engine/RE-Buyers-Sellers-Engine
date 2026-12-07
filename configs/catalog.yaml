@@ -337,6 +337,13 @@ property_records:
       fields: [borough, block, lot, building_class_category, tax_class_at_time_of_sale, building_class_at_time_of,
                zip_code, residential_units, commercial_units, total_units, land_square_feet, gross_square_feet,
                year_built, sale_price, sale_date]
+    nyc_dcp_pluto:
+      # PLUTO tax-lot roll (NYC Department of City Planning; about 858,000 lots). Owner name and type are not requested.
+      fetcher: socrata
+      endpoint: https://data.cityofnewyork.us/resource/64uk-42ks.json
+      kind: property_nyc_pluto
+      fields: [borocode, block, lot, bldgclass, landuse, unitsres, bldgarea, lotarea, yearbuilt, assessland, assesstot,
+               bct2020, zipcode, version]
     md_sdat_parcels:
       fetcher: arcgis
       endpoint: https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_PropertyData/MapServer/0
