@@ -30,6 +30,7 @@ export function formatValue(value: number | null | undefined, unit: string | nul
     case "percentage points":
       return `${value > 0 ? "+" : ""}${dec1.format(value)} pp`;
     case "USD":
+    case "usd_nominal":
       return usd.format(value);
     case "thousand USD":
       return usd.format(value * 1000);
@@ -74,6 +75,10 @@ const PRODUCTS: Record<string, string> = {
   fhfa_hpi: "FHFA HPI",
   bls_laus: "BLS LAUS",
   fhfa_hpi_county: "FHFA county HPI (annual)",
+  bps: "Census BPS",
+  qcew: "BLS QCEW",
+  pmms: "Freddie Mac PMMS",
+  realtor: "Realtor.com",
 };
 
 export function productName(p: string): string {
@@ -88,6 +93,10 @@ const SOURCES: Record<string, string> = {
   fhfa_hpi: "FHFA House Price Index",
   geography: "Census geography / OMB delineations",
   bls_laus: "BLS Local Area Unemployment Statistics",
+  building_permits: "Census Building Permits Survey (BPS)",
+  bls_qcew: "BLS QCEW Covered Employment",
+  freddie_pmms: "Freddie Mac PMMS",
+  realtor_inventory: "Realtor.com Inventory (Gated)",
 };
 
 export function sourceName(s: string): string {
@@ -133,6 +142,8 @@ const FLAG_TEXT: Record<string, string> = {
   available_from_source_stated: "Available-from date as stated by the source",
   developmental_index: "Developmental index (FHFA)",
   derived_from_metropolitan_divisions: "Derived from FHFA's metropolitan division indexes (FHFA publishes none for this metro)",
+  small_population: "Small population (<10,000): rates may be noisy",
+  current_rate_on_latest_acs_values: "Latest PMMS mortgage rate applied to latest ACS values",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */

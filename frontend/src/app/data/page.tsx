@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
-import { QualityNotice } from "@/components/QualityNotice";
+import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatDate, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
 import { summarizeReleases } from "@/lib/releases";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
-import type { Coverage, Envelope, Health, Release, SnapshotSummary } from "@/types/api";
+import type { Coverage, Envelope, FreshnessData, Health, Release, SnapshotSummary } from "@/types/api";
 
 function daysSince(iso: string | null): string {
   if (!iso) return "Unknown";
@@ -32,6 +32,7 @@ export default function DataPage() {
   const snaps = useApi<{ data: SnapshotSummary[] }>(apiUrl("/snapshots"));
   const sid = sel.snapshot ?? health.data?.current_snapshot ?? null;
   const rels = useApi<{ snapshot_id: string; data: Release[]; attribution: string[] }>(sid ? apiUrl(`/snapshots/${sid}/releases`) : null);
+  const freshness = useApi<Envelope<FreshnessData>>(apiUrl("/data/freshness", { snapshot_id: sel.snapshot }));
   const covMetric = sel.get("cov_metric") ?? "acs_median_home_value";
   const covGeo = sel.get("cov_geo") ?? "county";
   const cov = useApi<Envelope<Coverage>>(apiUrl("/coverage", { metric: covMetric, geo_type: covGeo, snapshot_id: sel.snapshot }));
@@ -49,16 +50,22 @@ export default function DataPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Data Transparency, Provenance &amp; Methodology</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Data Transparency, Freshness &amp; Methodology</h1>
         <p className="text-xs text-ink-2">
-          Immutable snapshot registry, source release hashes and dates, geographic coverage, missing-data taxonomy, and full metric definitions.
+          Immutable snapshot registry, automated freshness policy monitor, source release hashes and citations, geographic coverage, missing-data taxonomy, and full metric definitions.
         </p>
       </div>
 
-      {/* Snapshots */}
+      {/* Snapshots & Reproducibility */}
       <section className="panel overflow-hidden">
         <div className="panel-header">
-          <h2 className="panel-title">Immutable Snapshots</h2>
+          <h2 className="panel-title">Immutable Snapshots &amp; Reproducibility</h2>
+          {sid && (
+            <span className="text-xs text-ink-2">
+              Active snapshot: <code className="text-ink">{sid}</code>
+              {sel.asOf && <> · replay cutoff <code>{sel.asOf}</code></>}
+            </span>
+          )}
         </div>
         <Async state={snaps}>
           {(d) => (
@@ -96,10 +103,87 @@ export default function DataPage() {
         </Async>
       </section>
 
+      {/* Automated Policy Freshness Monitor (/api/v1/data/freshness) */}
+      <section className="panel overflow-hidden" aria-label="Automated data freshness monitor">
+        <div className="panel-header">
+          <h2 className="panel-title">Policy Freshness Monitor (<code>/api/v1/data/freshness</code>)</h2>
+          {freshness.data && (
+            <span className="text-xs text-ink-2">
+              Checked on {freshness.data.data.checked_on} ·{" "}
+              <strong className="text-good">{freshness.data.data.summary.fresh} fresh</strong> ·{" "}
+              {freshness.data.data.summary.stale_period} stale · {freshness.data.data.summary.refresh_overdue} overdue ·{" "}
+              {freshness.data.data.summary.missing} missing/gated
+            </span>
+          )}
+        </div>
+        <div className="p-3">
+          {freshness.error && (freshness.error.status === 404 || freshness.error.code === "http_error") ? (
+            <Notice kind="info" title="Automated freshness monitor pending backend merge">
+              <code>GET /api/v1/data/freshness</code> is implemented on <code>alex/backend-intelligence</code> and becomes active once merged into{" "}
+              <code>alex/development</code>. Release publication and retrieval timestamps are available in the Source Releases table below.
+            </Notice>
+          ) : (
+            <Async state={freshness}>
+              {(env) => (
+                <div className="space-y-2">
+                  <div className="overflow-x-auto">
+                    <table className="data">
+                      <thead>
+                        <tr>
+                          <th scope="col">Source</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">Cadence</th>
+                          <th scope="col">Latest Period</th>
+                          <th scope="col" className="num">Period Age</th>
+                          <th scope="col">Last Retrieved</th>
+                          <th scope="col" className="num">Retrieval Age</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {env.data.sources.map((s) => (
+                          <tr key={s.source_id}>
+                            <td className="font-medium">{sourceName(s.source_id)}</td>
+                            <td>
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase ${
+                                  s.status === "fresh"
+                                    ? "bg-good-soft text-good"
+                                    : s.status === "missing" || s.status === "no_policy"
+                                      ? "bg-surface-2 text-ink-2"
+                                      : "bg-warn-soft text-warn"
+                                }`}
+                              >
+                                {s.status.replaceAll("_", " ")}
+                              </span>
+                            </td>
+                            <td className="text-xs text-ink-2">{s.cadence ?? "—"}</td>
+                            <td className="tabular">{formatDate(s.latest_period_end)}</td>
+                            <td className="num text-xs">
+                              {s.period_age_days !== null ? `${s.period_age_days}d` : "—"}
+                              {s.max_period_age_days !== null && <span className="text-ink-2"> / {s.max_period_age_days}d max</span>}
+                            </td>
+                            <td className="tabular">{formatDate(s.last_retrieved_at)}</td>
+                            <td className="num text-xs">
+                              {s.retrieval_age_days !== null ? `${s.retrieval_age_days}d` : "—"}
+                              {s.max_retrieval_age_days !== null && <span className="text-ink-2"> / {s.max_retrieval_age_days}d max</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <QualityNotice notes={env.notes} />
+                </div>
+              )}
+            </Async>
+          )}
+        </div>
+      </section>
+
       {/* Source Release Registry & Freshness */}
       <section className="panel overflow-hidden">
         <div className="panel-header">
-          <h2 className="panel-title">Source Releases &amp; Freshness in {sid ? <code>{sid}</code> : "the snapshot"}</h2>
+          <h2 className="panel-title">Source Releases &amp; Citations in {sid ? <code>{sid}</code> : "the snapshot"}</h2>
         </div>
         <Async state={rels}>
           {(d) => {
@@ -141,7 +225,7 @@ export default function DataPage() {
 
                 <details className="rounded border border-line bg-surface-2 p-3">
                   <summary className="cursor-pointer text-xs font-semibold text-ink">
-                    Full Release Registry &amp; SHA-256 Citations ({d.data.length} releases)
+                    Full Release Registry, SHA-256 Hashes &amp; Licensing Links ({d.data.length} releases)
                   </summary>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <input
@@ -159,8 +243,8 @@ export default function DataPage() {
                         downloadCsv(
                           `releases-${d.snapshot_id}.csv`,
                           buildCsv(
-                            ["source_id", "release_id", "published_at", "available_from", "availability_status", "retrieved_at", "sha256", "source_url"],
-                            individual.map((r) => [r.source_id, r.release_id, r.published_at, r.available_from, r.availability_status, r.retrieved_at, r.sha256, r.source_url]),
+                            ["source_id", "release_id", "published_at", "available_from", "availability_status", "retrieved_at", "sha256", "source_url", "terms_url"],
+                            individual.map((r) => [r.source_id, r.release_id, r.published_at, r.available_from, r.availability_status, r.retrieved_at, r.sha256, r.source_url, r.terms_url]),
                             { snapshotId: d.snapshot_id, attribution: d.attribution },
                           ),
                         );
@@ -178,7 +262,7 @@ export default function DataPage() {
                           <th scope="col">Available from</th>
                           <th scope="col">Status</th>
                           <th scope="col">SHA-256</th>
-                          <th scope="col">Citation URL</th>
+                          <th scope="col">Citations &amp; Terms</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -189,10 +273,15 @@ export default function DataPage() {
                             <td className="tabular">{formatDate(r.available_from)}</td>
                             <td className="text-xs">{r.availability_status.replaceAll("_", " ")}</td>
                             <td className="font-mono text-[11px] text-ink-2">{r.sha256.slice(0, 12)}…</td>
-                            <td className="text-xs">
+                            <td className="text-xs space-x-2">
                               <a href={r.source_url} target="_blank" rel="noreferrer" className="text-accent underline">
                                 Source file
                               </a>
+                              {r.terms_url && (
+                                <a href={r.terms_url} target="_blank" rel="noreferrer" className="text-ink-2 underline">
+                                  Terms
+                                </a>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -334,14 +423,14 @@ export default function DataPage() {
 
       {/* Methodology & Missing-Data Reference */}
       <section className="panel p-4 space-y-2 text-xs">
-        <h2 className="panel-title">Methodology &amp; Missing-Data Taxonomy</h2>
+        <h2 className="panel-title">Methodology, Licensing &amp; Missing-Data Taxonomy</h2>
         <ul className="list-disc space-y-1.5 pl-5 text-ink-2">
           <li><strong className="text-ink">Missing-data semantics:</strong> Missing values are stored as <code>null</code> with an explicit reason (<code>not_published</code>, <code>suppressed_by_source</code>, <code>unaggregatable</code>, <code>incomplete_members</code>, <code>zero_denominator</code>), never coerced to zero.</li>
           <li><strong className="text-ink">ACS uncertainty:</strong> ACS estimates carry 90% margins of error. Reliability uses the coefficient of variation: ≤15% reliable, 15–30% use with caution, &gt;30% unreliable (proposed policy).</li>
           <li><strong className="text-ink">Statistical comparisons:</strong> Pairwise tests use one common release across all selected markets at 90% confidence, excluding overlapping territories.</li>
           <li><strong className="text-ink">Series continuity:</strong> Time series never splice different products, geography vintages, or Population Estimates vintages.</li>
           <li><strong className="text-ink">Point-in-time replay:</strong> The “Data available as of” date replays releases published by that date; releases with unknown publication dates are excluded.</li>
-          <li><strong className="text-ink">Forecasting constraints:</strong> Walk-forward backtested against naive baselines; property-value horizons stop under 12 months (1–3 quarters); all forecasts are experimental.</li>
+          <li><strong className="text-ink">Licensing &amp; gates:</strong> Public federal data (Census, IRS, FHFA, HMDA, BLS) and Freddie Mac PMMS (attributed, unaltered) are used; Realtor.com listing inventory remains gated until owner decision 18, and NCES school tables await P2 D1.</li>
         </ul>
       </section>
     </div>

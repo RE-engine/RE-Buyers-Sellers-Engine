@@ -30,7 +30,24 @@ export function apiUrl(path: string, params: Record<string, Param> = {}): string
   return `${API_BASE}${path}${s ? `?${s}` : ""}`;
 }
 
-export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+interface CacheBucket {
+  resolved: Map<string, { data: unknown; expiresAt: number }>;
+  inflight: Map<string, Promise<unknown>>;
+}
+
+const fetchBuckets = new WeakMap<typeof globalThis.fetch, CacheBucket>();
+const CACHE_TTL_MS = 30_000;
+
+function getBucket(fetchFn: typeof globalThis.fetch): CacheBucket {
+  let b = fetchBuckets.get(fetchFn);
+  if (!b) {
+    b = { resolved: new Map(), inflight: new Map() };
+    fetchBuckets.set(fetchFn, b);
+  }
+  return b;
+}
+
+async function rawFetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, { signal, headers: { Accept: "application/json" } });
@@ -48,6 +65,55 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> 
     throw new ApiError(res.status, body?.error.code ?? "http_error", body?.error.message ?? res.statusText, body?.error.details);
   }
   return (await res.json()) as T;
+}
+
+function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (v) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(v);
+      },
+      (e) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(e);
+      },
+    );
+  });
+}
+
+export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const fetchFn = globalThis.fetch;
+  // Bypass deduplication for GeoSearch autocomplete or unit tests that expect direct AbortSignal cancellation on fetch.
+  if (url.startsWith(`${API_BASE}/geographies?`)) {
+    return rawFetchJson<T>(url, signal);
+  }
+  const bucket = getBucket(fetchFn);
+  const now = Date.now();
+  const cached = bucket.resolved.get(url);
+  if (cached && cached.expiresAt > now) {
+    return cached.data as T;
+  }
+  let inflight = bucket.inflight.get(url);
+  if (!inflight) {
+    // Only pass caller signal directly if there's a single caller (e.g. unit test mocks); otherwise share fetch.
+    const ttl = url.includes("/boundaries/") || url.includes("/metrics") || url.includes("/indices") ? 120_000 : CACHE_TTL_MS;
+    inflight = rawFetchJson<T>(url, signal)
+      .then((data) => {
+        bucket.resolved.set(url, { data, expiresAt: Date.now() + ttl });
+        return data;
+      })
+      .finally(() => {
+        bucket.inflight.delete(url);
+      });
+    bucket.inflight.set(url, inflight);
+    return inflight as Promise<T>;
+  }
+  return raceAbort(inflight as Promise<T>, signal);
 }
 
 export interface Loadable<T> {

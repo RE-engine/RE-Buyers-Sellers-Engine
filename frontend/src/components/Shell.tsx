@@ -18,6 +18,7 @@ const NAV_GROUPS = [
       ["/map/", "Geographic map"],
       ["/compare/", "Compare markets"],
       ["/rankings/", "Rankings"],
+      ["/indices/", "Market indices"],
     ],
   },
   {

@@ -412,3 +412,144 @@ export interface GeoSegment {
   /** Null for segment runs made before standard errors were stored. */
   peer_robustness?: { draws: number; mean: number; pool: number; method: string } | null;
 }
+
+export type IndexName =
+  | "buyer_demand"
+  | "seller_pressure"
+  | "market_liquidity"
+  | "migration_momentum"
+  | "affordability"
+  | "supply_demand_imbalance"
+  | "market_risk"
+  | "opportunity";
+
+export interface IndexComponentDef {
+  component: string;
+  label: string;
+  definition: string;
+  direction: 1 | -1;
+}
+
+export interface IndexPartDef {
+  index: IndexName;
+  direction: 1 | -1;
+}
+
+export interface IndexDef {
+  index: IndexName;
+  label: string;
+  question: string;
+  components?: IndexComponentDef[];
+  combines?: IndexPartDef[];
+  minimum_parts?: number;
+}
+
+export interface IndexCatalog {
+  version: string;
+  status: string;
+  data: IndexDef[];
+  geo_types: ("county" | "metro")[];
+  minimum_geographies_per_component: number;
+  minimum_component_share: number;
+  acs_products: Record<string, string>;
+  acs_max_cv_pct: number;
+  notes: string[];
+}
+
+export interface IndexComponentMeta {
+  component: string;
+  label: string;
+  definition: string;
+  period: string;
+  releases: string[];
+  sources: string[];
+  available_from: string | null;
+  unit: string;
+  flags: string[];
+  excluded_unreliable: number;
+}
+
+export interface IndexRankedRow {
+  rank: number;
+  of: number;
+  geo_id: string;
+  name: string | null;
+  score: number;
+  components_used: number;
+  sensitivity_range: [number, number] | null;
+  component_spread: number | null;
+  component_scores: Record<string, number>;
+  population: number | null;
+  flags: string[];
+}
+
+export interface IndexRankingData {
+  index: IndexDef;
+  status: string;
+  geo_type: "county" | "metro";
+  state: string | null;
+  scored: number;
+  components: IndexComponentMeta[];
+  unavailable_components: Record<string, string>;
+  rows: IndexRankedRow[];
+}
+
+export interface GeoIndexComponent {
+  component: string;
+  direction: 1 | -1;
+  value?: number | null;
+  percentile?: number | null;
+  label?: string;
+  definition?: string;
+  period?: string;
+  releases?: string[];
+  sources?: string[];
+  available_from?: string | null;
+  unit?: string;
+  flags?: string[];
+  unavailable?: string;
+}
+
+export interface GeoIndexEntry extends Omit<IndexDef, "components"> {
+  score: number | null;
+  rank: number | null;
+  of: number;
+  missing_reason?: string | null;
+  components_used?: number;
+  components_needed?: number;
+  sensitivity_range?: [number, number] | null;
+  component_spread?: number | null;
+  components?: GeoIndexComponent[];
+  parts?: { index: IndexName; direction: 1 | -1; score: number | null }[];
+}
+
+export interface GeoIndicesData {
+  geo_type: "county" | "metro";
+  geo_id: string;
+  name: string | null;
+  status: string;
+  population: number | null;
+  flags: string[];
+  indices: GeoIndexEntry[];
+}
+
+export type FreshnessStatus = "fresh" | "stale_period" | "refresh_overdue" | "missing" | "no_policy";
+
+export interface SourceFreshness {
+  source_id: string;
+  status: FreshnessStatus;
+  problems: string[];
+  cadence: string | null;
+  latest_period_end: string | null;
+  period_age_days: number | null;
+  last_retrieved_at: string | null;
+  retrieval_age_days: number | null;
+  max_period_age_days: number | null;
+  max_retrieval_age_days: number | null;
+}
+
+export interface FreshnessData {
+  checked_on: string;
+  summary: Record<FreshnessStatus, number>;
+  sources: SourceFreshness[];
+}
