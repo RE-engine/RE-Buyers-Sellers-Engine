@@ -39,7 +39,7 @@ export default function SegmentsPage() {
           <option value="fitted">Markets that formed the groups</option>
         </select>
       </label>
-      <Async state={r} empty="No segments in this snapshot.">
+      <Async state={r}>
         {(env) => {
           const d = env.data;
           const pick = d.candidates.find((c) => c.k === d.k)!;
