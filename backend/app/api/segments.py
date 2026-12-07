@@ -37,9 +37,15 @@ STRUCTURE_TEXT = {
 
 def _run(snap, as_of) -> dict:
     p = snap.path / "segments_run.json"
-    if not (p.is_file() and snap.has("segments")):
+    if not p.is_file():
         raise ApiError(404, "no_segments", f"snapshot {snap.snapshot_id} has no segments; run `uv run python -m backend.app.analytics.segments`")
     run = json.loads(p.read_text())
+    if not run.get("release_id"):
+        raise ApiError(404, "no_segments", "The snapshot has no ACS 5-year housing data. "
+                       "Load an ACS 5-year release with `uv run python scripts/ingest.py --prefix acs5_2024`, "
+                       "then rebuild the snapshot and rerun segmentation.")
+    if not snap.has("segments"):
+        raise ApiError(404, "no_segments", f"ACS release {run['release_id']} has too few comparable markets with complete, reliable data to fit segments.")
     if as_of and not run.get("available_from"):  # an unknown date never satisfies an as-of cutoff (methodology)
         raise ApiError(404, "no_data", f"segments use ACS release {run['release_id']}, whose availability date is unknown")
     if as_of and str(as_of) < run["available_from"]:
@@ -52,7 +58,7 @@ def segments(snap: Snap, geo_type: SegGeo = "county", as_of: AsOf = None):
     run = _run(snap, as_of)
     s = run["geo_types"].get(geo_type)
     if not s or "k" not in s:
-        raise ApiError(404, "no_segments", f"no segments for {geo_type}")
+        raise ApiError(404, "no_segments", f"ACS release {run['release_id']} has too few comparable markets with complete, reliable data to fit {geo_type} segments.")
     pick = next(c for c in s["candidates"] if c["k"] == s["k"])
     st = structure(pick["silhouette"])
     data = {"geo_type": geo_type, "release_id": run["release_id"], "available_from": run["available_from"], "features": run["features"],

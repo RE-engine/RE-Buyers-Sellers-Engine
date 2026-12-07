@@ -173,8 +173,7 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
   );
   const hmdaNotice = !hasHmda && (
     <Notice kind="info" title="Mortgage (HMDA) data not available for this geography">
-      HMDA purchase-loan aggregates were extracted for the sample counties and their metros only; national extraction awaits an owner decision.
-      Blank here means not extracted, not zero lending.
+      The selected snapshot and date have no HMDA observations for this market. Check mortgage coverage by release on the overview.
     </Notice>
   );
 

@@ -5,7 +5,7 @@ import { apiUrl, useApi, type ApiError, type Loadable } from "@/services/api";
 import { Notice } from "./QualityNotice";
 import type { Envelope, MetricDef } from "@/types/api";
 
-const NO_DATA_CODES = new Set(["no_data", "no_common_release", "no_forecasts", "geography_not_found", "no_boundaries", "no_school_crosswalk"]);
+const NO_DATA_CODES = new Set(["no_data", "no_common_release", "no_forecasts", "no_segments", "no_segment", "geography_not_found", "no_boundaries", "no_school_crosswalk"]);
 
 /** Loading, error and "no data" states. "No data" (a 404 from a valid query) is not an error and says why. */
 export function Async<T>({ state, children, empty }: { state: Loadable<T>; children: (data: T) => ReactNode; empty?: ReactNode }) {

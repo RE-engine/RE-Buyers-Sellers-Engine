@@ -18,15 +18,58 @@ const START = [
   ["nation:1", "United States"],
 ] as const;
 
+function MortgageCoverage({ snapshot }: { snapshot: string }) {
+  const params = { metric: "hmda_purchase_originations", snapshot_id: snapshot };
+  const counties = useApi<Envelope<Coverage>>(apiUrl("/coverage", { ...params, geo_type: "county" }));
+  const metros = useApi<Envelope<Coverage>>(apiUrl("/coverage", { ...params, geo_type: "metro" }));
+
+  return (
+    <Notice title="Mortgage (HMDA) coverage">
+      <Async state={counties}>
+        {({ data: county }) => (
+          <Async state={metros}>
+            {({ data: metro }) => {
+              const countyCounts = new Map(county.releases.map((r) => [r.release_id, r.available]));
+              const metroCounts = new Map(metro.releases.map((r) => [r.release_id, r.available]));
+              const releases = Array.from(new Set([...countyCounts.keys(), ...metroCounts.keys()])).sort().reverse();
+              if (!releases.length) return <p>This snapshot contains no purchase-loan aggregates.</p>;
+
+              return (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="data">
+                      <caption className="text-left">Markets with published purchase-loan counts</caption>
+                      <thead>
+                        <tr><th scope="col">Release</th><th scope="col" className="num">Counties</th><th scope="col" className="num">Metros</th></tr>
+                      </thead>
+                      <tbody>
+                        {releases.map((release) => (
+                          <tr key={release}>
+                            <th scope="row">{release}</th>
+                            <td className="num">{(countyCounts.get(release) ?? 0).toLocaleString()}</td>
+                            <td className="num">{(metroCounts.get(release) ?? 0).toLocaleString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-2">Coverage varies by release. A missing market has no published count in that release. Cash purchases are outside HMDA coverage.</p>
+                </>
+              );
+            }}
+          </Async>
+        )}
+      </Async>
+    </Notice>
+  );
+}
+
 export default function OverviewPage() {
   const sel = useSelection();
   const router = useRouter();
   const health = useApi<Health>(apiUrl("/health"));
   const sid = sel.snapshot ?? health.data?.current_snapshot ?? null;
   const rels = useApi<{ data: Release[] }>(sid ? apiUrl(`/snapshots/${sid}/releases`) : null);
-  const hmdaCounties = useApi<Envelope<Coverage>>(apiUrl("/coverage", { metric: "hmda_purchase_originations", geo_type: "county", snapshot_id: sel.snapshot }));
-  const hmdaMetros = useApi<Envelope<Coverage>>(apiUrl("/coverage", { metric: "hmda_purchase_originations", geo_type: "metro", snapshot_id: sel.snapshot }));
-  const hmdaCount = (c: Envelope<Coverage> | null) => Math.max(0, ...(c?.data.releases ?? []).map((r) => r.available));
 
   return (
     <div className="space-y-6">
@@ -85,10 +128,7 @@ export default function OverviewPage() {
           Coverage to know about
         </h2>
         <div className="grid gap-3 lg:grid-cols-2">
-          <Notice kind="warning" title="Mortgage (HMDA) coverage is a sample">
-            Purchase-loan aggregates exist for {hmdaCount(hmdaCounties.data)} counties and {hmdaCount(hmdaMetros.data)} metros. Elsewhere HMDA
-            values are not extracted (not zero). National extraction awaits an owner decision.
-          </Notice>
+          {(sel.snapshot || health.data?.data_status === "ready") && sid && <MortgageCoverage snapshot={sid} />}
           <Notice kind="info" title="ACS 1-year vs 5-year">
             ACS 1-year covers areas of 65,000+ people; smaller counties and districts use 5-year estimates. The two are never mixed in one
             comparison or line.
