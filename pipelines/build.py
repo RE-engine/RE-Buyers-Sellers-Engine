@@ -24,16 +24,18 @@ from pipelines.census import acs, bps, pep
 from pipelines.common.observations import ObservationWriter, load_observations
 from pipelines.common.snapshot import current_snapshot, snapshot_releases
 from pipelines.common.sql import path_literal
-from pipelines.fhfa import county, divisions, hpi
+from pipelines.fhfa import county, divisions, hpi, uad
 from pipelines.freddie import pmms
 from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
 from pipelines.geography.reference import parse_delineation, series_breaks
 from pipelines.hmda import lar
 from pipelines.irs import migration
 from pipelines.realtor import inventory
+from pipelines import coverage, small_area
 
-TRANSFORM_VERSION = "5"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
-# 5: CV reliability flags on derived ACS rates and ratios
+TRANSFORM_VERSION = "6"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
+# 5: CV reliability flags on derived ACS rates and ratios; 6: small-area store (pipelines/small_area.py), new ACS housing
+# tables, FHFA ZIP and tract indexes, Gazetteer and relationship files, coverage registry
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -85,6 +87,7 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
             ("qcew", lambda: qcew.transform(manifests, data_dir, w, metros)),
             ("qcew_quarterly", lambda: qcew.transform_quarterly(manifests, data_dir, w, metros)),
             ("pmms", lambda: pmms.transform(manifests, data_dir, w)),
+            ("fhfa_uad", lambda: uad.transform(manifests, data_dir, core=w)),
             ("realtor", lambda: inventory.transform(manifests, data_dir, w, set(metros))),
         ):
             t = time.perf_counter()
@@ -158,6 +161,16 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         (tmp / "observations.tsv").unlink()
         shutil.rmtree(tmp / "spill", ignore_errors=True)
         timings["load"] = time.perf_counter() - t
+        # Runs after the core connection closes, so the two DuckDB memory limits never overlap.
+        # Small-area store: same ACS artifacts at tract, block group, ZCTA, place, county subdivision and micro level,
+        # FHFA ZIP and tract indexes, Gazetteer attributes and relationship files. Skip with RE_SKIP_SMALL_AREA=1.
+        if os.environ.get("RE_SKIP_SMALL_AREA") != "1":
+            t = time.perf_counter()
+            summary["small_area"] = small_area.build(manifests, data_dir, tmp, cbsas, tmp)
+            timings["small_area"] = time.perf_counter() - t
+        t = time.perf_counter()
+        summary["coverage_registry"] = coverage.build_registry(tmp)
+        timings["coverage_registry"] = time.perf_counter() - t
         report = {
             "snapshot_id": snapshot_id, "transform_version": TRANSFORM_VERSION,
             "built_at": datetime.now(timezone.utc).isoformat(), "rows_by_source": counts,

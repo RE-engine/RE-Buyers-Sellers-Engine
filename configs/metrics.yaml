@@ -424,6 +424,214 @@ metrics:
     aggregation: none
     caveat: "owner-reported yearly taxes, not a tax rate or an assessment; top-coded at $10,001 ('10,000+'), bottom-coded at $199"
     priority: P1
+  acs_median_year_built:
+    source: acs
+    variables: {estimate: B25035_001E, moe: B25035_001M}
+    expected_label: "Estimate!!Median year structure built"
+    universe: housing units
+    unit: year
+    observation_type: survey
+    aggregation: none
+    caveat: "respondent-reported; '1939 or earlier' (code 1938, 0 in the 2021 1-year file) and '2020 or later' (2021) are withheld, flagged bottom_coded/top_coded"
+    priority: P1
+  acs_median_owner_costs:
+    source: acs
+    variables: {estimate: B25088_001E, moe: B25088_001M}
+    expected_label: "Estimate!!Total"
+    universe: owner-occupied housing units
+    unit: USD per month
+    dollar_basis: selected monthly owner costs (mortgage, taxes, insurance, utilities, fees), release dollars
+    observation_type: survey
+    aggregation: none
+    caveat: "what current owners pay, including long-held low-rate mortgages; not the cost of buying today. Top-coded at $4,001, bottom-coded at $99"
+    priority: P1
+  acs_median_owner_costs_with_mortgage:
+    source: acs
+    variables: {estimate: B25088_002E, moe: B25088_002M}
+    expected_label: "Estimate!!Housing units with a mortgage (dollars)"
+    universe: owner-occupied housing units with a mortgage
+    unit: USD per month
+    dollar_basis: release dollars
+    observation_type: survey
+    aggregation: none
+    caveat: "existing mortgages at their original rates, not current-market payments. Top-coded at $4,001, bottom-coded at $99"
+    priority: P1
+  acs_median_owner_costs_without_mortgage:
+    source: acs
+    variables: {estimate: B25088_003E, moe: B25088_003M}
+    expected_label: "Estimate!!Housing units without a mortgage (dollars)"
+    universe: owner-occupied housing units without a mortgage
+    unit: USD per month
+    dollar_basis: release dollars
+    observation_type: survey
+    aggregation: none
+    caveat: "taxes, insurance, utilities and fees only. Top-coded at $1,501, bottom-coded at $99"
+    priority: P1
+  acs_median_contract_rent:
+    source: acs
+    variables: {estimate: B25058_001E, moe: B25058_001M}
+    expected_label: "Estimate!!Median contract rent"
+    universe: renter-occupied housing units paying cash rent
+    unit: USD per month
+    dollar_basis: rent agreed to, excluding utilities paid separately, release dollars
+    observation_type: survey
+    aggregation: none
+    caveat: "what current tenants pay under existing leases; not an asking or market rent. Top-coded at $3,501, bottom-coded at $99"
+    priority: P1
+  acs_median_rent_to_income:
+    source: acs
+    variables: {estimate: B25071_001E, moe: B25071_001M}
+    expected_label: "Estimate!!Median gross rent as a percentage of household income"
+    universe: renter-occupied housing units paying cash rent with a computed ratio
+    unit: percent
+    observation_type: survey
+    aggregation: none
+    caveat: "existing tenants' rent burden; '50.0 or more' coded 51 and 'less than 10.0' coded 9 (flagged)"
+    priority: P1
+  acs_median_housing_costs:
+    source: acs
+    variables: {estimate: B25105_001E, moe: B25105_001M}
+    expected_label: "Estimate!!Median monthly housing costs"
+    universe: occupied housing units with monthly housing costs
+    unit: USD per month
+    dollar_basis: owner costs or gross rent, release dollars
+    observation_type: survey
+    aggregation: none
+    caveat: "owners and renters combined; not published for block groups. Top-coded at $4,001, bottom-coded at $99"
+    priority: P1
+  acs_average_household_size:
+    source: acs
+    variables: {estimate: B25010_001E, moe: B25010_001M}
+    expected_label: "Estimate!!Total"
+    universe: occupied housing units
+    unit: persons per household
+    observation_type: survey
+    aggregation: none
+    caveat: "a mean: never averaged across geographies"
+    priority: P1
+  acs_average_household_size_owner:
+    source: acs
+    variables: {estimate: B25010_002E, moe: B25010_002M}
+    expected_label: "Estimate!!Total!!Owner occupied"
+    universe: owner-occupied housing units
+    unit: persons per household
+    observation_type: survey
+    aggregation: none
+    caveat: "a mean: never averaged across geographies"
+    priority: P1
+  acs_average_household_size_renter:
+    source: acs
+    variables: {estimate: B25010_003E, moe: B25010_003M}
+    expected_label: "Estimate!!Total!!Renter occupied"
+    universe: renter-occupied housing units
+    unit: persons per household
+    observation_type: survey
+    aggregation: none
+    caveat: "a mean: never averaged across geographies"
+    priority: P1
+  acs_mortgaged_share:
+    source: acs
+    table: "B25081"
+    numerator: [B25081_002E]
+    denominator: "B25081_001E"
+    moe_method: proportion
+    universe: "owner-occupied housing units"
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "share of owners with a mortgage, contract to purchase or similar debt"
+    priority: P1
+  acs_single_family_detached_share:
+    source: acs
+    table: "B25024"
+    numerator: [B25024_002E]
+    denominator: "B25024_001E"
+    moe_method: proportion
+    universe: "housing units"
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "structure type of all units, occupied or vacant"
+    priority: P1
+  acs_built_2010_or_later_share:
+    source: acs
+    table: "B25034"
+    numerator: [B25034_002E, B25034_003E]
+    denominator: "B25034_001E"
+    moe_method: proportion
+    universe: "housing units"
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "respondent-reported year built; a stock measure, not current construction (see building permits)"
+    priority: P1
+  acs_rental_vacancy_rate:
+    source: acs
+    table: "B25004+B25003"
+    numerator: [B25004_002E]
+    denominator: "B25003_003E + B25004_002E + B25004_003E"
+    moe_method: proportion
+    universe: "rental inventory: renter-occupied, for rent, rented not occupied"
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "Census definition; MOE approximated from components (moe_approximate). Not comparable with HVS rental vacancy"
+    priority: P1
+  acs_homeowner_vacancy_rate:
+    source: acs
+    table: "B25004+B25003"
+    numerator: [B25004_004E]
+    denominator: "B25003_002E + B25004_004E + B25004_005E"
+    moe_method: proportion
+    universe: "homeowner inventory: owner-occupied, for sale only, sold not occupied"
+    unit: percent
+    observation_type: derived
+    aggregation: ratio
+    caveat: "Census definition; MOE approximated from components (moe_approximate)"
+    priority: P1
+  acs_vacancy_status_distribution:
+    source: acs
+    table: B25004
+    bins: [B25004_002E, B25004_003E, B25004_004E, B25004_005E, B25004_006E, B25004_007E, B25004_008E]
+    universe: vacant housing units
+    unit: housing units
+    observation_type: survey
+    aggregation: sum
+    caveat: "seasonal and 'other vacant' units are not on the market"
+    priority: P1
+  acs_year_built_distribution:
+    source: acs
+    table: B25034
+    bins: [B25034_002E, B25034_003E, B25034_004E, B25034_005E, B25034_006E, B25034_007E, B25034_008E, B25034_009E, B25034_010E, B25034_011E]
+    universe: housing units
+    unit: housing units
+    observation_type: survey
+    aggregation: sum
+    caveat: "respondent-reported decade bins"
+    priority: P1
+  acs_units_in_structure_distribution:
+    source: acs
+    table: B25024
+    bins: [B25024_002E, B25024_003E, B25024_004E, B25024_005E, B25024_006E, B25024_007E, B25024_008E, B25024_009E, B25024_010E, B25024_011E]
+    universe: housing units
+    unit: housing units
+    observation_type: survey
+    aggregation: sum
+    caveat: "structure type"
+    priority: P1
+  fhfa_hpi_zip5_annual_change: {source: fhfa_hpi, universe: "single-family properties with Fannie Mae/Freddie Mac mortgages", unit: percent, frequencies: [annual], geographies: [zip], observation_type: observed, aggregation: none, caveat: "developmental all-transactions repeat-sales index (conforming loans), not a price; re-estimated each release; USPS ZIP code, not a ZCTA; comparable across areas", priority: P1}
+  fhfa_hpi_zip5_index: {source: fhfa_hpi, universe: "single-family properties with Fannie Mae/Freddie Mac mortgages", unit: index, frequencies: [annual], geographies: [zip], observation_type: observed, aggregation: none, caveat: "developmental all-transactions repeat-sales index (conforming loans), not a price; re-estimated each release; USPS ZIP code, not a ZCTA; base 100 in the first recorded year, so levels compare an area only with itself", priority: P2}
+  fhfa_hpi_zip5_2000_base: {source: fhfa_hpi, universe: "single-family properties with Fannie Mae/Freddie Mac mortgages", unit: index, frequencies: [annual], geographies: [zip], observation_type: observed, aggregation: none, caveat: "developmental all-transactions repeat-sales index (conforming loans), not a price; re-estimated each release; USPS ZIP code, not a ZCTA; 2000 = 100, absent where the index starts later", priority: P2}
+  fhfa_hpi_tract_annual_change: {source: fhfa_hpi, universe: "single-family properties with Fannie Mae/Freddie Mac mortgages", unit: percent, frequencies: [annual], geographies: [tract], observation_type: observed, aggregation: none, caveat: "developmental all-transactions repeat-sales index (conforming loans), not a price; re-estimated each release; 2020 census tracts; comparable across areas", priority: P1}
+  fhfa_hpi_tract_index: {source: fhfa_hpi, universe: "single-family properties with Fannie Mae/Freddie Mac mortgages", unit: index, frequencies: [annual], geographies: [tract], observation_type: observed, aggregation: none, caveat: "developmental all-transactions repeat-sales index (conforming loans), not a price; re-estimated each release; 2020 census tracts; base 100 in the first recorded year, so levels compare an area only with itself", priority: P2}
+  fhfa_hpi_tract_2000_base: {source: fhfa_hpi, universe: "single-family properties with Fannie Mae/Freddie Mac mortgages", unit: index, frequencies: [annual], geographies: [tract], observation_type: observed, aggregation: none, caveat: "developmental all-transactions repeat-sales index (conforming loans), not a price; re-estimated each release; 2020 census tracts; 2000 = 100, absent where the index starts later", priority: P2}
+  fhfa_hpi_zip3_index: {source: fhfa_hpi, universe: "single-family properties with Fannie Mae/Freddie Mac mortgages", unit: index, frequencies: [quarterly], geographies: [zip3], observation_type: observed, aggregation: none, caveat: "developmental all-transactions repeat-sales index (conforming loans), not a price; re-estimated each release; USPS 3-digit ZIP; rows flagged substituted_area_index carry the metro or state non-metro index, not the ZIP3 own", priority: P2}
+  uad_appraisal_count: {source: fhfa_uad, universe: "appraisals for single-family loans acquired by Fannie Mae and Freddie Mac", unit: appraisals, frequencies: [quarterly, annual], geographies: [nation, state, county, tract], observation_type: observed, aggregation: sum, caveat: "appraisers' opinions of value for Enterprise loans, not sale prices; cash, jumbo and FHA/VA purchases excluded; categories purchase / all_purposes; suppressed cells null; a count of appraisals, not of home sales", priority: P1}
+  uad_median_appraised_value: {source: fhfa_uad, universe: "appraisals for single-family loans acquired by Fannie Mae and Freddie Mac", unit: USD, frequencies: [quarterly, annual], geographies: [nation, state, county, tract], observation_type: observed, aggregation: none, caveat: "appraisers' opinions of value for Enterprise loans, not sale prices; cash, jumbo and FHA/VA purchases excluded; categories purchase / all_purposes; suppressed cells null", priority: P1}
+  uad_p25_appraised_value: {source: fhfa_uad, universe: "appraisals for single-family loans acquired by Fannie Mae and Freddie Mac", unit: USD, frequencies: [quarterly, annual], geographies: [nation, state, county, tract], observation_type: observed, aggregation: none, caveat: "appraisers' opinions of value for Enterprise loans, not sale prices; cash, jumbo and FHA/VA purchases excluded; categories purchase / all_purposes; suppressed cells null", priority: P2}
+  uad_p75_appraised_value: {source: fhfa_uad, universe: "appraisals for single-family loans acquired by Fannie Mae and Freddie Mac", unit: USD, frequencies: [quarterly, annual], geographies: [nation, state, county, tract], observation_type: observed, aggregation: none, caveat: "appraisers' opinions of value for Enterprise loans, not sale prices; cash, jumbo and FHA/VA purchases excluded; categories purchase / all_purposes; suppressed cells null", priority: P2}
+  uad_contract_to_appraised_ratio: {source: fhfa_uad, universe: "purchase appraisals of Enterprise loans", unit: ratio, frequencies: [quarterly, annual], geographies: [nation, state, county, tract], observation_type: observed, aggregation: none, caveat: "mean contract price / appraised value; a market-tightness signal, not a price", priority: P2}
+  uad_appraised_below_contract_share: {source: fhfa_uad, universe: "purchase appraisals of Enterprise loans", unit: percent, frequencies: [quarterly, annual], geographies: [nation, state, county, tract], observation_type: observed, aggregation: none, caveat: "share of purchase appraisals below the contract price", priority: P2}
   irs_domestic_inflow_individuals: {source: irs_soi_migration, direction: inflow, row: "97/000", field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
   irs_domestic_outflow_individuals: {source: irs_soi_migration, direction: outflow, row: "97/000", field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
   irs_foreign_inflow_individuals: {source: irs_soi_migration, direction: inflow, row: "98/000", field: n2, unit: individuals, observation_type: observed, aggregation: sum, caveat: "filers whose prior address was abroad; filer universe", priority: P0}
@@ -468,6 +676,37 @@ metrics:
 
 # Display names for the UI and exports. Every metric needs one (backend/tests/test_api.py).
 display_names:
+  uad_appraisal_count: "Appraisals (Enterprise single-family)"
+  uad_median_appraised_value: "Median appraised value (not sale price)"
+  uad_p25_appraised_value: "Appraised value, 25th percentile"
+  uad_p75_appraised_value: "Appraised value, 75th percentile"
+  uad_contract_to_appraised_ratio: "Contract price / appraised value"
+  uad_appraised_below_contract_share: "Appraisals below contract price"
+  fhfa_hpi_zip5_annual_change: "FHFA HPI annual change (ZIP code)"
+  fhfa_hpi_zip5_index: "FHFA HPI (ZIP code, first year = 100)"
+  fhfa_hpi_zip5_2000_base: "FHFA HPI (ZIP code, 2000 = 100)"
+  fhfa_hpi_tract_annual_change: "FHFA HPI annual change (tract)"
+  fhfa_hpi_tract_index: "FHFA HPI (tract, first year = 100)"
+  fhfa_hpi_tract_2000_base: "FHFA HPI (tract, 2000 = 100)"
+  fhfa_hpi_zip3_index: "FHFA HPI (3-digit ZIP, quarterly)"
+  acs_median_year_built: "Median year structure built"
+  acs_median_owner_costs: "Median monthly owner costs"
+  acs_median_owner_costs_with_mortgage: "Median monthly owner costs (with mortgage)"
+  acs_median_owner_costs_without_mortgage: "Median monthly owner costs (no mortgage)"
+  acs_median_contract_rent: "Median contract rent (current tenants)"
+  acs_median_rent_to_income: "Median gross rent as % of income"
+  acs_median_housing_costs: "Median monthly housing costs"
+  acs_average_household_size: "Average household size"
+  acs_average_household_size_owner: "Average household size (owners)"
+  acs_average_household_size_renter: "Average household size (renters)"
+  acs_mortgaged_share: "Owners with a mortgage"
+  acs_single_family_detached_share: "Single-family detached share"
+  acs_built_2010_or_later_share: "Housing built 2010 or later"
+  acs_rental_vacancy_rate: "Rental vacancy rate"
+  acs_homeowner_vacancy_rate: "Homeowner vacancy rate"
+  acs_vacancy_status_distribution: "Vacant units by status"
+  acs_year_built_distribution: "Housing units by year built"
+  acs_units_in_structure_distribution: "Housing units by structure type"
   pep_population: "Population (PEP estimate)"
   acs_population: "Population (ACS)"
   acs_households: "Households"

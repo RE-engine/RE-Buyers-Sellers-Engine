@@ -31,6 +31,7 @@ ATTRIBUTION = {
                 "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.",
     "freddie_pmms": "Freddie Mac, Primary Mortgage Market Survey (PMMS). Used with attribution; values unaltered.",
     "realtor_inventory": "Realtor.com Economic Research.",
+    "fhfa_uad": "Federal Housing Finance Agency, Uniform Appraisal Dataset (UAD) Aggregate Statistics.",
 }
 
 # Explicit product precedence, applied after period and availability and before release_id, wherever one query can
@@ -49,6 +50,9 @@ PRODUCT_RANK_O = product_rank_sql("o.product")
 
 VIEWS = ("observations", "observations_by_metric", "geographies", "metro_members", "series_breaks", "forecasts",
          "forecast_evaluations", "segments")
+# Small-area store (pipelines/small_area.py, transform version 6+): one hive-partitioned observation set plus tables.
+SMALL_AREA_TABLES = ("small_area_releases", "small_area_geographies", "small_area_members", "small_area_relationships",
+                     "coverage_registry")
 
 
 class SnapshotNotFound(KeyError):
@@ -88,6 +92,9 @@ class Snapshot:
     def has(self, name: str) -> bool:
         return (self.path / f"{name}.parquet").is_file()
 
+    def has_small_area(self) -> bool:
+        return (self.path / "small_area").is_dir() and self.has("small_area_geographies")
+
 
 class Store:
     def __init__(self, data_dir: Path):
@@ -115,7 +122,7 @@ class Store:
         path = output_dir(self.data_dir, sid)
         # Forecasts are written after the build; a snapshot opened in between is reopened once they appear. The old
         # connection is not closed here: a request may still hold it, and it closes when its last reference goes.
-        files = tuple(n for n in VIEWS if (path / f"{n}.parquet").is_file())
+        files = tuple(n for n in VIEWS + SMALL_AREA_TABLES if (path / f"{n}.parquet").is_file())
         with self._lock:
             if sid in self._open and self._files.get(sid) == files:
                 return self._open[sid]
@@ -124,6 +131,9 @@ class Store:
             con = duckdb.connect(config={"memory_limit": "1GB", "threads": int(os.environ.get("RE_DUCKDB_THREADS", "2"))})
             for name in files:
                 con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet({path_literal(path / f'{name}.parquet')})")
+            if (path / "small_area").is_dir():
+                con.execute("CREATE VIEW small_area_observations AS SELECT * FROM read_parquet("
+                            f"{path_literal(path / 'small_area' / '*' / 'data.parquet')}, hive_partitioning = true)")
             if "observations" in files and "observations_by_metric" not in files:  # built before the metric-ordered copy
                 con.execute("CREATE VIEW observations_by_metric AS SELECT * FROM observations")
             snap = Snapshot(sid, path, con, json.loads((path / "build.json").read_text()))

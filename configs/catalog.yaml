@@ -27,6 +27,18 @@ acs:
     B23025: [1, 2, 3, 4, 5, 6, 7]
     B25064: [1]  # median gross rent (renter-occupied units paying cash rent)
     B25103: [1]  # median real estate taxes paid (owner-occupied units)
+    # Nationwide expansion (2026-12-07): vacancy status, housing age, structure type, mortgage status, owner and renter
+    # costs, household size. Sizes read by HEAD on 2026-12-07: 5-year 2024 about 290 MB for all ten, 1-year about 4 MB each.
+    B25004: [1, 2, 3, 4, 5, 6, 7, 8]  # vacancy status
+    B25034: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]  # year structure built
+    B25035: [1]  # median year structure built
+    B25024: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]  # units in structure
+    B25081: [1, 2, 9]  # mortgage status
+    B25088: [1, 2, 3]  # median selected monthly owner costs by mortgage status
+    B25058: [1]  # median contract rent
+    B25071: [1]  # median gross rent as a percentage of household income
+    B25105: [1]  # median monthly housing costs
+    B25010: [1, 2, 3]  # average household size by tenure
   core_tables: [B01003, B11001, B25001, B25002, B25003, B19013, B25077]
   releases:
     # cbsa_vintage: OMB delineation used by the release's metro estimates. 2023: ACS 2023 geography-changes page
@@ -73,6 +85,29 @@ fhfa_hpi:
   # Annual county indexes (developmental, all-transactions, NSA), listed on https://www.fhfa.gov/data/hpi/datasets.
   # Published only as .xlsx; the workbook states its own update date.
   county_annual_url: https://www.fhfa.gov/hpi/download/annual/hpi_at_county.xlsx
+  # Nationwide expansion (2026-12-07), same dataset page. Sizes by HEAD on 2026-12-07. All developmental,
+  # all-transactions, not seasonally adjusted, re-estimated each release. ZIP files use USPS ZIP codes, not ZCTAs.
+  small_area:
+    hpi_zip5_annual: {kind: fhfa_zip5_annual, url: "https://www.fhfa.gov/hpi/download/annual/hpi_at_zip5.xlsx", format: xlsx}  # 39.8 MB
+    hpi_zip3_quarterly: {kind: fhfa_zip3_quarterly, url: "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_3zip.xlsx", format: xlsx}  # 3.2 MB
+    hpi_tract_annual: {kind: fhfa_tract_annual, url: "https://www.fhfa.gov/hpi/download/annual/hpi_at_tract.csv", format: csv,
+                       columns: [tract, state_abbr, year, annual_change, hpi, hpi1990, hpi2000]}  # 89.9 MB
+
+fhfa_uad:
+  # FHFA Uniform Appraisal Dataset aggregate statistics (Enterprise single-family appraisals), page
+  # https://www.fhfa.gov/data/uniform-appraisal-dataset-aggregate-statistics (read 2026-12-07; files released 2024-12-18,
+  # no license terms stated on the page). Appraised values are appraisers' opinions of value, never sale prices.
+  # Sizes by HEAD 2026-12-07: tract 144.8 MB, state 81.6 MB, county 27.9 MB, national 2.0 MB (zipped CSV). The
+  # 100-largest-metro file (157.9 MB) is not fetched: it covers 100 CBSAs only. Streamed from the zip, never extracted.
+  terms_url: https://www.fhfa.gov/data/uniform-appraisal-dataset-aggregate-statistics
+  published_at: 2024-12-18
+  publication_evidence: https://www.fhfa.gov/data/uniform-appraisal-dataset-aggregate-statistics
+  base: https://www.fhfa.gov/sites/default/files/2024-12/
+  files:
+    uad_ent_sf_nat: {level: national, file: UADAggs_ent_sf_nat_v3_3}
+    uad_ent_sf_state: {level: state, file: UADAggs_ent_sf_state_v3_3}
+    uad_ent_sf_county: {level: county, file: UADAggs_ent_sf_county_v3_3}
+    uad_ent_sf_tract: {level: tract, file: UADAggs_ent_sf_tract_v3_3}
 
 geography:
   terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
@@ -81,6 +116,18 @@ geography:
     cb_2023_state_20m: {kind: cb_state, url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_20m.zip", members: [cb_2023_us_state_20m.shp, cb_2023_us_state_20m.dbf]}
     cb_2023_county_20m: {kind: cb_county, url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_county_20m.zip", members: [cb_2023_us_county_20m.shp, cb_2023_us_county_20m.dbf]}
     cb_2023_cbsa_20m: {kind: cb_cbsa, url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_cbsa_20m.zip", members: [cb_2023_us_cbsa_20m.shp, cb_2023_us_cbsa_20m.dbf]}
+    # Nationwide expansion (2026-12-07): 2024 Gazetteer files (land and water area, internal point) and the 2020
+    # relationship files that document non-nesting ZCTAs and the 2010 -> 2020 tract redraw. About 32 MB in all.
+    gaz_2024_tracts: {kind: gazetteer_tract, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_tracts_national.zip", members: [2024_Gaz_tracts_national.txt]}
+    gaz_2024_zcta: {kind: gazetteer_zcta, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_zcta_national.zip", members: [2024_Gaz_zcta_national.txt]}
+    gaz_2024_cousubs: {kind: gazetteer_county_subdivision, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_cousubs_national.zip", members: [2024_Gaz_cousubs_national.txt]}
+    gaz_2024_place: {kind: gazetteer_place, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_place_national.zip", members: [2024_Gaz_place_national.txt]}
+    gaz_2024_counties: {kind: gazetteer_county, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_counties_national.zip", members: [2024_Gaz_counties_national.txt]}
+    gaz_2024_cbsa: {kind: gazetteer_cbsa, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_cbsa_national.zip", members: [2024_Gaz_cbsa_national.txt]}
+    rel2020_zcta_county: {kind: rel_zcta_county, url: "https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt",
+                          delimiter: "|", columns: [GEOID_ZCTA5_20, GEOID_COUNTY_20, AREALAND_PART, AREALAND_ZCTA5_20, AREALAND_COUNTY_20]}
+    rel2020_tract_tract10: {kind: rel_tract20_tract10, url: "https://www2.census.gov/geo/docs/maps-data/data/rel2020/tract/tab20_tract20_tract10_natl.txt",
+                            delimiter: "|", columns: [GEOID_TRACT_20, GEOID_TRACT_10, AREALAND_PART, AREALAND_TRACT_20, AREALAND_TRACT_10]}
 
 hmda:
   terms_url: https://ffiec.cfpb.gov/documentation/

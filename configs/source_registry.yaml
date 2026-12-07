@@ -1,0 +1,115 @@
+# Nationwide source register (2026-12-07). One entry per source considered, integrated or not.
+# category: A authorized, no credentials | B free credential needed | C needs an owner/other authorization |
+#           D commercial licence | E unsuitable or unavailable
+# Terms are quoted or paraphrased only from pages read; "to_verify" marks what was not read in this pass. Public
+# access is never taken as commercial authorization. status: integrated | gated (adapter or plan, not fetched) |
+# documented (no adapter) | rejected.
+# Served by GET /api/v1/coverage/registry together with measured coverage. Owner decisions: docs/owner-decisions.md.
+schema_version: 1
+sources:
+  acs:
+    publisher: U.S. Census Bureau, American Community Survey (table-based summary files)
+    category: A
+    status: integrated
+    access: bulk files, https://www2.census.gov/programs-surveys/acs/summary_file/
+    credentials: none
+    cost: 0
+    commercial_use: "permitted (U.S. government work; Census asks for a non-endorsement notice)"
+    redistribution: permitted with attribution
+    geography: nation, state, county, metro, micro, county subdivision, place, ZCTA, tract, block group, school district
+    history: "1-year 2018-2025 (2020 not released), 5-year 2015-2019 (prototype) and 2020-2024"
+    frequency: annual
+    lag: "about 9-13 months after the reference year"
+    revisions: none after release (errata only)
+    quality: "survey estimates with 90% MOEs; small-area CVs often over 30%"
+    storage: "about 1.6 GB raw for 28 tables x 9 releases (all summary levels in each file)"
+  population_estimates: {publisher: Census Bureau PEP, category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "state, county, metro", frequency: annual, revisions: "each vintage revises the decade"}
+  irs_soi_migration: {publisher: IRS Statistics of Income, category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "state, county flows", frequency: annual, lag: "about 2 years"}
+  fhfa_hpi:
+    publisher: Federal Housing Finance Agency
+    category: A
+    status: integrated
+    access: "https://www.fhfa.gov/data/hpi/datasets (master CSV, county/ZIP5/ZIP3/tract workbooks and CSV)"
+    credentials: none
+    cost: 0
+    commercial_use: "public data; no licence restriction stated on the dataset page"
+    redistribution: "permitted with attribution (no restriction stated)"
+    geography: "nation, census division, state, metro, county, USPS 5-digit and 3-digit ZIP, 2020 census tract"
+    history: "1975+ (master), tracts and ZIP5 from first recorded year"
+    frequency: "monthly/quarterly (master, ZIP3), annual (county, ZIP5, tract)"
+    revisions: "whole history re-estimated every release; only the latest vintage is downloadable"
+    quality: "repeat-sales index of conforming-loan properties; developmental below the county; not prices"
+    storage: "about 160 MB raw"
+  fhfa_uad:
+    publisher: FHFA, Uniform Appraisal Dataset aggregate statistics
+    category: A
+    status: integrated
+    access: "https://www.fhfa.gov/data/uniform-appraisal-dataset-aggregate-statistics (zipped CSV, released 2024-12-18)"
+    credentials: none
+    cost: 0
+    commercial_use: "no terms stated on the page (to_verify with UADdata@fhfa.gov before commercial redistribution)"
+    redistribution: to_verify
+    geography: "nation, state, county, 2020 tract (Enterprise single-family); 100 largest metros not fetched"
+    history: "2013Q1-2024Q3 quarterly, 2013-2023 annual"
+    quality: "appraised values for Enterprise loans; small cells suppressed by FHFA (about 31% of tract-year cells)"
+    storage: "256 MB raw (tract file 4.9 GB uncompressed, streamed, never extracted)"
+  hmda: {publisher: FFIEC / CFPB, category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "tract and up (2024 national; county extracts 2018-2025 for samples)", frequency: annual, lag: "about 6 months", note: "loans, not sales; cash purchases absent"}
+  bls_laus: {publisher: BLS, category: "A (states and samples) / B (all counties and metros need a free key, owner decision 7)", status: integrated, credentials: "BLS_API_KEY for full coverage", cost: 0}
+  bls_qcew: {publisher: BLS, category: A, status: integrated, credentials: none, cost: 0, geography: "county and up", frequency: quarterly}
+  building_permits: {publisher: Census Building Permits Survey, category: A, status: integrated, credentials: none, cost: 0, geography: "county (monthly, annual); place-level files exist and are the next construction source", note: "authorizations, not starts"}
+  freddie_pmms: {publisher: Freddie Mac, category: A, status: integrated, credentials: none, cost: 0, commercial_use: "with attribution, values unaltered", geography: nation}
+  geography:
+    publisher: Census Bureau TIGER cartographic boundaries, Gazetteer 2024, 2020 relationship files; OMB 2023 delineation
+    category: A
+    status: integrated
+    credentials: none
+    cost: 0
+    storage: "about 35 MB raw"
+  realtor_inventory:
+    publisher: Realtor.com Economic Research
+    category: C
+    status: gated
+    credentials: none
+    commercial_use: "no licence stated for redistribution or commercial use"
+    gate: "owner decision 18 (catalog realtor_inventory.approved: false); adapter built and tested"
+    geography: "nation, state, metro, county, ZIP (monthly, 2016+)"
+  redfin_data_center:
+    publisher: Redfin Data Center
+    category: D
+    status: gated
+    access: "https://www.redfin.com/news/data-center/downloads/"
+    credentials: none
+    commercial_use: "prohibited: 'Data may be used for non-commercial purposes only, with attribution to Redfin.' (downloads page, read 2026-12-07)"
+    redistribution: "Terms of Use s.2.3.3 bar reproduction/redistribution except as the Services permit; s.2.3.5 bars automated crawling without written permission"
+    gate: "owner decision N1 (new): non-commercial research use only, or written permission from economics@rocket.com"
+    geography: to_verify (file URLs and levels not confirmed in this pass)
+  zillow_research:
+    publisher: Zillow Research
+    category: C
+    status: documented
+    commercial_use: "to_verify: https://www.zillow.com/research/data/ refused automated fetch (HTTP 403) on 2026-12-07"
+    gate: "terms must be read by a person before any adapter; ZHVI/ZORI are model-based indexes, not transactions"
+  hud_fmr:
+    publisher: HUD Office of Policy Development and Research
+    category: C
+    status: gated
+    credentials: "yearly files: none; HUD USER API: free token"
+    gate: "owner decision 24 (preserved); page fetch returned an empty 202 on 2026-12-07, so file URLs are to_verify"
+    note: "40th-percentile program rent standard; FMR areas are not CBSAs"
+  hud_safmr: {publisher: HUD, category: C, status: gated, gate: "owner decision 24", geography: "ZIP code (designated metros)", note: "administrative benchmark, not observed rents"}
+  hud_usps_crosswalk: {publisher: HUD / USPS, category: B, status: documented, credentials: free HUD USER token (owner action), note: "address-weighted ZIP-tract-county shares; quarterly"}
+  fred_alfred: {publisher: Federal Reserve Bank of St. Louis, category: B, status: documented, credentials: free FRED API key (owner action), note: "release-by-release vintages for selected FHFA national/state series; third-party series keep their owners' terms"}
+  nces_edge_ccd: {publisher: NCES (EDGE boundaries, Common Core of Data), category: C, status: gated, gate: "0004 P2 D1 (catalog school_districts.approved: false)", note: "district boundaries and enrollment; public data, gated by owner decision"}
+  nces_sabs: {publisher: NCES School Attendance Boundary Survey, category: E, status: rejected, note: "experimental 2015-16 only; attendance zones joined to values are the school premium excluded by decisions 16 and 23"}
+  education_outcomes: {publisher: "state education departments, EDFacts", category: C, status: gated, gate: "school-district D3 (outcomes out of scope)"}
+  census_hvs: {publisher: Census Housing Vacancies and Homeownership, category: A, status: documented, note: "national, regional and 75 metros only; ACS vacancy covers all areas"}
+  census_new_residential_construction: {publisher: Census, category: A, status: documented, note: "starts and completions national/regional only"}
+  sec_edgar: {publisher: SEC EDGAR, category: A, status: documented, note: "primary source for corporate events; SEC fair-access policy requires a User-Agent naming a contact, which is an owner action"}
+  state_warn_notices: {publisher: state labor departments, category: "A to C by state", status: documented, note: "layoff/closure notices; fragmented formats and terms per state"}
+  regrid_parcels: {publisher: Regrid (Loveland Technologies), category: D, status: gated, note: "nationwide parcels under paid licence; adapter contract only (docs/nationwide/parcels-transactions.md)"}
+  attom_corelogic: {publisher: "ATTOM, CoreLogic/Cotality, others", category: D, status: gated, note: "paid deed/assessor data; never purchased; adapter contract only"}
+  county_assessor_recorder:
+    publisher: county assessors and recorders; statewide GIS portals
+    category: "A to D by jurisdiction"
+    status: gated
+    note: "terms vary by jurisdiction; parcel records and owner names out of scope by design; adapter contract only until a jurisdiction's terms are reviewed"

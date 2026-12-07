@@ -92,12 +92,18 @@ def _fhfa(cfg: dict) -> list[SourceSpec]:
         attributes={"kind": "fhfa_master", "release_lag_days": cfg["release_lag_days"], "release_lag_evidence": cfg["release_lag_evidence"]})] + (
         [SourceSpec(source_id="fhfa_hpi", release_id="hpi_county_annual", url=cfg["county_annual_url"], terms_url=cfg["terms_url"],
                     required_members=["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"],
-                    attributes={"kind": "fhfa_county_annual"})] if cfg.get("county_annual_url") else [])
+                    attributes={"kind": "fhfa_county_annual"})] if cfg.get("county_annual_url") else []) + [
+        SourceSpec(source_id="fhfa_hpi", release_id=k, url=a["url"], terms_url=cfg["terms_url"],
+                   required_members=["xl/worksheets/sheet1.xml"] if a["format"] == "xlsx" else None,
+                   required_columns=a.get("columns"), attributes={"kind": a["kind"]})
+        for k, a in (cfg.get("small_area") or {}).items()]
 
 
 def _geography(cfg: dict) -> list[SourceSpec]:
+    """Zip archives are checked by member; plain text files (relationship files) by header columns."""
     return [SourceSpec(source_id="geography", release_id=k, url=a["url"], terms_url=cfg["terms_url"],
-                       required_members=a["members"], attributes={"kind": a["kind"]})
+                       required_members=a.get("members"), required_columns=a.get("columns"),
+                       delimiter=a.get("delimiter", ","), attributes={"kind": a["kind"]})
             for k, a in cfg["artifacts"].items()]
 
 
@@ -202,7 +208,14 @@ def _realtor(cfg: dict) -> list[SourceSpec]:
             for kind, url in cfg["files"].items()]
 
 
-BUILDERS = {"acs": _acs, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
+def _uad(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="fhfa_uad", release_id=k, url=f"{cfg['base']}{f['file']}.zip", terms_url=cfg["terms_url"],
+                       published_at=cfg.get("published_at"), publication_evidence=cfg.get("publication_evidence"),
+                       required_members=[f"{f['file']}.csv"], attributes={"kind": "fhfa_uad", "level": f["level"]})
+            for k, f in cfg["files"].items()]
+
+
+BUILDERS = {"acs": _acs, "fhfa_uad": _uad, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
             "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
             "school_districts": _school_districts, "building_permits": _bps, "bls_qcew": _qcew,
             "freddie_pmms": _pmms, "realtor_inventory": _realtor}
