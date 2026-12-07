@@ -11,6 +11,7 @@ const PAGES: [string, string, (p: Page) => Promise<void>][] = [
   ["map", "/map/?map_geo=state", (p) => p.locator("[data-state=painted]").waitFor()],
   ["compare", "/compare/?geos=metro:12420,metro:19100", (p) => p.getByRole("table").first().waitFor()],
   ["rankings", "/rankings/", (p) => p.getByRole("table").first().waitFor()],
+  ["indices", "/indices/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
   ["segments", "/segments/", (p) => p.getByRole("table", { name: "Segment medians" }).waitFor()],
   ["forecasts", "/forecasts/?geo=metro:12420", (p) => p.getByTestId("forecast-targets").waitFor()],
   ["scenarios", "/scenarios/?geo=county:48453&rate_pct=6.5", (p) => p.getByTestId("scenario-result").waitFor()],

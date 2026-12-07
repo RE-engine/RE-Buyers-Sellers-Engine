@@ -75,3 +75,22 @@ test("a11y and 320px reflow on enriched county drill-down map", async ({ page })
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("buyer and seller tabs show historical series and listing-gate disclosure", async ({ page }) => {
+  await page.goto("/explore/?geo=metro:12420&tab=buyers");
+  await expect(page.getByRole("region", { name: "Purchasing power summary" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Historical Buyer Activity & Income Indicators" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Homeowners" }).click();
+  await expect(page.getByText(/Owner Decision 18/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Historical Seller, Turnover & Supply Indicators" })).toBeVisible();
+});
+
+test("indices page and data freshness monitor degrade cleanly before backend merge", async ({ page }) => {
+  await page.goto("/indices/");
+  await expect(page.getByRole("heading", { level: 1, name: /Market Indices/ })).toBeVisible();
+  await page.goto("/data/");
+  await expect(page.getByRole("region", { name: "Automated data freshness monitor" })).toBeVisible();
+  await page.goto("/forecasts/");
+  await expect(page.getByRole("region", { name: "Evidence classification" })).toBeVisible();
+});

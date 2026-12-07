@@ -17,11 +17,23 @@ const MATRIX_METRICS = [
   "acs_homeownership_rate",
   "acs_vacancy_rate",
   "demand_pressure",
+  "bps_units_total",
   "irs_net_migration_rate_filer",
   "hmda_purchase_originations",
+  "qcew_employment",
+  "qcew_avg_annual_pay",
   "acs_owner_cost_burden_share",
   "acs_unemployment_rate",
 ] as const;
+
+interface SavedComparison {
+  id: string;
+  label: string;
+  geos: string[];
+  metric: string;
+}
+
+const STORAGE_KEY = "re_saved_comparisons_v1";
 
 function GeoName({ g, snapshot }: { g: string; snapshot: string | null }) {
   const p = parseGeo(g)!;
@@ -115,6 +127,27 @@ function MultiMetricMatrix({ geos }: { geos: string[] }) {
 export default function ComparePage() {
   const sel = useSelection();
   const metrics = useMetrics();
+  const [saved, setSaved] = useState<SavedComparison[]>([]);
+  const [saveLabel, setSaveLabel] = useState("");
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) setSaved(JSON.parse(raw) as SavedComparison[]);
+    } catch {
+      /* ignore localStorage failures */
+    }
+  }, []);
+
+  const persistSaved = (next: SavedComparison[]) => {
+    setSaved(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  };
+
   const geos = parseGeoList(sel.get("geos") ?? (sel.geo ? geoKey(sel.geo) : null));
   const metric = sel.get("metric") ?? "acs_homeownership_rate";
   const product = sel.get("product");
@@ -127,12 +160,34 @@ export default function ComparePage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Side-by-Side Market Comparison</h1>
-        <p className="text-xs text-ink-2">Compare 2 to 5 geographies on a single common release with 90% MOE significance testing and territorial-overlap guards.</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Side-by-Side Market Comparison</h1>
+          <p className="text-xs text-ink-2">Compare 2 to 5 geographies on a single common release with 90% MOE significance testing and territorial-overlap guards.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-ink-2">Historical replay:</span>
+          {[
+            [null, "Latest"],
+            ["2026-01-01", "Jan 2026"],
+            ["2025-01-01", "Jan 2025"],
+            ["2024-01-01", "Jan 2024"],
+          ].map(([dt, lbl]) => (
+            <button
+              key={lbl}
+              type="button"
+              onClick={() => sel.update({ as_of: dt })}
+              className={`rounded border px-2 py-0.5 ${
+                sel.asOf === dt ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface text-ink-2 hover:text-ink"
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="panel p-3">
+      <div className="panel p-3 space-y-3">
         <div className="flex flex-wrap items-end gap-3">
           {geos.length < MAX && (
             <GeoSearch
@@ -181,7 +236,7 @@ export default function ComparePage() {
             </button>
           )}
         </div>
-        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Selected markets">
+        <ul className="flex flex-wrap gap-2" aria-label="Selected markets">
           {geos.map((g) => (
             <li key={g} className="flex items-center gap-2 rounded border border-axis bg-surface-2 px-2.5 py-1 text-xs">
               <GeoName g={g} snapshot={sel.snapshot} />
@@ -197,6 +252,62 @@ export default function ComparePage() {
             </li>
           ))}
         </ul>
+
+        {/* Saved Comparison Configurations */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-ink-2">Saved sets:</span>
+            <button
+              type="button"
+              className="text-accent underline"
+              onClick={() => sel.update({ geos: "metro:12420,metro:19100,metro:26420", metric: "acs_price_to_income" })}
+            >
+              TX Metros Affordability
+            </button>
+            {saved.map((item) => (
+              <span key={item.id} className="inline-flex items-center gap-1 rounded border border-line bg-surface-2 px-2 py-0.5">
+                <button
+                  type="button"
+                  className="text-accent underline"
+                  onClick={() => sel.update({ geos: item.geos.join(","), metric: item.metric })}
+                >
+                  {item.label}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete saved comparison ${item.label}`}
+                  className="text-ink-2 hover:text-critical"
+                  onClick={() => persistSaved(saved.filter((x) => x.id !== item.id))}
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
+          </div>
+          {ready && (
+            <form
+              className="flex items-center gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const lbl = saveLabel.trim() || `${geos.length} markets (${metrics.name(metric).slice(0, 18)})`;
+                persistSaved([...saved.slice(-7), { id: String(Date.now()), label: lbl, geos, metric }]);
+                setSaveLabel("");
+              }}
+            >
+              <input
+                type="text"
+                placeholder="Save set name…"
+                aria-label="Comparison set name"
+                className="control-input w-36 py-1 text-xs"
+                value={saveLabel}
+                onChange={(e) => setSaveLabel(e.target.value)}
+              />
+              <button type="submit" className="btn-terminal py-1">
+                Save set
+              </button>
+            </form>
+          )}
+        </div>
       </div>
 
       {!ready && <p className="text-sm text-ink-2">Add at least two markets (up to five) to compare them on one release.</p>}

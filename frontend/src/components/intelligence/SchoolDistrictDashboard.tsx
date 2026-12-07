@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Async } from "@/components/Async";
 import { GeoSearch } from "@/components/GeoSearch";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatMoe, formatValue } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
+import type { Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, GeoType, Observation, Profile } from "@/types/api";
 import type {
@@ -35,6 +36,14 @@ export function SchoolDistrictDashboard() {
 
   const status = useApi<Envelope<SchoolDistrictStatusResponse>>(
     apiUrl("/intelligence/school-districts/status", { snapshot_id: sel.snapshot }),
+  );
+  const stateBounds = useApi<Boundaries>(apiUrl("/boundaries/state", { snapshot_id: sel.snapshot }));
+  const stateOptions = useMemo(
+    () =>
+      [...(stateBounds.data?.features ?? [])]
+        .map((f) => ({ id: f.properties.geo_id, name: f.properties.name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [stateBounds.data],
   );
 
   const inMarket = useApi<Envelope<{ market_type: string; market_id: string; districts: SchoolDistrictMarketItem[] }>>(
@@ -171,6 +180,19 @@ export function SchoolDistrictDashboard() {
       {tab === "rankings" && (
         <div id="sd-panel-rankings" role="tabpanel" aria-labelledby="sd-tab-rankings" className="space-y-3">
           <div className="panel flex flex-wrap items-end gap-3 p-3 text-xs">
+            {stateOptions.length > 0 && (
+              <label className="flex flex-col gap-1">
+                <span className="font-semibold uppercase tracking-wider text-ink-2">State</span>
+                <select className="control-input" value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+                  <option value="">All states</option>
+                  {stateOptions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="flex flex-col gap-1">
               <span className="font-semibold uppercase tracking-wider text-ink-2">State FIPS</span>
               <input

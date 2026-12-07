@@ -8,7 +8,7 @@ import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatGrowth, formatValue } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
-import type { Envelope, Signals } from "@/types/api";
+import type { Envelope, Observation, Profile, Signals } from "@/types/api";
 import type {
   EventStudyResponse,
   ExpansionEventItem,
@@ -50,6 +50,7 @@ export function ExpansionDashboard() {
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [verificationFilter, setVerificationFilter] = useState("");
+  const [sectorFilter, setSectorFilter] = useState("");
   const [stateFilter, setStateFilter] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<"announced_desc" | "announced_asc" | "jobs_desc" | "capex_desc" | "org">("announced_desc");
   const [query, setQuery] = useState("");
@@ -93,8 +94,10 @@ export function ExpansionDashboard() {
     }),
   );
 
+  const sectors = [...new Set((events.data?.data.events ?? []).map((e) => e.sector).filter((s): s is string => !!s))].sort();
   const filteredEvents = (events.data?.data.events ?? [])
     .filter((ev) => !verificationFilter || (ev.verification_status ?? "unverified") === verificationFilter)
+    .filter((ev) => !sectorFilter || ev.sector === sectorFilter)
     .sort((a, b) => {
       if (sortBy === "announced_asc") return a.announced_on.localeCompare(b.announced_on);
       if (sortBy === "jobs_desc") return (b.jobs_announced ?? -1) - (a.jobs_announced ?? -1);
@@ -115,6 +118,18 @@ export function ExpansionDashboard() {
   const localSignals = useApi<Envelope<Signals>>(
     eventSignalTarget ? apiUrl(`/geographies/${eventSignalTarget.type}/${eventSignalTarget.id}/signals`, sel.apiParams) : null,
   );
+  const localProfileTarget = selectedEvent?.county
+    ? { type: "county" as const, id: selectedEvent.county }
+    : selectedEvent?.metro
+      ? { type: "metro" as const, id: selectedEvent.metro }
+      : null;
+  const localProfile = useApi<Envelope<Profile>>(
+    localProfileTarget ? apiUrl(`/geographies/${localProfileTarget.type}/${localProfileTarget.id}/profile`, sel.apiParams) : null,
+  );
+  const localObsList: Observation[] = localProfile.data?.data
+    ? Object.values(localProfile.data.data).flat().filter((o): o is Observation => !!o && typeof o === "object" && "metric_code" in o)
+    : [];
+  const pickLocal = (code: string, category = "") => localObsList.find((o) => o.metric_code === code && o.category === category);
 
   return (
     <div className="space-y-5">
@@ -371,6 +386,14 @@ export function ExpansionDashboard() {
               <option value="partially_verified">Partially verified</option>
               <option value="unverified">Unverified</option>
             </select>
+            <select aria-label="Filter by sector" className="control-input py-1" value={sectorFilter} onChange={(e) => setSectorFilter(e.target.value)}>
+              <option value="">All sectors</option>
+              {sectors.map((sec) => (
+                <option key={sec} value={sec}>
+                  {sec}
+                </option>
+              ))}
+            </select>
             <select aria-label="Sort events" className="control-input py-1" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
               <option value="announced_desc">Newest announced</option>
               <option value="announced_asc">Oldest announced</option>
@@ -511,7 +534,7 @@ export function ExpansionDashboard() {
                     </p>
                   )}
 
-                  {eventSignalTarget && localSignals.data && (
+                  {eventSignalTarget && (localSignals.data || localObsList.length > 0) && (
                     <div className="rounded border border-line bg-surface-2 p-2 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-ink">Local Market Context</span>
@@ -522,7 +545,7 @@ export function ExpansionDashboard() {
                           Open profile →
                         </Link>
                       </div>
-                      {localSignals.data.data.home_price_momentum && (
+                      {localSignals.data?.data?.home_price_momentum && (
                         <p className="text-ink-2">
                           FHFA 4Q HPI change:{" "}
                           <strong className="text-ink tabular">
@@ -531,7 +554,7 @@ export function ExpansionDashboard() {
                           ({localSignals.data.data.home_price_momentum.period_end})
                         </p>
                       )}
-                      {localSignals.data.data.trends.slice(0, 2).map((t) => (
+                      {localSignals.data?.data?.trends?.slice(0, 2).map((t) => (
                         <p key={t.signal} className="text-ink-2">
                           {metrics.name(t.metric_code)}:{" "}
                           <strong className="text-ink tabular">
@@ -540,7 +563,36 @@ export function ExpansionDashboard() {
                           ({t.latest?.period_label})
                         </p>
                       ))}
-                      <p className="text-[10px] text-ink-2 italic">Descriptive local context only; not causal attribution.</p>
+                      {pickLocal("qcew_employment") && (
+                        <p className="text-ink-2">
+                          Local covered jobs (QCEW):{" "}
+                          <strong className="text-ink tabular">{formatValue(pickLocal("qcew_employment")?.value, "jobs")}</strong>
+                          {selectedEvent.jobs_announced && pickLocal("qcew_employment")?.value ? (
+                            <span className="ml-1">
+                              ({((100 * selectedEvent.jobs_announced) / pickLocal("qcew_employment")!.value!).toFixed(1)}% of baseline)
+                            </span>
+                          ) : null}
+                        </p>
+                      )}
+                      {pickLocal("qcew_avg_annual_pay") && (
+                        <p className="text-ink-2">
+                          Avg annual pay (QCEW):{" "}
+                          <strong className="text-ink tabular">{formatValue(pickLocal("qcew_avg_annual_pay")?.value, "usd_nominal")}</strong>
+                        </p>
+                      )}
+                      {pickLocal("bls_unemployment_rate", "monthly") && (
+                        <p className="text-ink-2">
+                          Unemployment (LAUS):{" "}
+                          <strong className="text-ink tabular">{formatValue(pickLocal("bls_unemployment_rate", "monthly")?.value, "percent")}</strong>
+                        </p>
+                      )}
+                      {pickLocal("bps_units_total") && (
+                        <p className="text-ink-2">
+                          Annual permits (BPS):{" "}
+                          <strong className="text-ink tabular">{formatValue(pickLocal("bps_units_total")?.value, "housing_units")}</strong>
+                        </p>
+                      )}
+                      <p className="text-[10px] text-ink-2 italic">Descriptive local labor &amp; housing context only; not causal attribution.</p>
                     </div>
                   )}
 

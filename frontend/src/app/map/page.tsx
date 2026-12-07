@@ -3,18 +3,31 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
+import { GeoSearch } from "@/components/GeoSearch";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { formatMoe, formatValue, GEO_TYPE_LABEL, missingReasonText, productName } from "@/lib/format";
+import { formatGrowth, formatMoe, formatValue, GEO_TYPE_LABEL, missingReasonText, productName } from "@/lib/format";
 import { geoKey, useSelection } from "@/lib/selection";
 import { CLASS_COLORS, MarketMap, NA_COLOR, type Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
-import type { Coverage, Envelope, GeographyDetail, MapData, MapGeoType, Observation, Profile } from "@/types/api";
+import type { Coverage, Envelope, GeographyDetail, MapData, MapGeoType, Observation, Profile, Signals } from "@/types/api";
 
 const GEO_TYPES: MapGeoType[] = ["state", "metro", "county"];
 const CATEGORY: Record<string, string> = { fhfa_hpi_po_sa: "quarterly", fhfa_hpi_at_nsa: "quarterly" };
 const DISTRIBUTIONS = /_distribution$/;
+
+const QUICK_OVERLAYS: [string, string][] = [
+  ["acs_median_home_value", "Home value"],
+  ["acs_median_household_income", "Income"],
+  ["acs_price_to_income", "Price/Income"],
+  ["acs_vacancy_rate", "Vacancy"],
+  ["demand_pressure", "Demand pressure"],
+  ["irs_net_migration_rate_filer", "IRS migration"],
+  ["bps_units_total", "Permits (BPS)"],
+  ["qcew_employment", "QCEW jobs"],
+  ["fhfa_hpi_po_sa", "FHFA HPI"],
+];
 
 export default function MapPage() {
   const sel = useSelection();
@@ -28,6 +41,7 @@ export default function MapPage() {
   const metric = sel.get("metric") ?? "acs_median_home_value";
   const category = CATEGORY[metric] ?? "";
   const options = metrics.list.filter((m) => m.observations > 0 && !DISTRIBUTIONS.test(m.metric_code) && m.status !== "blocked_pending_owner_decision");
+  const availableCodes = useMemo(() => new Set(options.map((m) => m.metric_code)), [options]);
 
   const cov = useApi<Envelope<Coverage>>(apiUrl("/coverage", { metric, geo_type: geoType, snapshot_id: sel.snapshot }));
   const products = [...new Set((cov.data?.data.releases ?? []).map((r) => r.product))];
@@ -59,6 +73,9 @@ export default function MapPage() {
   const selectedProfile = useApi<Envelope<Profile>>(
     sel.geo ? apiUrl(`/geographies/${sel.geo.type}/${sel.geo.id}/profile`, sel.apiParams) : null,
   );
+  const selectedSignals = useApi<Envelope<Signals>>(
+    sel.geo ? apiUrl(`/geographies/${sel.geo.type}/${sel.geo.id}/signals`, sel.apiParams) : null,
+  );
 
   const selectedObs = (code: string): Observation | undefined => {
     if (!selectedProfile.data) return undefined;
@@ -76,10 +93,13 @@ export default function MapPage() {
             Choropleth across U.S. states, metropolitan CBSAs, and counties. ZIP-code (ZCTA) geometries are unavailable in this snapshot.
           </p>
         </div>
+        <span className="rounded border border-line bg-surface px-2 py-0.5 font-mono text-[11px] text-ink-2">
+          ZIP/ZCTA: Unavailable
+        </span>
       </div>
 
       {/* Filter & Spatial Drill-Down Controls */}
-      <div className="panel p-3">
+      <div className="panel p-3 space-y-2.5">
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Geography Level
@@ -145,6 +165,21 @@ export default function MapPage() {
             </select>
           </label>
 
+          <GeoSearch
+            snapshot={sel.snapshot}
+            label="Jump to area"
+            geoTypes={["state", "metro", "county"]}
+            onSelect={(h) => {
+              const targetGeo = h.geo_type as MapGeoType;
+              sel.update({
+                map_geo: targetGeo,
+                geo: `${targetGeo}:${h.geo_id}`,
+                state: targetGeo === "county" ? h.geo_id.slice(0, 2) : null,
+                product: null,
+              });
+            }}
+          />
+
           {values.data && (
             <button
               type="button"
@@ -174,6 +209,22 @@ export default function MapPage() {
               Export Map CSV
             </button>
           )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2 text-xs">
+          <span className="text-ink-2">Overlays:</span>
+          {QUICK_OVERLAYS.filter(([code]) => availableCodes.size === 0 || availableCodes.has(code)).map(([code, lbl]) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => sel.update({ metric: code, product: null })}
+              className={`rounded border px-2 py-0.5 text-xs ${
+                metric === code ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface-2 text-ink-2 hover:text-ink"
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -211,7 +262,7 @@ export default function MapPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
                 <p>
                   <strong className="text-ink">{metrics.name(d.metric)}</strong> · {productName(d.product)} · {d.period_label} · release{" "}
-                  <code>{d.release_id}</code> · {d.published.toLocaleString()} published values
+                  <code>{d.release_id}</code> · {d.published.toLocaleString()} published ({d.null_values.toLocaleString()} null)
                 </p>
                 {stateFilter && (
                   <button type="button" className="text-accent underline" onClick={() => sel.update({ state: null })}>
@@ -220,7 +271,7 @@ export default function MapPage() {
                 )}
               </div>
 
-              <div className="grid gap-3 lg:grid-cols-[1fr_20rem]">
+              <div className="grid gap-3 lg:grid-cols-[1fr_21rem]">
                 <Async state={bounds} empty="No boundaries in this snapshot.">
                   {(b) => (
                     <MarketMap
@@ -296,8 +347,10 @@ export default function MapPage() {
                             ["Price-to-income", "acs_price_to_income"],
                             ["Vacancy rate", "acs_vacancy_rate"],
                             ["Demand pressure", "demand_pressure"],
+                            ["Permitted units (BPS)", "bps_units_total"],
                           ].map(([lbl, code]) => {
                             const o = selectedObs(code);
+                            if (!o && code === "bps_units_total") return null;
                             return (
                               <div key={code} className="flex justify-between gap-2 border-b border-line/50 py-0.5">
                                 <dt className="text-ink-2">{lbl}</dt>
@@ -305,10 +358,17 @@ export default function MapPage() {
                               </div>
                             );
                           })}
+                          {selectedSignals.data?.data.home_price_momentum && (
+                            <div className="flex justify-between gap-2 border-b border-line/50 py-0.5">
+                              <dt className="text-ink-2">4Q HPI momentum</dt>
+                              <dd className="font-medium tabular text-ink">
+                                {formatGrowth(selectedSignals.data.data.home_price_momentum.four_quarter_change)}
+                              </dd>
+                            </div>
+                          )}
                         </dl>
                       )}
 
-                      {/* Geographic Drill-Down Links */}
                       {sel.geo.type === "state" && (
                         <button
                           type="button"

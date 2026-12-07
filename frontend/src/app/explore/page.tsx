@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { Distribution } from "@/components/Distribution";
+import { GeoIndicesPanel } from "@/components/GeoIndicesPanel";
 import { GeoSearch } from "@/components/GeoSearch";
 import { LineChart } from "@/components/LineChart";
 import { MetricCard } from "@/components/MetricCard";
@@ -30,13 +32,23 @@ const OVERVIEW = ["pep_population", "acs_households", "acs_homeownership_rate", 
   "acs_price_to_income", "acs_vacancy_rate", "irs_net_migration_rate_filer", "acs_moved_past_year_rate", "hmda_purchase_originations"];
 const BUYERS = ["hmda_purchase_originations", "hmda_purchase_origination_growth", "hmda_median_loan_amount", "hmda_median_applicant_income",
   "hmda_owner_occupied_share", "acs_median_household_income", "acs_moved_from_different_state_rate", "acs_moved_from_abroad_rate"];
-const OWNERS = ["acs_homeownership_rate", "acs_owner_occupied_units", "acs_median_home_value", "acs_price_to_income", "acs_owner_cost_burden_share"];
+const OWNERS = ["acs_homeownership_rate", "acs_owner_occupied_units", "acs_median_home_value", "acs_price_to_income", "acs_owner_cost_burden_share",
+  "acs_moved_past_year_rate", "bps_units_total", "bps_units_single_family"];
 const HOUSING = ["acs_housing_units", "acs_vacancy_rate", "acs_households", "household_growth_rate", "housing_unit_growth_rate", "demand_pressure",
-  "acs_renter_cost_burden_share", "acs_households_with_children_share", "acs_unemployment_rate", "acs_population", "pep_population",
-  "pep_population_growth_rate"];
+  "bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_renter_cost_burden_share", "acs_households_with_children_share",
+  "acs_unemployment_rate", "qcew_employment", "qcew_avg_annual_pay", "acs_population", "pep_population", "pep_population_growth_rate"];
 const HPI = ["fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"];
 const COUNTY_HPI = ["fhfa_hpi_county_annual_change", "fhfa_hpi_county_2000_base"];
 const LABOR: [string, string][] = [["bls_unemployment_rate", "monthly"], ["bls_unemployment_rate", ""], ["bls_labor_force", "monthly"], ["bls_employed", "monthly"]];
+const RDC_LISTING = [
+  "rdc_active_listing_count",
+  "rdc_new_listing_count",
+  "rdc_pending_listing_count",
+  "rdc_median_days_on_market",
+  "rdc_price_reduced_share",
+  "rdc_median_listing_price",
+  "rdc_pending_ratio",
+];
 
 const TREND_PRESETS: [string, string][] = [
   ["fhfa_hpi_po_sa|quarterly", "FHFA HPI (PO SA)"],
@@ -44,8 +56,24 @@ const TREND_PRESETS: [string, string][] = [
   ["pep_population|", "Population (PEP)"],
   ["acs_median_home_value|", "Median Home Value"],
   ["irs_net_migration_rate_filer|", "IRS Net Migration"],
+  ["bps_units_total|", "Permitted Units (BPS)"],
+  ["qcew_employment|", "Covered Jobs (QCEW)"],
   ["bls_unemployment_rate|monthly", "Unemployment (Monthly)"],
 ];
+
+const BUYER_SERIES = [
+  { metric: "hmda_purchase_originations", category: "", label: "Purchase originations (HMDA)" },
+  { metric: "hmda_median_loan_amount", category: "", label: "Median purchase loan" },
+  { metric: "hmda_median_applicant_income", category: "", label: "Median applicant income" },
+  { metric: "acs_median_household_income", category: "", label: "Median household income (ACS)" },
+] as const;
+
+const SELLER_SERIES = [
+  { metric: "acs_vacancy_rate", category: "", label: "Vacancy rate (ACS)" },
+  { metric: "acs_moved_past_year_rate", category: "", label: "Moved past year rate" },
+  { metric: "bps_units_total", category: "", label: "Permitted housing units (BPS)" },
+  { metric: "fhfa_hpi_po_sa", category: "quarterly", label: "FHFA HPI (PO SA)" },
+] as const;
 
 export default function ExplorePage() {
   const sel = useSelection();
@@ -178,6 +206,48 @@ function SeriesBreaks({ breaks }: { breaks: Record<string, string | null>[] }) {
   );
 }
 
+function InlineSeriesPanel({
+  geo,
+  presets,
+  title,
+}: {
+  geo: GeoRef;
+  presets: readonly { metric: string; category: string; label: string }[];
+  title: string;
+}) {
+  const sel = useSelection();
+  const [idx, setIdx] = useState(0);
+  const opt = presets[idx] ?? presets[0];
+  const series = useApi<Envelope<Series>>(
+    apiUrl(`/geographies/${geo.type}/${geo.id}/series`, { metric: opt.metric, category: opt.category, ...sel.apiParams }),
+  );
+  return (
+    <section className="panel p-3 space-y-2" aria-label={title}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+        <h2 className="panel-title">{title}</h2>
+        <div className="flex flex-wrap gap-1.5">
+          {presets.map((p, i) => (
+            <button
+              key={p.metric}
+              type="button"
+              aria-pressed={idx === i}
+              onClick={() => setIdx(i)}
+              className={`rounded border px-2 py-0.5 text-xs ${
+                idx === i ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface-2 text-ink-2 hover:text-ink"
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Async state={series} empty={`No historical observations for ${opt.label} in this geography.`}>
+        {(env) => <LineChart segments={env.data.segments} unit={env.data.segments[0]?.unit ?? ""} title={opt.label} />}
+      </Async>
+    </section>
+  );
+}
+
 function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: GeoRef; profile: Profile; names: (c: string) => string; caveat: (c: string) => string | null }) {
   const sel = useSelection();
   const all = Object.values(profile).flat();
@@ -198,6 +268,8 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
     return rows.length ? <Distribution rows={rows} title={names(code)} note={note ?? caveat(code) ?? undefined} /> : null;
   };
   const hasHmda = all.some((o) => o.source_id === "hmda");
+  const hasRdc = all.some((o) => o.metric_code.startsWith("rdc_"));
+
   const productToggle = (
     <fieldset className="mb-3 flex flex-wrap items-center gap-3 text-xs">
       <legend className="sr-only">ACS product</legend>
@@ -241,23 +313,33 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
   switch (tab) {
     case "overview":
       return (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {productToggle}
           {cards(OVERVIEW)}
           {hmdaNotice}
+          {(geo.type === "county" || geo.type === "metro") && <GeoIndicesPanel geo={geo} />}
         </div>
       );
     case "buyers":
       return (
         <div className="space-y-4">
           {productToggle}
+          <Notice kind="info" title="Aggregate Buyer Intelligence & Fair-Housing Guardrail">
+            Demographic, income, and HMDA origination distributions reflect aggregate market conditions only. They are never individual-level
+            predictions, buyer targeting lists, or lending eligibility determinations.
+          </Notice>
           {hmdaNotice}
           <section className="panel p-3" aria-label="Purchasing power summary">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
-              <h2 className="panel-title">Purchasing Power &amp; Leverage Context</h2>
-              <Link href={sel.href("/scenarios/", { geo: geoKey(geo) })} className="text-xs text-accent underline">
-                Run mortgage payment stress test →
-              </Link>
+              <h2 className="panel-title">Purchasing Power, Affordability &amp; Leverage Context</h2>
+              <div className="flex flex-wrap gap-3 text-xs">
+                <Link href={sel.href("/scenarios/", { geo: geoKey(geo) })} className="text-accent underline">
+                  Run mortgage payment stress test →
+                </Link>
+                <Link href={sel.href("/compare/", { geos: geoKey(geo), metric: "acs_price_to_income" })} className="text-accent underline">
+                  Regional affordability compare →
+                </Link>
+              </div>
             </div>
             <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
               <div className="rounded border border-line bg-surface-2 p-2.5">
@@ -285,6 +367,7 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
             {dist("hmda_applicant_age_distribution", "Applicants on originated home-purchase loans, by age. Aggregate counts only; no individual records.")}
             {dist("acs_household_income_distribution")}
           </div>
+          <InlineSeriesPanel geo={geo} presets={BUYER_SERIES} title="Historical Buyer Activity & Income Indicators" />
         </div>
       );
     case "homeowners":
@@ -293,7 +376,7 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
           {productToggle}
           {(totalMoved > 0 || totalOwnerAge > 0) && (
             <section className="panel p-3" aria-label="Seller tenure and age indicators">
-              <h2 className="panel-title border-b border-line pb-2">Owner Tenure &amp; Demographic Turnover Signals</h2>
+              <h2 className="panel-title border-b border-line pb-2">Owner Tenure, Mobility &amp; Demographic Turnover Signals</h2>
               <div className="mt-2 grid gap-3 sm:grid-cols-3 text-xs">
                 <div className="rounded border border-line bg-surface-2 p-2.5">
                   <span className="text-ink-2">Recent movers (moved 2021 or later)</span>
@@ -317,10 +400,26 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
             </section>
           )}
           {cards(OWNERS)}
+
+          {hasRdc ? (
+            <section className="space-y-2" aria-label="Listing and inventory indicators">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">Direct Listing &amp; Inventory Indicators (Realtor.com)</h2>
+              {cards(RDC_LISTING)}
+            </section>
+          ) : (
+            <Notice kind="info" title="Direct Listing, Days-on-Market & Price-Cut Data Gated (Owner Decision 18)">
+              Direct listing activity (<code>rdc_active_listing_count</code>, <code>rdc_median_days_on_market</code>, <code>rdc_price_reduced_share</code>,
+              and <code>rdc_pending_ratio</code>) is withheld pending owner licensing approval (owner item 18). Current seller-pressure metrics rely
+              on <strong>demographic and supply proxies</strong> (ACS vacancy rate, mover turnover rate, Census BPS permitted units, and FHFA price
+              momentum) rather than live MLS/listing feeds.
+            </Notice>
+          )}
+
           <div className="grid gap-3 lg:grid-cols-2">
             {dist("acs_owner_age_distribution")}
             {dist("acs_year_moved_in_distribution")}
           </div>
+          <InlineSeriesPanel geo={geo} presets={SELLER_SERIES} title="Historical Seller, Turnover & Supply Indicators" />
         </div>
       );
     case "housing":
@@ -579,7 +678,7 @@ function SignalsTab({ geo, names }: { geo: GeoRef; names: (c: string) => string 
 
 function TrendsTab({ geo, profile, names }: { geo: GeoRef; profile: Observation[]; names: (c: string) => string }) {
   const sel = useSelection();
-  const options = [...new Map(profile.filter((o) => o.category === "" || o.category === "quarterly" || o.category === "monthly").map((o) => [`${o.metric_code}|${o.category}`, o])).values()]
+  const options = [...new Map(profile.filter((o) => o.category === "" || o.category === "quarterly" || o.category === "monthly" || o.category === "weekly").map((o) => [`${o.metric_code}|${o.category}`, o])).values()]
     .sort((a, b) => names(a.metric_code).localeCompare(names(b.metric_code)));
   const optionKeys = new Set(options.map((o) => `${o.metric_code}|${o.category}`));
   const chosen = sel.get("metric") ?? "pep_population";

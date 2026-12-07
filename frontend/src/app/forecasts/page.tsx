@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { GeoSearch } from "@/components/GeoSearch";
@@ -67,6 +68,30 @@ export default function ForecastsPage() {
         three quarters (under 12 months). Intervals are 80% ranges from past out-of-sample errors and can miss sudden market changes. This is not an appraisal or a
         price guarantee.
       </Notice>
+
+      <section className="panel p-3" aria-label="Evidence classification">
+        <h2 className="panel-title mb-2">How this platform separates evidence tiers</h2>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+          <div className="rounded border border-line bg-surface-2 p-2">
+            <span className="font-semibold text-ink">1. Observed History</span>
+            <p className="mt-0.5 text-ink-2">Published Census, IRS, FHFA, HMDA, BLS, BPS, and PMMS measurements with source releases and MOEs.</p>
+          </div>
+          <div className="rounded border border-line bg-surface-2 p-2">
+            <span className="font-semibold text-accent">2. Descriptive Indices</span>
+            <p className="mt-0.5 text-ink-2">
+              Equal-weighted percentile composites (<Link className="text-accent underline" href={sel.href("/indices/")}>Market Indices</Link>) that rank markets today; not price forecasts.
+            </p>
+          </div>
+          <div className="rounded border border-line bg-surface-2 p-2">
+            <span className="font-semibold text-good">3. Validated Backtests</span>
+            <p className="mt-0.5 text-ink-2">Walk-forward out-of-sample tests comparing MAE, RMSE, MASE, and Diebold-Mariano p-values against naive baselines.</p>
+          </div>
+          <div className="rounded border border-line bg-surface-2 p-2">
+            <span className="font-semibold text-warn">4. Experimental Forecasts</span>
+            <p className="mt-0.5 text-ink-2">Prospective sub-12m property-value and 1–5y population projections awaiting owner sign-off; missing cells show null reasons.</p>
+          </div>
+        </div>
+      </section>
 
       {sel.asOf && (
         <Notice kind="info">Forecasts are fitted on the whole snapshot, so they are withheld for dates before the newest data they use.</Notice>
