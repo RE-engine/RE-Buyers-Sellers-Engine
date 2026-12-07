@@ -44,6 +44,13 @@ Transform v10 additions (2026-12-07):
 
 Total new persistent data through v10: about 2.3 GB of the 20 GiB budget. Free disk after the v10 build: 38 GiB.
 
+v11 (2026-12-07): raw property sources 263 MB (Cook 94 MB, MassGIS 112 MB, MetroGIS 23 MB, Connecticut 12 MB, Allegheny
+20 MB, King 2 MB), LODES OD 2024 about 780 MB, FEMA NRI and CFPB MPT 2 MB; the v11 build 0.9 GB. The property stage
+now builds its sales and parcel tables one jurisdiction group at a time, inserted in county order, so neither the
+dedup windows nor the output sort exceed `SPILL_CAP` (the one-pass version failed at 3.7 GiB with about 10 million
+sales). Total new persistent data through v11: about 4.2 GB of the 20 GiB budget. Free disk after the v11 build,
+forecasts and segments: 36 GiB.
+
 `data/` in this worktree is an APFS clone (`cp -cRp`) of the main checkout's data: unchanged files share blocks, so
 `du` overstates what the clone costs. Not acquired, because of terms or size: nationwide parcels and deeds (hundreds
 of GB, licensed), listing feeds, HMDA national for years other than 2024 (about 4.6 GB uncompressed each).
