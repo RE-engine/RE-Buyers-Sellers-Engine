@@ -64,8 +64,10 @@ def job_patterns(n: int | None) -> list[str]:
 
 def check(text: str, event: dict) -> dict:
     org = any(t in text for t in name_tokens(event["organization"]))
-    jobs = event.get("jobs_announced")
-    job_hit = None if not jobs else any(re.search(rf"(?<![\d,.]){re.escape(p)}(?![\d])", text) for p in job_patterns(jobs))
+    # The current figure or, for revised events, the figure at announcement: either one stated is a match.
+    figures = [n for n in (event.get("jobs_announced"), event.get("initial_jobs_announced")) if n]
+    job_hit = None if not figures else any(re.search(rf"(?<![\d,.]){re.escape(p)}(?![\d])", text)
+                                           for n in figures for p in job_patterns(n))
     place_words = [w.strip().lower() for w in re.split(r",", event.get("municipality") or "") if len(w.strip()) > 2]
     state = STATES.get(event.get("state") or "", "")
     place = any(w in text for w in place_words) or (bool(state) and state.lower() in text)

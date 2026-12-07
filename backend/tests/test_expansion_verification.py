@@ -46,3 +46,24 @@ def test_jobs_comparison_uses_year_before_announcement():
     assert (r["baseline_year"], r["latest_year"], r["county_job_change"], r["county_job_change_pct"]) == (2013, 2025, 50000.0, 50.0)
     assert r["announced_jobs_share_of_baseline_pct"] == 4.0 and r["permits_latest"] == 3000.0
     assert rows[1]["missing_reason"] == "no_county" and rows[2]["missing_reason"] == "baseline_year_not_in_qcew"
+
+
+def test_job_figure_at_announcement_also_matches():
+    ev = {"organization": "Acme Widgets", "jobs_announced": 8500, "initial_jobs_announced": 8100, "municipality": "", "state": None}
+    v = load("verify_expansion_sources")
+    assert v.check("acme widgets will create 8,100 jobs", ev)["states_job_figure"] is True
+    assert v.check("acme widgets will create 900 jobs", ev)["states_job_figure"] is False
+
+
+def test_register_revised_figures_carry_a_revision_date():
+    """An initial figure that differs from the current one is a revision; without revised_on, as-of views would show
+    the later figure before it was announced."""
+    import json
+    from pathlib import Path
+    reg = json.loads((Path(__file__).resolve().parents[2] / "configs/intelligence/corporate_expansion_events.json").read_text())
+    for e in reg["events"]:
+        for cur, init in (("jobs_announced", "initial_jobs_announced"), ("investment_usd", "initial_investment_usd")):
+            if e.get(init) is not None and e.get(cur) != e.get(init):
+                assert e.get("revised_on"), e["event_id"]
+            if e.get("revised_on") and e.get(cur) is not None:  # else as-of views before the revision show no figure
+                assert e.get(init) is not None, (e["event_id"], init)

@@ -115,8 +115,11 @@ class Covariates:
             V = int(rel[5:])
             self.pep.setdefault(g, {}).setdefault(V, {})[(m, yr)] = v
             self.pep_avail[V] = min(af, self.pep_avail.get(V, af))
-        self.events = [(e["metro"], date.fromisoformat(e["announced_on"]), e["jobs_announced"])
-                       for e in json.loads(REGISTER.read_text())["events"] if e.get("metro") and e.get("jobs_announced")]
+        # (metro, announced, jobs at announcement, revised on, revised jobs): a revision counts only from its date.
+        self.events = [(e["metro"], date.fromisoformat(e["announced_on"]), e.get("initial_jobs_announced") or e.get("jobs_announced"),
+                        date.fromisoformat(e["revised_on"]) if e.get("revised_on") else None, e.get("jobs_announced"))
+                       for e in json.loads(REGISTER.read_text())["events"]
+                       if e.get("metro") and (e.get("initial_jobs_announced") or e.get("jobs_announced"))]
 
     def rates(self, D: date) -> tuple[float, float]:
         if D not in self._rates:
@@ -165,7 +168,8 @@ class Covariates:
         return math.log(p1 / p0), (mig / p0 if mig is not None else math.nan), p1
 
     def expansion_jobs(self, g: str, D: date) -> float:
-        return float(sum(j for m, a, j in self.events if m == g and D - timedelta(days=730) < a <= D))
+        return float(sum((rj if r and r <= D and rj is not None else j) for m, a, j, r, rj in self.events
+                         if m == g and D - timedelta(days=730) < a <= D))
 
     def row(self, g: str, D: date) -> dict:
         lvl, chg = self.rates(D)

@@ -1,5 +1,5 @@
 {
- "snapshot_id": "snap-53e41776cc505032",
+ "snapshot_id": "snap-ad524afffd000e96",
  "events": 87,
  "with_job_comparison": 78,
  "flags": [
@@ -63,7 +63,7 @@
    "status": "operational",
    "county": "48439",
    "announced_year": 2015,
-   "jobs_announced": 340,
+   "jobs_announced": 344,
    "baseline_year": 2014,
    "latest_year": 2025,
    "county_jobs_baseline": 822665.0,
@@ -549,14 +549,14 @@
    "status": "operational",
    "county": "13029",
    "announced_year": 2022,
-   "jobs_announced": 8500,
+   "jobs_announced": 8100,
    "baseline_year": 2021,
    "latest_year": 2025,
    "county_jobs_baseline": 9412.0,
    "county_jobs_latest": 13308.0,
    "county_job_change": 3896.0,
    "county_job_change_pct": 41.39,
-   "announced_jobs_share_of_baseline_pct": 90.31,
+   "announced_jobs_share_of_baseline_pct": 86.06,
    "permits_baseline": 574.0,
    "permits_latest": 733.0
   },

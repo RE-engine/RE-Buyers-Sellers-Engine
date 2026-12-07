@@ -1,18 +1,17 @@
 {
- "checked_at": "2026-12-07T04:32:48+00:00",
+ "checked_at": "2026-12-07T05:23:09+00:00",
  "register_generated_on": "2026-12-05",
  "events": 87,
- "sources": 148,
+ "sources": 153,
  "classification_counts": {
-  "confirmed_announcement": 78,
-  "unverified": 4,
+  "confirmed_announcement": 82,
   "reported_only": 5
  },
  "fetch_outcomes": {
-  "ok": 131,
-  "blocked": 13,
+  "ok": 136,
+  "blocked": 12,
   "non_html": 3,
-  "error": 1
+  "error": 2
  },
  "method": "automated text corroboration of cited pages; not an analyst verification of the underlying facts",
  "results": [
@@ -89,6 +88,16 @@
    "register_verification_status": "primary_verified",
    "sources": [
     {
+     "url": "https://gov.texas.gov/news/post/governor_abbott_announces_kubota_tractor_headquarters_relocation_to_texas",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
      "url": "https://www.kubotausa.com/docs/default-source/press-kit/kubota-headquarters.pdf?sfvrsn=85a74a6f_2",
      "source_type": "company_release",
      "outcome": "non_html",
@@ -96,7 +105,7 @@
      "detail": "application/pdf"
     }
    ],
-   "classification": "unverified",
+   "classification": "confirmed_announcement",
    "unchecked_sources": 1
   },
   {
@@ -338,12 +347,16 @@
     {
      "url": "https://www.manufacturingdive.com/news/kore-power-nixes-plans-for-1-25-billion-battery-cell-plant-buckeye-arizona/739430/",
      "source_type": "news_report",
-     "outcome": "blocked",
-     "http_status": 403
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
     }
    ],
    "classification": "reported_only",
-   "unchecked_sources": 1
+   "unchecked_sources": 0
   },
   {
    "event_id": "sk-siltron-bay-city-2021",
@@ -460,16 +473,13 @@
     {
      "url": "https://news.samsung.com/us/samsung-new-advanced-semiconductor-fab-site-taylor-texas/",
      "source_type": "company_release",
-     "outcome": "ok",
-     "http_status": 200,
-     "names_organization": true,
-     "states_job_figure": true,
-     "names_place": true,
-     "corroborates": true
+     "outcome": "error",
+     "http_status": null,
+     "detail": "ReadTimeout"
     }
    ],
    "classification": "confirmed_announcement",
-   "unchecked_sources": 0
+   "unchecked_sources": 1
   },
   {
    "event_id": "transcom-hq-greenville-2021",
@@ -503,7 +513,7 @@
      "outcome": "ok",
      "http_status": 200,
      "names_organization": true,
-     "states_job_figure": false,
+     "states_job_figure": true,
      "names_place": true,
      "corroborates": true
     }
@@ -605,6 +615,16 @@
      "outcome": "non_html",
      "http_status": 200,
      "detail": "application/pdf"
+    },
+    {
+     "url": "https://www.wosu.org/news/2022-01-21/dewine-confirms-intel-plans-for-semiconductor-chip-factories-in-licking-county",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
     }
    ],
    "classification": "confirmed_announcement",
@@ -672,7 +692,7 @@
      "outcome": "ok",
      "http_status": 200,
      "names_organization": true,
-     "states_job_figure": false,
+     "states_job_figure": true,
      "names_place": true,
      "corroborates": true
     },
@@ -682,7 +702,7 @@
      "outcome": "ok",
      "http_status": 200,
      "names_organization": true,
-     "states_job_figure": false,
+     "states_job_figure": true,
      "names_place": true,
      "corroborates": true
     }
@@ -758,7 +778,7 @@
      "outcome": "ok",
      "http_status": 200,
      "names_organization": true,
-     "states_job_figure": false,
+     "states_job_figure": true,
      "names_place": true,
      "corroborates": true
     }
@@ -772,6 +792,16 @@
    "register_status": "operational",
    "register_verification_status": "primary_verified",
    "sources": [
+    {
+     "url": "https://gov.georgia.gov/press-releases/2022-05-20/gov-kemp-hyundai-motor-group-invest-554-billion-georgia-first-fully",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
     {
      "url": "https://www.hyundainews.com/releases/hyundai-motor-group-to-establish-first-dedicated-ev-plant-and-battery-manufacturing-facility-in-the-us",
      "source_type": "company_release",
@@ -793,7 +823,7 @@
      "corroborates": false
     }
    ],
-   "classification": "unverified",
+   "classification": "confirmed_announcement",
    "unchecked_sources": 0
   },
   {
@@ -1160,7 +1190,7 @@
      "outcome": "ok",
      "http_status": 200,
      "names_organization": true,
-     "states_job_figure": false,
+     "states_job_figure": true,
      "names_place": true,
      "corroborates": true
     },
@@ -1170,7 +1200,7 @@
      "outcome": "ok",
      "http_status": 200,
      "names_organization": true,
-     "states_job_figure": false,
+     "states_job_figure": true,
      "names_place": true,
      "corroborates": true
     }
@@ -1649,7 +1679,7 @@
      "outcome": "ok",
      "http_status": 200,
      "names_organization": true,
-     "states_job_figure": false,
+     "states_job_figure": true,
      "names_place": true,
      "corroborates": true
     },
@@ -1659,7 +1689,7 @@
      "outcome": "ok",
      "http_status": 200,
      "names_organization": true,
-     "states_job_figure": false,
+     "states_job_figure": true,
      "names_place": true,
      "corroborates": true
     }
@@ -1674,17 +1704,17 @@
    "register_verification_status": "primary_verified",
    "sources": [
     {
-     "url": "https://gov.texas.gov/news/P1063",
+     "url": "https://gov.texas.gov/news/post/governor-abbott-announces-texas-semiconductor-innovation-fund-grant-to-tokyo-electron-u.s-holdings-inc",
      "source_type": "government_release",
      "outcome": "ok",
      "http_status": 200,
-     "names_organization": false,
+     "names_organization": true,
      "states_job_figure": null,
      "names_place": true,
-     "corroborates": false
+     "corroborates": true
     }
    ],
-   "classification": "unverified",
+   "classification": "confirmed_announcement",
    "unchecked_sources": 0
   },
   {
@@ -1740,6 +1770,26 @@
    "register_verification_status": "primary_verified",
    "sources": [
     {
+     "url": "https://vedp.org/press-release/2025-10/astrazeneca-alebemarle-county",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.astrazeneca.com/content/astraz/media-centre/press-releases/2025/astrazeneca-plans-to-increase-investment-and-scope-of-its-virginia-manufacturing-facility-to-dollar45-billion-creating-3600-new-jobs.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
      "url": "https://www.astrazeneca.com/media-centre/press-releases/2025/astrazeneca-plans-to-invest-50-billion-in-america-for-medicines-manufacturing-and-rd.html",
      "source_type": "company_release",
      "outcome": "ok",
@@ -1750,7 +1800,7 @@
      "corroborates": false
     }
    ],
-   "classification": "unverified",
+   "classification": "confirmed_announcement",
    "unchecked_sources": 0
   },
   {
