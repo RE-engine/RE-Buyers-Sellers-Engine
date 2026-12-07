@@ -73,14 +73,30 @@ breakdowns. 33 of FHFA's 100 metros are published as 2023 metropolitan divisions
 Chicago and Dallas). They are kept under the new core geography type `metro_division` and are never combined into a
 parent-metro value.
 
+## Integrated in transform v11 (2026-12-07)
+
+| Source | What it adds |
+|---|---|
+| Property records: Cook County, Allegheny County, Massachusetts (MassGIS), King County, Twin Cities (MetroGIS), Connecticut (OPM) | recorded sale counts and price distributions; see [parcels-transactions.md](parcels-transactions.md). Philadelphia stays gated (written permission required) |
+| FEMA National Risk Index (FEMA's own ArcGIS layer, December 2025) | county risk, expected annual loss, social vulnerability and community resilience scores, per-hazard risk scores |
+| CFPB Mortgage Performance Trends (files.consumerfinance.gov, public domain) | 30-89 and 90+ day delinquency rates by state, county and metro (cbsa2023), newest vintage only |
+| LEHD LODES8 origin-destination, 2024 (main and aux, all states but AK and MI) | resident workers, inbound and outbound commuters, live-and-work counts and the top ten county-to-county flows (`od_excludes_ak_mi`) |
+| HUD Fair Market Rents and Income Limits (HUD USER API) | FMR by bedroom count, median family income and 30/50/80% income limits by county, FY2024 on. **Needs `HUD_API_TOKEN`** ([docs/hud-api-token.md](../hud-api-token.md)); without it the source is skipped |
+| FRED (CPI, rent of primary residence and owners' equivalent rent CPI, fed funds, 10-year Treasury) | national monthly series. **Needs `FRED_API_KEY`** ([docs/fred-api-key.md](../fred-api-key.md)); series whose notes carry a copyright are refused |
+
+Coverage registry: every row now carries `evidence_level` (`transaction_records`, `parcel_roll`, `loan_records`,
+`published_aggregate`), and `GET /api/v1/coverage/transactions` lists, per county, the jurisdiction group, history kind
+and the years with published transaction statistics. Keys are read from the environment at request time only and are
+redacted from errors; `.env.example` lists them, and none is committed.
+
 ## Blocked, with the owner action that unblocks each
 
 | Decision | Unblocks | Action |
 |---|---|---|
 | 18 (existing) | Realtor.com inventory, days on market, price cuts | Written terms, or acceptance of local non-redistributed research use |
-| 24 (existing) | HUD FMR and SAFMR | Approve the yearly files; page could not be fetched automatically this pass, so URLs are to verify |
+| 24 (lifted 2026-12-07) | HUD FMR and Income Limits | Register a free HUD USER API token and set `HUD_API_TOKEN` (huduser.gov returns HTTP 202 to automated file downloads; not worked around) |
 | 7 (existing) | BLS LAUS for every county and metro | Register a free BLS key |
-| N1 (new) | Redfin aggregates (sales, inventory, days on market) | Confirm the use is non-commercial, or obtain written permission |
+| N1 | Redfin aggregates (sales, inventory, days on market) | Written permission for commercial use ([assessment](realtor-redfin-licensing.md)) |
 | N2 (new) | Nationwide parcels or deeds | Approve a paid licence (outside the $0 budget) |
-| N3 (new) | County open-data transactions | Approve jurisdictions one at a time after a terms review |
-| N4 (new) | FRED/ALFRED vintages; HUD-USPS crosswalk; SEC EDGAR collection | Register free keys or a contact User-Agent |
+| N3 (approved 2026-12-07) | County open-data transactions | Each jurisdiction still needs its own terms review |
+| N4 | FRED series (adapter built), ALFRED vintages; HUD-USPS crosswalk; SEC EDGAR collection | Set `FRED_API_KEY`; register free keys or a contact User-Agent |

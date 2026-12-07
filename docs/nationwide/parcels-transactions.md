@@ -1,11 +1,11 @@
 # Parcels, transactions, listings and rents: contracts and gates (2026-12-07)
 
-**Status.** Five jurisdictions are integrated from their own open-data publications, each approved one at a time
+**Status.** Eleven jurisdiction groups are integrated from their own open-data publications, each approved one at a time
 under owner decision N3 after a terms review (quotes in `configs/property_sources.yaml`). No nationwide parcel or
 deed dataset is used: none is available at $0 under terms that allow it, and the owner has not authorized a paid
 source (N2). Record-level rows stay local (`serve_records: false`); only statistics are served.
 
-## Integrated jurisdictions (transform version 9)
+## Integrated jurisdictions (transform version 11)
 
 | Jurisdiction | Source (fetch) | Sale prices | Arm's-length typing | History | Geography |
 |---|---|---|---|---|---|
@@ -14,6 +14,12 @@ source (N2). Record-level rows stay local (`serve_records: false`); only statist
 | Maryland | SDAT statewide parcel layer, last transfer (ArcGIS REST, MD iMAP) | recorded (`CONSIDR1`) | `CONVEY1` meaning not documented in reach: `unknown` | last sale per parcel | state, county, tract |
 | New Jersey | MOD-IV composite parcels (ArcGIS REST, NJOGIS) | recorded (`SALE_PRICE`) | `SALES_CODE` not documented in reach: `unknown` | last sale per parcel | state, county |
 | Florida | DOR Sale Data Files, 67 county zips (file download) | recorded (`SALE_PRC`) | DOR `QUAL_CD`: 01–06 arm's length, 11–43 non-market, 98/99 unknown | roll year's sales, month precision | state, county |
+| Cook County, IL | Assessor sales and parcel universe (Socrata) | recorded | Assessor sale filters (deed type, under $10,000, repeat within 365 days): non-market; else unknown | full, 2000 on | county, tract (2020) |
+| Allegheny County, PA | OPA sales and assessments (WPRDC CKAN, CC0) | recorded | `SALECODE` 0 arm's length, H multi-parcel, invalid-sale codes non-market | full, 2000 on | county |
+| Massachusetts | MassGIS Level 3 parcels, 351 towns (ArcGIS REST, public domain) | recorded (last sale) | none: `unknown` | last sale per parcel | state, county |
+| King County, WA | Assessor sales layer (ArcGIS REST), statistics only (category B) | recorded | none: `unknown`; one excise affidavit on several parcels is multi-parcel | rolling three-year window, complete years only | county |
+| Minneapolis-St. Paul (7 counties) | MetroGIS regional parcel points 2025 (ArcGIS REST, public domain) | recorded (last sale) | none: `unknown`; homes by land-use keyword | last sale per parcel | county |
+| Connecticut | OPM real estate sales, 169 towns (data.ct.gov Socrata, public domain) | recorded, $2,000 or more | OPM non-use codes about the transfer: non-market; assessment-only codes (07, 26, 27, 28) and blank: unknown; 17 (two towns) multi-parcel | full, by list year (Oct-Sep): complete calendar years 2007 on; a year missing a reporting town is flagged `incomplete_town_reporting` | state, planning region (county-equivalent since 2022) |
 
 Only the listed columns are requested; a requested column that looks personal is refused before any request and a
 payload whose header carries one is quarantined. Owner names, mailing addresses (the New Jersey ZIP fields are the
@@ -24,10 +30,12 @@ could not be matched to a published code list (the SDAT user guide link answered
 are typed `unknown` and only the price rules exclude non-market transfers; Florida 2026 files leave the census block
 empty (no Florida tract statistics); DeSoto County (FL) has only its preliminary 2026 roll posted.
 
-Candidates not integrated: Massachusetts (MassGIS Level 3, HTTP 403 to automated requests), Connecticut, Vermont,
-North Carolina, Montana, Wisconsin, Virginia, Delaware, Indiana, Hawaii, Arkansas, West Virginia (statewide parcel
-layers, mostly assessment and characteristics without sale prices; terms not yet reviewed), Texas and Utah (non-
-disclosure states: no sale prices). Each needs its own terms review before an adapter is enabled.
+Gated: Philadelphia OPA (category D: "Commercial use is prohibited without the prior written permission of the
+City"). Candidates not integrated (terms not yet reviewed, or smaller than the groups above): Detroit and St. Louis
+city sales, Arlington County (VA) sale history, Vermont, North Carolina, Montana, Wisconsin, Virginia, Delaware,
+Indiana, Hawaii, Arkansas and West Virginia statewide parcel layers (mostly assessments without sale prices).
+Lancaster County (PA) sells its sales file ($300; not bought, N2). Texas and Utah are non-disclosure states (no sale
+prices); California assessor rolls carry no sale price. Each candidate needs its own terms review.
 
 | Piece | Where | Tested |
 |---|---|---|

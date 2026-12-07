@@ -46,6 +46,7 @@ different areas: never draw a line across vintages.
 | `GET /api/v1/small-areas/export.csv` | Research export with MOE, flags, lineage | as rankings; block groups need `state` or `county`; ≤ 100,000 rows |
 | `GET /api/v1/coverage/registry` | Measured coverage per source × product × metric × type × vintage | `source`, `product` (e.g. `acs1`, `acs5`), `metric`, `geo_type` |
 | `GET /api/v1/coverage/sources` | Source register (category A–E, status, terms) | `category`, `status` |
+| `GET /api/v1/coverage/transactions` | Counties with transaction-level coverage (recorded sales), by jurisdiction group: `county_fips, state_fips, jurisdiction_group, history, first_year, last_year, years_published, latest_year_sales, tract_statistics`, plus a summary (`counties`, `states`, `county_share`, `by_history`); `409 registry_not_built` before v11 | `state` |
 | `GET /api/v1/parcels/status` | Integrated property jurisdictions, terms as read, cleaning counts, county coverage | — |
 | `GET /api/v1/transactions/summary` | Recorded-sale statistics for one area | `geo_type` (`state`, `county`, `tract`), `geo_id`, `since` (date), `residential_only` (counts) |
 | `GET /api/v1/parcels/search`, `GET /api/v1/transactions` | Always `403 records_not_served` | — |
@@ -98,7 +99,8 @@ counts next to the table and the note that neighbouring ranks are often within t
 first_period_end, last_period_end, latest_release, latest_with_value, latest_values, latest_unreliable, universe,
 coverage_share, states_50_dc, puerto_rico, missing_states[], complete, usage{category, credentials, commercial_use,
 redistribution, status}`. Display availability (coverage_share), reliability (latest_unreliable / latest_values) and
-usability (usage) as separate columns; never as one score. ACS 1-year (`acs1`) rows cover only areas of 65,000+
+usability (usage) as separate columns; never as one score. v11 adds `evidence_level` (`transaction_records`, `parcel_roll`,
+`loan_records`, `published_aggregate`; also a filter): show transaction coverage apart from aggregate coverage. ACS 1-year (`acs1`) rows cover only areas of 65,000+
 people; show the 5-year (`acs5`) row as the area's coverage.
 
 ## New core metrics (existing routes)
@@ -160,6 +162,29 @@ FHFA UAD for nation, state and county: `uad_appraisal_count`, `uad_median_apprai
   - Label these "jobs located here", not residents' employment.
 - Frontend (Antigravity's files, not changed here): `sourceName()` needs labels for `fhfa_nmdb`,
   `fhfa_loan_limits` and `lehd_lodes`; the metric labels come from `/metrics` (`display_names`).
+
+### Transform version 11 metrics (existing routes)
+
+- **Property** (`property_records`): new jurisdiction groups `cook`, `allegheny`, `ma`, `king`, `mn`, `ct` (names in
+  `/parcels/status`). Connecticut is published by planning region (09110-09190), 2007 on; flag
+  `incomplete_town_reporting` marks a year missing a town that reports in other years. King County is a rolling window
+  (flag `rolling_window_sales_file`).
+- **FEMA NRI** (`fema_nri`), `county`, version December 2025: `fema_nri_risk_score`, `fema_nri_expected_annual_loss`
+  (USD), `fema_nri_expected_annual_loss_score`, `fema_nri_social_vulnerability_score`,
+  `fema_nri_community_resilience_score`, and `fema_nri_hazard_risk_score` (category = hazard).
+- **CFPB Mortgage Performance Trends** (`cfpb_mpt`), monthly, `nation`, `state`, `county`, `metro` (cbsa2023):
+  `cfpb_mortgages_30_89_days_delinquent_pct`, `cfpb_mortgages_90_plus_days_delinquent_pct`, 2008 on. Only areas with
+  1,000+ sampled mortgages are published (about 509 counties, 310 metros); a 5% NMDB sample.
+- **LODES origin-destination 2024** (`lehd_lodes`), `state` and `county`: `lodes_resident_workers`,
+  `lodes_commuters_outbound`, `lodes_commuters_inbound`, `lodes_live_and_work_in_county`, and the top ten flows
+  `lodes_commuters_outbound_to` / `lodes_commuters_inbound_from` (category = the other county's FIPS). Alaska and
+  Michigan have no 2024 OD files (flag `od_excludes_ak_mi`).
+- **HUD** (`hud_fmr_il`; only when `HUD_API_TOKEN` is set), `county`, fiscal years (Oct-Sep): `hud_fair_market_rent`
+  (category `br0`-`br4`), `hud_median_family_income`, `hud_income_limit_4person` (category `extremely_low_30`,
+  `very_low_50`, `low_80`).
+- **FRED** (`fred`; only when `FRED_API_KEY` is set), `nation`, monthly: `fred_cpi_all_items`,
+  `fred_cpi_rent_primary_residence`, `fred_cpi_owners_equivalent_rent`, `fred_fed_funds_rate`, `fred_treasury_10y_rate`.
+- Frontend (not changed here): `sourceName()` needs labels for `fema_nri`, `cfpb_mpt`, `hud_fmr_il` and `fred`.
 
 ## Integration notes for `alex/nationwide-frontend` (read at `b6bea25`, 2026-12-07)
 
