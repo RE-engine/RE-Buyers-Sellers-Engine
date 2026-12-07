@@ -10,6 +10,7 @@ verify re-hashes every raw file named by a manifest or a snapshot entry, checks 
 checks the forecast ledger's hashes. Exit 0 = intact, 1 = problems (listed as JSON).
 """
 import argparse
+import fcntl
 import json
 import os
 import sys
@@ -57,9 +58,17 @@ def verify(data_dir: Path) -> dict:
 
 
 def create(data_dir: Path, out: Path) -> dict:
-    lock = data_dir / ".ingest.lock"
-    if lock.exists():
-        raise SystemExit("an ingest or refresh holds data/.ingest.lock; back up when it has finished")
+    # The lock file stays on disk after every refresh; only an flock on it means a writer is running. Holding it for the
+    # whole backup also keeps a refresh from promoting a snapshot halfway through the archive.
+    with open(data_dir / ".ingest.lock", "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("an ingest or refresh holds data/.ingest.lock; back up when it has finished") from None
+        return _archive(data_dir, out)
+
+
+def _archive(data_dir: Path, out: Path) -> dict:
     tmp = out.with_name(f".{out.name}.{os.getpid()}.tmp")
     n = 0
     with tarfile.open(tmp, "w") as tar:

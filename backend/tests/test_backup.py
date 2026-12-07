@@ -1,4 +1,5 @@
 """Backup, restore and integrity verification of the data record (scripts/backup.py)."""
+import fcntl
 import importlib.util
 import tarfile
 from pathlib import Path
@@ -36,6 +37,9 @@ def test_backup_restore_verify_and_tamper(tmp_path):
 def test_backup_refuses_during_ingest(tmp_path):
     data = tmp_path / "data"
     build_fixture(data)
-    (data / ".ingest.lock").write_text("1")
-    with pytest.raises(SystemExit):
-        backup.create(data, tmp_path / "b.tar")
+    with open(data / ".ingest.lock", "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)  # a running refresh
+        with pytest.raises(SystemExit):
+            backup.create(data, tmp_path / "b.tar")
+    # The file outlives every refresh; once nobody holds it, backups work again.
+    assert (data / ".ingest.lock").exists() and backup.create(data, tmp_path / "b.tar")["files"] > 0
