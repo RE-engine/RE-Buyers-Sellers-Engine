@@ -109,6 +109,23 @@ const LODES_WORKPLACE_METRICS: [string, string][] = [
   ["lodes_jobs_by_earnings", "earnings_1251_3333"],
   ["lodes_jobs_by_earnings", "earnings_gt_3333"],
 ];
+const LODES_OD_METRICS = [
+  "lodes_resident_workers",
+  "lodes_live_and_work_in_county",
+  "lodes_commuters_inbound",
+  "lodes_commuters_outbound",
+];
+const CFPB_MPT_METRICS = [
+  "cfpb_mortgages_30_89_days_delinquent_pct",
+  "cfpb_mortgages_90_plus_days_delinquent_pct",
+];
+const FEMA_NRI_METRICS = [
+  "fema_nri_risk_score",
+  "fema_nri_expected_annual_loss",
+  "fema_nri_expected_annual_loss_score",
+  "fema_nri_social_vulnerability_score",
+  "fema_nri_community_resilience_score",
+];
 const LABOR: [string, string][] = [["bls_unemployment_rate", "monthly"], ["bls_unemployment_rate", ""], ["bls_labor_force", "monthly"], ["bls_employed", "monthly"]];
 const RDC_LISTING = [
   "rdc_active_listing_count",
@@ -628,6 +645,118 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
                 {LODES_WORKPLACE_METRICS.map(([c, cat]) => {
                   const o = pick(c, cat);
                   return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)}${cat ? ` (${cat.replaceAll("_", " ")})` : ""}`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {LODES_OD_METRICS.some((c) => pick(c)) && (
+            <section aria-label="County commuting flows" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                Census LEHD LODES8 County Commuting Flows (2024 OD; Excludes Alaska &amp; Michigan)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {LODES_OD_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+              {(() => {
+                const topOutbound = all
+                  .filter((o) => o.metric_code === "lodes_commuters_outbound_to" && o.value !== null)
+                  .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
+                  .slice(0, 5);
+                const topInbound = all
+                  .filter((o) => o.metric_code === "lodes_commuters_inbound_from" && o.value !== null)
+                  .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
+                  .slice(0, 5);
+                if (!topOutbound.length && !topInbound.length) return null;
+                return (
+                  <div className="grid gap-3 md:grid-cols-2 text-xs">
+                    {topOutbound.length > 0 && (
+                      <div className="panel overflow-hidden">
+                        <div className="panel-header">
+                          <h3 className="panel-title text-xs">Top Outbound Work Destinations</h3>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="data">
+                            <thead>
+                              <tr>
+                                <th scope="col">Work County FIPS</th>
+                                <th scope="col" className="num">Commuters</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {topOutbound.map((o) => (
+                                <tr key={o.category}>
+                                  <td>
+                                    <Link href={sel.href("/explore/", { geo: `county:${o.category}` })} className="font-mono text-accent underline">
+                                      county:{o.category}
+                                    </Link>
+                                  </td>
+                                  <td className="num tabular">{formatValue(o.value, o.unit)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                    {topInbound.length > 0 && (
+                      <div className="panel overflow-hidden">
+                        <div className="panel-header">
+                          <h3 className="panel-title text-xs">Top Inbound Worker Origins</h3>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="data">
+                            <thead>
+                              <tr>
+                                <th scope="col">Residence County FIPS</th>
+                                <th scope="col" className="num">Commuters</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {topInbound.map((o) => (
+                                <tr key={o.category}>
+                                  <td>
+                                    <Link href={sel.href("/explore/", { geo: `county:${o.category}` })} className="font-mono text-accent underline">
+                                      county:{o.category}
+                                    </Link>
+                                  </td>
+                                  <td className="num tabular">{formatValue(o.value, o.unit)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </section>
+          )}
+          {CFPB_MPT_METRICS.some((c) => pick(c)) && (
+            <section aria-label="CFPB mortgage delinquency" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                CFPB Mortgage Performance Trends (5% NMDB Sample — Areas With 1,000+ Sampled Loans Only)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {CFPB_MPT_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {FEMA_NRI_METRICS.some((c) => pick(c)) && (
+            <section aria-label="FEMA National Risk Index" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                FEMA National Risk Index (Dec 2025 Planning Index — Not a Parcel Engineering Assessment or Insurance Quote)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {FEMA_NRI_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
                 })}
               </div>
             </section>

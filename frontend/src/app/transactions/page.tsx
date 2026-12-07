@@ -78,6 +78,8 @@ export default function PropertyTransactionsPage() {
     pick("nmdb_first_time_buyer_share", "purchase"),
     pick("nmdb_share_30_89_days_past_due"),
     pick("nmdb_share_90_plus_days_past_due"),
+    pick("cfpb_mortgages_30_89_days_delinquent_pct"),
+    pick("cfpb_mortgages_90_plus_days_delinquent_pct"),
     pick("acs_median_home_value"),
   ].filter((o): o is Observation => !!o);
 
@@ -89,7 +91,7 @@ export default function PropertyTransactionsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Property Transaction &amp; Price Activity Intelligence</h1>
           <p className="text-xs text-ink-2">
-            Distinguishing authorized recorded residential deed sale prices (DC, FL, MD, NJ, NYC) from mortgage originations, UAD appraisals, and repeat-sales HPI.
+            Distinguishing authorized recorded residential deed sale prices across approved public jurisdictions from sampled mortgage stats (NMDB/CFPB), HMDA originations, UAD appraisals, and repeat-sales HPI.
           </p>
         </div>
         <span className={`rounded border px-2 py-0.5 text-xs font-semibold ${txAvailable ? "border-good/50 bg-good-soft text-good" : "border-warn/50 bg-warn-soft text-warn"}`}>
@@ -98,17 +100,17 @@ export default function PropertyTransactionsPage() {
       </div>
 
       <Notice kind="warning" title="Strict Price & Transaction Semantics">
-        <strong>Assessed values, UAD appraisals, NMDB 5%-sampled mortgage property values (<code>not_sale_price</code>), asking prices, and ACS owner estimates are never treated as recorded sale prices.</strong>{" "}
-        Approved recorded sale statistics cover <strong>D.C., Florida (67 counties), Maryland, New Jersey, and New York City</strong> after cleaning
-        duplicates, nominal transfers (&lt; $1,000), non-market deeds, and multi-parcel sales; individual transaction rows stay local (
-        <code>/api/v1/transactions</code> answers <code>403 records_not_served</code>).
+        <strong>Assessed values, UAD appraisals, NMDB/CFPB 5%-sampled mortgage figures (<code>not_sale_price</code>), asking prices, and ACS owner estimates are never treated as recorded sale prices.</strong>{" "}
+        Approved recorded sale statistics cover 11 public jurisdictions (<strong>full history</strong>: D.C., Cook IL, Allegheny PA, CT, NYC;{" "}
+        <strong>rolling window</strong>: King WA; <strong>roll year / latest-sale-only</strong>: FL, MD, MA, MN, NJ) after cleaning duplicates,
+        nominal transfers (&lt; $1,000), non-market deeds, and multi-parcel sales; individual rows stay local (<code>403 records_not_served</code>).
       </Notice>
 
       {sel.asOf && (
         <Notice kind="warning" title={`Historical as-of limit active (${sel.asOf}) — Summary Endpoint Limitation`}>
           <code>/api/v1/transactions/summary</code> does not filter by <code>available_from</code> and reflects snapshot-current clean totals. Area profile
-          cards below obey strict <code>as_of={sel.asOf}</code> filtering (Florida transfers became available Dec 3, 2026; D.C., Maryland, New Jersey, and
-          NYC lack verifiable source publication dates and are withheld under strict historical cutoffs).
+          cards below obey strict <code>as_of={sel.asOf}</code> filtering (Florida transfers became available Dec 3, 2026; jurisdictions without verified
+          source publication dates are withheld under strict historical cutoffs).
         </Notice>
       )}
 

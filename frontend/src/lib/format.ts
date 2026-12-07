@@ -56,6 +56,10 @@ export function formatValue(value: number | null | undefined, unit: string | nul
     case "score":
     case "jobs":
       return count.format(value);
+    case "score_0_100":
+      return `${dec1.format(value)} / 100`;
+    case "USD_per_year":
+      return `${usd.format(value)}/yr`;
     case "ratio":
     case "persons per household":
       return dec2.format(value);
@@ -123,11 +127,23 @@ const PRODUCTS: Record<string, string> = {
   fhfa_loan_limits: "FHFA Conforming Loan Limits",
   loan_limits: "FHFA Conforming Loan Limits",
   lodes_wac: "Census LEHD LODES8 Workplace Jobs",
+  lodes_od: "Census LEHD LODES8 Commuting Flows",
+  fema_nri_counties: "FEMA National Risk Index (County Dec 2025)",
+  cfpb_mortgage_performance_trends: "CFPB Mortgage Performance Trends",
+  hud_fmr_statedata: "HUD Fair Market Rents (API)",
+  hud_il_statedata: "HUD Income Limits (API)",
+  fred: "St. Louis Fed FRED API",
   property_dc: "D.C. OTR Property Sales & CAMA",
   property_fl: "Florida DOR SDF Sales & Rolls",
   property_md: "Maryland SDAT Parcel Rolls",
   property_nj: "New Jersey MOD-IV Tax Lists",
   property_nyc: "NYC DOF Sales & DCP PLUTO",
+  property_cook: "Cook County, IL Assessor Sales & Parcels",
+  property_allegheny: "Allegheny County, PA Sales & Assessments",
+  property_ct: "Connecticut OPM Sales (Planning Regions)",
+  property_king: "King County, WA Sales & Parcels",
+  property_ma: "MassGIS Massachusetts Standardized Parcels",
+  property_mn: "Twin Cities MetroGIS Parcels (MN)",
 };
 
 export function productName(p: string): string {
@@ -163,7 +179,11 @@ const SOURCES: Record<string, string> = {
   census_hvs: "Census Housing Vacancies & Homeownership (CPS/HVS)",
   fhfa_nmdb: "FHFA National Mortgage Database (NMDB)",
   fhfa_loan_limits: "FHFA Conforming Loan Limits (CLL)",
-  lehd_lodes: "Census LEHD LODES8 Workplace Jobs",
+  lehd_lodes: "Census LEHD LODES8 Workplace & Commuting",
+  fema_nri: "FEMA National Risk Index (Planning Index)",
+  cfpb_mpt: "CFPB Mortgage Performance Trends (NMDB Sample)",
+  hud_fmr_il: "HUD Fair Market Rents & Income Limits (API)",
+  fred: "Federal Reserve Bank of St. Louis (FRED API)",
   fhfa_hpi_archive: "FHFA HPI Historical Archive Vintages",
   wayback_fhfa: "Internet Archive FHFA Vintages (Unverified Dates)",
   cook_county_sales: "Cook County, IL Assessor Parcel Sales (Adapter Ready)",
@@ -295,6 +315,11 @@ const FLAG_TEXT: Record<string, string> = {
   workplace_based: "Workplace location (jobs located here — not resident labor force)",
   lodes8_all_jobs: "LEHD LODES8 All Jobs (private + public WAC benchmark)",
   calendar_year_of_acquisition: "Statutory limit applies to mortgages acquired in calendar year",
+  planning_index_not_local_assessment: "National relative planning index — never a parcel engineering assessment or insurance quote",
+  od_excludes_ak_mi: "LODES OD 2024 excludes Alaska & Michigan (no 2024 OD files published)",
+  commuting_flows: "LODES8 workplace-to-residence commuting flow counts",
+  incomplete_town_reporting: "Some Connecticut towns omitted in this year; CT OPM lacks assessor parcel IDs",
+  rolling_window_sales_file: "Rolling multi-year sales window (only complete covered years published)",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */

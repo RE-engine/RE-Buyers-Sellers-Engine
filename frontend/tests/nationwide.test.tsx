@@ -380,17 +380,31 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
     expect(byId.get("fhfa_nmdb")?.accessClass).toBe("public_integrated");
     expect(byId.get("fhfa_loan_limits")?.accessClass).toBe("public_integrated");
     expect(byId.get("lehd_lodes")?.accessClass).toBe("public_integrated");
-    for (const nextId of [
+    expect(byId.get("fema_nri")?.accessClass).toBe("public_integrated");
+    expect(byId.get("cfpb_mpt")?.accessClass).toBe("public_integrated");
+    expect(byId.get("hud_fmr_il")?.accessClass).toBe("public_key_needed");
+    expect(byId.get("fred")?.accessClass).toBe("public_key_needed");
+    for (const integratedProp of [
       "cook_county_sales",
       "allegheny_county_sales",
       "massgis_parcels",
-      "philadelphia_opa",
       "king_county_sales",
       "metrogis_parcels",
-      "fhfa_hpi_archive",
     ]) {
+      expect(byId.get(integratedProp)?.accessClass).toBe("public_integrated");
+    }
+    for (const nextId of ["philadelphia_opa", "fhfa_hpi_archive"]) {
       expect(byId.get(nextId)?.accessClass).toBe("public_deferred");
     }
+    expect(sourceName("fema_nri")).toContain("FEMA National Risk Index");
+    expect(sourceName("cfpb_mpt")).toContain("CFPB Mortgage Performance Trends");
+    expect(sourceName("hud_fmr_il")).toContain("HUD Fair Market Rents");
+    expect(sourceName("fred")).toContain("FRED API");
+    expect(formatValue(97.74, "score_0_100")).toBe("97.7 / 100");
+    expect(formatValue(376349275, "USD_per_year")).toBe("$376,349,275/yr");
+    expect(flagText("planning_index_not_local_assessment")).toContain("relative planning index");
+    expect(flagText("od_excludes_ak_mi")).toContain("Alaska & Michigan");
+    expect(flagText("incomplete_town_reporting")).toContain("lacks assessor parcel IDs");
     expect(missingReasonText("below_display_threshold")).toContain("< 30");
     expect(missingReasonText("outside_as_of_cutoff")).toContain("as_of");
   });
@@ -448,13 +462,14 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
       },
     ]);
     expect(merged.some((m) => m.spec.id === "dc" && m.live?.usable_residential === 112056)).toBe(true);
-    expect(merged.some((m) => m.spec.id === "cook_il" && m.live === null)).toBe(true);
+    expect(merged.some((m) => m.spec.id === "cook" && m.live === null)).toBe(true);
+    expect(merged.some((m) => m.spec.id === "ct" && m.live === null)).toBe(true);
     expect(merged.some((m) => m.spec.id === "future_tx_travis" && m.live?.parcel_count === 410000)).toBe(true);
 
     render(<PropertyArchitecturePanel liveJurisdictions={[]} defaultTab="jurisdictions" />);
-    expect(screen.getByText(/Cook County, IL Assessor Parcel Sales/i)).toBeInTheDocument();
-    expect(screen.getByText(/Allegheny County, PA/i)).toBeInTheDocument();
-    expect(screen.getByText(/MassGIS Standardized Statewide Parcels/i)).toBeInTheDocument();
+    expect(screen.getByText(/Cook County, IL Assessor Sales & Parcels/i)).toBeInTheDocument();
+    expect(screen.getByText(/Connecticut OPM Statewide Sales/i)).toBeInTheDocument();
+    expect(screen.getByText(/MassGIS Massachusetts Standardized Parcels/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /5-Way Price Semantics/i }));
     expect(screen.getByText(/Recorded Deed Sale Price/i)).toBeInTheDocument();

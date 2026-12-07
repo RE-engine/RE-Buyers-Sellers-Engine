@@ -1179,6 +1179,8 @@ export interface SmallAreaRankingsData {
   rows: SmallAreaRankingRow[];
 }
 
+export type CoverageEvidenceLevel = "transaction_records" | "parcel_roll" | "loan_records" | "published_aggregate";
+
 export interface CoverageRegistryRow {
   source_id: string;
   product: string;
@@ -1195,6 +1197,7 @@ export interface CoverageRegistryRow {
   latest_with_value: number;
   latest_values: number;
   latest_unreliable: number;
+  evidence_level?: CoverageEvidenceLevel;
   universe: number;
   coverage_share: number | null;
   states_50_dc: number;
@@ -1208,6 +1211,33 @@ export interface CoverageRegistryRow {
     redistribution?: string | null;
     status?: string | null;
   };
+}
+
+export type TransactionHistoryMode = "full" | "last_sale_per_parcel" | "roll_year_sales_file" | "rolling_window";
+
+export interface TransactionCoverageCountyRow {
+  county_fips: string;
+  state_fips: string;
+  jurisdiction_group: string;
+  history: TransactionHistoryMode | string;
+  first_year: number | null;
+  last_year: number | null;
+  years_published: number;
+  latest_year_sales: number | null;
+  tract_statistics: boolean;
+}
+
+export interface TransactionCoverageSummary {
+  counties: number;
+  states: number;
+  county_universe: number;
+  county_share: number | null;
+  by_history: Record<string, number>;
+}
+
+export interface TransactionCoverageResponse {
+  summary: TransactionCoverageSummary;
+  counties: TransactionCoverageCountyRow[];
 }
 
 export interface CoverageSourceEntry {

@@ -102,6 +102,14 @@ export default function ParcelExplorerPage() {
         </Notice>
       )}
 
+      {jurisdictions.some((j) => j.group === "ct") && (
+        <Notice kind="info" title="Connecticut OPM Sales Limitation: No Persistent Parcel ID">
+          Connecticut statewide OPM sales (`property_ct`, 9 planning regions `09110–09190`) include no assessor parcel identifier in the source CSV.
+          Records are keyed by `town|listyear|serialnumber` without parcel roll linkage (`property_parcels = 0` and turnover omitted), so town-level
+          re-recordings across serial numbers cannot be deduplicated by APN and incomplete town reporting years are flagged (`incomplete_town_reporting`).
+        </Notice>
+      )}
+
       {selectedParcel && (
         <div className="panel px-3 py-2">
           <GeoBreadcrumbs
