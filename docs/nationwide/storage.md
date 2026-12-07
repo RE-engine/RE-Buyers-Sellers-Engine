@@ -32,6 +32,18 @@ download or rebuild (`df -g .`). This file is the coordination record: add your 
 
 Total new persistent data through v9: about 1.8 GB of the 20 GiB budget (raw 1.0 GB, builds v8 and v9 0.8 GB).
 
+Transform v10 additions (2026-12-07):
+
+| Data | Size |
+|---|---|
+| FHFA NMDB zipped CSVs (outstanding, performance, new originations) | 27 MB |
+| FHFA conforming loan limits 2022-2027 (held twice, under `fhfa_conforming_loan_limits` before the id was aligned with the frontend's `fhfa_loan_limits`; the first copy is inert) | 2.4 MB |
+| LEHD LODES8 WAC, 152 state-year files | 195 MB |
+| v10 build `snap-86f9cfc35d75a373` (core observations 49 MB, LODES tract partition 3 MB; small-area and property files hardlinked from the stage cache) | about 125 MB unique |
+| Intermediate v10 builds `snap-b5f0f6ff8890e35c` and `snap-97f497f632d502c4` (NMDB and loan limits before LODES; kept as built snapshots) | 177 MB |
+
+Total new persistent data through v10: about 2.3 GB of the 20 GiB budget. Free disk after the v10 build: 38 GiB.
+
 `data/` in this worktree is an APFS clone (`cp -cRp`) of the main checkout's data: unchanged files share blocks, so
 `du` overstates what the clone costs. Not acquired, because of terms or size: nationwide parcels and deeds (hundreds
 of GB, licensed), listing feeds, HMDA national for years other than 2024 (about 4.6 GB uncompressed each).
@@ -58,6 +70,9 @@ every temporary file is removed when the build finishes or fails.
 | Core observations | 9,434,019 (+48,586: Census new-home sales 13,174, construction 20,346, HVS 13,306, property state and county 1,760) |
 | Small-area observations | 63,802,499 (unchanged, reused) + 171,718 property tract rows = 63,974,217 |
 | Property records held locally | 8,478,520 sales read; 4,931,323 usable after cleaning (4,377,971 residential); 6,441,574 parcels |
+
+Transform v10 (`snap-86f9cfc35d75a373`): 285 s in total. NMDB 5 s, loan limits 1 s, LODES stage 12 s (6.9 million
+blocks summed with DuckDB; cached by input hashes like property), small-area and property stages reused.
 
 ### Reliability (transform v9)
 

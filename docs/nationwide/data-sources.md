@@ -54,8 +54,24 @@ Census rows carry no publication date, so under the strict availability policy t
 held file's Last-Modified date: as-of views before then show none of them (as with BPS county files).
 
 Not integrated: Census SOMA (no machine-readable files on the tables page), CFPB mortgage performance and FEMA NRI
-(both answer HTTP 403 to automated requests; not worked around), LEHD LODES (job flows, deferred), HVS 75-metro
+(both answer HTTP 403 to automated requests; not worked around; FHFA NMDB now covers mortgage delinquency), LEHD LODES origin-destination flows (workplace jobs integrated in v10), HVS 75-metro
 tables (older metro delineations; a name-matched crosswalk would be needed).
+
+## Integrated in transform v10 (2026-12-07)
+
+| Source | Raw size | What it adds |
+|---|---|---|
+| FHFA National Mortgage Database (NMDB) aggregate statistics | 26 MB (3 zipped CSVs, streamed) | outstanding mortgages by quarter from 2013 (count, balance, payment, mark-to-market LTV, rate-bucket shares including below 3% and 6%+, credit score, loan age, government share); performance by quarter from 2002 (30-89 and 90+ days past due, foreclosure or bankruptcy, forbearance) including 67 metros and 33 metropolitan divisions; annual originations from 1998 (all, purchase, refinance: count, volume, average amount, LTV, DTI, rate, payment, credit score, borrower age, first-time buyer share, refinance share) |
+| FHFA conforming loan limits (full county list) | 1 MB (6 files) | one- to four-unit limits for mortgages acquired in each calendar year 2022-2027, for every county in the 50 states, DC and Puerto Rico (3,220-3,222 counties a year; the 2027 list was announced in November 2026) |
+| Census LEHD LODES8 Workplace Area Characteristics | about 240 MB (152 state-year files) | jobs located in each 2020 tract, county and state in 2014, 2019 and 2024: total, three monthly-earnings bands and (counties, states) 20 NAICS sectors. Alaska and Michigan have no WAC files after 2016 and 2021, so those years are their latest |
+
+NMDB is a 5% credit-bureau sample of first-lien closed-end mortgages, not a census. Only count-weighted values (VALUE1)
+are kept. Cells under 3 sample loans are null (`suppressed_by_source`). The average property value at origination is
+the purchase price or appraised value of mortgaged homes only (flag `not_sale_price`). Not kept: Census divisions,
+rural splits, submarkets other than all mortgages, dollar-weighted values (VALUE2), and race, ethnicity and sex
+breakdowns. 33 of FHFA's 100 metros are published as 2023 metropolitan divisions (for example New York, Los Angeles,
+Chicago and Dallas). They are kept under the new core geography type `metro_division` and are never combined into a
+parent-metro value.
 
 ## Blocked, with the owner action that unblocks each
 

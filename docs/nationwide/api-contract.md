@@ -21,6 +21,11 @@ answers `409 small_area_not_built` / `409 registry_not_built`; the UI should sho
 | `block_group` | 12 | tract | `census2010`, `census2020` | "Block group" |
 | `permit_office` | 8 | state (county from the file; `county` filter allowed) | `bps` | "Permit-issuing jurisdiction (BPS)"; links to place / county subdivision are relationships, not identities |
 
+Core type `metro_division` (transform version 10; `GEO_TYPES` of the core routes): a 2023 metropolitan division,
+5 digits, vintage `cbsa2023`, display label "Metropolitan division". `GET /geographies/metro_division/{id}` lists its
+counties with the parent `cbsa` and `cbsa_title`. Only FHFA NMDB mortgage performance is published for divisions
+(33 of them, for example 35614 New York-Jersey City-White Plains); their parent metros have no NMDB value.
+
 GEOIDs are strings with leading zeros; a wrong width answers `422 invalid_geography`. 2010 and 2020 tracts are
 different areas: never draw a line across vintages.
 
@@ -119,6 +124,38 @@ county and metro (ACS 1- and 5-year): `acs_median_year_built`, `acs_median_owner
 FHFA UAD for nation, state and county: `uad_appraisal_count`, `uad_median_appraised_value`, `uad_p25_appraised_value`,
 `uad_p75_appraised_value` (category `purchase` or `all_purposes`), `uad_contract_to_appraised_ratio`,
 `uad_appraised_below_contract_share` (purchase). Label UAD values "appraised value (not a sale price)".
+
+### Transform version 10 metrics (existing routes)
+
+- **FHFA NMDB** (`source_id` `fhfa_nmdb`), core routes:
+  - Quarterly, 2013 on, for `nation`, `region` and `state`:
+    - `nmdb_outstanding_mortgages` (thousands) and `nmdb_outstanding_balance` (billion USD).
+    - `nmdb_avg_mortgage_payment` and `nmdb_avg_mark_to_market_ltv`; `nmdb_share_ltv_60_or_less` and
+      `nmdb_share_ltv_over_100`.
+    - `nmdb_avg_outstanding_rate` and the rate-bucket shares: `nmdb_share_rate_below_3`, `_3_to_4`, `_4_to_5`,
+      `_5_to_6`, `_6_plus`.
+    - `nmdb_avg_credit_score`, `nmdb_avg_loan_age` and `nmdb_share_government_loans`.
+  - Quarterly, 2002 on, for those three geography types, 67 `metro`s and 33 `metro_division`s:
+    - `nmdb_share_30_89_days_past_due` and `nmdb_share_90_plus_days_past_due`.
+    - `nmdb_share_foreclosure_bankruptcy` and `nmdb_share_forbearance`.
+  - Annual, 1998 on, with `category` `all`, `purchase` or `refinance`:
+    - `nmdb_originations`, `nmdb_origination_volume` and `nmdb_avg_origination_amount`.
+    - `nmdb_avg_origination_property_value` (flag `not_sale_price`: label it "value of mortgaged homes at
+      origination", never a sale price).
+    - `nmdb_avg_origination_ltv`, `_dti`, `_credit_score`, `_rate` and `_payment`, and `nmdb_avg_borrower_age`.
+    - `nmdb_first_time_buyer_share` (`purchase` only) and `nmdb_refinance_share` (`all` only).
+  - Every row is a 5% sample estimate (flag `nmdb_5pct_sample`). Suppressed cells are null with
+    `missing_reason` `suppressed_by_source`.
+- **FHFA conforming loan limits** (`fhfa_loan_limits`), `county`, annual 2022 to 2027:
+  `fhfa_conforming_loan_limit` (one-unit; the jumbo threshold), and `_2unit`, `_3unit` and `_4unit`. The newest
+  period is the coming calendar year (announced in November); label it with its year.
+- **LEHD LODES8 workplace jobs** (`lehd_lodes`), annual 2014, 2019 and 2024 (Alaska 2016, Michigan 2021 latest):
+  - `lodes_jobs` and `lodes_jobs_by_earnings` (category `earnings_le_1250`, `earnings_1251_3333` or
+    `earnings_gt_3333`, monthly earnings) for `state` and `county`, and for tracts under `/small-areas`.
+  - `lodes_jobs_by_industry` (category `naics_<sector>`) for `state` and `county` only.
+  - Label these "jobs located here", not residents' employment.
+- Frontend (Antigravity's files, not changed here): `sourceName()` needs labels for `fhfa_nmdb`,
+  `fhfa_loan_limits` and `lehd_lodes`; the metric labels come from `/metrics` (`display_names`).
 
 ## Integration notes for `alex/nationwide-frontend` (read at `b6bea25`, 2026-12-07)
 

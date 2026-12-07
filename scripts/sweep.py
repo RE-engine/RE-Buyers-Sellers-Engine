@@ -108,6 +108,20 @@ def property_requests(cur) -> list[tuple[str, dict]]:
     return out
 
 
+def v10_requests() -> list[tuple[str, dict]]:
+    """Transform v10: FHFA NMDB (including metropolitan divisions), conforming loan limits, LODES workplace jobs."""
+    return [("/geographies/metro_division/35614", {}), ("/geographies/metro_division/35614/profile", {}),
+            ("/observations", {"metric": "nmdb_share_90_plus_days_past_due", "geo_type": "metro_division", "limit": 40}),
+            ("/observations", {"metric": "nmdb_share_rate_below_3", "geo_type": "state", "geo_id": "06"}),
+            ("/observations", {"metric": "nmdb_first_time_buyer_share", "geo_type": "region", "category": "purchase"}),
+            ("/rankings", {"metric": "nmdb_share_30_89_days_past_due", "geo_type": "metro"}),
+            ("/compare", {"metric": "nmdb_share_90_plus_days_past_due", "geo": ["state:36", "metro_division:35614", "metro_division:35004"]}),
+            ("/rankings", {"metric": "fhfa_conforming_loan_limit", "geo_type": "county", "state": "06"}),
+            ("/observations", {"metric": "lodes_jobs", "geo_type": "county", "geo_id": "48453"}),
+            ("/observations", {"metric": "lodes_jobs_by_industry", "geo_type": "state", "geo_id": "26"}),
+            ("/small-areas/rankings", {"geo_type": "tract", "metric": "lodes_jobs", "state": "48", "limit": 20})]
+
+
 def _walk(x, key: str):
     if isinstance(x, dict):
         for k, v in x.items():
@@ -166,6 +180,7 @@ def main() -> int:
     extra = small_area_requests(snap.cursor() if snap.has_small_area() else None)
     if snap.has("property_releases"):
         extra += property_requests(snap.cursor() if snap.has_small_area() else None)
+        extra += v10_requests()
     for path, params in requests(geos, snap.snapshot_id) + extra:
         template = next((t for t in takes_as_of if _matches(t, path)), None)
         for as_of in AS_OF if template and takes_as_of[template] else (None,):

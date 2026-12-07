@@ -6,7 +6,11 @@ summed parts, medians never aggregate, no cross-vintage aggregation, flows never
 
 ## What is served
 
-Core types (unchanged routes): nation, state, county, metro (OMB 2023), school districts. Small-area types
+Core types (unchanged routes): nation, region (4 Census regions), state, county, metro (OMB 2023), metro_division
+(OMB 2023 metropolitan divisions, transform version 10), school districts. A metropolitan division is a county group
+inside one of the 13 divided metros (37 divisions in the 2023 delineation; NMDB covers 33 of them). Its counties and parent metro are in `metro_members.division`. FHFA publishes
+its HPI and NMDB mortgage performance for the divisions of the largest divided metros, and they are served as
+published; FHFA HPI parent metros are still derived from them as before. Small-area types
 (`/api/v1/small-areas`): micro, county_subdivision, place, zcta, zip, zip3, tract, block_group, permit_office.
 
 | Type | Identifier | Parent by GEOID | Vintages held | Areas in the 2020-2024 ACS lists (50 states, DC, PR) |
