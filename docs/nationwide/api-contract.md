@@ -77,3 +77,20 @@ county and metro (ACS 1- and 5-year): `acs_median_year_built`, `acs_median_owner
 FHFA UAD for nation, state and county: `uad_appraisal_count`, `uad_median_appraised_value`, `uad_p25_appraised_value`,
 `uad_p75_appraised_value` (category `purchase` or `all_purposes`), `uad_contract_to_appraised_ratio`,
 `uad_appraised_below_contract_share` (purchase). Label UAD values "appraised value (not a sale price)".
+
+## Integration notes for `alex/nationwide-frontend` (read at `b6bea25`, 2026-12-07)
+
+Those pages were committed before this contract. Each degrades safely (an error shows "unavailable"), but these
+calls do not reach the data that is now served:
+
+| Page | Calls | Served route |
+|---|---|---|
+| Tracts | `/geographies?geo_type=tract`, `/geographies/tract/{id}/profile` (core: 422 for small-area types) | `/small-areas/geographies?geo_type=tract&county=…` (or `state`, `q`), `/small-areas/tract/{id}` |
+| ZCTA | `/geographies?geo_type=zcta`, `/geographies/zcta/{id}/profile`, `/geographies/zcta/{id}/series` | `/small-areas/geographies?geo_type=zcta&q=…`, `/small-areas/zcta/{id}`, `/small-areas/zcta/{id}/series?metric=…` |
+| Map (micro, ZCTA, tract, block group) | `/coverage?geo_type=…` | No polygons are built for small areas; `/small-areas/near` and the `lat`/`lon` in `/small-areas/geographies` support point maps; values from `/small-areas/rankings` |
+| Coverage | `/coverage` per metric (core, unchanged) | Add `/coverage/registry` (per source × product × metric × type × vintage) and `/coverage/sources` (category A–E, terms) |
+| Parcels, transactions | `/parcels/search`, `/parcels/status`, `/transactions/summary`, `/transactions` | Not served: no source is authorized (N2, N3). 404 is the truthful state; contracts in [parcels-transactions.md](parcels-transactions.md) |
+| Rentals, listings | metrics `hud_fmr_2br`, `rdc_active_listing_count` | Not in the catalog: HUD (decision 24) and Realtor.com (decision 18) are gated |
+
+The tract and ZCTA banners cite owner decision 25 as pending; the backend now serves those levels (see
+`docs/owner-decisions.md`, row 25). Changing the frontend is Antigravity's work; this backend does not edit it.
