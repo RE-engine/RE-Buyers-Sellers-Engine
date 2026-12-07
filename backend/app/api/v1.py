@@ -398,6 +398,34 @@ def _safe_text(v) -> str:
     return "'" + s if s.startswith(FORMULA_START) else s
 
 
+def _observation_csv(data: list[dict], snapshot_id: str, name: str, *, comparison: bool = False,
+                     as_of: date | None = None) -> StreamingResponse:
+    numeric = {"value", "moe"}
+    cols = ["geo_type", "geo_id", "geo_name", "geo_vintage", "metric_code", "category", "period_label", "period_start", "period_end",
+            "value", "moe", "unit", "observation_type", "missing_reason", "quality_flags", "source_id", "release_id", "product",
+            "published_at", "available_from", "first_available_from"]
+    buf = io.StringIO()
+    wr = csv.writer(buf)
+    wr.writerow(cols + ["snapshot_id", "attribution"] + (["available_as_of"] if comparison else []))
+    for row in data:
+        r = {**row, "quality_flags": ";".join(row["quality_flags"] or [])}
+        wr.writerow([r[c] if c in numeric else _safe_text(r[c]) for c in cols]
+                    + [snapshot_id, _safe_text(ATTRIBUTION.get(r["source_id"], ""))] + ([as_of] if comparison else []))
+    return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
+                             headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.get("/compare/export.csv", tags=["profiles"], response_class=StreamingResponse)
+def export_comparison(store: Annotated[Store, Depends(store)], snap: Snap,
+                      geo: Annotated[list[str], Query(description="type:id, 2-5 times")], metric: str,
+                      product: Annotated[str | None, Query(pattern=r"^[a-z0-9_]{1,20}$")] = None,
+                      category: Annotated[str, Query(max_length=200)] = "", as_of: AsOf = None):
+    """Export the values from the same common release used by the market comparison."""
+    result = compare(store, snap, geo, metric, product, category, as_of)
+    return _observation_csv(result.data["values"], result.snapshot_id, f"comparison_{result.snapshot_id}.csv",
+                            comparison=True, as_of=result.available_as_of)
+
+
 @router.get("/export.csv", tags=["observations"], response_class=StreamingResponse)
 def export_csv(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: GEO_TYPES | None = None,
                geo_id: Annotated[str | None, Query(pattern=r"^\d{1,12}$")] = None, metric: str | None = None,
@@ -415,20 +443,7 @@ def export_csv(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: GE
     w, params = _observation_query(geo_type, geo_id, metric, product, None, period_from, period_to, as_of, None)
     data = rows(snap.cursor(), f"""SELECT {OBS_COLS} FROM observations o {JOIN_NAMES} WHERE {w}
                                     ORDER BY o.geo_type, o.geo_id, o.metric_code, o.category, o.period_end LIMIT ?""", params + [limit])
-    numeric = {"value", "moe"}
-    cols = ["geo_type", "geo_id", "geo_name", "geo_vintage", "metric_code", "category", "period_label", "period_start", "period_end",
-            "value", "moe", "unit", "observation_type", "missing_reason", "quality_flags", "source_id", "release_id", "product",
-            "published_at", "available_from", "first_available_from"]
-    buf = io.StringIO()
-    wr = csv.writer(buf)
-    wr.writerow(cols + ["snapshot_id", "attribution"])
-    for r in data:
-        r["quality_flags"] = ";".join(r["quality_flags"] or [])
-        wr.writerow([("" if r[c] is None else r[c]) if c in numeric else _safe_text(r[c]) for c in cols]
-                    + [snap.snapshot_id, _safe_text(ATTRIBUTION.get(r["source_id"], ""))])
-    name = f"export_{snap.snapshot_id}.csv"
-    return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
-                             headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return _observation_csv(data, snap.snapshot_id, f"export_{snap.snapshot_id}.csv")
 
 
 @router.get("/boundaries/{geo_type}", tags=["geography"])

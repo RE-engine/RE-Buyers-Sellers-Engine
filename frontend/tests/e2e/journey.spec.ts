@@ -57,6 +57,19 @@ test("compare three markets on one release, and a period change leaves no stale 
   await page.getByLabel(/Data available as of/).fill("2026-01-01");
   await expect(page.getByTestId("comparison-release")).toHaveText("acs1_2024");
   await expect(page.getByTestId("comparison-value")).toHaveCount(3);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Export comparison values (CSV)" }).click(),
+  ]);
+  const [header, ...rows] = readFileSync((await download.path())!, "utf8").trim().split("\n");
+  expect(header).toContain("snapshot_id,attribution,available_as_of");
+  expect(rows).toHaveLength(3);
+  for (const row of rows) {
+    expect(row).toContain(",acs1_2024,acs1,");
+    expect(row).toContain("Census Bureau");
+    expect(row).toMatch(/,2026-01-01\s*$/);
+  }
 });
 
 test("map renders local boundaries with a legend and an accessible table", async ({ page }) => {
