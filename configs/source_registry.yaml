@@ -75,6 +75,17 @@ sources:
     redistribution: permitted with attribution
     geography: "every county and county equivalent in the 50 states, DC and Puerto Rico"
     note: "1- to 4-unit limits for mortgages acquired in each calendar year 2022-2027; the coming year's list is announced in November"
+  fred:
+    publisher: Federal Reserve Bank of St. Louis, FRED API (series of BLS and the Federal Reserve Board)
+    category: "B (free key, FRED_API_KEY)"
+    status: "integrated, inactive until FRED_API_KEY is set"
+    access: "https://api.stlouisfed.org/fred/series/observations (JSON)"
+    credentials: FRED_API_KEY
+    cost: 0
+    commercial_use: "FRED API terms: required notice; third-party series may be copyrighted, so only U.S. government series are listed and a series whose notes mention copyright fails validation"
+    redistribution: "U.S. government series with the FRED notice"
+    geography: nation
+    note: "CPI-U all items, CPI rent of primary residence, owners' equivalent rent, effective federal funds rate, 10-year Treasury; monthly from 2000"
   hmda: {publisher: FFIEC / CFPB, category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "tract and up (2024 national; county extracts 2018-2025 for samples)", frequency: annual, lag: "about 6 months", note: "loans, not sales; cash purchases absent"}
   bls_laus: {publisher: BLS, category: "A (states and samples) / B (all counties and metros need a free key, owner decision 7)", status: integrated, credentials: "BLS_API_KEY for full coverage", cost: 0}
   bls_qcew: {publisher: BLS, category: A, status: integrated, credentials: none, cost: 0, geography: "county and up", frequency: quarterly}

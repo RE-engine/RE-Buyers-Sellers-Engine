@@ -39,6 +39,10 @@ class SourceSpec(BaseModel):
     body: dict | None = None
     key_env: str | None = None
     key_field: str | None = None
+    # GET APIs: the credential goes in a query parameter (key_param, FRED `api_key`) or a bearer header (key_header,
+    # HUD USER `Authorization`), again only at request time: spec.url never holds it and errors are redacted.
+    key_param: str | None = None
+    key_header: str | None = None
 
 
 class ValidationReport(BaseModel):

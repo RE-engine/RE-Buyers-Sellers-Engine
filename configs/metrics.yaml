@@ -740,6 +740,11 @@ metrics:
   lodes_jobs: {source: lehd_lodes, universe: "jobs located in the area (LEHD LODES8 Workplace Area Characteristics, all jobs JT00, primary and secondary), counted at the workplace's 2020 census block", unit: jobs, frequencies: [annual], geographies: [state, county, tract], observation_type: observed, aggregation: sum, caveat: "jobs by workplace, not residents or an employment rate; federal jobs included; Alaska latest year 2016 and Michigan 2021 (no WAC files later); summed from 2020 blocks", priority: P1}
   lodes_jobs_by_earnings: {source: lehd_lodes, universe: "jobs located in the area (LEHD LODES8 Workplace Area Characteristics, all jobs JT00, primary and secondary), counted at the workplace's 2020 census block", unit: jobs, frequencies: [annual], geographies: [state, county, tract], observation_type: observed, aggregation: sum, caveat: "jobs by workplace, not residents or an employment rate; federal jobs included; Alaska latest year 2016 and Michigan 2021 (no WAC files later); summed from 2020 blocks; categories earnings_le_1250, earnings_1251_3333, earnings_gt_3333 (monthly earnings)", priority: P2}
   lodes_jobs_by_industry: {source: lehd_lodes, universe: "jobs located in the area (LEHD LODES8 Workplace Area Characteristics, all jobs JT00, primary and secondary), counted at the workplace's 2020 census block", unit: jobs, frequencies: [annual], geographies: [state, county], observation_type: observed, aggregation: sum, caveat: "jobs by workplace, not residents or an employment rate; federal jobs included; Alaska latest year 2016 and Michigan 2021 (no WAC files later); summed from 2020 blocks; categories naics_<sector> (NAICS 2-digit sectors; 31_33, 44_45 and 48_49 are ranges)", priority: P2}
+  fred_cpi_all_items: {source: fred, universe: "Consumer Price Index for All Urban Consumers, all items, U.S. city average (BLS CPIAUCSL via FRED), seasonally adjusted", unit: index_1982_84, frequencies: [monthly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national only; needs FRED_API_KEY; an index or rate, not a price", priority: P2}
+  fred_cpi_rent_primary_residence: {source: fred, universe: "CPI-U rent of primary residence, U.S. city average (BLS CUSR0000SEHA via FRED), seasonally adjusted", unit: index_1982_84, frequencies: [monthly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national only; needs FRED_API_KEY; an index or rate, not a price", priority: P2}
+  fred_cpi_owners_equivalent_rent: {source: fred, universe: "CPI-U owners' equivalent rent of residences, U.S. city average (BLS CUSR0000SEHC via FRED), seasonally adjusted", unit: index_1982_84, frequencies: [monthly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national only; needs FRED_API_KEY; an index or rate, not a price", priority: P2}
+  fred_fed_funds_rate: {source: fred, universe: "effective federal funds rate, monthly average (Federal Reserve Board H.15, FEDFUNDS via FRED)", unit: percent, frequencies: [monthly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national only; needs FRED_API_KEY; an index or rate, not a price", priority: P2}
+  fred_treasury_10y_rate: {source: fred, universe: "10-year Treasury constant maturity yield, monthly average (Federal Reserve Board H.15, GS10 via FRED)", unit: percent, frequencies: [monthly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national only; needs FRED_API_KEY; an index or rate, not a price", priority: P2}
 
 display_names:
   uad_appraisal_count: "Appraisals (Enterprise single-family)"
@@ -909,6 +914,11 @@ display_names:
   nmdb_first_time_buyer_share: "First-time buyer share of purchase mortgages (NMDB)"
   nmdb_refinance_share: "Refinance share of originations (NMDB)"
   fhfa_conforming_loan_limit: "Conforming loan limit, one-unit (FHFA)"
+  fred_cpi_all_items: "CPI (all items, FRED)"
+  fred_cpi_rent_primary_residence: "CPI rent of primary residence (FRED)"
+  fred_cpi_owners_equivalent_rent: "CPI owners' equivalent rent (FRED)"
+  fred_fed_funds_rate: "Effective federal funds rate (FRED)"
+  fred_treasury_10y_rate: "10-year Treasury yield (FRED)"
   fhfa_conforming_loan_limit_2unit: "Conforming loan limit, two-unit (FHFA)"
   fhfa_conforming_loan_limit_3unit: "Conforming loan limit, three-unit (FHFA)"
   fhfa_conforming_loan_limit_4unit: "Conforming loan limit, four-unit (FHFA)"

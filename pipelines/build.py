@@ -25,6 +25,7 @@ from pipelines.common.observations import ObservationWriter, load_observations
 from pipelines.common.snapshot import current_snapshot, snapshot_releases
 from pipelines.common.sql import SPILL_CAP, copy_sorted, path_literal
 from pipelines.fhfa import county, divisions, hpi, loan_limits, nmdb, uad
+from pipelines.fred import series as fred_series
 from pipelines.census import lodes, newhomes
 from pipelines.freddie import pmms
 from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
@@ -102,6 +103,7 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
             ("fhfa_uad", lambda: uad.transform(manifests, data_dir, core=w)),
             ("fhfa_nmdb", lambda: nmdb.transform(manifests, data_dir, w, metros, division_titles)),
             ("fhfa_loan_limits", lambda: loan_limits.transform(manifests, data_dir, w)),
+            ("fred", lambda: fred_series.transform(manifests, data_dir, w)),
             ("realtor", lambda: inventory.transform(manifests, data_dir, w, set(metros))),
         ):
             t = time.perf_counter()

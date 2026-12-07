@@ -131,6 +131,11 @@ fhfa_loan_limits:
   base: https://www.fhfa.gov/document/d/cll/fullcountyloanlimitlist
   files: {2022: xlsx, 2023: xlsx, 2024: csv, 2025: csv, 2026: csv, 2027: csv}
 
+fred:
+  # FRED API (Federal Reserve Bank of St. Louis), national monthly series of U.S. government agencies only
+  # (pipelines/fred/series.py). Needs FRED_API_KEY (docs/fred-api-key.md); without it no FRED release is listed.
+  terms_url: https://fred.stlouisfed.org/docs/api/terms_of_use.html
+
 lehd_lodes:
   # Census LEHD LODES8 Workplace Area Characteristics, all jobs (JT00), all workers (S000), by 2020 block.
   # https://lehd.ces.census.gov/data/lodes/LODES8/ (Census Bureau public data; tech document LODESTechDoc8.5, rev.
