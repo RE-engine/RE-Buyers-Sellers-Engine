@@ -436,7 +436,11 @@ export default function CoverageCommandCenterPage() {
                   r.states.join(";"),
                   freshnessBySource.get(r.source_id)?.status ?? "",
                 ]),
-                { snapshotId: quality.data?.snapshot_id ?? sel.snapshot, disclaimer: "live_backend_coverage_command_center" },
+                {
+                  snapshotId: quality.data?.snapshot_id ?? sel.snapshot,
+                  asOf: sel.asOf ? `UNFILTERED_SNAPSHOT (requested as_of=${sel.asOf})` : null,
+                  disclaimer: "live_backend_coverage_command_center",
+                },
               );
               downloadCsv(`nationwide-coverage-${filteredSeries.length}series.csv`, csv);
             }}
@@ -451,6 +455,14 @@ export default function CoverageCommandCenterPage() {
         <code>/api/v1/small-areas/types</code>, and <code>/api/v1/data/quality</code>. Geographic universe counts, indicator availability,
         statistical reliability (CV &gt; 30%), and usage/licensing tier (Category A–E) are kept strictly separate.
       </Notice>
+
+      {sel.asOf && (
+        <Notice kind="warning" title={`Historical as-of limit active (${sel.asOf}) — Coverage Scope`}>
+          The state choropleth map applies <code>as_of={sel.asOf}</code>, whereas <code>/api/v1/coverage/registry</code>,{" "}
+          <code>/api/v1/data/quality</code>, <code>/api/v1/data/freshness</code>, <code>/api/v1/small-areas/types</code>, and{" "}
+          <code>/api/v1/parcels/status</code> summarize the full snapshot universe without <code>available_from</code> filtering.
+        </Notice>
+      )}
 
       {/* Domain Nationwide Coverage Grid */}
       <section aria-label="Domain coverage matrix" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
@@ -742,7 +754,11 @@ export default function CoverageCommandCenterPage() {
                   r.usage?.category ?? "",
                   r.usage?.status ?? "",
                 ]),
-                { snapshotId: coverageRegistry.data?.snapshot_id ?? sel.snapshot, disclaimer: "live_coverage_registry" },
+                {
+                  snapshotId: coverageRegistry.data?.snapshot_id ?? sel.snapshot,
+                  asOf: sel.asOf ? `UNFILTERED_SNAPSHOT (requested as_of=${sel.asOf})` : null,
+                  disclaimer: "live_coverage_registry",
+                },
               );
               downloadCsv(`coverage-registry-${filteredRegistry.length}.csv`, csv);
             }}

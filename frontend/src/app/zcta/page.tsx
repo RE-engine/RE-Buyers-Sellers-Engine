@@ -493,17 +493,18 @@ export default function ZctaIntelligencePage() {
                                 state: stateFilter || meta?.state_fips || undefined,
                                 snapshot_id: env.snapshot_id,
                               })}
-                              className="btn-terminal py-1 text-xs"
+                              className={`btn-terminal py-1 text-xs ${sel.asOf ? "border-warn/60 text-warn" : ""}`}
+                              title={sel.asOf ? `Server /small-areas/export.csv does not filter by as_of=${sel.asOf}` : undefined}
                               download
                             >
-                              Download Small-Area CSV
+                              {sel.asOf ? "Download Snapshot CSV (ignores as_of)" : "Download Small-Area CSV"}
                             </a>
                             <button
                               type="button"
                               className="btn-terminal py-1 text-xs"
                               onClick={() => {
                                 const csv = buildCsv(
-                                  ["geo_type", "geo_id", "geo_vintage", "metric_code", "metric_name", "value", "moe", "unit", "period", "release_id"],
+                                  ["geo_type", "geo_id", "geo_vintage", "metric_code", "metric_name", "value", "moe", "unit", "period", "release_id", "available_from"],
                                   shown.map((o) => [
                                     areaType,
                                     detail.geo_id,
@@ -515,8 +516,9 @@ export default function ZctaIntelligencePage() {
                                     o.unit,
                                     o.period_label,
                                     o.release_id,
+                                    o.available_from ?? "",
                                   ]),
-                                  { snapshotId: env.snapshot_id, disclaimer: `${areaType}_profile_export`, attribution: env.attribution },
+                                  { snapshotId: env.snapshot_id, asOf: sel.asOf, disclaimer: `${areaType}_profile_export`, attribution: env.attribution },
                                 );
                                 downloadCsv(`${areaType}-${detail.geo_id}-${env.snapshot_id}.csv`, csv);
                               }}

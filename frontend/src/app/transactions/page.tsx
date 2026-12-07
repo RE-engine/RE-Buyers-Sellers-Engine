@@ -6,6 +6,7 @@ import { Async, useMetrics } from "@/components/Async";
 import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { GeoSearch } from "@/components/GeoSearch";
 import { MetricCard } from "@/components/MetricCard";
+import { PropertyArchitecturePanel } from "@/components/PropertyArchitecturePanel";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import { flagText, formatValue, GEO_TYPE_LABEL } from "@/lib/format";
@@ -220,7 +221,12 @@ export default function PropertyTransactionsPage() {
                       buildCsv(
                         ["geo_type", "geo_id", "metric_code", "period_label", "value", "unit", "missing_reason", "quality_flags", "release_id"],
                         flatRows,
-                        { snapshotId: txSummary.data!.snapshot_id, attribution: txSummary.data!.attribution },
+                        {
+                          snapshotId: txSummary.data!.snapshot_id,
+                          asOf: sel.asOf ? `UNFILTERED (requested as_of=${sel.asOf})` : null,
+                          disclaimer: sel.asOf ? "transactions_summary_ignores_as_of" : "clean_single_parcel_residential_deeds",
+                          attribution: txSummary.data!.attribution,
+                        },
                       ),
                     );
                   }}
@@ -369,6 +375,8 @@ export default function PropertyTransactionsPage() {
           )}
         </Async>
       </section>
+
+      <PropertyArchitecturePanel defaultTab="semantics" />
     </div>
   );
 }

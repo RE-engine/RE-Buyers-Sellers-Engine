@@ -84,13 +84,18 @@ export default function MapPage() {
     (a, r) => (!a || r.available > a.available ? { product: r.product, available: r.available } : a),
     null,
   );
-  const product = products.includes(sel.get("product") ?? "") ? sel.get("product")! : best?.product ?? null;
+  const explicitProduct = sel.get("product");
+  const productFilter = explicitProduct && (!products.length || products.includes(explicitProduct)) ? explicitProduct : null;
 
+  // Fire /map/{geoType} in parallel with /coverage and /boundaries/{geoType} rather than waiting on a sequential coverage round-trip.
   const values = useApi<Envelope<MapData>>(
-    isBackendMapSupported && product ? apiUrl(`/map/${geoType}`, { metric, product, category, ...sel.apiParams }) : null,
+    isBackendMapSupported ? apiUrl(`/map/${geoType}`, { metric, product: productFilter, category, ...sel.apiParams }) : null,
   );
+  const product = productFilter ?? values.data?.data.product ?? best?.product ?? null;
   const bounds = useApi<Boundaries>(isBackendMapSupported ? apiUrl(`/boundaries/${geoType}`, { snapshot_id: sel.snapshot }) : null);
-  const stateBounds = useApi<Boundaries>(apiUrl("/boundaries/state", { snapshot_id: sel.snapshot }));
+  const stateBounds = useApi<Boundaries>(
+    geoType === "state" ? null : apiUrl("/boundaries/state", { snapshot_id: sel.snapshot }),
+  );
 
   const names = useMemo(() => new Map((bounds.data?.features ?? []).map((f) => [f.properties.geo_id, f.properties.name])), [bounds.data]);
   const stateOptions = useMemo(

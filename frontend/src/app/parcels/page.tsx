@@ -6,6 +6,7 @@ import { Async, useMetrics } from "@/components/Async";
 import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { GeoSearch } from "@/components/GeoSearch";
 import { MetricCard } from "@/components/MetricCard";
+import { PropertyArchitecturePanel } from "@/components/PropertyArchitecturePanel";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { VirtualTable } from "@/components/VirtualTable";
 import { US_STATE_NAMES } from "@/lib/geoHierarchy";
@@ -160,41 +161,10 @@ export default function ParcelExplorerPage() {
       </section>
 
       {!parcelsActive ? (
-        <section className="panel p-4 space-y-3 text-xs">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2">
-            <h2 className="panel-title">Modular Parcel Adapter &amp; Staged Jurisdiction Plan</h2>
-            <Link href={sel.href("/coverage/")} className="text-accent underline">
-              Coverage &amp; Storage Registry →
-            </Link>
-          </div>
-          <p className="text-ink-2">
-            No parcel dataset is loaded in the active backend snapshot. The frontend parcel adapter (<code>PropertyStatusResponse</code> &amp;{" "}
-            <code>ParcelRecord</code> contracts) is ready to plug into staged jurisdiction sources without modifying UI components:
-          </p>
-          <div className="grid gap-3 md:grid-cols-3">
-            <div className="rounded border border-line bg-surface-2 p-3 space-y-1">
-              <p className="font-semibold text-ink">Integrated V9 Jurisdictions ($0 Open Data)</p>
-              <p className="text-ink-2">
-                Washington D.C. OTR CAMA, Florida DOR (67 counties), Maryland SDAT, New Jersey MOD-IV, and NYC DCP PLUTO + DOF sales (Decision N3; PII
-                stripped at ingestion).
-              </p>
-            </div>
-            <div className="rounded border border-line bg-surface-2 p-3 space-y-1">
-              <p className="font-semibold text-ink">Next Verified Public Candidates ($0)</p>
-              <p className="text-ink-2">
-                Cook County IL (2.7M sales), Allegheny County PA (CC0, 509k sales), MassGIS Level 3 (2.56M parcels), Philadelphia OPA (583k rows),
-                King County WA, Twin Cities MN.
-              </p>
-            </div>
-            <div className="rounded border border-line bg-surface-2 p-3 space-y-1">
-              <p className="font-semibold text-ink">Commercial Adapters (Gated D2 / N2)</p>
-              <p className="text-ink-2">
-                Regrid and ATTOM property/deed feeds remain gated outside the $0 licensing tier; adapters are isolated and never implied as complete
-                national coverage.
-              </p>
-            </div>
-          </div>
-        </section>
+        <Notice kind="info" title="No parcel dataset active in current snapshot">
+          The frontend parcel adapter automatically scales across approved jurisdictions as soon as the backend serves{" "}
+          <code>/api/v1/parcels/status</code> without code changes.
+        </Notice>
       ) : (
         <Async state={statusProbe}>
           {(env) => (
@@ -358,6 +328,8 @@ export default function ParcelExplorerPage() {
           )}
         </Async>
       )}
+
+      <PropertyArchitecturePanel liveJurisdictions={jurisdictions} defaultTab="jurisdictions" />
     </div>
   );
 }

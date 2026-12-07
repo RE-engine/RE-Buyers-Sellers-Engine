@@ -100,6 +100,12 @@ export function MarketMap({
   const [viewBBox, setViewBBox] = useState<BBox | null>(null);
   const byId = useRef(new Map<string, MapValue>());
   const lastViewKey = useRef<string>("");
+  const simplifyCache = useRef<{ source: Feature<Geometry, Props>[] | null; byTol: Map<number, (Geometry | null)[]> }>({
+    source: null,
+    byTol: new Map(),
+  });
+  const cullRef = useRef(viewportCulling);
+  cullRef.current = viewportCulling;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const onStatsRef = useRef(onViewportStats);
@@ -173,15 +179,22 @@ export function MarketMap({
         m.on("load", () => {
           if (disposed) return;
           const b = m.getBounds();
-          setViewZoom(m.getZoom());
-          setViewBBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+          setViewZoom(Number(m.getZoom().toFixed(1)));
+          if (cullRef.current) setViewBBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
           setReady(true);
         });
         m.on("moveend", () => {
           if (disposed) return;
-          const b = m.getBounds();
-          setViewZoom(m.getZoom());
-          setViewBBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+          const z = m.getZoom();
+          setViewZoom((prev) => {
+            const nextBucket = z < 4 ? 0 : z < 5.5 ? 1 : 2;
+            const prevBucket = prev < 4 ? 0 : prev < 5.5 ? 1 : 2;
+            return nextBucket !== prevBucket ? Number(z.toFixed(1)) : prev;
+          });
+          if (cullRef.current) {
+            const b = m.getBounds();
+            setViewBBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+          }
         });
         m.on("error", (e) => console.warn("map error", e.error?.message));
         m.on("mousemove", "fill", (e: MapLayerMouseEvent) => {
@@ -212,10 +225,33 @@ export function MarketMap({
   }, []);
 
   useEffect(() => {
+    if (!ready || !viewportCulling || !map.current) return;
+    const b = map.current.getBounds();
+    setViewBBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+  }, [ready, viewportCulling]);
+
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    const stateSrc = map.current.getSource("stateLines") as GeoJSONSource | undefined;
+    stateSrc?.setData(stateOverlays ?? { type: "FeatureCollection", features: [] });
+  }, [ready, stateOverlays]);
+
+  useEffect(() => {
     byId.current = new Map(data.values.map((v) => [v.geo_id, v]));
     if (!ready || !map.current) return;
 
     const tol = simplifyDetail && boundaries.features.length > 100 && viewZoom < 5.5 ? (viewZoom < 4 ? 0.045 : 0.018) : 0;
+    if (simplifyCache.current.source !== boundaries.features) {
+      simplifyCache.current = { source: boundaries.features, byTol: new Map() };
+    }
+    let cachedGeoms = simplifyCache.current.byTol.get(tol);
+    if (!cachedGeoms) {
+      cachedGeoms =
+        tol > 0
+          ? boundaries.features.map((f) => (f.geometry ? simplifyGeometry(f.geometry, tol) : f.geometry))
+          : boundaries.features.map((f) => f.geometry);
+      simplifyCache.current.byTol.set(tol, cachedGeoms);
+    }
     const padBox: BBox | null =
       viewportCulling && viewBBox
         ? [viewBBox[0] - 0.5, viewBBox[1] - 0.5, viewBBox[2] + 0.5, viewBBox[3] + 0.5]
@@ -238,8 +274,7 @@ export function MarketMap({
       } else if (overlayMode === "availability") {
         fillColor = !v ? AVAILABILITY_COLORS.absent : v.value === null ? AVAILABILITY_COLORS.null_suppressed : AVAILABILITY_COLORS.published;
       }
-      const geom = tol > 0 && f.geometry ? simplifyGeometry(f.geometry, tol) : f.geometry;
-      features.push({ ...f, geometry: geom, properties: { ...f.properties, cls, dimmed, fillColor } });
+      features.push({ ...f, geometry: cachedGeoms[i] ?? f.geometry, properties: { ...f.properties, cls, dimmed, fillColor } });
 
       if (showClusters && v && v.value !== null) {
         const pt = centroidOfBBox(box);
@@ -256,10 +291,6 @@ export function MarketMap({
     setPainted(false);
     const m = map.current;
     (m.getSource("geo") as GeoJSONSource).setData({ type: "FeatureCollection", features });
-    const stateSrc = m.getSource("stateLines") as GeoJSONSource | undefined;
-    if (stateSrc) {
-      stateSrc.setData(stateOverlays ?? { type: "FeatureCollection", features: [] });
-    }
     const centroidSrc = m.getSource("centroids") as GeoJSONSource | undefined;
     if (centroidSrc) {
       centroidSrc.setData({ type: "FeatureCollection", features: showClusters ? centroidFeatures : [] });
@@ -288,7 +319,7 @@ export function MarketMap({
     return () => {
       m.off("idle", done);
     };
-  }, [ready, boundaries, featureBoxes, data, focusPrefix, regionPreset, overlayMode, simplifyDetail, viewportCulling, viewBBox, viewZoom, showClusters, stateOverlays]);
+  }, [ready, boundaries, featureBoxes, data, focusPrefix, regionPreset, overlayMode, simplifyDetail, viewportCulling, viewportCulling ? viewBBox : null, viewZoom, showClusters]);
 
   useEffect(() => {
     if (ready && map.current) map.current.setFilter("selected", ["==", ["get", "geo_id"], selectedId ?? ""]);

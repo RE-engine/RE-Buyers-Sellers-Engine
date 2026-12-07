@@ -8,6 +8,7 @@ import { LineChart } from "@/components/LineChart";
 import { MetricCard, ReliabilityBadge } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { VirtualTable } from "@/components/VirtualTable";
+import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatMoe, formatObservationValue, GEO_TYPE_LABEL, reliabilityOf } from "@/lib/format";
 import { CT_LEGACY_COUNTIES, CT_PLANNING_REGIONS, US_STATE_NAMES } from "@/lib/geoHierarchy";
 import { parseExtendedGeo, useSelection } from "@/lib/selection";
@@ -575,20 +576,49 @@ export default function CensusTractsPage() {
                               {meta?.aland_sqmi != null && ` · Land area: ${meta.aland_sqmi.toFixed(2)} sq mi`}
                             </p>
                           </div>
-                          <a
-                            href={apiUrl("/small-areas/export.csv", {
-                              geo_type: smallType,
-                              metric: seriesMetric,
-                              state: stateFips,
-                              county: countyAllowed && countyFips ? countyFips : undefined,
-                              vintage: vintageFilter || undefined,
-                              snapshot_id: env.snapshot_id,
-                            })}
-                            className="btn-terminal py-1 text-xs"
-                            download
-                          >
-                            Export Scoped CSV ({GEO_TYPE_LABEL[smallType]})
-                          </a>
+                          <div className="flex flex-wrap gap-2">
+                            <a
+                              href={apiUrl("/small-areas/export.csv", {
+                                geo_type: smallType,
+                                metric: seriesMetric,
+                                state: stateFips,
+                                county: countyAllowed && countyFips ? countyFips : undefined,
+                                vintage: vintageFilter || undefined,
+                                snapshot_id: env.snapshot_id,
+                              })}
+                              className={`btn-terminal py-1 text-xs ${sel.asOf ? "border-warn/60 text-warn" : ""}`}
+                              title={sel.asOf ? `Server /small-areas/export.csv does not filter by as_of=${sel.asOf}` : undefined}
+                              download
+                            >
+                              {sel.asOf ? `Export Snapshot CSV (ignores as_of)` : `Export Scoped CSV (${GEO_TYPE_LABEL[smallType]})`}
+                            </a>
+                            <button
+                              type="button"
+                              className="btn-terminal py-1 text-xs"
+                              onClick={() => {
+                                const csv = buildCsv(
+                                  ["geo_type", "geo_id", "geo_vintage", "metric_code", "metric_name", "value", "moe", "unit", "period", "release_id", "available_from"],
+                                  shown.map((o) => [
+                                    smallType,
+                                    detail.geo_id,
+                                    o.geo_vintage,
+                                    o.metric_code,
+                                    metrics.name(o.metric_code),
+                                    o.value,
+                                    o.moe,
+                                    o.unit,
+                                    o.period_label,
+                                    o.release_id,
+                                    o.available_from ?? "",
+                                  ]),
+                                  { snapshotId: env.snapshot_id, asOf: sel.asOf, disclaimer: `${smallType}_profile_export`, attribution: env.attribution },
+                                );
+                                downloadCsv(`${smallType}-${detail.geo_id}-${env.snapshot_id}.csv`, csv);
+                              }}
+                            >
+                              Export Profile CSV
+                            </button>
+                          </div>
                         </div>
 
                         {detail.members && detail.members.length > 0 && (

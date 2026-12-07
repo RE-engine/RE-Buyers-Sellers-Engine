@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import CoverageCommandCenterPage from "@/app/coverage/page";
 import ListingsIntelligencePage from "@/app/listings/page";
@@ -10,10 +10,12 @@ import ZctaIntelligencePage from "@/app/zcta/page";
 import { CompareResult } from "@/components/CompareResult";
 import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { MetricCard } from "@/components/MetricCard";
+import { PropertyArchitecturePanel } from "@/components/PropertyArchitecturePanel";
 import { VirtualTable } from "@/components/VirtualTable";
-import { flagText, formatObservationValue, formatValue, productName, sourceName } from "@/lib/format";
+import { flagText, formatObservationValue, formatValue, missingReasonText, productName, sourceName } from "@/lib/format";
 import { NATIONWIDE_SOURCE_REGISTRY } from "@/lib/nationwideCatalog";
 import { buildGeoBreadcrumbs, GEO_HIERARCHY_LEVELS, geoHrefForExtendedKey } from "@/lib/geoHierarchy";
+import { mergeLiveJurisdictions } from "@/lib/propertyAdapters";
 import { parseExtendedGeo, parseGeo } from "@/lib/selection";
 import { filterSmallAreaByAsOf, smallAreaLatestToObservation, smallAreaSeriesToSegments } from "@/lib/smallAreas";
 import { bboxIntersects, bboxOfGeometry, REGION_BOUNDS, simplifyGeometry } from "@/maps/geometryScale";
@@ -383,9 +385,58 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
       "king_county_sales",
       "metrogis_parcels",
       "fhfa_nmdb",
+      "fhfa_loan_limits",
       "fhfa_hpi_archive",
     ]) {
       expect(byId.get(nextId)?.accessClass).toBe("public_deferred");
     }
+    expect(missingReasonText("below_display_threshold")).toContain("< 30");
+    expect(missingReasonText("outside_as_of_cutoff")).toContain("as_of");
+  });
+
+  it("scales dynamically across live, prepared V10, and newly added jurisdictions with 5-way price semantics", () => {
+    const merged = mergeLiveJurisdictions([
+      {
+        group: "dc",
+        fips: "11",
+        name: "Washington, D.C.",
+        parcel_count: 109544,
+        parcels: 109544,
+        effective_date: "2026-12-01",
+        input_sales: 423982,
+        usable: 203022,
+        usable_residential: 112056,
+      },
+      {
+        group: "future_tx_travis",
+        fips: "48453",
+        name: "Travis County, TX Appraisal District",
+        parcel_count: 410000,
+        parcels: 410000,
+        effective_date: "2026-11-01",
+        input_sales: 95000,
+        usable: 42000,
+        usable_residential: 39500,
+      },
+    ]);
+    expect(merged.some((m) => m.spec.id === "dc" && m.live?.usable_residential === 112056)).toBe(true);
+    expect(merged.some((m) => m.spec.id === "cook_il" && m.live === null)).toBe(true);
+    expect(merged.some((m) => m.spec.id === "future_tx_travis" && m.live?.parcel_count === 410000)).toBe(true);
+
+    render(<PropertyArchitecturePanel liveJurisdictions={[]} defaultTab="jurisdictions" />);
+    expect(screen.getByText(/Cook County, IL Assessor Parcel Sales/i)).toBeInTheDocument();
+    expect(screen.getByText(/Allegheny County, PA/i)).toBeInTheDocument();
+    expect(screen.getByText(/MassGIS Standardized Statewide Parcels/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /5-Way Price Semantics/i }));
+    expect(screen.getByText(/Recorded Deed Sale Price/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tax Assessed Value/i)).toBeInTheDocument();
+    expect(screen.getByText(/UAD Appraised Value/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /FHFA NMDB, Loan Limits & Vintages/i }));
+    expect(screen.getByText(/FHFA National Mortgage Database \(NMDB\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/FHFA Conforming Loan Limit/i)).toBeInTheDocument();
+    expect(screen.getByText(/FHFA Historical Archive & Wayback Vintages/i)).toBeInTheDocument();
+    expect(screen.getByText(/archive_crawl_unverified_pub_date/i)).toBeInTheDocument();
   });
 });

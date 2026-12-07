@@ -9,6 +9,9 @@ const MISSING_REASONS: Record<string, string> = {
   not_computable: "Inputs are missing, so it cannot be computed",
   suppressed_by_source: "Suppressed by the source (disclosure or reliability)",
   zero_denominator: "Denominator is zero, so the rate is undefined",
+  below_display_threshold: "Withheld below minimum sample threshold (< 30 qualifying sales)",
+  not_covered_jurisdiction: "Outside the 5 approved public property jurisdictions (DC, FL, MD, NJ, NYC)",
+  outside_as_of_cutoff: "Excluded under active point-in-time as_of date cutoff",
 };
 
 export function missingReasonText(reason: string | null | undefined): string {
@@ -108,6 +111,8 @@ const PRODUCTS: Record<string, string> = {
   nmdb_new: "FHFA NMDB New Originations",
   nmdb_performance: "FHFA NMDB Mortgage Performance",
   fhfa_hpi_archive: "FHFA Historical Archive Vintages",
+  fhfa_loan_limits: "FHFA Conforming Loan Limits",
+  loan_limits: "FHFA Conforming Loan Limits",
   property_dc: "D.C. OTR Property Sales & CAMA",
   property_fl: "Florida DOR SDF Sales & Rolls",
   property_md: "Maryland SDAT Parcel Rolls",
@@ -147,6 +152,7 @@ const SOURCES: Record<string, string> = {
   census_new_residential_construction: "Census New Residential Construction",
   census_hvs: "Census Housing Vacancies & Homeownership (CPS/HVS)",
   fhfa_nmdb: "FHFA National Mortgage Database (NMDB)",
+  fhfa_loan_limits: "FHFA Conforming Loan Limits (CLL)",
   fhfa_hpi_archive: "FHFA HPI Historical Archive Vintages",
   wayback_fhfa: "Internet Archive FHFA Vintages (Unverified Dates)",
   cook_county_sales: "Cook County, IL Assessor Parcel Sales (Adapter Ready)",
