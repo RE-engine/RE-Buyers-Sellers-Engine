@@ -38,6 +38,7 @@ bash scripts/dev.sh                   # UI + API on http://127.0.0.1:8000/
 - **Forecasts are experimental.** They extrapolate each series' own history and know nothing about rates or supply. FHFA backtests run on revised history, so real-time accuracy may be lower; the ledger will measure it.
 - **Population forecasts** pass at one year on only 3 regular test origins; two to five years are not judged.
 - **No owner approval is recorded.** The application labels proposed policies as proposed and enforces the research gates itself. See [owner decisions](owner-decisions.md).
+- **Rent and taxes** (`acs_median_gross_rent`, `acs_median_real_estate_taxes`) are Census medians of what renters pay and what owners report, not asking rents or tax rates. "$3,500+" and "$10,000+" are caps, flagged `top_coded`.
 - **Scope.** Aggregate geographies only. HMDA race, ethnicity and sex fields are never read. Not for individual targeting, lending eligibility, underwriting or appraisal.
 
 ## If something looks wrong

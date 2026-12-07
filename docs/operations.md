@@ -80,8 +80,9 @@ forecast ledger and the job database. `data/processed/` and `data/cache/` are re
 is committed to Git.
 
 - **Back up:** `uv run python scripts/backup.py create --out /backups/re-$(date +%F).tar`. This is an uncompressed tar
-  of the record (about 2.4 GB now). It refuses to run while an ingest holds the lock, and the file appears only when
-  complete. Keep at least one copy off the machine. The forecast ledger cannot be regenerated: its value is that it
+  of the record (about 2.4 GB now). It refuses to run while an ingest or refresh holds the lock (an `flock` on
+  `data/.ingest.lock`; the file itself stays after each refresh), holds that lock itself so no promotion happens
+  mid-archive, and the file appears only when complete. Keep at least one copy off the machine. The forecast ledger cannot be regenerated: its value is that it
   records forecasts as issued.
 - **Check integrity:** `uv run python scripts/backup.py verify`.
   - It re-hashes every raw file against its manifests and snapshot entries, checks `CURRENT`, and checks the ledger

@@ -3,11 +3,16 @@
 ## 1. Local Launch & Verification
 
 ```sh
-# Confirm backend snapshot readiness (expected: "data_status": "ready")
-curl -s http://127.0.0.1:8000/api/v1/health
+# First time only (about 2.4 GB of downloads, then about 3 minutes of build): see docs/installation.md
+uv sync --frozen && npm --prefix frontend ci
+uv run python scripts/ingest.py && uv run python -m pipelines.build
+uv run python -m backend.app.forecasting.run && uv run python -m backend.app.analytics.segments
 
-# Launch UI + API locally (serves frontend/out on 127.0.0.1:8000)
+# Launch UI + API locally (serves frontend/out on 127.0.0.1:8000, loopback only)
 bash scripts/dev.sh
+
+# In another terminal: confirm snapshot readiness (expected: "data_status": "ready")
+curl -s http://127.0.0.1:8000/api/v1/health
 ```
 
 > **Static UI rebuild (macOS sandbox note):** Run `cd frontend && npx next build --webpack` when rebuilding static assets under `frontend/out/`.
@@ -54,6 +59,7 @@ bash scripts/dev.sh
 ## 4. Explicit Limitations & Non-Goals
 
 - **No ZIP/ZCTA or Parcel Granularity:** Supported levels are nation, state, OMB 2023 metro (CBSA), county, and Census school districts.
+- **Rent and Property Tax are Census Medians:** `acs_median_gross_rent` is what current renters pay (not asking rents); `acs_median_real_estate_taxes` is owner-reported. Capped values display as `$3,500+` / `$10,000+` (flag `top_coded`) and are left out of distribution statistics.
 - **No Active Listings / Days on Market:** Realtor.com (`rdc_*`) remains blocked pending owner decision item 18.
 - **Retrospective Forecast Backtests Only:** Historical FHFA files carry `revised_vintage_values`; prospective real-time accuracy awaits horizon maturation in the ledger.
 - **Aggregate Fair-Housing Compliance:** No individual consumer targeting, credit underwriting, appraisal valuation, or school-steering scores are generated.

@@ -123,6 +123,22 @@ owner decision 18.
   current data). School district institutional flags now use the product of the ranking or detail shown, never a mix.
 - **Home price momentum** uses one FHFA release per geography; values are unchanged on current data (one release).
 
+## Final release pass (additive)
+
+- **Two metrics** served by every existing route:
+  - `acs_median_gross_rent` (B25064). What renters paying cash rent pay, including utilities. Not a market or
+    asking rent.
+  - `acs_median_real_estate_taxes` (B25103). Owner-reported yearly taxes; not a rate or an assessment.
+
+  ACS 1-year 2021–2025 and 5-year 2020–2024; all geographies the ACS module serves.
+- **Cap codes.** Rent "$3,500+" is stored as 3,501 and "under $100" as 99. Taxes "$10,000+" are stored as 10,001
+  and "under $200" as 199. These rows carry `top_coded` / `bottom_coded`; display the cap, not the number.
+- **`/analytics/distribution` and `/analytics/relationship`** add `excluded_censored`: capped medians are left out
+  of every statistic and counted. Before this pass they entered the statistics as if exact (home value and income
+  too).
+- **Snapshot.** `snap-5fee0f4b1d90352f` (transform version 5, forecast version 6), built from the earlier snapshot
+  plus 12 new ACS table releases.
+
 ## Operational note
 
 `TRANSFORM_VERSION` is now 5 (4 after the second pass, 3 after the first). After this branch is merged, the current snapshot must be rebuilt

@@ -110,6 +110,35 @@ typecheck, 42 frontend unit tests, build, route sweep and both dependency audits
 These are not backend regressions. They do not weaken any test, and none was skipped to pass. Until they are fixed,
 the candidate is not ready to fast-forward `alex/development`, and doing so needs the owner's approval in any case.
 
+## Final release pass (2026-12-06, candidate v3)
+
+**Candidate.** `alex/integration-2026-12-06-v3` (local only) is `alex/development` at `9fded20`, merged with
+`alex/backend-intelligence` at `4e598f0`, plus a documentation commit. The merge had no conflicts.
+
+**Data.** Built in an isolated data directory: raw data symlinked read-only, metadata copied. The snapshot is
+`snap-5fee0f4b1d90352f`, transform version 5, forecast version 6. Its content hash matches the working build.
+
+**Results.** See [release notes](release-notes.md) for the table.
+- 308 backend tests and 46 frontend unit tests passed; typecheck and build pass.
+- The sweep has no failures; both dependency audits are clean; benchmarks are within targets.
+- Browser suite: 65 passed, 1 skipped, **3 failed**. These are frontend accessibility failures on `/data/`,
+  `/screener/` and `/history/`. The specs are Antigravity's own new tests (`e046d8c`), and its checkout holds
+  uncommitted edits to exactly those three pages.
+
+**Backend work in this pass:**
+- ACS B25064 and B25103, with verified cap codes. The guard flags any future open-interval code that is not
+  recognised.
+- Capped medians are now left out of analytics statistics.
+- The backup lock is now probed with `flock`.
+- [Decision matrix](owner-decision-matrix.md) and [acquisition plans](research/acquisition-plans.md).
+
+**Development stops here.** Pending human review:
+1. Antigravity commits its fixes for the three pages.
+2. Re-integrate (commands in [release-checklist.md](release-checklist.md#promotion)), then re-validate.
+3. Approve promotion.
+
+[Known limitations](known-limitations.md).
+
 ## Final corrective pass (Antigravity release audit)
 
 Each finding was reproduced by a regression test that failed on the old code. Commits: `2aba91d` expansion as-of views, `ddf00eb` CCD 052 ZIP member, `24a1d65` school district as-of flags, re-ranking and `change_metric` validation, `ac8c8fa` SQL path quoting, `de6774d` FHFA summary keys with frequency; the docs commit follows. Details in [progress.md](progress.md#final-corrective-pass-2026-12-06).

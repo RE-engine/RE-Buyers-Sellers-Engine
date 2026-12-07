@@ -34,3 +34,58 @@ Run on the declared hardware. Record the output in `docs/progress.md`. Owner dec
 - [ ] The forecast targets to show are approved, or stay labeled "pending approval".
 - [ ] The corporate expansion register is analyst-verified before any D5 decision. Every one of the 87 events now cites a specific release (agent audit, 2026-12-06); no analyst has reviewed them.
 - [ ] Merge of `alex/development` into `main` approved by the owner. Nothing is pushed or merged without it.
+
+## Release candidate v3 (2026-12-06)
+
+- [x] `validate.sh --audit` on `alex/integration-2026-12-06-v3` against an isolated v5 build of
+  `snap-5fee0f4b1d90352f`:
+  - 308 backend tests, 46 unit tests, typecheck, build, sweep and audits pass;
+  - browser suite: 65 passed, 1 skipped, **3 failed** (frontend accessibility on `/data/`, `/screener/`,
+    `/history/`; see [release notes](release-notes.md)).
+- [x] Benchmarks within targets (map 0.89 s warm, peak RSS 224 MB). Backup create, restore and verify are clean.
+- [ ] The three accessibility failures are fixed and committed by Antigravity, and the candidate is re-validated
+  with 0 failures.
+- [ ] Human approval to promote.
+
+## Promotion
+
+**Run nothing here without the required approval.** Never force-push.
+
+**1. After Antigravity commits its fixes,** bring them into the candidate and re-validate in its worktree. Use an
+isolated data directory: raw symlinked, metadata copied.
+
+```sh
+cd /Users/alexpark/Projects/RE-Integration-v3
+git merge --no-ff alex/development -m "Re-integrate alex/development into candidate v3"
+export PATH=$HOME/.nvm/versions/node/v22.22.2/bin:$PATH
+D=/path/to/isolated-data   # raw -> ../RE-Engine-Backend/data/raw (symlink); metadata copied
+RE_DATA_DIR=$D uv run python -m pipelines.build
+RE_DATA_DIR=$D uv run python -m backend.app.forecasting.run
+RE_DATA_DIR=$D uv run python -m backend.app.analytics.segments
+RE_DATA_DIR=$D E2E_PORT=8811 bash scripts/validate.sh --audit   # must end "validate: all passed"
+```
+
+**2. With your approval, fast-forward `alex/development`** in the main checkout, only when its tree is clean.
+Antigravity must have committed everything and stopped editing.
+
+```sh
+cd /Users/alexpark/Projects/RE-Buyers-Sellers-Engine
+git status --short          # only the untracked m0-draft-backup-x9g178jd/ may appear
+git merge --ff-only alex/integration-2026-12-06-v3
+# that checkout's data/ is a separate record: ingest the 12 new ACS releases, then rebuild
+uv run python scripts/ingest.py --source acs && uv run python -m pipelines.build
+uv run python -m backend.app.forecasting.run && uv run python -m backend.app.analytics.segments
+```
+
+**3. Push and open a PR to `main`,** only with the approvals in [the decision matrix](owner-decision-matrix.md).
+Do not merge the PR without them.
+
+```sh
+git push origin alex/development
+gh pr create --base main --head alex/development \
+  --title "Internal MVP release candidate v3" --body-file docs/release-notes.md
+```
+
+**Rollback.** Every branch and commit is kept: `alex/integration-2026-12-06`, `-v2`, `-v3` and
+`alex/backend-intelligence`. A data rollback is `uv run python scripts/rollback.py <snapshot>`; the previous one
+is `snap-ad524afffd000e96`.
