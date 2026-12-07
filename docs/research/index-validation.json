@@ -1,5 +1,5 @@
 {
-  "snapshot_id": "snap-53e41776cc505032",
+  "snapshot_id": "snap-ad524afffd000e96",
   "index_version": "1",
   "geo_type": "metro",
   "horizon_quarters": 3,
@@ -81,6 +81,154 @@
     "opportunity_minus_momentum": {
       "mean": -0.145,
       "n_origins": 1
+    },
+    "weighting": {
+      "buyer_demand": {
+        "equal": {
+          "mean": 0.161,
+          "ci95": [
+            -0.073,
+            0.394
+          ],
+          "n_origins": 8
+        },
+        "pca": {
+          "mean": 0.165,
+          "ci95": [
+            -0.065,
+            0.394
+          ],
+          "n_origins": 8
+        },
+        "only:employment_growth": {
+          "mean": 0.097,
+          "ci95": [
+            -0.099,
+            0.293
+          ],
+          "n_origins": 8
+        },
+        "only:population_growth": {
+          "mean": 0.157,
+          "ci95": [
+            -0.084,
+            0.397
+          ],
+          "n_origins": 8
+        },
+        "validated": {
+          "mean": 0.061,
+          "ci95": [
+            -0.257,
+            0.379
+          ],
+          "n_origins": 4
+        },
+        "only:filer_net_migration": {
+          "mean": 0.126,
+          "ci95": [
+            -0.22,
+            0.472
+          ],
+          "n_origins": 5
+        }
+      },
+      "supply_demand_imbalance": {
+        "equal": {
+          "mean": 0.209,
+          "ci95": [
+            -0.003,
+            0.422
+          ],
+          "n_origins": 6
+        },
+        "pca": {
+          "mean": 0.163,
+          "ci95": [
+            -0.12,
+            0.446
+          ],
+          "n_origins": 6
+        },
+        "only:jobs_per_permit": {
+          "mean": 0.116,
+          "ci95": [
+            0.039,
+            0.192
+          ],
+          "n_origins": 6
+        },
+        "only:population_change_per_permit": {
+          "mean": 0.227,
+          "ci95": [
+            -0.077,
+            0.531
+          ],
+          "n_origins": 6
+        },
+        "validated": {
+          "mean": 0.288,
+          "ci95": [
+            -0.634,
+            1.209
+          ],
+          "n_origins": 3
+        },
+        "only:vacancy_rate": {
+          "mean": -0.101,
+          "n_origins": 1
+        }
+      },
+      "migration_momentum": {
+        "equal": {
+          "mean": 0.139,
+          "ci95": [
+            -0.023,
+            0.3
+          ],
+          "n_origins": 9
+        },
+        "pca": {
+          "mean": 0.157,
+          "ci95": [
+            -0.081,
+            0.394
+          ],
+          "n_origins": 9
+        },
+        "only:pep_domestic_migration": {
+          "mean": 0.254,
+          "ci95": [
+            0.047,
+            0.461
+          ],
+          "n_origins": 9
+        },
+        "only:pep_international_migration": {
+          "mean": -0.103,
+          "ci95": [
+            -0.159,
+            -0.048
+          ],
+          "n_origins": 9
+        },
+        "validated": {
+          "mean": 0.139,
+          "ci95": [
+            -0.168,
+            0.446
+          ],
+          "n_origins": 5
+        },
+        "only:filer_net_migration": {
+          "mean": 0.125,
+          "ci95": [
+            -0.222,
+            0.472
+          ],
+          "n_origins": 5
+        }
+      }
     }
   },
   "per_origin": [
@@ -101,7 +249,8 @@
           0.668
         ]
       },
-      "baseline_population_growth": null
+      "baseline_population_growth": null,
+      "weighting": {}
     },
     {
       "origin": "2016-06-30",
@@ -120,7 +269,8 @@
           0.726
         ]
       },
-      "baseline_population_growth": null
+      "baseline_population_growth": null,
+      "weighting": {}
     },
     {
       "origin": "2017-06-30",
@@ -157,6 +307,21 @@
           0.367,
           0.527
         ]
+      },
+      "weighting": {
+        "migration_momentum": {
+          "components": [
+            "pep_domestic_migration",
+            "pep_international_migration"
+          ],
+          "n": 381,
+          "spearman": {
+            "equal": 0.326,
+            "pca": 0.351,
+            "only:pep_domestic_migration": 0.49,
+            "only:pep_international_migration": -0.037
+          }
+        }
       }
     },
     {
@@ -211,6 +376,47 @@
           0.315,
           0.484
         ]
+      },
+      "weighting": {
+        "buyer_demand": {
+          "components": [
+            "employment_growth",
+            "population_growth"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": 0.387,
+            "pca": 0.387,
+            "only:employment_growth": 0.322,
+            "only:population_growth": 0.404
+          }
+        },
+        "supply_demand_imbalance": {
+          "components": [
+            "jobs_per_permit",
+            "population_change_per_permit"
+          ],
+          "n": 371,
+          "spearman": {
+            "equal": 0.33,
+            "pca": 0.33,
+            "only:jobs_per_permit": 0.176,
+            "only:population_change_per_permit": 0.352
+          }
+        },
+        "migration_momentum": {
+          "components": [
+            "pep_domestic_migration",
+            "pep_international_migration"
+          ],
+          "n": 381,
+          "spearman": {
+            "equal": 0.226,
+            "pca": 0.426,
+            "only:pep_domestic_migration": 0.471,
+            "only:pep_international_migration": -0.17
+          }
+        }
       }
     },
     {
@@ -265,6 +471,48 @@
           0.175,
           0.361
         ]
+      },
+      "weighting": {
+        "buyer_demand": {
+          "components": [
+            "employment_growth",
+            "population_growth"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": 0.216,
+            "pca": 0.215,
+            "only:employment_growth": 0.125,
+            "only:population_growth": 0.271
+          }
+        },
+        "supply_demand_imbalance": {
+          "components": [
+            "jobs_per_permit",
+            "population_change_per_permit"
+          ],
+          "n": 374,
+          "spearman": {
+            "equal": 0.172,
+            "pca": 0.172,
+            "only:jobs_per_permit": 0.001,
+            "only:population_change_per_permit": 0.262
+          }
+        },
+        "migration_momentum": {
+          "components": [
+            "pep_domestic_migration",
+            "pep_international_migration"
+          ],
+          "n": 381,
+          "spearman": {
+            "equal": 0.132,
+            "pca": 0.359,
+            "only:pep_domestic_migration": 0.359,
+            "only:pep_international_migration": -0.172,
+            "validated": 0.37
+          }
+        }
       }
     },
     {
@@ -319,6 +567,50 @@
           0.272,
           0.447
         ]
+      },
+      "weighting": {
+        "buyer_demand": {
+          "components": [
+            "employment_growth",
+            "population_growth"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": 0.339,
+            "pca": 0.339,
+            "only:employment_growth": 0.25,
+            "only:population_growth": 0.362,
+            "validated": 0.36
+          }
+        },
+        "supply_demand_imbalance": {
+          "components": [
+            "jobs_per_permit",
+            "population_change_per_permit"
+          ],
+          "n": 374,
+          "spearman": {
+            "equal": 0.363,
+            "pca": 0.363,
+            "only:jobs_per_permit": 0.058,
+            "only:population_change_per_permit": 0.462,
+            "validated": 0.463
+          }
+        },
+        "migration_momentum": {
+          "components": [
+            "pep_domestic_migration",
+            "pep_international_migration"
+          ],
+          "n": 381,
+          "spearman": {
+            "equal": 0.19,
+            "pca": -0.393,
+            "only:pep_domestic_migration": 0.433,
+            "only:pep_international_migration": -0.175,
+            "validated": 0.444
+          }
+        }
       }
     },
     {
@@ -374,6 +666,52 @@
           0.494,
           0.631
         ]
+      },
+      "weighting": {
+        "buyer_demand": {
+          "components": [
+            "employment_growth",
+            "filer_net_migration",
+            "population_growth"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": 0.612,
+            "pca": 0.612,
+            "only:employment_growth": 0.463,
+            "only:filer_net_migration": 0.598,
+            "only:population_growth": 0.568
+          }
+        },
+        "supply_demand_imbalance": {
+          "components": [
+            "jobs_per_permit",
+            "population_change_per_permit"
+          ],
+          "n": 374,
+          "spearman": {
+            "equal": 0.443,
+            "pca": 0.444,
+            "only:jobs_per_permit": 0.144,
+            "only:population_change_per_permit": 0.541,
+            "validated": 0.539
+          }
+        },
+        "migration_momentum": {
+          "components": [
+            "filer_net_migration",
+            "pep_domestic_migration",
+            "pep_international_migration"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": 0.511,
+            "pca": 0.608,
+            "only:filer_net_migration": 0.598,
+            "only:pep_domestic_migration": 0.589,
+            "only:pep_international_migration": -0.108
+          }
+        }
       }
     },
     {
@@ -421,6 +759,38 @@
           -0.014,
           0.185
         ]
+      },
+      "weighting": {
+        "buyer_demand": {
+          "components": [
+            "employment_growth",
+            "filer_net_migration",
+            "population_growth"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": 0.118,
+            "pca": 0.12,
+            "only:employment_growth": 0.045,
+            "only:filer_net_migration": 0.154,
+            "only:population_growth": 0.09
+          }
+        },
+        "migration_momentum": {
+          "components": [
+            "filer_net_migration",
+            "pep_domestic_migration",
+            "pep_international_migration"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": 0.145,
+            "pca": 0.146,
+            "only:filer_net_migration": 0.154,
+            "only:pep_domestic_migration": 0.137,
+            "only:pep_international_migration": 0.033
+          }
+        }
       }
     },
     {
@@ -468,6 +838,40 @@
           -0.163,
           0.036
         ]
+      },
+      "weighting": {
+        "buyer_demand": {
+          "components": [
+            "employment_growth",
+            "filer_net_migration",
+            "population_growth"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": -0.07,
+            "pca": -0.065,
+            "only:employment_growth": -0.134,
+            "only:filer_net_migration": -0.006,
+            "only:population_growth": -0.067,
+            "validated": -0.033
+          }
+        },
+        "migration_momentum": {
+          "components": [
+            "filer_net_migration",
+            "pep_domestic_migration",
+            "pep_international_migration"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": -0.029,
+            "pca": -0.0,
+            "only:filer_net_migration": -0.006,
+            "only:pep_domestic_migration": -0.016,
+            "only:pep_international_migration": -0.045,
+            "validated": -0.007
+          }
+        }
       }
     },
     {
@@ -523,6 +927,54 @@
           -0.238,
           -0.042
         ]
+      },
+      "weighting": {
+        "buyer_demand": {
+          "components": [
+            "employment_growth",
+            "filer_net_migration",
+            "population_growth"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": -0.156,
+            "pca": -0.128,
+            "only:employment_growth": -0.182,
+            "only:filer_net_migration": -0.054,
+            "only:population_growth": -0.139,
+            "validated": -0.062
+          }
+        },
+        "supply_demand_imbalance": {
+          "components": [
+            "jobs_per_permit",
+            "population_change_per_permit"
+          ],
+          "n": 374,
+          "spearman": {
+            "equal": -0.024,
+            "pca": -0.157,
+            "only:jobs_per_permit": 0.123,
+            "only:population_change_per_permit": -0.132,
+            "validated": -0.139
+          }
+        },
+        "migration_momentum": {
+          "components": [
+            "filer_net_migration",
+            "pep_domestic_migration",
+            "pep_international_migration"
+          ],
+          "n": 385,
+          "spearman": {
+            "equal": -0.107,
+            "pca": -0.038,
+            "only:filer_net_migration": -0.057,
+            "only:pep_domestic_migration": -0.077,
+            "only:pep_international_migration": -0.12,
+            "validated": -0.061
+          }
+        }
       }
     },
     {
@@ -591,6 +1043,55 @@
           -0.323,
           -0.134
         ]
+      },
+      "weighting": {
+        "buyer_demand": {
+          "components": [
+            "employment_growth",
+            "filer_net_migration",
+            "population_growth"
+          ],
+          "n": 380,
+          "spearman": {
+            "equal": -0.159,
+            "pca": -0.161,
+            "only:employment_growth": -0.112,
+            "only:filer_net_migration": -0.063,
+            "only:population_growth": -0.235,
+            "validated": -0.021
+          }
+        },
+        "supply_demand_imbalance": {
+          "components": [
+            "jobs_per_permit",
+            "population_change_per_permit",
+            "vacancy_rate"
+          ],
+          "n": 369,
+          "spearman": {
+            "equal": -0.027,
+            "pca": -0.174,
+            "only:jobs_per_permit": 0.192,
+            "only:population_change_per_permit": -0.12,
+            "only:vacancy_rate": -0.101
+          }
+        },
+        "migration_momentum": {
+          "components": [
+            "filer_net_migration",
+            "pep_domestic_migration",
+            "pep_international_migration"
+          ],
+          "n": 385,
+          "spearman": {
+            "equal": -0.145,
+            "pca": -0.046,
+            "only:filer_net_migration": -0.066,
+            "only:pep_domestic_migration": -0.1,
+            "only:pep_international_migration": -0.136,
+            "validated": -0.051
+          }
+        }
       }
     }
   ]

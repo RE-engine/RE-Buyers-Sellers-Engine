@@ -122,6 +122,16 @@ def test_index_catalog_route():
     assert r["status"] == "experimental" and {d["index"] for d in r["data"]} == set(ix.ALL_INDICES)
     demand = next(d for d in r["data"] if d["index"] == "buyer_demand")
     assert {"component": "population_growth", "direction": 1} .items() <= demand["components"][0].items()
+    assert all(d["kind"] == "descriptive_indicator" and d["limitations"] and d["methodology"] for d in r["data"])
+    assert demand["validation"]["status"] == "experimental_evidence" and demand["validation"]["horizon_months"] < 12
+    assert {"mean", "n_origins"} <= demand["validation"]["spearman"].keys() and demand["validation"]["baseline_momentum"]
+    assert next(d for d in r["data"] if d["index"] == "affordability")["validation"]["status"] == "not_validated"
+
+
+def test_index_validation_missing_report(monkeypatch, tmp_path):
+    from backend.app.api import indices as api_ix
+    monkeypatch.setattr(api_ix, "VALIDATION_REPORT", tmp_path / "none.json")
+    assert api_ix._validation("buyer_demand") == {"status": "not_available"}
 
 
 def test_index_rankings_route(api):
@@ -133,6 +143,8 @@ def test_index_rankings_route(api):
     assert body["snapshot_id"] == sid and body["data"]["status"] == "experimental"
     assert rows[0]["geo_id"] == GEOS[-1] and rows[0]["rank"] == 1 and rows[0]["of"] == N
     assert body["page"]["total"] == N and len(rows) == 5
+    cov = body["data"]["coverage"]
+    assert cov["scored"] == N and cov["geographies_with_inputs"] >= N and 0 < cov["scored_share"] <= 1
     assert "listing_pending_ratio" in body["data"]["unavailable_components"]
     small = c.get(f"{API}/indices/buyer_demand", params={"geo_type": "metro", "min_population": 10000}).json()
     assert small["page"]["total"] == N - 1  # metro 0 has 5,000 residents

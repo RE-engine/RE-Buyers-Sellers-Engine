@@ -13,6 +13,14 @@ Baselines, scored the same way:
 - population growth alone (PEP, latest vintage available);
 - no skill: a correlation of zero.
 
+Weighting comparison, for each index with components (scored the same way, on the metros the index scores):
+- equal: the published index (mean of directional percentile ranks);
+- each component alone;
+- pca: weights of the first principal component of the components' ranks at that origin (unsupervised, uses only
+  that origin's inputs; sign chosen so the weights sum to a positive number);
+- validated: ridge weights (lambda 1, standardized ranks) fitted on earlier origins only, and only those whose outcome
+  was published by this origin (outcome quarter end + 63 days <= origin). Needs two such origins.
+
 Statistic: Spearman rank correlation across metros at each origin, with a Fisher-z 95% interval; across origins,
 the mean with a t interval on the origin values (origins are the independent units), and the paired mean difference
 from the momentum baseline.
@@ -36,6 +44,8 @@ from backend.app.services.store import Store  # noqa: E402
 
 HORIZON_QUARTERS = 3
 LAG = timedelta(days=63)  # FHFA release lag (configs/catalog.yaml)
+import numpy as np  # noqa: E402
+
 T95 = {1: 12.71, 2: 4.30, 3: 3.18, 4: 2.78, 5: 2.57, 6: 2.45, 7: 2.36, 8: 2.31, 9: 2.26, 10: 2.23, 11: 2.20}
 
 
@@ -63,6 +73,23 @@ def mean_ci(vals: list[float]) -> dict:
         return {"mean": round(m, 3), "n_origins": n}
     half = T95.get(n - 1, 2.0) * statistics.stdev(vals) / math.sqrt(n)
     return {"mean": round(m, 3), "ci95": [round(m - half, 3), round(m + half, 3)], "n_origins": n}
+
+
+def pca_scores(M: np.ndarray) -> np.ndarray:
+    Z = (M - M.mean(0)) / np.where(M.std(0) > 0, M.std(0), 1)
+    w = np.linalg.eigh(np.cov(Z, rowvar=False))[1][:, -1]
+    return Z @ (w if w.sum() >= 0 else -w)
+
+
+def validated_scores(history: list[tuple[np.ndarray, np.ndarray]], M: np.ndarray, lam: float = 1.0) -> np.ndarray | None:
+    """Ridge of outcome rank on component ranks, pooled over earlier origins (each standardized within its origin)."""
+    if len(history) < 2:
+        return None
+    std = lambda A: (A - A.mean(0)) / np.where(A.std(0) > 0, A.std(0), 1)  # noqa: E731
+    X = np.vstack([std(h[0]) for h in history])
+    y = np.concatenate([(h[1] - h[1].mean()) / (h[1].std() or 1) for h in history])
+    beta = np.linalg.solve(X.T @ X + lam * np.eye(X.shape[1]), X.T @ y)
+    return std(M) @ beta
 
 
 def quarter_end(d: date) -> date:
@@ -98,6 +125,9 @@ def main() -> int:
     tested = ("buyer_demand", "supply_demand_imbalance", "migration_momentum", "opportunity")
     per_origin, rho = [], {k: [] for k in (*tested, "baseline_momentum", "baseline_population_growth")}
     diffs = {k: [] for k in tested}
+    weighted = ("buyer_demand", "supply_demand_imbalance", "migration_momentum")
+    wrho: dict[str, dict[str, list[float]]] = {n: {} for n in weighted}
+    past: dict[str, list[tuple[date, tuple, np.ndarray, np.ndarray]]] = {n: [] for n in weighted}
     for o in origins:
         q0, q1 = quarter_end(o), shift_quarters(quarter_end(o), HORIZON_QUARTERS)
         outcome = {g: 100 * math.log(s[q1] / s[q0]) for g, s in hpi.items() if q0 in s and q1 in s}
@@ -117,12 +147,36 @@ def main() -> int:
             row[name] = None if r is None else {"spearman": round(r, 3), "n": n, "ci95": fisher_ci(r, n)}
             if r is not None:
                 rho[name].append(r)
+        row["weighting"] = {}
+        for name in weighted:
+            comps = sorted(t.active_components(name))
+            geos = sorted(g for g, sc in t.scores[name].items() if sc["score"] is not None and g in outcome
+                          and all(k[0] in sc["parts"] for k in comps))
+            if len(comps) < 2 or len(geos) < 30:
+                continue
+            M = np.array([[t.scores[name][g]["parts"][k[0]] for k in comps] for g in geos], float)
+            out_rank = np.array([outcome[g] for g in geos], float)
+            out_rank = np.argsort(np.argsort(out_rank)).astype(float)
+            cand = {"equal": M.mean(1), "pca": pca_scores(M), **{f"only:{k[0]}": M[:, i] for i, k in enumerate(comps)}}
+            hist = [(Mh, yh) for (oh, ch, Mh, yh) in past[name] if ch == tuple(comps) and shift_quarters(quarter_end(oh), HORIZON_QUARTERS) + LAG <= o]
+            v = validated_scores(hist, M)
+            if v is not None:
+                cand["validated"] = v
+            res = {}
+            for k, sc in cand.items():
+                r, n = spearman(dict(zip(geos, sc)), dict(zip(geos, out_rank)))
+                if r is not None:
+                    res[k] = round(r, 3)
+                    wrho[name].setdefault(k, []).append(r)
+            row["weighting"][name] = {"components": [k[0] for k in comps], "n": len(geos), "spearman": res}
+            past[name].append((o, tuple(comps), M, out_rank))
         for name in tested:
             if row[name] and row["baseline_momentum"]:
                 diffs[name].append(row[name]["spearman"] - row["baseline_momentum"]["spearman"])
         per_origin.append(row)
     summary = {k: mean_ci(v) for k, v in rho.items()}
     summary.update({f"{k}_minus_momentum": mean_ci(v) for k, v in diffs.items()})
+    summary["weighting"] = {n: {k: mean_ci(v) for k, v in d.items()} for n, d in wrho.items()}
     out = {"snapshot_id": snap.snapshot_id, "index_version": ix.INDEX_VERSION, "geo_type": "metro",
            "horizon_quarters": HORIZON_QUARTERS, "horizon_months": 3 * HORIZON_QUARTERS,
            "outcome": "log change of FHFA all-transactions NSA index (revised history)", "flags": ["revised_vintage_values", "experimental"],

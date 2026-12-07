@@ -42,6 +42,35 @@ Paired difference from momentum, same origins:
 | Supply-demand imbalance | −0.221 | −0.318 to −0.123 |
 | Migration momentum | −0.245 | −0.377 to −0.113 |
 
+### Weighting comparison (added 2026-12-06, snapshot `snap-ad524afffd000e96`)
+
+Is equal weighting the weakness? Each index's components were also combined three other ways, on the same metros
+and origins:
+
+- **PCA:** first principal component of that origin's component ranks. This is unsupervised and uses no outcome.
+- **Validated:** ridge weights fitted only on earlier origins whose outcome had been published by the origin.
+- **Each component alone.**
+
+| Index | Equal | PCA | Validated | Best single component | Worst single component |
+|---|---|---|---|---|---|
+| Buyer demand | 0.161 (8) | 0.165 (8) | 0.061 (4) | population growth 0.157 | employment growth 0.097 |
+| Supply-demand imbalance | 0.209 (6) | 0.163 (6) | 0.288 (3; CI −0.63 to 1.21) | population change per permit 0.227 | vacancy rate −0.101 (1 origin) |
+| Migration momentum | 0.139 (9) | 0.157 (9) | 0.139 (5) | domestic migration 0.254 (CI 0.047 to 0.461) | international migration −0.103 (CI −0.159 to −0.048) |
+
+Mean Spearman, with the number of origins in parentheses.
+
+- **Buyer demand:** the weakness is in the inputs, not the weights. No combination comes near momentum (0.43), and
+  weights fitted on past origins did worse out of sample than equal weights.
+- **Migration momentum:**
+  - International migration ranks are *negatively* associated with later price change. Gateway metros with high
+    international inflows appreciated more slowly.
+  - Domestic migration alone does better than the index, and its interval excludes zero.
+  - Changing the index would make a descriptive measure ("where are people moving?") answer a predictive question
+    (prices). That choice belongs to the owner (owner decisions, item 13). The definition is unchanged; the API
+    states the limitation.
+- **Equal weights stay.** None of the alternatives is better with an interval that excludes the equal-weight
+  value, and the validated weights rest on 3–5 origins.
+
 Per origin (buyer demand / momentum):
 
 | Origin | Buyer demand | Momentum |

@@ -1,4 +1,7 @@
 """Market index routes (experimental). New, additive contract: /api/v1/indices*, documented in docs/specs/market-indices.md."""
+import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
@@ -21,20 +24,60 @@ NOTES = [
 ]
 
 
+VALIDATION_REPORT = Path(__file__).resolve().parents[3] / "docs" / "research" / "index-validation.json"
+KIND = "descriptive_indicator"  # not a forecast; forecasts are under /forecasts
+COMMON_LIMITS = ["Ranks are relative to other geographies of the same type at one date.",
+                 "Equal weights are a transparency choice, not an estimate of importance."]
+LIMITATIONS = {
+    "buyer_demand": ["Out-of-sample association with later metro price change is weak (see validation) and below "
+                     "trailing price momentum alone; alternative weightings did not improve it."],
+    "seller_pressure": ["Listing components are approval-gated; until then vacancy, permits and price momentum stand in."],
+    "market_liquidity": ["Listing components are approval-gated; mortgage originations and mover rates stand in."],
+    "migration_momentum": ["International migration ranks are negatively associated with later price change; read the "
+                           "components separately when the question is about prices (see validation)."],
+    "affordability": ["Uses area medians; says nothing about any particular home or household."],
+    "supply_demand_imbalance": ["Permits are not completions; vacancy is from ACS and lags."],
+    "market_risk": ["Volatility uses revised FHFA history and drops out of as-of views (no FHFA availability date)."],
+    "opportunity": ["A composite of composites: its validation rests on a single origin."],
+}
+
+
+@lru_cache(maxsize=4)
+def _validation_report(mtime: float) -> dict:
+    return json.loads(VALIDATION_REPORT.read_text())
+
+
+def _validation(name: str) -> dict:
+    """Out-of-sample evidence from scripts/validate_indices.py (docs/research/index-validation.md), or why there is none."""
+    if not VALIDATION_REPORT.is_file():
+        return {"status": "not_available"}
+    r = _validation_report(VALIDATION_REPORT.stat().st_mtime)
+    s = r.get("summary", {})
+    if name not in s:
+        return {"status": "not_validated", "reason": "no comparable price outcome has been tested for this index"}
+    return {"status": "experimental_evidence", "snapshot_id": r.get("snapshot_id"), "outcome": r.get("outcome"),
+            "horizon_months": r.get("horizon_months"), "statistic": "mean cross-metro Spearman by origin",
+            "spearman": s[name], "baseline_momentum": s.get("baseline_momentum"),
+            "difference_from_momentum": s.get(f"{name}_minus_momentum"), "weighting_comparison": s.get("weighting", {}).get(name),
+            "document": "docs/research/index-validation.md"}
+
+
 def _check_index(index: str) -> None:
     if index not in ix.ALL_INDICES:
         raise ApiError(404, "unknown_index", f"unknown index {index!r}", {"indices": list(ix.ALL_INDICES)})
 
 
 def _definition(name: str) -> dict:
+    meta = {"kind": KIND, "methodology": "docs/specs/market-indices.md", "validation": _validation(name),
+            "limitations": [*LIMITATIONS.get(name, []), *COMMON_LIMITS]}
     if name == "opportunity":
         return {"index": name, "label": ix.OPPORTUNITY["label"], "question": ix.OPPORTUNITY["question"],
                 "combines": [{"index": i, "direction": d} for i, d in ix.OPPORTUNITY["parts"]],
-                "minimum_parts": ix.OPPORTUNITY["min_parts"]}
+                "minimum_parts": ix.OPPORTUNITY["min_parts"], **meta}
     spec = ix.INDICES[name]
     return {"index": name, "label": spec["label"], "question": spec["question"],
             "components": [{"component": k, "label": ix.COMPONENTS[k][0], "definition": ix.COMPONENTS[k][1], "direction": d}
-                           for k, d in spec["components"]]}
+                           for k, d in spec["components"]], **meta}
 
 
 def _names(cur, geo_type: str) -> dict[str, str]:
@@ -56,6 +99,16 @@ def _components(t: ix.IndexTable, index: str) -> tuple[list[dict], dict]:
         used = {k for k, _ in t.active_components(index)}
         missing = {k: t.unavailable[k] for k, _ in ix.INDICES[index]["components"] if k in t.unavailable}
     return [ix.component_meta(t.components[k]) for k in sorted(used)], missing
+
+
+def _coverage(t: ix.IndexTable, index: str, scored: int) -> dict:
+    """How many geographies have any input, how many are scored, and the oldest input period used."""
+    with_inputs = len({g for c in t.components.values() for g in c.values})
+    comps = _components(t, index)[0]
+    return {"geographies_with_inputs": with_inputs, "scored": scored,
+            "scored_share": round(scored / with_inputs, 3) if with_inputs else None,
+            "oldest_component_period": min((str(c["period"]) for c in comps if c.get("period")), default=None),
+            "latest_component_available_from": max((str(c["available_from"]) for c in comps if c.get("available_from")), default=None)}
 
 
 @router.get("/indices")
@@ -102,7 +155,8 @@ def index_rankings(snap: Snap, index: str, geo_type: IndexGeo = "metro",
     comps, missing = _components(t, index)
     return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions(t.sources()),
                     data={"index": _definition(index), "status": "experimental", "geo_type": geo_type, "state": state,
-                          "scored": n, "components": comps, "unavailable_components": missing, "rows": page},
+                          "scored": n, "coverage": _coverage(t, index, n), "components": comps,
+                          "unavailable_components": missing, "rows": page},
                     page=Page(limit=limit, offset=offset, total=len(rows)), notes=NOTES)
 
 
