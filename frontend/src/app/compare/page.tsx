@@ -5,8 +5,9 @@ import { Async, useMetrics } from "@/components/Async";
 import { GeoSearch } from "@/components/GeoSearch";
 import { CompareResult, MAX, parseGeoList } from "@/components/CompareResult";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { formatValue, GEO_TYPE_LABEL } from "@/lib/format";
+import { defaultCategoryForMetric, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL } from "@/lib/format";
 import { geoKey, parseGeo, useSelection } from "@/lib/selection";
+import { useWorkspace } from "@/lib/workspace";
 import { apiUrl, getJson, useApi } from "@/services/api";
 import type { Comparison, Envelope, GeographyDetail, Observation, Profile } from "@/types/api";
 
@@ -25,15 +26,6 @@ const MATRIX_METRICS = [
   "acs_owner_cost_burden_share",
   "acs_unemployment_rate",
 ] as const;
-
-interface SavedComparison {
-  id: string;
-  label: string;
-  geos: string[];
-  metric: string;
-}
-
-const STORAGE_KEY = "re_saved_comparisons_v1";
 
 function GeoName({ g, snapshot }: { g: string; snapshot: string | null }) {
   const p = parseGeo(g)!;
@@ -127,36 +119,21 @@ function MultiMetricMatrix({ geos }: { geos: string[] }) {
 export default function ComparePage() {
   const sel = useSelection();
   const metrics = useMetrics();
-  const [saved, setSaved] = useState<SavedComparison[]>([]);
+  const ws = useWorkspace();
   const [saveLabel, setSaveLabel] = useState("");
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) setSaved(JSON.parse(raw) as SavedComparison[]);
-    } catch {
-      /* ignore localStorage failures */
-    }
-  }, []);
-
-  const persistSaved = (next: SavedComparison[]) => {
-    setSaved(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-  };
+  const saved = ws.state.savedComparisons;
 
   const geos = parseGeoList(sel.get("geos") ?? (sel.geo ? geoKey(sel.geo) : null));
   const metric = sel.get("metric") ?? "acs_homeownership_rate";
+  const freqOptions = FREQUENCY_OPTIONS_BY_METRIC[metric] ?? null;
+  const category = defaultCategoryForMetric(metric, sel.get("category"));
   const product = sel.get("product");
   const setGeos = (list: string[]) => sel.update({ geos: list.join(",") || null });
   const ready = geos.length >= 2;
   const cmp = useApi<Envelope<Comparison>>(
-    ready ? apiUrl("/compare", { geo: geos, metric, product, ...sel.apiParams }) : null,
+    ready ? apiUrl("/compare", { geo: geos, metric, category, product, ...sel.apiParams }) : null,
   );
-  const options = metrics.list.filter((m) => m.observations > 0 && !m.metric_code.endsWith("_distribution") && !m.metric_code.startsWith("fhfa_"));
+  const options = metrics.list.filter((m) => m.observations > 0 && !m.metric_code.endsWith("_distribution"));
 
   return (
     <div className="space-y-4">
@@ -201,7 +178,7 @@ export default function ComparePage() {
             <select
               className="control-input max-w-[min(24rem,calc(100vw-2rem))]"
               value={metric}
-              onChange={(e) => sel.update({ metric: e.target.value })}
+              onChange={(e) => sel.update({ metric: e.target.value, category: null })}
             >
               {options.map((m) => (
                 <option key={m.metric_code} value={m.metric_code}>
@@ -210,6 +187,18 @@ export default function ComparePage() {
               ))}
             </select>
           </label>
+          {freqOptions && (
+            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+              Frequency
+              <select className="control-input" value={category} onChange={(e) => sel.update({ category: e.target.value })}>
+                {freqOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Product
             <select className="control-input" value={product ?? ""} onChange={(e) => sel.update({ product: e.target.value || null })}>
@@ -277,7 +266,7 @@ export default function ComparePage() {
                   type="button"
                   aria-label={`Delete saved comparison ${item.label}`}
                   className="text-ink-2 hover:text-critical"
-                  onClick={() => persistSaved(saved.filter((x) => x.id !== item.id))}
+                  onClick={() => ws.deleteComparison(item.id)}
                 >
                   ✕
                 </button>
@@ -290,7 +279,7 @@ export default function ComparePage() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const lbl = saveLabel.trim() || `${geos.length} markets (${metrics.name(metric).slice(0, 18)})`;
-                persistSaved([...saved.slice(-7), { id: String(Date.now()), label: lbl, geos, metric }]);
+                ws.saveComparison(lbl, geos, metric);
                 setSaveLabel("");
               }}
             >

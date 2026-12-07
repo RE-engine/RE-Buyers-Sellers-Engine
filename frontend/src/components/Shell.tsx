@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { apiUrl, useApi } from "@/services/api";
 import { geoKey, useSelection } from "@/lib/selection";
 import { GEO_TYPE_LABEL } from "@/lib/format";
+import { useWorkspace, WorkspaceProvider } from "@/lib/workspace";
 import { MetricsProvider } from "./Async";
 import type { Envelope, GeographyDetail, Health } from "@/types/api";
 
@@ -15,8 +16,10 @@ const NAV_GROUPS = [
     links: [
       ["/", "Overview"],
       ["/explore/", "Market profile"],
+      ["/screener/", "Market screener"],
       ["/map/", "Geographic map"],
       ["/compare/", "Compare markets"],
+      ["/history/", "Historical replay"],
       ["/rankings/", "Rankings"],
       ["/indices/", "Market indices"],
     ],
@@ -33,12 +36,25 @@ const NAV_GROUPS = [
   },
   {
     title: "Governance & Data",
-    links: [["/data/", "Data & methods"]],
+    links: [
+      ["/workspace/", "Research workspace"],
+      ["/reports/", "Report builder"],
+      ["/data/", "Data & methods"],
+    ],
   },
 ] as const;
 
 export function Shell({ children }: { children: ReactNode }) {
+  return (
+    <WorkspaceProvider>
+      <ShellInner>{children}</ShellInner>
+    </WorkspaceProvider>
+  );
+}
+
+function ShellInner({ children }: { children: ReactNode }) {
   const sel = useSelection();
+  const ws = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const path = usePathname();
@@ -47,6 +63,12 @@ export function Shell({ children }: { children: ReactNode }) {
     sel.geo ? apiUrl(`/geographies/${sel.geo.type}/${sel.geo.id}`, { snapshot_id: sel.snapshot }) : null,
   );
   const geoName = geo.data?.data.vintages[0]?.name;
+  const activeGeoKey = sel.geo ? geoKey(sel.geo) : null;
+  useEffect(() => {
+    if (activeGeoKey && geoName) {
+      ws.recordRecent(activeGeoKey, geoName);
+    }
+  }, [activeGeoKey, geoName]);
   const norm = (p: string) => (p.endsWith("/") ? p : `${p}/`);
   const activeSnap = sel.snapshot ?? health.data?.current_snapshot;
   const statusOk = health.data?.data_status === "ready";
@@ -118,15 +140,26 @@ export function Shell({ children }: { children: ReactNode }) {
                   <strong className="text-ink" data-testid="selected-market">
                     {sel.geo ? `${geoName ?? sel.geo.id} (${GEO_TYPE_LABEL[sel.geo.type]})` : "none selected"}
                   </strong>
-                  {sel.geo && (
-                    <button
-                      type="button"
-                      className="text-ink-2 underline hover:text-accent"
-                      onClick={() => sel.update({ geo: null })}
-                      title="Clear active geography"
-                    >
-                      clear
-                    </button>
+                  {sel.geo && activeGeoKey && (
+                    <>
+                      <button
+                        type="button"
+                        className={ws.isWatched(activeGeoKey) ? "text-warn" : "text-ink-2 hover:text-ink"}
+                        onClick={() => ws.toggleWatchlist(activeGeoKey, geoName ?? sel.geo!.id)}
+                        title={ws.isWatched(activeGeoKey) ? "Remove from watchlist" : "Add to watchlist"}
+                        aria-label={ws.isWatched(activeGeoKey) ? "Remove from watchlist" : "Add to watchlist"}
+                      >
+                        {ws.isWatched(activeGeoKey) ? "★ Watched" : "☆ Watch"}
+                      </button>
+                      <button
+                        type="button"
+                        className="text-ink-2 underline hover:text-accent"
+                        onClick={() => sel.update({ geo: null })}
+                        title="Clear active geography"
+                      >
+                        clear
+                      </button>
+                    </>
                   )}
                 </span>
 
@@ -164,31 +197,39 @@ export function Shell({ children }: { children: ReactNode }) {
                 </span>
               </div>
 
-              {sel.geo && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link href={sel.href("/explore/")} className="btn-terminal">
-                    Profile
-                  </Link>
-                  <Link href={sel.href("/compare/", { geos: geoKey(sel.geo) })} className="btn-terminal">
-                    Compare
-                  </Link>
-                  <a
-                    href={apiUrl(`/reports/market/${sel.geo.type}/${sel.geo.id}`, sel.apiParams)}
-                    target="_blank"
-                    rel="noopener"
-                    className="btn-terminal"
-                  >
-                    HTML Report
-                  </a>
-                  <a
-                    href={apiUrl("/export.csv", { geo_type: sel.geo.type, geo_id: sel.geo.id, ...sel.apiParams, limit: 100000 })}
-                    download
-                    className="btn-terminal"
-                  >
-                    CSV
-                  </a>
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <Link href={sel.href("/workspace/")} className="btn-terminal">
+                  Watchlist ({ws.state.watchlist.length})
+                </Link>
+                {sel.geo && (
+                  <>
+                    <Link href={sel.href("/explore/")} className="btn-terminal">
+                      Profile
+                    </Link>
+                    <Link href={sel.href("/compare/", { geos: geoKey(sel.geo) })} className="btn-terminal">
+                      Compare
+                    </Link>
+                    <Link href={sel.href("/reports/")} className="btn-terminal">
+                      Report Builder
+                    </Link>
+                    <a
+                      href={apiUrl(`/reports/market/${sel.geo.type}/${sel.geo.id}`, sel.apiParams)}
+                      target="_blank"
+                      rel="noopener"
+                      className="btn-terminal"
+                    >
+                      HTML Report
+                    </a>
+                    <a
+                      href={apiUrl("/export.csv", { geo_type: sel.geo.type, geo_id: sel.geo.id, ...sel.apiParams, limit: 100000 })}
+                      download
+                      className="btn-terminal"
+                    >
+                      CSV
+                    </a>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 

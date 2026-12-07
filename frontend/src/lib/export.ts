@@ -29,9 +29,18 @@ export function buildCsv(
   return lines.join("\n") + "\n";
 }
 
-export function downloadCsv(filename: string, csvContent: string): void {
+export function escapeHtml(s: string): string {
+  return s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+export function downloadText(filename: string, content: string, mime = "text/plain;charset=utf-8;"): void {
   if (typeof window === "undefined") return;
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -40,4 +49,8 @@ export function downloadCsv(filename: string, csvContent: string): void {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function downloadCsv(filename: string, csvContent: string): void {
+  downloadText(filename, csvContent, "text/csv;charset=utf-8;");
 }
