@@ -154,6 +154,23 @@ def check(body, as_of: str | None, path: str) -> list[str]:
     return problems
 
 
+def v11_requests() -> list[tuple[str, dict]]:
+    """Transform v11: new property groups, transaction coverage, evidence levels, FEMA NRI, CFPB MPT, LODES OD."""
+    out = [("/coverage/transactions", {}), ("/coverage/transactions", {"state": "09"}),
+           ("/coverage/registry", {"evidence_level": "transaction_records"}),
+           ("/observations", {"metric": "fema_nri_risk_score", "geo_type": "county", "geo_id": "06037"}),
+           ("/observations", {"metric": "fema_nri_hazard_risk_score", "geo_type": "county", "geo_id": "12086"}),
+           ("/rankings", {"metric": "fema_nri_expected_annual_loss", "geo_type": "county", "state": "22"}),
+           ("/observations", {"metric": "cfpb_mortgages_90_plus_days_delinquent_pct", "geo_type": "state", "geo_id": "48"}),
+           ("/rankings", {"metric": "cfpb_mortgages_30_89_days_delinquent_pct", "geo_type": "metro"}),
+           ("/observations", {"metric": "lodes_commuters_outbound_to", "geo_type": "county", "geo_id": "34003"}),
+           ("/rankings", {"metric": "lodes_commuters_inbound", "geo_type": "county", "state": "36"})]
+    for gt, gid in (("county", "17031"), ("county", "42003"), ("state", "25"), ("county", "53033"), ("county", "27053"),
+                    ("state", "09"), ("county", "09190")):
+        out.append(("/transactions/summary", {"geo_type": gt, "geo_id": gid}))
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", type=Path, default=Path(os.environ.get("RE_DATA_DIR", ROOT / "data")))
@@ -181,6 +198,8 @@ def main() -> int:
     if snap.has("property_releases"):
         extra += property_requests(snap.cursor() if snap.has_small_area() else None)
         extra += v10_requests()
+        if snap.has("transaction_coverage"):
+            extra += v11_requests()
     for path, params in requests(geos, snap.snapshot_id) + extra:
         template = next((t for t in takes_as_of if _matches(t, path)), None)
         for as_of in AS_OF if template and takes_as_of[template] else (None,):
