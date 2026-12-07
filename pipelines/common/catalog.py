@@ -153,7 +153,13 @@ def _school_districts(cfg: dict) -> list[SourceSpec]:
 
 def _bps(cfg: dict) -> list[SourceSpec]:
     cols = ["Survey", "FIPS", "County", "1-unit", "5+ units"]
-    specs = [SourceSpec(source_id="building_permits", release_id=f"co{y}a", url=f"{cfg['base']}co{y}a.txt",
+    pl = cfg.get("place") or {}
+    place_specs = [SourceSpec(source_id="building_permits", release_id=f"{r}{y}a",
+                              url=f"{pl['base']}{name.replace(' ', '%20')}/{r}{y}a.txt", terms_url=cfg["terms_url"],
+                              required_columns=["Survey", "State", "6-Digit", "County", "FIPS Place", "FIPS MCD"],
+                              attributes={"kind": "bps_place_annual", "year": y, "region": r})
+                   for y in pl.get("annual_years", []) for r, name in pl.get("regions", {}).items()]
+    specs = place_specs + [SourceSpec(source_id="building_permits", release_id=f"co{y}a", url=f"{cfg['base']}co{y}a.txt",
                         terms_url=cfg["terms_url"], required_columns=cols, attributes={"kind": "bps_county_annual", "year": y})
              for y in cfg["annual_years"]]
     mo = cfg.get("monthly")

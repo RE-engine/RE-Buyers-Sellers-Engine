@@ -18,7 +18,7 @@ from pipelines.common.sql import path_literal
 from pipelines.geography.keys import STATES_AND_DC
 
 STATE_EXPR = """CASE WHEN geo_type = 'state' THEN geo_id
-                     WHEN geo_type IN ('county', 'tract', 'block_group', 'county_subdivision', 'place',
+                     WHEN geo_type IN ('county', 'tract', 'block_group', 'county_subdivision', 'place', 'permit_office',
                                        'school_district_unified', 'school_district_elementary', 'school_district_secondary')
                           THEN left(geo_id, 2) END"""
 
@@ -32,6 +32,7 @@ def build_registry(out: Path) -> dict:
         zcta_state = "SELECT NULL::VARCHAR AS geo_id, NULL::VARCHAR AS st WHERE false"
         if (out / "small_area").is_dir():
             parts.append(f"""SELECT CASE WHEN o.metric_code LIKE 'fhfa_hpi%' THEN 'fhfa_hpi' WHEN o.metric_code LIKE 'uad_%' THEN 'fhfa_uad'
+                                         WHEN o.metric_code LIKE 'bps_%' THEN 'building_permits'
                                          ELSE 'acs' END AS source_id, o.metric_code, o.geo_type, o.geo_vintage, o.geo_id,
                                     o.category, o.period_end, o.release_id, o.value, o.quality_flags
                              FROM read_parquet({path_literal(out / 'small_area' / '*' / 'data.parquet')}, hive_partitioning = true) o""")

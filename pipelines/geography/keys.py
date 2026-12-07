@@ -6,7 +6,7 @@ from backend.app.schemas.data import GeographyKey
 WIDTHS = {
     "nation": 1, "state": 2, "county": 5, "metro": 5, "tract": 11, "place": 7, "zcta": 5, "block_group": 12,
     "school_district_unified": 7, "school_district_elementary": 7, "school_district_secondary": 7,
-    "county_subdivision": 10, "micro": 5, "zip": 5, "zip3": 3,
+    "county_subdivision": 10, "micro": 5, "zip": 5, "zip3": 3, "permit_office": 8,
 }
 # ACS summary levels (component 00 only) -> geography type
 ACS_SUMLEVELS = {
@@ -20,7 +20,8 @@ ACS_SUMLEVELS = {
 SMALL_AREA_SUMLEVELS = {"140": "tract", "150": "block_group", "860": "zcta", "060": "county_subdivision", "160": "place",
                         "310": "micro"}
 # zip and zip3 are USPS ZIP codes (FHFA files), kept apart from Census ZCTAs (ACS): same digits, different areas.
-SMALL_AREA_TYPES = ("micro", "county_subdivision", "place", "zcta", "zip", "zip3", "tract", "block_group")
+# permit_office: a Building Permits Survey permit-issuing jurisdiction (state + 6-digit survey ID), not a Census area.
+SMALL_AREA_TYPES = ("micro", "county_subdivision", "place", "zcta", "zip", "zip3", "tract", "block_group", "permit_office")
 # 50 states and DC; Puerto Rico (72) is published by ACS and kept, but reported separately in coverage.
 STATES_AND_DC = frozenset({"01", "02", "04", "05", "06", "08", "09", "10", "11", "12", "13", "15", "16", "17", "18", "19",
                            "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35",
@@ -32,7 +33,7 @@ def parents(geo_type: str, geo_id: str) -> dict[str, str | None]:
     """Containing state, county and tract implied by a GEOID. None where the type does not nest (ZCTA, micro area;
     a place nests in its state only)."""
     nested_county = geo_type in ("tract", "block_group", "county_subdivision")
-    return {"state": geo_id[:2] if nested_county or geo_type == "place" else None,
+    return {"state": geo_id[:2] if nested_county or geo_type in ("place", "permit_office") else None,
             "county": geo_id[:5] if nested_county else None,
             "tract": geo_id[:11] if geo_type == "block_group" else None}
 

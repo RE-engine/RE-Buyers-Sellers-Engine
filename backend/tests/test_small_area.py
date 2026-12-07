@@ -121,6 +121,9 @@ def test_small_area_api(tmp_path, mk):
     assert c.get("/api/v1/small-areas/export.csv", params={"geo_type": "block_group", "metric": "acs_population"}).status_code == 422
     csv_text = c.get("/api/v1/small-areas/export.csv", params={"geo_type": "tract", "metric": "acs_population", "state": "48"}).text
     assert "48453000101" in csv_text and "acs5_2024" in csv_text
+    # regression: one FHFA release holds many years; a ranking pins one period (latest with a value), never all
+    fr = c.get("/api/v1/small-areas/rankings", params={"geo_type": "tract", "metric": "fhfa_hpi_tract_annual_change"}).json()
+    assert fr["page"]["total"] == 1 and [x["period_label"] for x in fr["data"]["rows"]] == ["2000"]
     t = c.get("/api/v1/small-areas/types").json()["data"]
     assert {x["geo_type"] for x in t} >= {"zcta", "zip", "tract"}
     ser = c.get("/api/v1/small-areas/tract/48453000101/series", params={"metric": "fhfa_hpi_tract_annual_change"}).json()
@@ -134,6 +137,8 @@ def test_small_area_api(tmp_path, mk):
     assert reg[0]["states_50_dc"] == 1 and "06" in reg[0]["missing_states"] and reg[0]["usage"]["category"] == "A"
     z = c.get("/api/v1/coverage/registry", params={"metric": "acs_population", "geo_type": "zcta"}).json()["data"][0]
     assert z["states_50_dc"] == 1 and not z["puerto_rico"]  # 78701 -> TX via the relationship file; 00601 has no link here
+    t = {x["geo_type"]: x for x in c.get("/api/v1/small-areas/types").json()["data"]}  # now read from the registry
+    assert any(m["metric_code"] == "acs_population" for m in t["tract"]["metrics"])
     src = c.get("/api/v1/coverage/sources", params={"category": "D"}).json()["data"]
     assert {x["source_id"] for x in src} >= {"redfin_data_center", "regrid_parcels"}
 
@@ -170,3 +175,31 @@ def test_uad_selective_read(tmp_path, mk):
         ("uad_median_appraised_value", "purchase", "2023", 410000.0, None),
         ("uad_median_appraised_value", "purchase", "2023Q1", 400000.0, None),
     ]  # refinance-only, comparables and race/ethnicity breakdowns are never read
+
+
+BPS_HEAD = ("Survey,State,6-Digit,County,Census Place,FIPS Place,FIPS MCD,Pop,CSA,CBSA,Footnote,Central,Zip,Region,Division,Number of,Place,,1-unit,,,2-units,,,3-4 units,,,5+ units,,,1-unit rep,,,2-units rep,,,3-4 units rep,,,5+ units rep\n"
+            "Date,Code,ID,Code,Code,Code,Code,  ,Code,Code,Code,City,Code,Code,Code,Months Rep,Name" + ",Bldgs,Units,Value" * 8 + "\n \n")
+
+
+def _bps_row(st, office, county, place, mcd, name, u1, u2, u34, u5):
+    vals = [0, u1, 0, 0, u2, 0, 0, u34, 0, 0, u5, 0] + [0] * 12
+    return f"2024,{st},{office},{county},0001,{place} ,{mcd} ,1000 ,999,99999, , ,00000      ,3,7,12,{name}," + ",".join(map(str, vals)) + "\n"
+
+
+def test_permit_offices(tmp_path, mk):
+    from pipelines.census import bps_place
+    body = BPS_HEAD + _bps_row("48", "000123", "453", "05000", "00000", "Austin", 10, 2, 0, 100) + \
+        _bps_row("09", "000456", "003", "00000", "37070", "Hartford town", 3, 0, 0, 0)
+    m = mk("building_permits", "so2024a", body, {"kind": "bps_place_annual", "year": 2024, "region": "so"}, suffix=".txt")
+    assert bps_place.payload_errors(tmp_path / m.artifact_path, 2024) == []
+    assert bps_place.payload_errors(tmp_path / m.artifact_path, 2023) != []
+    out = tmp_path / "out"
+    small_area.build(_tables(mk) + [m], tmp_path, out, {}, tmp_path / "scratch")
+    con = duckdb.connect()
+    obs = f"read_parquet('{out}/small_area/geo_type=permit_office/data.parquet')"
+    got = dict(con.execute(f"SELECT metric_code, value FROM {obs} WHERE geo_id = '48000123'").fetchall())
+    assert got == {"bps_units_total": 112.0, "bps_units_single_family": 10.0, "bps_units_multifamily_5plus": 100.0}
+    assert con.execute(f"SELECT DISTINCT county_fips FROM {obs} WHERE geo_id = '48000123'").fetchone()[0] == "48453"
+    links = con.execute(f"SELECT from_id, to_type, to_id FROM read_parquet('{out}/small_area_relationships.parquet') WHERE from_type = 'permit_office' ORDER BY 1, 2").fetchall()
+    assert ("48000123", "place", "4805000") in links and ("09000456", "county_subdivision", "0900337070") in links
+    assert not any(t == "place" and f == "09000456" for f, t, _ in links)  # no place code: no place link

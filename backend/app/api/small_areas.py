@@ -23,7 +23,7 @@ from pipelines.geography.keys import WIDTHS
 
 router = APIRouter(prefix="/api/v1/small-areas", tags=["small areas"])
 
-SmallType = Literal["micro", "county_subdivision", "place", "zcta", "zip", "zip3", "tract", "block_group"]
+SmallType = Literal["micro", "county_subdivision", "place", "zcta", "zip", "zip3", "tract", "block_group", "permit_office"]
 TYPE_NOTES = {
     "micro": "Micropolitan statistical area (OMB July 2023 delineation); member counties listed. ACS 1- and 5-year.",
     "county_subdivision": "County subdivisions (towns, townships, MCDs/CCDs). Nest in counties. Meaningful local "
@@ -35,8 +35,15 @@ TYPE_NOTES = {
     "zip3": "USPS three-digit ZIP prefix (FHFA quarterly index); some rows substitute a metro/state index (flagged).",
     "tract": "Census tract. Nests in a county. 2010 and 2020 tracts are different areas (census2010 / census2020).",
     "block_group": "Block group. Nests in a tract. ACS 5-year only; most values have high CVs.",
+    "permit_office": "Building-permit-issuing jurisdiction (Census BPS survey ID). Not a Census place: linked places, "
+                     "towns and counties are listed as overlaps. Annual units authorized, including Census imputation.",
 }
 CENSORED = ("top_coded", "bottom_coded", "unrecognized_censoring_code")
+
+
+def _source(metric: str) -> str:
+    return "fhfa_hpi" if metric.startswith("fhfa") else "fhfa_uad" if metric.startswith("uad_") else \
+        "building_permits" if metric.startswith("bps_") else "acs"
 
 
 def _require(snap: Snapshot) -> None:
@@ -64,8 +71,11 @@ def types(snap: Snap):
     cur = snap.cursor()
     geos = {(t, v): n for t, v, n in cur.execute("SELECT geo_type, geo_vintage, count(*) FROM small_area_geographies GROUP BY 1, 2").fetchall()}
     metrics = {}
-    for t, m, n, nv in cur.execute("""SELECT geo_type, metric_code, count(*), count(value) FROM small_area_observations
-                                      GROUP BY 1, 2 ORDER BY 1, 2""").fetchall():
+    q = ("""SELECT geo_type, metric_code, sum(observations), sum(observations_with_value) FROM coverage_registry
+            WHERE list_contains(?, geo_type) GROUP BY 1, 2 ORDER BY 1, 2""" if snap.has("coverage_registry") else
+         """SELECT geo_type, metric_code, count(*), count(value) FROM small_area_observations
+            WHERE list_contains(?, geo_type) GROUP BY 1, 2 ORDER BY 1, 2""")
+    for t, m, n, nv in cur.execute(q, [list(TYPE_NOTES)]).fetchall():
         metrics.setdefault(t, []).append({"metric_code": m, "observations": n, "with_value": nv})
     data = [{"geo_type": t, "description": TYPE_NOTES[t],
              "vintages": [{"geo_vintage": v, "geographies": n} for (tt, v), n in sorted(geos.items()) if tt == t],
@@ -91,7 +101,7 @@ def search(snap: Snap, geo_type: SmallType, q: Annotated[str | None, Query(min_l
         where.append("(state_fips = ? OR (geo_type IN ('zcta', 'zip') AND geo_id IN (SELECT from_id FROM small_area_relationships WHERE to_id LIKE ?)))")
         params += [state, state + "%"]
     if county:
-        if geo_type not in ("tract", "block_group", "county_subdivision", "zcta"):
+        if geo_type not in ("tract", "block_group", "county_subdivision", "zcta", "permit_office"):
             raise ApiError(422, "not_nested", f"{geo_type} does not nest in counties")
         if geo_type == "zcta":
             where.append("geo_id IN (SELECT from_id FROM small_area_relationships WHERE from_type = 'zcta' AND to_id = ?)")
@@ -183,44 +193,41 @@ def series(store_: Annotated[Store, Depends(store)], snap: Snap, geo_type: Small
                          WHERE {where} ORDER BY o.geo_vintage, o.category, o.period_end, o.release_id LIMIT ? OFFSET ?""",
                 params + [limit, offset])
     return Envelope(snapshot_id=snap.snapshot_id, data=data, page=Page(limit=limit, offset=offset, total=total),
-                    attribution=attributions(["fhfa_hpi" if metric.startswith("fhfa") else "acs"]))
+                    attribution=attributions([_source(metric)]))
 
 
 def _cross_section(geo_type: str, metric: str, state: str | None, county: str | None, release: str | None,
-                   vintage: str | None) -> tuple[str, list]:
+                   vintage: str | None, period: str | None = None) -> tuple[str, list]:
+    """One release and one period, never a mix: the latest period with a value unless release/period are given."""
     where, params = ["o.geo_type = ?", "o.metric_code = ?", "o.category = ''"], [geo_type, metric]
-    if state:
-        where.append("o.state_fips = ?")
-        params.append(state)
-    if county:
-        where.append("o.county_fips = ?")
-        params.append(county)
-    if vintage:
-        where.append("o.geo_vintage = ?")
-        params.append(vintage)
-    if release:
-        where.append("o.release_id = ?")
-        params.append(release)
-        return " AND ".join(where), params
-    # Latest period for the type and metric (one release only, never a mix of releases)
-    where.append("""o.release_id = (SELECT release_id FROM small_area_observations x WHERE x.geo_type = ? AND x.metric_code = ?
-                    ORDER BY x.period_end DESC, x.release_id DESC LIMIT 1)""")
-    params += [geo_type, metric]
-    return " AND ".join(where), params
+    for col, v in (("o.state_fips", state), ("o.county_fips", county), ("o.geo_vintage", vintage)):
+        if v:
+            where.append(f"{col} = ?")
+            params.append(v)
+    pick = ["x.geo_type = ?", "x.metric_code = ?", "x.category = ''", "x.value IS NOT NULL"]
+    pp: list = [geo_type, metric]
+    for col, v in (("x.release_id", release), ("x.period_label", period), ("x.geo_vintage", vintage)):
+        if v:
+            pick.append(f"{col} = ?")
+            pp.append(v)
+    sub = f"FROM small_area_observations x WHERE {' AND '.join(pick)} ORDER BY x.period_end DESC, x.release_id DESC LIMIT 1"
+    where.append(f"o.release_id = (SELECT x.release_id {sub}) AND o.period_end = (SELECT x.period_end {sub})")
+    return " AND ".join(where), params + pp + pp
 
 
 @router.get("/rankings")
 def rankings(store_: Annotated[Store, Depends(store)], snap: Snap, geo_type: SmallType, metric: str, state: State = None,
-             county: County = None, release_id: Release = None, vintage: Vintage = None, include_unreliable: bool = False,
+             county: County = None, release_id: Release = None, vintage: Vintage = None,
+             period: Annotated[str | None, Query(pattern=r"^[0-9Q-]{4,9}$")] = None, include_unreliable: bool = False,
              order: Literal["desc", "asc"] = "desc", limit: Limit = 50, offset: Offset = 0):
     """Areas of one type ranked by one metric within one release. Unreliable values (CV > 30%) are left out unless
     include_unreliable=true; top/bottom-coded medians are always left out (their true value is unknown). Nationwide
     rankings of tracts and block groups are allowed but bounded by limit; descriptive only, not a recommendation."""
     _require(snap)
     _validate_metric(store_, metric, snap)
-    if county and geo_type not in ("tract", "block_group", "county_subdivision"):
+    if county and geo_type not in ("tract", "block_group", "county_subdivision", "permit_office"):
         raise ApiError(422, "not_nested", f"{geo_type} does not nest in counties")
-    where, params = _cross_section(geo_type, metric, state, county, release_id, vintage)
+    where, params = _cross_section(geo_type, metric, state, county, release_id, vintage, period)
     cur = snap.cursor()
     base = f"""SELECT o.geo_id, o.geo_vintage, o.value, o.moe, o.unit, o.quality_flags, o.release_id, o.period_label,
                       list_contains(o.quality_flags, 'cv:unreliable') AS unreliable,
@@ -237,13 +244,14 @@ def rankings(store_: Annotated[Store, Depends(store)], snap: Snap, geo_type: Sma
     return Envelope(snapshot_id=snap.snapshot_id, page=Page(limit=limit, offset=offset, total=max(ranked, 0)),
                     data={"geo_type": geo_type, "metric": metric, "with_value": counts[0], "excluded_unreliable": 0 if include_unreliable else counts[1],
                           "excluded_censored": counts[2], "rows": data},
-                    attribution=attributions(["fhfa_hpi" if metric.startswith("fhfa") else "acs"]),
+                    attribution=attributions([_source(metric)]),
                     notes=["Descriptive ranking of published estimates; differences between neighbouring ranks are often within the margin of error."])
 
 
 @router.get("/export.csv", response_class=StreamingResponse)
 def export(store_: Annotated[Store, Depends(store)], snap: Snap, geo_type: SmallType, metric: str, state: State = None,
            county: County = None, release_id: Release = None, vintage: Vintage = None,
+           period: Annotated[str | None, Query(pattern=r"^[0-9Q-]{4,9}$")] = None,
            limit: Annotated[int, Query(ge=1, le=100_000)] = 50_000):
     """Research export of one metric for one type (latest release unless release_id), with MOE, flags and lineage.
     Bounded to 100,000 rows; nationwide block-group exports must be split by state."""
@@ -251,7 +259,7 @@ def export(store_: Annotated[Store, Depends(store)], snap: Snap, geo_type: Small
     _validate_metric(store_, metric, snap)
     if geo_type == "block_group" and not (state or county):
         raise ApiError(422, "query_too_broad", "block-group exports need a state or county filter")
-    where, params = _cross_section(geo_type, metric, state, county, release_id, vintage)
+    where, params = _cross_section(geo_type, metric, state, county, release_id, vintage, period)
     cur = snap.cursor()
     res = cur.execute(f"""SELECT o.geo_type, o.geo_id, o.geo_vintage, g.name, o.metric_code, o.category, o.period_label, o.value, o.moe,
                                  o.unit, o.observation_type, o.missing_reason, array_to_string(o.quality_flags, ';') AS quality_flags,
@@ -265,6 +273,6 @@ def export(store_: Annotated[Store, Depends(store)], snap: Snap, geo_type: Small
     w.writerow(cols)
     for r in res.fetchall():
         w.writerow([_safe_text(v) if isinstance(v, str) else ("" if v is None else v) for v in r])
-    buf.write("# " + " ".join(attributions(["fhfa_hpi" if metric.startswith("fhfa") else "acs"])) + "\n")
+    buf.write("# " + " ".join(attributions([_source(metric)])) + "\n")
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": f'attachment; filename="{geo_type}_{metric}.csv"'})

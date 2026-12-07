@@ -51,6 +51,9 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
         from pipelines.bls.laus import payload_errors
         errors += payload_errors(path, str(spec.attributes.get("series") or "").split(","))
     kind = spec.attributes.get("kind")
+    if path.is_file() and not errors and kind == "bps_place_annual":
+        from pipelines.census.bps_place import payload_errors as place_errors
+        errors += place_errors(path, int(spec.attributes["year"]))
     if path.is_file() and not errors and kind in ("bps_county_annual", "bps_county_monthly"):
         from pipelines.census.bps import payload_errors as bps_errors
         errors += bps_errors(path, int(spec.attributes["year"]), spec.attributes.get("month"))

@@ -21,7 +21,7 @@ from pathlib import Path
 
 import duckdb
 
-from pipelines.census import acs
+from pipelines.census import acs, bps_place
 from pipelines.fhfa import small_area as fhfa_small_area
 from pipelines.fhfa import uad
 from pipelines.common.observations import Provenance
@@ -82,7 +82,7 @@ class SmallAreaWriter:
     def add(self, prov: Provenance, *, geo_type: str, geo_id: str, geo_vintage: str, metric_code: str,
             period_start: date, period_end: date, period_label: str, value: float | None, unit: str,
             observation_type: str, moe: float | None = None, category: str = "", flags: list[str] | None = None,
-            missing_reason: str | None = None, **_unused) -> None:
+            missing_reason: str | None = None, county_fips: str | None = None, **_unused) -> None:
         if value is None and missing_reason is None:
             raise ValueError(f"{metric_code} {geo_type}:{geo_id}: null value needs a missing_reason")
         if value is not None and missing_reason is not None:
@@ -94,7 +94,7 @@ class SmallAreaWriter:
             raise ValueError(f"release {prov.release_id}: two lineages in one build")
         par = parents(geo_type, geo_id)
         self._writer(geo_type).writerow([_fmt(x) for x in (
-            geo_id, geo_vintage, par["state"], par["county"], metric_code, category, period_start, period_end,
+            geo_id, geo_vintage, par["state"], county_fips or par["county"], metric_code, category, period_start, period_end,
             period_label, None if value is None else float(value), None if moe is None else float(moe), unit,
             prov.release_id, observation_type, ";".join(sorted(set(prov.flags + (flags or [])))), missing_reason)])
         self.rows += 1
@@ -149,6 +149,9 @@ def build(manifests, data_dir: Path, out: Path, cbsas: dict, scratch: Path) -> d
         summary = acs.transform(manifests, data_dir, w, names, SCOPE)
         fhfa = fhfa_small_area.transform(manifests, data_dir, w)
         fhfa["uad"] = uad.transform(manifests, data_dir, small=w)
+        permits = bps_place.transform(manifests, data_dir, w)
+        names.update({("permit_office", g, "bps"): n for g, n in permits.pop("names").items()})
+        permit_links = permits.pop("links")
     finally:
         w.close()
     con = duckdb.connect(config={"memory_limit": "1GB", "temp_directory": str(scratch / "spill_small_area")})
@@ -186,7 +189,8 @@ def build(manifests, data_dir: Path, out: Path, cbsas: dict, scratch: Path) -> d
         _load_rows(con, "rel_geo", {"from_type": "VARCHAR", "from_id": "VARCHAR", "from_vintage": "VARCHAR", "to_type": "VARCHAR",
                                     "to_id": "VARCHAR", "to_vintage": "VARCHAR", "aland_part_sqm": "DOUBLE",
                                     "share_of_from_land": "DOUBLE", "share_of_to_land": "DOUBLE"},
-                   (r for m in rels for r in iter_relationships(data_dir / m.artifact_path, m.attributes["kind"])),
+                   [*(r for m in rels for r in iter_relationships(data_dir / m.artifact_path, m.attributes["kind"])),
+                    *(("permit_office", g, "bps", t, tid, tv, None, None, None) for g, t, tid, tv in sorted(permit_links))],
                    scratch / "relationships.tsv")
         con.execute(f"COPY (SELECT * FROM rel_geo ORDER BY from_type, from_id, to_id) TO {path_literal(out / 'small_area_relationships.parquet')} (FORMAT parquet, COMPRESSION zstd)")
         relationships = dict(con.execute("SELECT from_type || '->' || to_type || ':' || to_vintage, count(*) FROM rel_geo GROUP BY 1").fetchall())
@@ -204,5 +208,5 @@ def build(manifests, data_dir: Path, out: Path, cbsas: dict, scratch: Path) -> d
         shutil.rmtree(scratch / "spill_small_area", ignore_errors=True)
     releases = {k: v for k, v in summary.items() if isinstance(v, dict)}
     return {"rows_by_type": counts, "geographies_by_type": geos, "micro_member_links": len(rows), "fhfa": fhfa,
-            "gazetteer_rows": gazetteer, "relationship_rows": relationships,
+            "gazetteer_rows": gazetteer, "relationship_rows": relationships, "permits": permits,
             "releases": {k: {"rows": v["rows"], "label_failures": v["label_failures"]} for k, v in releases.items()}}

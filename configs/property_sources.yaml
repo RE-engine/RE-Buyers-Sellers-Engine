@@ -1,0 +1,9 @@
+# Parcel, transaction and listing sources (docs/nationwide/parcels-transactions.md). Nothing here is fetched unless
+# approved: true AND the adapter's licence fields are filled from terms a person has read. All are gated today.
+schema_version: 1
+sources:
+  regrid_parcels: {kind: parcels, approved: false, category: D, decision: "owner decision N2 (licence purchase is out of the $0 budget)", terms_url: "https://regrid.com/terms"}
+  attom_transactions: {kind: transactions, approved: false, category: D, decision: "owner decision N2", terms_url: null}
+  county_open_data_csv: {kind: transactions, approved: false, category: "A-D by jurisdiction", decision: "owner decision N3: approve jurisdictions one at a time after a terms review", jurisdictions: []}
+  redfin_data_center: {kind: market_aggregates, approved: false, category: D, decision: "owner decision N1 (non-commercial use only per Redfin)", terms_url: "https://www.redfin.com/news/data-center/downloads/"}
+  hud_fmr: {kind: rental_benchmarks, approved: false, category: C, decision: "owner decision 24", terms_url: "https://www.huduser.gov/portal/datasets/fmr.html"}
