@@ -38,7 +38,7 @@ def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict
            ("/segments", {}), ("/intelligence/expansion/events", {"limit": 5}), ("/intelligence/expansion/summary", {}),
            ("/intelligence/expansion/event-study", {}), ("/intelligence/expansion/power", {"trials": 5}),
            ("/intelligence/school-districts/status", {}), ("/intelligence/school-districts/rankings", {"state": "48"}),
-           ("/intelligence/school-districts/premium-analysis", {}), ("/indices", {})]
+           ("/intelligence/school-districts/premium-analysis", {}), ("/indices", {}), ("/data/freshness", {})]
     out += [(f"/indices/{i}", {"geo_type": gt, "limit": 20}) for i in ("buyer_demand", "seller_pressure", "market_liquidity",
             "migration_momentum", "affordability", "supply_demand_imbalance", "market_risk", "opportunity") for gt in ("county", "metro")]
     for t, g in geos:
