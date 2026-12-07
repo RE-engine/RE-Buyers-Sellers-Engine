@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Nationwide platform workflows across diverse U.S. regions", () => {
-  test("Coverage Command Center displays live 50 states + D.C. and /coverage/registry metrics", async ({ page }) => {
+  test("Coverage Command Center separates discovery vs integrated data and shows /coverage/registry metrics", async ({ page }) => {
     await page.goto("/coverage/");
     await expect(page.getByRole("heading", { name: /Nationwide Data Coverage Command Center/i })).toBeVisible();
     await expect(page.getByText(/51 \/ 51 jurisdictions|50 \/ 51 jurisdictions|52 \/ 51/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Property Acquisition Readiness vs\. Integrated Snapshot Coverage/i)).toBeVisible();
     await expect(page.getByText(/Measured Nationwide Coverage Registry/i)).toBeVisible();
     await expect(page.getByText(/33,772/i).first()).toBeVisible({ timeout: 15_000 });
     await page.getByLabel("Filter states").fill("Alaska");
@@ -59,12 +60,31 @@ test.describe("Nationwide platform workflows across diverse U.S. regions", () =>
 
     await page.goto("/explore/?geo=county:48453&tab=housing");
     await expect(page.getByRole("heading", { name: /FHFA Uniform Appraisal Dataset \(UAD\)/i })).toBeVisible({ timeout: 15_000 });
+  });
 
-    await page.goto("/transactions/");
-    await expect(page.getByText(/Recorded Deed Sale-Price Datasets Not Currently Ingested/i)).toBeVisible();
+  test("Small-area as_of limitation, Connecticut boundary split, and unreliable report suppression work", async ({ page }) => {
+    await page.goto("/zcta/?as_of=2024-01-01");
+    await expect(page.getByText(/Historical as-of limit active \(2024-01-01\) — Small-Area Route Limitation/i)).toBeVisible();
+
+    await page.goto("/tracts/");
+    await page.getByLabel("1. State Scope").selectOption("09");
+    await expect(page.getByText(/Connecticut Legacy Counties \(09001–09015\) vs\. Planning Regions/i)).toBeVisible();
+
+    await page.goto("/transactions/?geo=county:48453");
+    await expect(page.getByText(/Strict Price & Transaction Semantics/i)).toBeVisible();
+    await expect(page.getByText(/Recorded Deed Sale-Price Datasets Not Currently Ingested/i)).toBeVisible({ timeout: 15_000 });
+
+    // V9 Authorized Property Intelligence (DC / MD / NYC / FL / NJ + Region Census NRS)
+    await page.goto("/transactions/?geo=county:11001");
+    await expect(page.getByText(/Recorded Deed Summary Active/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Median Recorded Sale Price", { exact: true })).toBeVisible();
 
     await page.goto("/parcels/");
-    await expect(page.getByText(/No parcel dataset is loaded/i)).toBeVisible();
+    await expect(page.getByText(/Owner names, mailing addresses, phone numbers/i)).toBeVisible();
+    await expect(page.getByText(/Authorized Parcel Rolls Active \(5 Jurisdictions\)/i)).toBeVisible({ timeout: 15_000 });
+
+    await page.goto("/explore/?geo=region:3&tab=housing");
+    await expect(page.getByText(/Census New-Home Construction/i)).toBeVisible({ timeout: 15_000 });
 
     await page.goto("/listings/");
     await expect(page.getByText(/Catalogued Aggregate Listing Metrics/i)).toBeVisible();

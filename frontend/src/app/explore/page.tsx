@@ -49,6 +49,31 @@ const UAD_METRICS: [string, string][] = [
   ["uad_contract_to_appraised_ratio", "purchase"],
   ["uad_appraised_below_contract_share", "purchase"],
 ];
+const PROPERTY_RECORD_METRICS = [
+  "property_recorded_sales",
+  "property_median_sale_price",
+  "property_p25_sale_price",
+  "property_p75_sale_price",
+  "property_median_price_per_sqft",
+  "property_turnover_rate",
+  "property_residential_parcels",
+  "property_median_assessed_value",
+  "property_median_year_built",
+  "property_median_building_sqft",
+];
+const CENSUS_NEW_HOME_METRICS = [
+  "census_new_homes_sold",
+  "census_new_homes_sold_saar",
+  "census_new_homes_for_sale",
+  "census_new_homes_months_supply",
+  "census_new_home_median_price",
+  "census_housing_starts",
+  "census_housing_completions",
+  "census_housing_under_construction",
+  "census_rental_vacancy_rate",
+  "census_homeowner_vacancy_rate",
+  "census_homeownership_rate",
+];
 const HPI = ["fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"];
 const COUNTY_HPI = ["fhfa_hpi_county_annual_change", "fhfa_hpi_county_2000_base"];
 const LABOR: [string, string][] = [["bls_unemployment_rate", "monthly"], ["bls_unemployment_rate", ""], ["bls_labor_force", "monthly"], ["bls_employed", "monthly"]];
@@ -98,8 +123,20 @@ export default function ExplorePage() {
         <div className="panel p-4 space-y-3">
           <GeoSearch snapshot={sel.snapshot} onSelect={(h) => sel.update({ geo: `${h.geo_type}:${h.geo_id}` })} />
           <p className="text-xs text-ink-2">
-            Choose a nation, state, metro, county, or school district to inspect buyers, homeowners, housing liquidity, migration, peers, and trends.
+            Choose a nation, Census region, state, metro, county, or school district to inspect buyers, homeowners, housing liquidity, migration, peers, and trends.
           </p>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {[
+              ["region:1", "Northeast Region (1)"],
+              ["region:2", "Midwest Region (2)"],
+              ["region:3", "South Region (3)"],
+              ["region:4", "West Region (4)"],
+            ].map(([rk, rlbl]) => (
+              <button key={rk} type="button" className="btn-terminal py-0.5 text-[11px]" onClick={() => sel.update({ geo: rk })}>
+                {rlbl}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -477,6 +514,32 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
                 {UAD_METRICS.map(([c, cat]) => {
                   const o = pick(c, cat);
                   return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)} (${cat})`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {PROPERTY_RECORD_METRICS.some((c) => pick(c)) && (
+            <section aria-label="Recorded deed sales and parcel roll" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                Recorded Residential Sales &amp; Assessor Parcel Roll (Open-Data Jurisdictions; Assessments Separated from Sale Prices)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {PROPERTY_RECORD_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {CENSUS_NEW_HOME_METRICS.some((c) => pick(c)) && (
+            <section aria-label="Census new construction and HVS rates" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                Census New-Home Construction &amp; CPS/HVS Vacancy (New Construction Only — Not Existing MLS)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {CENSUS_NEW_HOME_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
                 })}
               </div>
             </section>

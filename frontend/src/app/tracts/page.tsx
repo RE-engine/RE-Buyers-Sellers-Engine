@@ -9,12 +9,13 @@ import { MetricCard, ReliabilityBadge } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { VirtualTable } from "@/components/VirtualTable";
 import { formatMoe, formatObservationValue, GEO_TYPE_LABEL, reliabilityOf } from "@/lib/format";
-import { US_STATE_NAMES } from "@/lib/geoHierarchy";
+import { CT_LEGACY_COUNTIES, CT_PLANNING_REGIONS, US_STATE_NAMES } from "@/lib/geoHierarchy";
 import { parseExtendedGeo, useSelection } from "@/lib/selection";
 import {
   PERMIT_OFFICE_METRICS,
   SMALL_AREA_CORE_METRICS,
   TRACT_FHFA_UAD_METRICS,
+  filterSmallAreaByAsOf,
   smallAreaLatestToObservation,
   smallAreaSeriesToSegments,
 } from "@/lib/smallAreas";
@@ -111,7 +112,7 @@ export default function CensusTractsPage() {
           state: stateFips,
           include_unreliable: true,
           limit: 300,
-          snapshot_id: sel.snapshot,
+          ...sel.apiParams,
         })
       : null,
   );
@@ -184,9 +185,13 @@ export default function CensusTractsPage() {
   );
 
   const countyObs = useMemo(() => (countyProfile.data ? Object.values(countyProfile.data.data).flat() : []), [countyProfile.data]);
+  const seriesAsOf = useMemo(
+    () => (seriesState.data ? filterSmallAreaByAsOf(seriesState.data.data, sel.asOf) : { visible: [], excludedCount: 0, undatedCount: 0 }),
+    [seriesState.data, sel.asOf],
+  );
   const seriesSegments = useMemo(
-    () => (seriesState.data ? smallAreaSeriesToSegments(seriesState.data.data, "") : []),
-    [seriesState.data],
+    () => smallAreaSeriesToSegments(seriesAsOf.visible, ""),
+    [seriesAsOf.visible],
   );
 
   const availableMetrics = useMemo(() => {
@@ -238,6 +243,22 @@ export default function CensusTractsPage() {
         estimates carry Margins of Error; values with <code>CV &gt; 30%</code> are suppressed unless enabled. Fair-housing guardrail: all small-area
         metrics are aggregate market indicators only and must never be used for protected-class targeting or market steering.
       </Notice>
+
+      {sel.asOf && (
+        <Notice kind="warning" title={`Historical as-of limit active (${sel.asOf}) — Small-Area Route Limitation`}>
+          <code>/api/v1/small-areas/*</code> search, proximity, rankings, and CSV export endpoints do not support server-side <code>as_of</code>{" "}
+          filtering and show latest snapshot entries. Selected small-area profiles and time-series charts below{" "}
+          <strong>are filtered client-side</strong> to exclude undated rows (<code>available_from = null</code>) and post-cutoff releases.
+        </Notice>
+      )}
+
+      {stateFips === "09" && (
+        <Notice kind="info" title="Connecticut Legacy Counties (09001–09015) vs. Planning Regions (09110–09190)">
+          Connecticut replaced its 8 legacy counties with 9 Councils of Governments Planning Regions in 2022–2024 ACS releases. Within{" "}
+          <code>census2020</code> small-area records, 2020–2021 releases carry legacy codes (<code>09001–09015</code>) while 2022+ releases use{" "}
+          <code>09110–09190</code>. Never splice series across the two boundary systems.
+        </Notice>
+      )}
 
       {/* Small-Area Level Switcher with Live Universe Counts */}
       <section className="panel p-3 space-y-2" aria-label="Small-area geography level selector">
@@ -323,11 +344,30 @@ export default function CensusTractsPage() {
               }}
             >
               <option value="">All counties in state</option>
-              {(stateCounties.data?.data.rows ?? []).map((c) => (
-                <option key={c.geo_id} value={c.geo_id}>
-                  {c.name ?? c.geo_id} ({c.geo_id})
-                </option>
-              ))}
+              {stateFips === "09" ? (
+                <>
+                  <optgroup label="Current Planning Regions (2022+)">
+                    {Object.entries(CT_PLANNING_REGIONS).map(([code, lbl]) => (
+                      <option key={code} value={code}>
+                        {lbl} ({code})
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Legacy Counties (pre-2022)">
+                    {Object.entries(CT_LEGACY_COUNTIES).map(([code, lbl]) => (
+                      <option key={code} value={code}>
+                        {lbl} ({code})
+                      </option>
+                    ))}
+                  </optgroup>
+                </>
+              ) : (
+                (stateCounties.data?.data.rows ?? []).map((c) => (
+                  <option key={c.geo_id} value={c.geo_id}>
+                    {c.name ?? c.geo_id} ({c.geo_id})
+                  </option>
+                ))
+              )}
             </select>
           </label>
 
@@ -490,9 +530,12 @@ export default function CensusTractsPage() {
                 {(env) => {
                   const detail = env.data;
                   const meta = detail.vintages[0];
-                  const latestObs: Observation[] = detail.latest
+                  const baseObs: Observation[] = detail.latest
                     .filter((item) => item.category === "")
                     .map((item) => smallAreaLatestToObservation(smallType, detail.geo_id, meta?.name ?? null, item));
+                  const asOfResult = filterSmallAreaByAsOf(baseObs, sel.asOf);
+                  const latestObs = asOfResult.visible;
+                  const unreliableCount = latestObs.filter((o) => reliabilityOf(o.quality_flags, o.value, o.moe) === "unreliable").length;
                   const shown = showUnreliable
                     ? latestObs
                     : latestObs.filter((o) => reliabilityOf(o.quality_flags, o.value, o.moe) !== "unreliable");
@@ -500,6 +543,28 @@ export default function CensusTractsPage() {
 
                   return (
                     <div className="space-y-4">
+                      {(asOfResult.excludedCount > 0 || asOfResult.undatedCount > 0 || seriesAsOf.undatedCount > 0) && (
+                        <Notice kind="info" title="Publication-date & point-in-time disclosures">
+                          {asOfResult.undatedCount + seriesAsOf.undatedCount > 0 && (
+                            <span>
+                              {asOfResult.undatedCount} latest metric(s){seriesAsOf.undatedCount > 0 ? ` and ${seriesAsOf.undatedCount} historical point(s)` : ""} carry{" "}
+                              <code>available_from = null</code> (no verified source publication date, e.g. FHFA tract HPI) and are excluded under any strict as-of cutoff.{" "}
+                            </span>
+                          )}
+                          {asOfResult.excludedCount > 0 && (
+                            <span>
+                              Excluded <strong>{asOfResult.excludedCount}</strong> undated or post-{sel.asOf} small-area estimate(s) client-side.
+                            </span>
+                          )}
+                        </Notice>
+                      )}
+                      {unreliableCount > 0 && (
+                        <Notice kind="warning" title={`Small-area reliability alert: ${unreliableCount} CV > 30% indicator(s)`}>
+                          {showUnreliable
+                            ? `${unreliableCount} estimate(s) in this ${GEO_TYPE_LABEL[smallType].toLowerCase()} exceed 30% Coefficient of Variation and remain visibly flagged.`
+                            : `${unreliableCount} estimate(s) in this ${GEO_TYPE_LABEL[smallType].toLowerCase()} exceed 30% CV and are hidden by default (up to ~45% of block groups and ~43% of 2020 tracts nationwide carry CV > 30%).`}
+                        </Notice>
+                      )}
                       <section className="panel p-4 space-y-2" aria-label="Selected small area metadata">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <div>

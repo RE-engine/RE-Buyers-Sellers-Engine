@@ -3,6 +3,7 @@
 
 export type GeoType =
   | "nation"
+  | "region"
   | "state"
   | "county"
   | "metro"
@@ -540,10 +541,77 @@ export interface PropertyTransactionRecord {
   published_at: string | null;
 }
 
+export interface PropertyMetricSeriesPoint {
+  period_start: string;
+  period_end: string;
+  period_label: string;
+  value: number | null;
+  unit: string;
+  quality_flags: string[];
+  missing_reason: string | null;
+  geo_vintage: string;
+  release_id: string;
+}
+
+export interface PropertyStatusJurisdiction {
+  group: string;
+  fips: string | null;
+  name: string;
+  parcel_count: number;
+  parcels?: number;
+  effective_date: string | null;
+  input_sales?: number;
+  usable?: number;
+  usable_residential?: number;
+  duplicates?: number;
+  excluded_missing_date?: number;
+  excluded_missing_price?: number;
+  excluded_nominal_price?: number;
+  excluded_non_market?: number;
+  excluded_multi_parcel?: number;
+}
+
+export interface PropertyStatusSource {
+  source_id: string;
+  kind: string;
+  jurisdiction: string;
+  category: string;
+  terms_url: string | null;
+  terms_quote: string | null;
+  terms_note?: string | null;
+  attribution: string | null;
+  open_issue?: string | null;
+  decision: string | null;
+  serve_records: boolean;
+}
+
+export interface PropertyStatusCountyRow {
+  county_fips: string;
+  name: string | null;
+  sales_read: number;
+  sales_usable: number;
+  residential_sales_usable: number;
+  first_sale: string | null;
+  last_sale: string | null;
+  history: string | null;
+  parcels: number;
+  residential_parcels: number;
+}
+
+export interface PropertyStatusResponse {
+  records_served: boolean;
+  sources: PropertyStatusSource[];
+  gated_sources: { source_id: string; kind: string; category: string; decision: string | null }[];
+  jurisdictions: PropertyStatusJurisdiction[];
+  status_counts?: { jurisdiction_group: string; status: string; sales: number }[];
+  counties?: PropertyStatusCountyRow[];
+  releases?: Record<string, unknown>[];
+}
+
 export interface PropertyTransactionSummary {
   geo_type: ExtendedGeoType;
   geo_id: string;
-  period_label: string;
+  period_label: string | null;
   transaction_count: number;
   arms_length_count: number | null;
   median_sale_price_usd: number | null;
@@ -552,8 +620,12 @@ export interface PropertyTransactionSummary {
   median_price_per_sqft: number | null;
   total_volume_usd: number | null;
   small_sample_warning: boolean;
+  quality_flags?: string[] | null;
   source_id: string;
-  release_id: string;
+  release_id: string | null;
+  metrics?: Record<string, PropertyMetricSeriesPoint[]>;
+  status_counts_by_year?: { year: number; status: string; sales: number }[];
+  residential_only_counts?: boolean;
 }
 
 export interface ParcelRecord {
@@ -874,10 +946,77 @@ export interface PropertyTransactionRecord {
   published_at: string | null;
 }
 
+export interface PropertyMetricSeriesPoint {
+  period_start: string;
+  period_end: string;
+  period_label: string;
+  value: number | null;
+  unit: string;
+  quality_flags: string[];
+  missing_reason: string | null;
+  geo_vintage: string;
+  release_id: string;
+}
+
+export interface PropertyStatusJurisdiction {
+  group: string;
+  fips: string | null;
+  name: string;
+  parcel_count: number;
+  parcels?: number;
+  effective_date: string | null;
+  input_sales?: number;
+  usable?: number;
+  usable_residential?: number;
+  duplicates?: number;
+  excluded_missing_date?: number;
+  excluded_missing_price?: number;
+  excluded_nominal_price?: number;
+  excluded_non_market?: number;
+  excluded_multi_parcel?: number;
+}
+
+export interface PropertyStatusSource {
+  source_id: string;
+  kind: string;
+  jurisdiction: string;
+  category: string;
+  terms_url: string | null;
+  terms_quote: string | null;
+  terms_note?: string | null;
+  attribution: string | null;
+  open_issue?: string | null;
+  decision: string | null;
+  serve_records: boolean;
+}
+
+export interface PropertyStatusCountyRow {
+  county_fips: string;
+  name: string | null;
+  sales_read: number;
+  sales_usable: number;
+  residential_sales_usable: number;
+  first_sale: string | null;
+  last_sale: string | null;
+  history: string | null;
+  parcels: number;
+  residential_parcels: number;
+}
+
+export interface PropertyStatusResponse {
+  records_served: boolean;
+  sources: PropertyStatusSource[];
+  gated_sources: { source_id: string; kind: string; category: string; decision: string | null }[];
+  jurisdictions: PropertyStatusJurisdiction[];
+  status_counts?: { jurisdiction_group: string; status: string; sales: number }[];
+  counties?: PropertyStatusCountyRow[];
+  releases?: Record<string, unknown>[];
+}
+
 export interface PropertyTransactionSummary {
   geo_type: ExtendedGeoType;
   geo_id: string;
-  period_label: string;
+  period_label: string | null;
   transaction_count: number;
   arms_length_count: number | null;
   median_sale_price_usd: number | null;
@@ -886,8 +1025,12 @@ export interface PropertyTransactionSummary {
   median_price_per_sqft: number | null;
   total_volume_usd: number | null;
   small_sample_warning: boolean;
+  quality_flags?: string[] | null;
   source_id: string;
-  release_id: string;
+  release_id: string | null;
+  metrics?: Record<string, PropertyMetricSeriesPoint[]>;
+  status_counts_by_year?: { year: number; status: string; sales: number }[];
+  residential_only_counts?: boolean;
 }
 
 export interface ParcelRecord {

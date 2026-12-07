@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { ReliabilityBadge } from "@/components/MetricCard";
-import { QualityNotice } from "@/components/QualityNotice";
+import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import { defaultCategoryForMetric, formatMoe, formatObservationValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
@@ -12,7 +12,7 @@ import type { Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, GeoType, Rankings } from "@/types/api";
 
-const TYPES: GeoType[] = ["state", "metro", "county", "school_district_unified", "school_district_elementary", "school_district_secondary"];
+const TYPES: GeoType[] = ["nation", "region", "state", "metro", "county", "school_district_unified", "school_district_elementary", "school_district_secondary"];
 const STATE_SCOPED = new Set<GeoType>(["county", "school_district_unified", "school_district_elementary", "school_district_secondary"]);
 const PAGE = 50;
 
@@ -182,6 +182,11 @@ export default function RankingsPage() {
           const rows = localSort === "name" ? [...filtered].sort((a, b) => (a.name ?? a.geo_id).localeCompare(b.name ?? b.geo_id)) : filtered;
           return (
             <div className="space-y-3">
+              {unreliable && (
+                <Notice kind="warning" title="Unreliable estimates (CV > 30%) included">
+                  High-variance estimates with Coefficient of Variation above 30% are included in this table; extreme ranks may reflect small-sample noise rather than true market ordering.
+                </Notice>
+              )}
               <p className="text-xs text-ink-2">
                 Release <code>{d.release_id}</code> · period ending {d.period_end} · {total.toLocaleString()} ranked
                 {d.excluded_unreliable > 0 && ` · ${d.excluded_unreliable.toLocaleString()} unreliable estimates excluded`}

@@ -1,23 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Async, useMetrics } from "@/components/Async";
 import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
-import { Notice } from "@/components/QualityNotice";
-import { formatValue } from "@/lib/format";
+import { GeoSearch } from "@/components/GeoSearch";
+import { MetricCard } from "@/components/MetricCard";
+import { Notice, QualityNotice } from "@/components/QualityNotice";
+import { VirtualTable } from "@/components/VirtualTable";
 import { US_STATE_NAMES } from "@/lib/geoHierarchy";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
-import type { Envelope, ParcelRecord } from "@/types/api";
+import type { Envelope, Observation, ParcelRecord, Profile, PropertyStatusResponse } from "@/types/api";
+
+const PARCEL_ROLL_METRICS = [
+  "property_residential_parcels",
+  "property_median_assessed_value",
+  "property_median_year_built",
+  "property_median_building_sqft",
+];
 
 export default function ParcelExplorerPage() {
   const sel = useSelection();
+  const metrics = useMetrics();
+  const activeGeo = sel.geo && (sel.geo.type === "county" || sel.geo.type === "state") ? sel.geo : { type: "county" as const, id: "11001" };
+
   const [parcelQuery, setParcelQuery] = useState("");
   const [stateFips, setStateFips] = useState("12");
+  const [countyFilter, setCountyFilter] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState<string | null>(null);
   const [selectedParcel, setSelectedParcel] = useState<ParcelRecord | null>(null);
 
-  // Modular adapter for jurisdiction-scoped parcel endpoints (never loads nationwide parcel dumps)
+  // V9 aggregate parcel & cleaning status endpoint (safe 409 property_not_built before V9)
+  const statusProbe = useApi<Envelope<PropertyStatusResponse>>(
+    apiUrl("/parcels/status", { snapshot_id: sel.snapshot }),
+  );
+  const recordsServed = statusProbe.data?.data.records_served === true;
+
+  // Query individual /parcels/search ONLY when records_served=true OR explicitly submitted by user
   const searchRes = useApi<Envelope<ParcelRecord[]>>(
     submittedQuery
       ? apiUrl("/parcels/search", {
@@ -28,10 +48,26 @@ export default function ParcelExplorerPage() {
         })
       : null,
   );
-  const statusProbe = useApi<Envelope<{ jurisdictions: { fips: string; name: string; parcel_count: number; effective_date: string }[] }>>(
-    apiUrl("/parcels/status", { snapshot_id: sel.snapshot }),
+
+  const areaProfile = useApi<Envelope<Profile>>(
+    apiUrl(`/geographies/${activeGeo.type}/${activeGeo.id}/profile`, sel.apiParams),
   );
-  const parcelsActive = Boolean(statusProbe.data && !statusProbe.error && statusProbe.data.data.jurisdictions.length > 0);
+
+  const rollCards: Observation[] = useMemo(() => {
+    if (!areaProfile.data) return [];
+    const flat = Object.values(areaProfile.data.data).flat();
+    return PARCEL_ROLL_METRICS.map((code) => flat.find((o) => o.metric_code === code && o.category === "")).filter(
+      (o): o is Observation => !!o,
+    );
+  }, [areaProfile.data]);
+
+  const jurisdictions = statusProbe.data?.data.jurisdictions ?? [];
+  const parcelsActive = Boolean(statusProbe.data && !statusProbe.error && jurisdictions.length > 0);
+  const counties = statusProbe.data?.data.counties ?? [];
+  const filteredCounties = useMemo(() => {
+    const q = countyFilter.trim().toLowerCase();
+    return counties.filter((c) => !q || c.county_fips.includes(q) || (c.name ?? "").toLowerCase().includes(q));
+  }, [counties, countyFilter]);
 
   return (
     <div className="space-y-5">
@@ -39,19 +75,23 @@ export default function ParcelExplorerPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Parcel &amp; Property Characteristics Explorer</h1>
           <p className="text-xs text-ink-2">
-            Jurisdiction-modular parcel lookup with source provenance, effective dates, assessed values, and strict PII redaction.
+            Authorized public assessor rolls, jurisdiction cleaning counts, property characteristics, and strict PII redaction.
           </p>
         </div>
-        <span className={`rounded border px-2 py-0.5 text-xs font-semibold ${parcelsActive ? "border-good/50 bg-good-soft text-good" : "border-warn/50 bg-warn-soft text-warn"}`}>
-          {parcelsActive ? "Staged Parcel Adapter Active" : "Parcel Data Unavailable (Budget & License Gate)"}
+        <span
+          className={`rounded border px-2 py-0.5 text-xs font-semibold ${
+            parcelsActive ? "border-good/50 bg-good-soft text-good" : "border-warn/50 bg-warn-soft text-warn"
+          }`}
+        >
+          {parcelsActive ? `Authorized Parcel Rolls Active (${jurisdictions.length} Jurisdictions)` : "Parcel Data Unavailable (Budget & License Gate)"}
         </span>
       </div>
 
-      <Notice kind="warning" title="Privacy, Coverage & Storage-Budget Guardrails">
-        <strong>Owner names, mailing addresses, phone numbers, and sensitive personal records are never displayed or stored.</strong> Nationwide
-        parcel bulk downloads (Regrid 156M+ parcels, ATTOM 158M+ properties; 50–300+ GiB raw, $25k+/yr) exceed both the $0 licensing tier and
-        the 20 GiB persistent storage budget. This explorer operates strictly with authorized, staged single-jurisdiction datasets when available and
-        never implies complete national parcel coverage.
+      <Notice kind="warning" title="Privacy, Assessed-vs-Sale Distinction & Storage-Budget Guardrails">
+        <strong>Owner names, mailing addresses, phone numbers, and sensitive personal records are never displayed or stored.</strong>{" "}
+        <strong>Assessed values are property tax bases — never recorded sale prices.</strong> Under aggregate research mode (
+        <code>serve_records: false</code>), record-level rows stay local (<code>/api/v1/parcels/search</code> returns{" "}
+        <code>403 records_not_served</code>) and only jurisdictional parcel characteristics and cleaning provenance are served.
       </Notice>
 
       {selectedParcel && (
@@ -64,7 +104,7 @@ export default function ParcelExplorerPage() {
         </div>
       )}
 
-      {/* Search Form */}
+      {/* Search Form (Disabled when backend reports aggregate-only 403 mode) */}
       <section className="panel p-4 space-y-3" aria-label="Parcel search">
         <form
           className="flex flex-wrap items-end gap-3"
@@ -73,9 +113,9 @@ export default function ParcelExplorerPage() {
             if (parcelQuery.trim()) setSubmittedQuery(parcelQuery.trim());
           }}
         >
-          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+          <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Jurisdiction / State Scope
-            <select className="control-input" value={stateFips} onChange={(e) => setStateFips(e.target.value)}>
+            <select className="control-input max-w-full min-w-0" value={stateFips} onChange={(e) => setStateFips(e.target.value)}>
               {Object.entries(US_STATE_NAMES)
                 .sort((a, b) => a[1].localeCompare(b[1]))
                 .map(([fips, name]) => (
@@ -85,20 +125,31 @@ export default function ParcelExplorerPage() {
                 ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
-            Assessor Parcel ID (APN) or Situs Prefix
+          <label className="flex w-full max-w-xs min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Assessor Parcel ID (APN) {parcelsActive && !recordsServed ? "(Local-Only / 403)" : ""}
             <input
               type="search"
-              placeholder="Enter parcel identifier…"
-              className="control-input w-64"
+              placeholder={parcelsActive && !recordsServed ? "Record lookup disabled (serve_records=false)" : "Enter parcel identifier…"}
+              className="control-input w-full min-w-0"
               value={parcelQuery}
+              disabled={parcelsActive && !recordsServed}
               onChange={(e) => setParcelQuery(e.target.value)}
             />
           </label>
-          <button type="submit" className="btn-terminal border-accent bg-accent-soft font-semibold" disabled={!parcelQuery.trim()}>
+          <button
+            type="submit"
+            className="btn-terminal border-accent bg-accent-soft font-semibold"
+            disabled={!parcelQuery.trim() || (parcelsActive && !recordsServed)}
+          >
             Search Parcels
           </button>
         </form>
+
+        {searchRes.error && (
+          <Notice kind="info" title={`Parcel row endpoint status: ${searchRes.error.status}`}>
+            <code>{searchRes.error.code ?? "records_not_served"}</code>: {searchRes.error.message}
+          </Notice>
+        )}
       </section>
 
       {!parcelsActive ? (
@@ -110,93 +161,195 @@ export default function ParcelExplorerPage() {
             </Link>
           </div>
           <p className="text-ink-2">
-            No parcel dataset is loaded in the active backend snapshot. The frontend parcel adapter (<code>ParcelRecord</code> contract) is ready to
-            plug into staged jurisdiction sources without modifying UI components:
+            No parcel dataset is loaded in the active backend snapshot. The frontend parcel adapter (<code>PropertyStatusResponse</code> &amp;{" "}
+            <code>ParcelRecord</code> contracts) is ready to plug into staged jurisdiction sources without modifying UI components:
           </p>
           <div className="grid gap-3 md:grid-cols-3">
             <div className="rounded border border-line bg-surface-2 p-3 space-y-1">
-              <p className="font-semibold text-ink">Staged State / Metro Open Data ($0)</p>
+              <p className="font-semibold text-ink">Integrated V9 Jurisdictions ($0 Open Data)</p>
               <p className="text-ink-2">
-                Florida DOR (NAL/SDF/GIS, Ch. 119 public domain, ~6–12 GiB raw staged), NYC PLUTO + Rolling Sales (&lt;300 MB), NYS GIS tax parcels,
-                TX TNRIS. Requires stripping PII owner fields prior to Parquet output.
+                Washington D.C. OTR CAMA, Florida DOR (67 counties), Maryland SDAT, New Jersey MOD-IV, and NYC DCP PLUTO + DOF sales (Decision N3; PII
+                stripped at ingestion).
               </p>
             </div>
             <div className="rounded border border-line bg-surface-2 p-3 space-y-1">
-              <p className="font-semibold text-ink">Regrid Schema v16+ Adapter</p>
+              <p className="font-semibold text-ink">Next Verified Public Candidates ($0)</p>
               <p className="text-ink-2">
-                Supports standardized parcel polygon geometry, land area, building area, year built, use code, and tax assessments via tile/API
-                queries once a paid enterprise license is cleared.
+                Cook County IL (2.7M sales), Allegheny County PA (CC0, 509k sales), MassGIS Level 3 (2.56M parcels), Philadelphia OPA (583k rows),
+                King County WA, Twin Cities MN.
               </p>
             </div>
             <div className="rounded border border-line bg-surface-2 p-3 space-y-1">
-              <p className="font-semibold text-ink">ATTOM Property &amp; Deed Adapter</p>
+              <p className="font-semibold text-ink">Commercial Adapters (Gated D2 / N2)</p>
               <p className="text-ink-2">
-                Supports APN/address property characteristics, assessed taxes, and recorded sale history via authenticated REST API without storing bulk
-                multi-hundred-GB dumps locally.
+                Regrid and ATTOM property/deed feeds remain gated outside the $0 licensing tier; adapters are isolated and never implied as complete
+                national coverage.
               </p>
             </div>
           </div>
         </section>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-          <section className="panel overflow-hidden">
-            <div className="panel-header">
-              <h2 className="panel-title">Authorized Jurisdictions &amp; Results</h2>
-            </div>
-            {searchRes.data ? (
-              <div className="overflow-x-auto">
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th scope="col">Parcel ID</th>
-                      <th scope="col">Jurisdiction</th>
-                      <th scope="col">Class</th>
-                      <th scope="col" className="num">Assessed</th>
-                      <th scope="col">Effective</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {searchRes.data.data.map((p) => (
-                      <tr key={`${p.jurisdiction_fips}-${p.parcel_id}`}>
-                        <td>
-                          <button type="button" className="font-mono text-xs text-accent underline" onClick={() => setSelectedParcel(p)}>
-                            {p.parcel_id}
-                          </button>
-                        </td>
-                        <td className="text-xs">{p.jurisdiction_name}</td>
-                        <td className="text-xs">{p.property_class ?? "—"}</td>
-                        <td className="num">{formatValue(p.assessed_value_usd, "USD")}</td>
-                        <td className="text-xs text-ink-2">{p.effective_date ?? "—"}</td>
+        <Async state={statusProbe}>
+          {(env) => (
+            <div className="space-y-5">
+              {/* Jurisdiction Cleaning Funnel & Parcel Roll Counts */}
+              <section className="panel overflow-hidden" aria-label="Integrated parcel and transaction jurisdictions">
+                <div className="panel-header">
+                  <div>
+                    <h2 className="panel-title">Integrated Jurisdictions &amp; Record Cleaning Funnel</h2>
+                    <p className="text-[11px] text-ink-2">
+                      Counts of assessor parcels alongside sales read, usable residential sales kept, and non-market/nominal/multi-parcel exclusions.
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-ink-2">Snapshot {env.snapshot_id}</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th scope="col">Jurisdiction (State FIPS)</th>
+                        <th scope="col" className="num">Parcels</th>
+                        <th scope="col" className="num">Input Sales</th>
+                        <th scope="col" className="num">Usable Res. Sales</th>
+                        <th scope="col" className="num">Excl. Nominal / Non-Mkt</th>
+                        <th scope="col" className="num">Excl. Multi-Parcel</th>
+                        <th scope="col">Retrieved</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="p-4 text-xs text-ink-2">Search by APN or situs prefix within an authorized jurisdiction.</p>
-            )}
-          </section>
+                    </thead>
+                    <tbody>
+                      {env.data.jurisdictions.map((j) => (
+                        <tr key={j.group}>
+                          <td className="font-medium">
+                            {j.name} <span className="font-mono text-[11px] text-ink-2">({j.fips ?? j.group})</span>
+                          </td>
+                          <td className="num tabular">{(j.parcel_count ?? 0).toLocaleString()}</td>
+                          <td className="num tabular">{(j.input_sales ?? 0).toLocaleString()}</td>
+                          <td className="num tabular font-semibold">{(j.usable_residential ?? j.usable ?? 0).toLocaleString()}</td>
+                          <td className="num tabular text-ink-2">
+                            {((j.excluded_nominal_price ?? 0) + (j.excluded_non_market ?? 0)).toLocaleString()}
+                          </td>
+                          <td className="num tabular text-ink-2">{(j.excluded_multi_parcel ?? 0).toLocaleString()}</td>
+                          <td className="text-xs text-ink-2">{j.effective_date ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
 
-          <section className="panel p-4 space-y-2 text-xs">
-            <h2 className="panel-title border-b border-line pb-2">Selected Parcel Record (Non-PII)</h2>
-            {selectedParcel ? (
-              <dl className="space-y-1.5">
-                <div className="flex justify-between"><dt className="text-ink-2">Parcel ID</dt><dd className="font-mono">{selectedParcel.parcel_id}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">Jurisdiction</dt><dd>{selectedParcel.jurisdiction_name} ({selectedParcel.jurisdiction_fips})</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">Land Area</dt><dd className="tabular">{selectedParcel.land_area_sqft?.toLocaleString() ?? "—"} sq ft</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">Building Area</dt><dd className="tabular">{selectedParcel.building_area_sqft?.toLocaleString() ?? "—"} sq ft</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">Year Built</dt><dd className="tabular">{selectedParcel.year_built ?? "—"}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">Property Class</dt><dd>{selectedParcel.property_class ?? "—"}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">Assessed Value (Not Sale Price)</dt><dd className="tabular">{formatValue(selectedParcel.assessed_value_usd, "USD")}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">Property Taxes</dt><dd className="tabular">{formatValue(selectedParcel.tax_amount_usd, "USD")}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">Last Recorded Sale</dt><dd className="tabular">{selectedParcel.last_sale_date ? `${selectedParcel.last_sale_date} · ${formatValue(selectedParcel.last_sale_price_usd, "USD")}` : "Unavailable"}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">Source Provenance</dt><dd>{selectedParcel.source_id} (eff. {selectedParcel.effective_date ?? "unknown"})</dd></div>
-              </dl>
-            ) : (
-              <p className="text-ink-2">Select a parcel from search results to inspect attributes and provenance.</p>
-            )}
-          </section>
-        </div>
+              {/* Selected County / State Parcel Roll Characteristics */}
+              <section className="panel p-4 space-y-3" aria-label="Selected area parcel roll metrics">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 className="panel-title">Area Parcel Roll Statistics ({activeGeo.type}:{activeGeo.id})</h2>
+                    <p className="text-xs text-ink-2">
+                      Assessed values, residential parcel counts, year built, and building area from integrated rolls (separate from recorded sales).
+                    </p>
+                  </div>
+                  <GeoSearch
+                    snapshot={sel.snapshot}
+                    geoTypes={["state", "county"]}
+                    label="Switch county / state"
+                    onSelect={(h) => sel.update({ geo: `${h.geo_type}:${h.geo_id}` })}
+                  />
+                </div>
+                {rollCards.length > 0 ? (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {rollCards.map((o) => (
+                      <MetricCard key={o.metric_code} obs={o} name={metrics.name(o.metric_code)} caveat={metrics.byCode[o.metric_code]?.caveat} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-2">
+                    Select a county or state inside DC (<code>11001</code>), FL, MD, NJ, or NYC (<code>36061</code>) to inspect parcel roll aggregates.
+                  </p>
+                )}
+              </section>
+
+              {/* County Parcel & Sales Coverage Table */}
+              <section className="panel overflow-hidden" aria-label="County parcel coverage">
+                <div className="panel-header">
+                  <h2 className="panel-title">Integrated County Roll &amp; Transaction Coverage ({filteredCounties.length} Counties)</h2>
+                  <input
+                    type="search"
+                    placeholder="Filter counties…"
+                    aria-label="Filter integrated counties"
+                    className="control-input w-56 py-1 text-xs"
+                    value={countyFilter}
+                    onChange={(e) => setCountyFilter(e.target.value)}
+                  />
+                </div>
+                <VirtualTable
+                  rows={filteredCounties}
+                  rowKey={(r) => r.county_fips}
+                  maxHeight={360}
+                  columns={[
+                    {
+                      key: "county",
+                      header: "County",
+                      render: (r) => (
+                        <Link href={sel.href("/transactions/", { geo: `county:${r.county_fips}` })} className="text-accent underline text-xs font-medium">
+                          {r.name ?? r.county_fips} <span className="font-mono text-[10px] text-ink-2">({r.county_fips})</span>
+                        </Link>
+                      ),
+                    },
+                    { key: "parcels", header: "Res. Parcels", className: "num", render: (r) => r.residential_parcels.toLocaleString() },
+                    { key: "usable", header: "Usable Res. Sales", className: "num", render: (r) => r.residential_sales_usable.toLocaleString() },
+                    {
+                      key: "span",
+                      header: "Sale Span",
+                      render: (r) => <span className="font-mono text-[11px]">{r.first_sale ?? "—"} – {r.last_sale ?? "—"}</span>,
+                    },
+                    { key: "hist", header: "History Model", render: (r) => <span className="text-xs text-ink-2">{r.history ?? "—"}</span> },
+                  ]}
+                />
+              </section>
+
+              {/* Approved Source Provenance, Terms Quotes & Open Issues */}
+              <section className="panel overflow-hidden" aria-label="Approved source terms and provenance">
+                <div className="panel-header">
+                  <h2 className="panel-title">Approved Property Sources, Terms &amp; Open Limitations</h2>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th scope="col">Source ID</th>
+                        <th scope="col">Jurisdiction &amp; Cat</th>
+                        <th scope="col">Attribution / Terms Quote</th>
+                        <th scope="col">Open Issues &amp; Gate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {env.data.sources.map((s) => (
+                        <tr key={s.source_id}>
+                          <td className="font-mono text-xs">{s.source_id}</td>
+                          <td className="text-xs">
+                            {s.jurisdiction}
+                            <span className="block text-[10px] text-ink-2">Category {s.category} · {s.decision}</span>
+                          </td>
+                          <td className="text-xs text-ink-2">
+                            {s.attribution}
+                            {s.terms_quote && <span className="block italic text-[11px] mt-0.5">&ldquo;{s.terms_quote}&rdquo;</span>}
+                            {s.terms_url && (
+                              <a href={s.terms_url} target="_blank" rel="noopener" className="text-accent underline block mt-0.5">
+                                Source terms →
+                              </a>
+                            )}
+                          </td>
+                          <td className="text-xs text-ink-2">{s.open_issue ?? s.terms_note ?? "Approved aggregate-only (serve_records=false)"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="p-3">
+                  <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
+                </div>
+              </section>
+            </div>
+          )}
+        </Async>
       )}
     </div>
   );

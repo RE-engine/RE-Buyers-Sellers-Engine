@@ -36,6 +36,12 @@ export function formatValue(value: number | null | undefined, unit: string | nul
       return `${usd.format(value)}/mo`;
     case "year":
       return String(Math.round(value));
+    case "thousand":
+      return count.format(value * 1000);
+    case "months":
+      return `${dec1.format(value)} mo`;
+    case "USD per sqft":
+      return `${usd.format(value)}/sq ft`;
     case "thousand USD":
       return usd.format(value * 1000);
     case "ratio":
@@ -94,6 +100,10 @@ const PRODUCTS: Record<string, string> = {
   hud_usps: "HUD-USPS Crosswalk",
   alfred: "ALFRED Vintages",
   nces_ccd: "NCES CCD",
+  property_records: "Public Property & Recorded Sales",
+  census_new_residential_sales: "Census New Residential Sales",
+  census_new_residential_construction: "Census New Residential Construction",
+  census_hvs: "Census HVS",
 };
 
 export function productName(p: string): string {
@@ -121,7 +131,12 @@ const SOURCES: Record<string, string> = {
   zillow_research: "Zillow Research (Bridge Required)",
   regrid_parcels: "Regrid Parcel Data (Licensed)",
   attom_property: "ATTOM Property & Deeds (Licensed)",
+  ml_residential: "ML / Commercial",
   mls_reso: "RESO Web API MLS Feeds (Licensed)",
+  property_records: "Public Recorder / Assessor Rolls (DC, FL, MD, NJ, NYC)",
+  census_new_residential_sales: "Census / HUD Survey of Construction (New Sales)",
+  census_new_residential_construction: "Census New Residential Construction",
+  census_hvs: "Census Housing Vacancies & Homeownership (CPS/HVS)",
 };
 
 export function sourceName(s: string): string {
@@ -130,6 +145,7 @@ export function sourceName(s: string): string {
 
 export const GEO_TYPE_LABEL: Record<string, string> = {
   nation: "Nation",
+  region: "Census region",
   state: "State",
   county: "County",
   metro: "Metro area",
@@ -221,6 +237,13 @@ const FLAG_TEXT: Record<string, string> = {
   appraised_value_not_sale_price: "Appraised value (UAD) — not a recorded sale price",
   permits_not_completions: "Building permits authorized — not housing completions or starts",
   includes_imputation: "Includes Census imputation for non-reporting offices",
+  last_sale_per_parcel: "Roll holds last sale per parcel only (latest complete year published)",
+  roll_year_sales_file: "Roll-year sales file (month precision; latest complete year published)",
+  latest_covered_year: "Latest complete covered year in this roll",
+  below_display_threshold: "Suppressed (< 30 qualifying sales)",
+  parcel_count_current_roll: "Turnover denominator is the current parcel roll",
+  records_not_redistributed: "Individual deed/parcel records stay local (statistics only)",
+  new_construction_only: "New construction only — not existing home sales or MLS",
   derived_from_metropolitan_divisions: "Derived from FHFA's metropolitan division indexes (FHFA publishes none for this metro)",
   small_population: "Small population (<10,000): rates may be noisy",
   current_rate_on_latest_acs_values: "Latest PMMS mortgage rate applied to latest ACS values",

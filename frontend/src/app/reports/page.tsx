@@ -99,6 +99,7 @@ export default function ReportsPage() {
   ]);
   const [bundles, setBundles] = useState<Record<string, MarketBundle>>({});
   const [loading, setLoading] = useState(false);
+  const [includeUnreliable, setIncludeUnreliable] = useState(false);
 
   const health = useApi<Health>(apiUrl("/health"));
   const freshness = useApi<Envelope<FreshnessData>>(apiUrl("/data/freshness", { snapshot_id: sel.snapshot }));
@@ -159,6 +160,20 @@ export default function ReportsPage() {
   const snapId = sel.snapshot ?? health.data?.current_snapshot ?? Object.values(bundles).find((b) => b.snapshotId)?.snapshotId ?? "current";
   const allAttr = useMemo(() => [...new Set(Object.values(bundles).flatMap((b) => b.attribution))], [bundles]);
 
+  const withheldUnreliableCount = useMemo(() => {
+    let n = 0;
+    const activeMetrics = REPORT_SECTIONS.filter((s) => enabledSections.includes(s.id)).flatMap((s) => s.metrics);
+    for (const gk of geos) {
+      const b = bundles[gk];
+      if (!b) continue;
+      for (const code of activeMetrics) {
+        const obs = pickObs(b.profile, code);
+        if (obs && reliabilityOf(obs.quality_flags, obs.value, obs.moe) === "unreliable") n += 1;
+      }
+    }
+    return n;
+  }, [bundles, enabledSections, geos]);
+
   const exportAllCsv = () => {
     const activeSectionMetrics = REPORT_SECTIONS.filter((s) => enabledSections.includes(s.id)).flatMap((s) =>
       s.metrics.map((m) => ({ section: s.label, metric: m })),
@@ -169,22 +184,24 @@ export default function ReportsPage() {
       if (!b) continue;
       for (const item of activeSectionMetrics) {
         const obs = pickObs(b.profile, item.metric);
+        const grade = obs ? reliabilityOf(obs.quality_flags, obs.value, obs.moe) : null;
+        const withheld = !includeUnreliable && grade === "unreliable";
         rows.push([
           b.geoKey,
           b.name,
           item.section,
           item.metric,
           metrics.name(item.metric),
-          obs?.value ?? null,
-          obs ? formatObservationValue(obs.value, obs.unit, obs.quality_flags, item.metric) : "",
+          withheld ? null : (obs?.value ?? null),
+          withheld ? "Withheld (CV > 30% unreliable)" : obs ? formatObservationValue(obs.value, obs.unit, obs.quality_flags, item.metric) : "",
           obs?.moe ?? null,
           obs?.unit ?? "",
           obs?.period_label ?? "",
           obs?.product ?? "",
           obs?.release_id ?? "",
           obs?.available_from ?? "",
-          obs?.missing_reason ?? (obs ? "" : "not_in_profile"),
-          obs ? reliabilityOf(obs.quality_flags, obs.value, obs.moe) ?? "" : "",
+          withheld ? "withheld_unreliable_cv_gt_30" : (obs?.missing_reason ?? (obs ? "" : "not_in_profile")),
+          grade ?? "",
         ]);
       }
     }
@@ -207,8 +224,12 @@ export default function ReportsPage() {
                 const b = bundles[gk];
                 const obs = b ? pickObs(b.profile, code) : undefined;
                 if (!obs) return "<td>Unavailable</td>";
+                const grade = reliabilityOf(obs.quality_flags, obs.value, obs.moe);
+                if (!includeUnreliable && grade === "unreliable") {
+                  return "<td><strong>Withheld</strong><br><small>Unreliable (CV &gt; 30%)</small></td>";
+                }
                 const val = formatObservationValue(obs.value, obs.unit, obs.quality_flags, code);
-                const sub = obs.value === null ? missingReasonText(obs.missing_reason) : `${obs.period_label} · ${productName(obs.product)}`;
+                const sub = obs.value === null ? missingReasonText(obs.missing_reason) : `${obs.period_label} · ${productName(obs.product)}${grade === "unreliable" ? " · CV > 30% unreliable" : ""}`;
                 return `<td><strong>${escapeHtml(val)}</strong><br><small>${escapeHtml(sub)}</small></td>`;
               })
               .join("");
@@ -269,15 +290,26 @@ ${secHtml}</body></html>`;
               onSelect={(h) => setGeos([...geos, `${h.geo_type}:${h.geo_id}`].filter((x, i, a) => a.indexOf(x) === i))}
             />
           )}
-          {ws.state.watchlist.length > 0 && (
+          {ws.state.watchlist.some((w) => !!parseGeo(w.geo)) && (
             <button
               type="button"
               className="btn-terminal"
-              onClick={() => setGeos(ws.state.watchlist.slice(0, MAX).map((w) => w.geo))}
+              onClick={() =>
+                setGeos(
+                  ws.state.watchlist
+                    .filter((w) => !!parseGeo(w.geo))
+                    .slice(0, MAX)
+                    .map((w) => w.geo),
+                )
+              }
             >
-              Load Watchlist ({Math.min(MAX, ws.state.watchlist.length)})
+              Load Watchlist ({Math.min(MAX, ws.state.watchlist.filter((w) => !!parseGeo(w.geo)).length)})
             </button>
           )}
+          <label className="flex items-center gap-1.5 text-xs text-ink-2 pb-1">
+            <input type="checkbox" checked={includeUnreliable} onChange={(e) => setIncludeUnreliable(e.target.checked)} />
+            Include CV &gt; 30% unreliable estimates
+          </label>
         </div>
 
         <ul className="flex flex-wrap gap-2 text-xs">
@@ -327,6 +359,14 @@ ${secHtml}</body></html>`;
             </p>
           </header>
 
+          {withheldUnreliableCount > 0 && (
+            <Notice kind="warning" title={includeUnreliable ? "Report includes statistically unreliable estimates (CV > 30%)" : "Unreliable estimates withheld from report (CV > 30%)"}>
+              {includeUnreliable
+                ? `${withheldUnreliableCount} indicator value(s) in this report exceed 30% Coefficient of Variation and are flagged.`
+                : `${withheldUnreliableCount} indicator value(s) with CV > 30% are withheld ("Withheld (CV > 30%)") across table views and CSV/HTML exports so small-sample noise does not distort briefs.`}
+            </Notice>
+          )}
+
           {REPORT_SECTIONS.filter((s) => enabledSections.includes(s.id)).map((sec) => (
             <section key={sec.id} className="panel overflow-hidden">
               <div className="panel-header">
@@ -363,6 +403,14 @@ ${secHtml}</body></html>`;
                             );
                           }
                           const grade = reliabilityOf(obs.quality_flags, obs.value, obs.moe);
+                          if (!includeUnreliable && grade === "unreliable") {
+                            return (
+                              <td key={gk} className="num text-critical">
+                                <span className="font-semibold">Withheld</span>
+                                <span className="block text-[10px] text-critical">Unreliable (CV &gt; 30%)</span>
+                              </td>
+                            );
+                          }
                           return (
                             <td key={gk} className="num">
                               <span className="font-semibold tabular">{formatObservationValue(obs.value, obs.unit, obs.quality_flags, code)}</span>

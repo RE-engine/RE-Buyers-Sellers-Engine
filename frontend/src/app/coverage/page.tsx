@@ -23,6 +23,7 @@ import type {
   GeographyHit,
   Health,
   MapData,
+  PropertyStatusResponse,
   QualitySeriesRow,
   QualityState,
   SmallAreaTypeInfo,
@@ -86,6 +87,7 @@ export default function CoverageCommandCenterPage() {
   const coverageRegistry = useApi<Envelope<CoverageRegistryRow[]>>(apiUrl("/coverage/registry", { snapshot_id: sel.snapshot }));
   const coverageSources = useApi<{ data: CoverageSourceEntry[]; notes: string[] }>(apiUrl("/coverage/sources"));
   const smallAreaTypes = useApi<Envelope<SmallAreaTypeInfo[]>>(apiUrl("/small-areas/types", { snapshot_id: sel.snapshot }));
+  const parcelsStatus = useApi<Envelope<PropertyStatusResponse>>(apiUrl("/parcels/status", { snapshot_id: sel.snapshot }));
   const stateBounds = useApi<Boundaries>(apiUrl("/boundaries/state", { snapshot_id: sel.snapshot }));
   const stateMap = useApi<Envelope<MapData>>(
     apiUrl("/map/state", {
@@ -219,6 +221,9 @@ export default function CoverageCommandCenterPage() {
   const permitTypeInfo = smallTypeMap.get("permit_office");
   const permitReg = regBest("permit_office", "bps_units_total");
   const uadCountyReg = regBest("county", "uad_median_appraised_value");
+  const propSalesReg = regBest("county", "property_recorded_sales");
+  const propParcelReg = regBest("county", "property_residential_parcels");
+  const integratedJurisdictions = parcelsStatus.data?.data.jurisdictions ?? [];
 
   const smallAreaNotBuilt = smallAreaTypes.error?.status === 409;
 
@@ -337,9 +342,17 @@ export default function CoverageCommandCenterPage() {
     },
     {
       domain: "Parcels & Deed Transactions",
-      status: "restricted",
-      coverageText: hmdaCountyCov.data ? `0 parcels/deeds · ${(hmdaLatest?.available ?? 0).toLocaleString()} HMDA counties` : "0 parcels/deeds",
-      detail: "Parcels/deeds gated (N2/N3, 404 by design). HMDA purchase loans, FHFA HPI & UAD appraisals are live.",
+      status: integratedJurisdictions.length > 0 ? "available" : "restricted",
+      coverageText:
+        integratedJurisdictions.length > 0
+          ? `${integratedJurisdictions.length} jurisdictions (${(propParcelReg?.latest_with_value ?? 0).toLocaleString()} counties)`
+          : hmdaCountyCov.data
+            ? `0 parcels/deeds · ${(hmdaLatest?.available ?? 0).toLocaleString()} HMDA counties`
+            : "0 parcels/deeds",
+      detail:
+        integratedJurisdictions.length > 0
+          ? `Approved rolls (DC, FL, MD, NJ, NYC) integrated aggregate-only (serve_records=false); HMDA & UAD cover nationwide.`
+          : "Parcels/deeds gated (N2/N3, 404/409). HMDA purchase loans, FHFA HPI & UAD appraisals are live.",
       href: "/transactions/",
     },
     {
@@ -451,6 +464,91 @@ export default function CoverageCommandCenterPage() {
             <p className="mt-1 text-[11px] text-ink-2">{c.detail}</p>
           </Link>
         ))}
+      </section>
+
+      {/* Part D: Acquisition Availability vs. Integrated Snapshot Availability Breakdown */}
+      <section className="panel overflow-hidden" aria-label="Acquisition availability vs integrated data separation">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Property Acquisition Readiness vs. Integrated Snapshot Coverage</h2>
+            <p className="text-[11px] text-ink-2">
+              Strictly separates researched public sources from data actually integrated in the active snapshot (discovery ≠ integration).
+            </p>
+          </div>
+          <Link href={sel.href("/parcels/")} className="text-xs text-accent underline">
+            Inspect Parcel &amp; Cleaning Funnel →
+          </Link>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="data">
+            <thead>
+              <tr>
+                <th scope="col">Coverage Dimension</th>
+                <th scope="col">Integrated Snapshot Availability</th>
+                <th scope="col">Verified Acquisition Availability (Research Registry)</th>
+                <th scope="col">Key Guardrail / Distinction</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="font-medium">1. Statewide Parcel Coverage</td>
+                <td className="text-xs">
+                  {integratedJurisdictions.some((j) => ["12", "24", "34"].includes(j.fips ?? ""))
+                    ? `${integratedJurisdictions.filter((j) => ["12", "24", "34"].includes(j.fips ?? "")).length} states integrated (FL, MD, NJ)`
+                    : "Not ingested in active snapshot (requires V9+)"}
+                </td>
+                <td className="text-xs text-ink-2">16+ standardized state portals verified (MA 2.56M, FL, MD, NJ, CT, VT, NC, MT, TX, UT, etc.)</td>
+                <td className="text-xs text-ink-2">Assessor rolls stay aggregate-only (403 on row search).</td>
+              </tr>
+              <tr>
+                <td className="font-medium">2. County-Specific Parcel Coverage</td>
+                <td className="text-xs">
+                  {propParcelReg
+                    ? `${propParcelReg.latest_with_value.toLocaleString()} counties (${propParcelReg.observations_with_value.toLocaleString()} obs)`
+                    : "DC & NYC integrated in V9+ (0 in V8)"}
+                </td>
+                <td className="text-xs text-ink-2">Verified county portals: Cook IL, Philadelphia/Allegheny PA, King WA, SF CA, Twin Cities MN</td>
+                <td className="text-xs text-ink-2">Owner PII stripped prior to download; no nationwide bulk dump.</td>
+              </tr>
+              <tr>
+                <td className="font-medium">3. Actual Recorded Transactions</td>
+                <td className="text-xs">
+                  {propSalesReg
+                    ? `${propSalesReg.latest_with_value.toLocaleString()} counties (DC, FL, MD, NJ, NYC)`
+                    : "0 deed sale counties in active snapshot (HMDA loans + UAD live nationwide)"}
+                </td>
+                <td className="text-xs text-ink-2">12 states/anchors verified with recorded sale price; 12 states non-disclosure (no public deed price)</td>
+                <td className="text-xs text-ink-2">Requires &gt;= 30 single-parcel non-nominal sales before median/quartiles publish.</td>
+              </tr>
+              <tr>
+                <td className="font-medium">4. Property Assessments</td>
+                <td className="text-xs">
+                  {integratedJurisdictions.length > 0
+                    ? `${integratedJurisdictions.map((j) => j.fips).filter(Boolean).join(", ")} roll medians`
+                    : "0 assessment rolls ingested (ACS owner values & UAD appraisals separate)"}
+                </td>
+                <td className="text-xs text-ink-2">Widely available across state/county GIS (incl. non-disclosure TX, UT, MT)</td>
+                <td className="text-xs text-ink-2">Assessed values &amp; UAD appraisals are NEVER substituted for recorded sale prices.</td>
+              </tr>
+              <tr>
+                <td className="font-medium">5. Historical Sales Depth</td>
+                <td className="text-xs">
+                  {integratedJurisdictions.length > 0
+                    ? "Full (DC/NYC 2000+) · Last covered year (MD/NJ/FL)"
+                    : "No deed history in V8 (HMDA 2018+ & FHFA HPI 1975+)"}
+                </td>
+                <td className="text-xs text-ink-2">Cook IL (`1971–2026`), DC/NYC (`2000+`), MD/NJ/MA (`last_sale_per_parcel`), Wayback FHFA (`2014–2025`)</td>
+                <td className="text-xs text-ink-2">Single-year rolls (`MD`, `NJ`, `FL`) publish latest covered year only.</td>
+              </tr>
+              <tr>
+                <td className="font-medium">6. Current Housing Listings / DOM</td>
+                <td className="text-xs font-semibold text-warn">{listingMetricsCount} / 7 active listing series</td>
+                <td className="text-xs text-ink-2">Realtor (Decision 18), Redfin (Non-Commercial D), Zillow (Terms 403); zero free government MLS inventory</td>
+                <td className="text-xs text-ink-2">Gated without license/approval; Census HVS vacancy &amp; NRS supply shown instead.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       {/* 50 States + D.C. Interactive Coverage Map & Table */}

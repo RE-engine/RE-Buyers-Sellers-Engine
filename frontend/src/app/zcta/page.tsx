@@ -15,6 +15,7 @@ import { US_STATE_NAMES } from "@/lib/geoHierarchy";
 import { parseExtendedGeo, useSelection } from "@/lib/selection";
 import {
   SMALL_AREA_CORE_METRICS,
+  filterSmallAreaByAsOf,
   smallAreaLatestToObservation,
   smallAreaSeriesToSegments,
   ZIP3_FHFA_METRICS,
@@ -142,9 +143,13 @@ export default function ZctaIntelligencePage() {
     return SMALL_AREA_CORE_METRICS;
   }, [areaType]);
 
+  const seriesAsOf = useMemo(
+    () => (seriesState.data ? filterSmallAreaByAsOf(seriesState.data.data, sel.asOf) : { visible: [], excludedCount: 0, undatedCount: 0 }),
+    [seriesState.data, sel.asOf],
+  );
   const seriesSegments = useMemo(
-    () => (seriesState.data ? smallAreaSeriesToSegments(seriesState.data.data, "") : []),
-    [seriesState.data],
+    () => smallAreaSeriesToSegments(seriesAsOf.visible, ""),
+    [seriesAsOf.visible],
   );
 
   const selectArea = (id: string, nextType: PostalOrZctaType = areaType) => {
@@ -191,6 +196,14 @@ export default function ZctaIntelligencePage() {
         <strong>ZIP code (USPS, FHFA index only)</strong> and <strong>3-digit ZIP (FHFA)</strong> are USPS mail delivery indexes (
         <code>index_not_price</code>). They represent different universes and are <strong>never joined or aggregated upward to counties</strong>.
       </Notice>
+
+      {sel.asOf && (
+        <Notice kind="warning" title={`Historical as-of limit active (${sel.asOf}) — Small-Area Route Limitation`}>
+          <code>/api/v1/small-areas/*</code> search, proximity, rankings, and CSV export endpoints do not accept a server-side <code>as_of</code>{" "}
+          parameter and therefore show current snapshot rows. Selected ZCTA/ZIP profile indicators and historical charts below{" "}
+          <strong>are filtered client-side</strong> by <code>available_from &lt;= {sel.asOf}</code> (excluding undated or later releases).
+        </Notice>
+      )}
 
       {/* Type Tabs & Live Universe Counts */}
       <section className="panel p-3 space-y-3" aria-label="Select ZCTA or USPS ZIP layer">
@@ -424,9 +437,12 @@ export default function ZctaIntelligencePage() {
                 {(env) => {
                   const detail = env.data;
                   const meta = detail.vintages[0];
-                  const latestObs: Observation[] = detail.latest
+                  const baseObs: Observation[] = detail.latest
                     .filter((item) => item.category === "")
                     .map((item) => smallAreaLatestToObservation(areaType, detail.geo_id, meta?.name ?? null, item));
+                  const asOfResult = filterSmallAreaByAsOf(baseObs, sel.asOf);
+                  const latestObs = asOfResult.visible;
+                  const unreliableCount = latestObs.filter((o) => o.quality_flags.includes("cv:unreliable")).length;
                   const shown = includeUnreliable
                     ? latestObs
                     : latestObs.filter((o) => !o.quality_flags.includes("cv:unreliable"));
@@ -434,6 +450,28 @@ export default function ZctaIntelligencePage() {
 
                   return (
                     <div className="space-y-4">
+                      {(asOfResult.excludedCount > 0 || asOfResult.undatedCount > 0 || seriesAsOf.undatedCount > 0) && (
+                        <Notice kind="info" title="Publication-date & point-in-time disclosures">
+                          {asOfResult.undatedCount + seriesAsOf.undatedCount > 0 && (
+                            <span>
+                              {asOfResult.undatedCount} latest metric(s){seriesAsOf.undatedCount > 0 ? ` and ${seriesAsOf.undatedCount} historical point(s)` : ""} carry{" "}
+                              <code>available_from = null</code> (no verified source publication date, such as FHFA ZIP3/tract releases) and are excluded under any strict as-of cutoff.{" "}
+                            </span>
+                          )}
+                          {asOfResult.excludedCount > 0 && (
+                            <span>
+                              Excluded <strong>{asOfResult.excludedCount}</strong> undated or post-{sel.asOf} small-area estimate(s) client-side.
+                            </span>
+                          )}
+                        </Notice>
+                      )}
+                      {unreliableCount > 0 && (
+                        <Notice kind="warning" title={`Small-area reliability alert: ${unreliableCount} CV > 30% indicator(s)`}>
+                          {includeUnreliable
+                            ? `${unreliableCount} estimate(s) for this area exceed 30% Coefficient of Variation and remain visibly flagged.`
+                            : `${unreliableCount} estimate(s) for this area have CV > 30% and are hidden by default to avoid small-sample noise.`}
+                        </Notice>
+                      )}
                       <section className="panel p-4 space-y-2" aria-label="Area metadata and overlaps">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <div>

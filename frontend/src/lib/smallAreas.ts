@@ -122,3 +122,20 @@ export const TRACT_FHFA_UAD_METRICS = [
   "uad_appraised_below_contract_share",
 ];
 export const PERMIT_OFFICE_METRICS = ["bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus"];
+
+/**
+ * Enforce strict point-in-time `as_of` filtering client-side on small-area observations/series items
+ * (since `/api/v1/small-areas/*` currently returns snapshot rows without a server-side `as_of` filter).
+ * Undated rows (`available_from === null`) and releases published after `asOf` are excluded.
+ */
+export function filterSmallAreaByAsOf<T extends { available_from: string | null }>(
+  rows: T[],
+  asOf: string | null | undefined,
+): { visible: T[]; excludedCount: number; undatedCount: number } {
+  const undatedCount = rows.filter((r) => !r.available_from).length;
+  if (!asOf) {
+    return { visible: rows, excludedCount: 0, undatedCount };
+  }
+  const visible = rows.filter((r) => Boolean(r.available_from && r.available_from.slice(0, 10) <= asOf));
+  return { visible, excludedCount: rows.length - visible.length, undatedCount };
+}

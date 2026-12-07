@@ -8,19 +8,19 @@ import { GeoSearch } from "@/components/GeoSearch";
 import { MetricCard } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { formatValue, GEO_TYPE_LABEL } from "@/lib/format";
+import { flagText, formatValue, GEO_TYPE_LABEL } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
-import type { Envelope, Observation, Profile, PropertyTransactionRecord, PropertyTransactionSummary, Rankings } from "@/types/api";
+import type { Envelope, Observation, Profile, PropertyTransactionSummary, Rankings } from "@/types/api";
 
 export default function PropertyTransactionsPage() {
   const sel = useSelection();
   const metrics = useMetrics();
   const activeGeo = sel.geo ?? { type: "county" as const, id: "48453" };
+  const summaryGeoSupported = activeGeo.type === "state" || activeGeo.type === "county";
 
-  const [propertyType, setPropertyType] = useState("");
-  const [armsLengthOnly, setArmsLengthOnly] = useState(true);
-  const [minDate, setMinDate] = useState("2022-01-01");
+  const [tractGeoId, setTractGeoId] = useState("");
+  const [minDate, setMinDate] = useState("");
 
   const profile = useApi<Envelope<Profile>>(apiUrl(`/geographies/${activeGeo.type}/${activeGeo.id}/profile`, sel.apiParams));
   const hmdaRankings = useApi<Envelope<Rankings>>(
@@ -33,27 +33,20 @@ export default function PropertyTransactionsPage() {
     }),
   );
 
-  // Forward-compatible adapter for recorded deed / sale-price endpoints if enabled by backend
+  const summaryTargetType = /^\d{11}$/.test(tractGeoId.trim()) ? "tract" : summaryGeoSupported ? activeGeo.type : null;
+  const summaryTargetId = summaryTargetType === "tract" ? tractGeoId.trim() : summaryTargetType ? activeGeo.id : null;
+
+  // V9 /transactions/summary: state, county, or tract only; property_type and arms_length=false are refused (422).
   const txSummary = useApi<Envelope<PropertyTransactionSummary>>(
-    apiUrl("/transactions/summary", {
-      geo_type: activeGeo.type,
-      geo_id: activeGeo.id,
-      property_type: propertyType || null,
-      arms_length: armsLengthOnly ? true : null,
-      since: minDate || null,
-      ...sel.apiParams,
-    }),
-  );
-  const txRecords = useApi<Envelope<PropertyTransactionRecord[]>>(
-    apiUrl("/transactions", {
-      geo_type: activeGeo.type,
-      geo_id: activeGeo.id,
-      property_type: propertyType || null,
-      arms_length: armsLengthOnly ? true : null,
-      since: minDate || null,
-      limit: 50,
-      ...sel.apiParams,
-    }),
+    summaryTargetType && summaryTargetId
+      ? apiUrl("/transactions/summary", {
+          geo_type: summaryTargetType,
+          geo_id: summaryTargetId,
+          residential_only: true,
+          since: minDate || undefined,
+          snapshot_id: sel.snapshot,
+        })
+      : null,
   );
 
   const txAvailable = Boolean(txSummary.data && !txSummary.error);
@@ -61,6 +54,10 @@ export default function PropertyTransactionsPage() {
   const pick = (code: string, cat = "") => allObs.find((o) => o.metric_code === code && o.category === cat);
 
   const txCards = [
+    pick("property_recorded_sales"),
+    pick("property_median_sale_price"),
+    pick("property_median_price_per_sqft"),
+    pick("property_turnover_rate"),
     pick("hmda_purchase_originations"),
     pick("hmda_purchase_origination_growth"),
     pick("hmda_median_loan_amount"),
@@ -75,26 +72,27 @@ export default function PropertyTransactionsPage() {
     pick("acs_median_home_value"),
   ].filter((o): o is Observation => !!o);
 
+  const summaryFlags = (txSummary.data?.data.quality_flags ?? []).map(flagText).filter((f): f is string => !!f);
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Property Transaction &amp; Price Activity Intelligence</h1>
           <p className="text-xs text-ink-2">
-            Separating authorized mortgage-financed purchase originations &amp; repeat-sales HPI from recorded deed sale-price datasets.
+            Distinguishing authorized recorded residential deed sale prices (DC, FL, MD, NJ, NYC) from mortgage originations, UAD appraisals, and repeat-sales HPI.
           </p>
         </div>
         <span className={`rounded border px-2 py-0.5 text-xs font-semibold ${txAvailable ? "border-good/50 bg-good-soft text-good" : "border-warn/50 bg-warn-soft text-warn"}`}>
-          {txAvailable ? "Deed Transactions Active" : "Recorded Deed Prices Unavailable"}
+          {txAvailable ? "Recorded Deed Summary Active" : "Recorded Deed Prices Unavailable"}
         </span>
       </div>
 
       <Notice kind="warning" title="Strict Price & Transaction Semantics">
         <strong>Assessed values, appraised values (UAD), asking prices, and ACS owner estimates are never treated as recorded sale prices.</strong>{" "}
-        Currently available nationwide metrics measure <strong>HMDA mortgage-financed home-purchase originations</strong> (excluding cash sales),{" "}
-        <strong>FHFA repeat-sales HPI</strong> (<code>index_not_price</code>), and <strong>FHFA UAD appraisal aggregates</strong> (
-        <code>appraised_value_not_sale_price</code>). Recorded county deed transfer endpoints stay closed (<code>404</code>) where no source is
-        authorized under N2/N3.
+        Approved recorded sale statistics cover <strong>D.C., Florida (67 counties), Maryland, New Jersey, and New York City</strong> after cleaning
+        duplicates, nominal transfers (&lt; $1,000), non-market deeds, and multi-parcel sales; individual transaction rows stay local (
+        <code>/api/v1/transactions</code> answers <code>403 records_not_served</code>).
       </Notice>
 
       <div className="panel p-4 space-y-3">
@@ -103,134 +101,217 @@ export default function PropertyTransactionsPage() {
           <GeoSearch
             snapshot={sel.snapshot}
             label="Select geography"
-            onSelect={(h) => sel.update({ geo: `${h.geo_type}:${h.geo_id}` })}
+            onSelect={(h) => {
+              setTractGeoId("");
+              sel.update({ geo: `${h.geo_type}:${h.geo_id}` });
+            }}
           />
           <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
-            Property Type (Deed Adapter)
-            <select className="control-input" value={propertyType} onChange={(e) => setPropertyType(e.target.value)} disabled={!txAvailable}>
-              <option value="">All residential</option>
-              <option value="single_family">Single-family</option>
-              <option value="condo">Condominium</option>
-              <option value="multifamily">2–4 unit residential</option>
+            Optional 11-Digit Tract Override
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={11}
+              placeholder="e.g. 24031700100"
+              className="control-input w-44 tabular"
+              value={tractGeoId}
+              onChange={(e) => setTractGeoId(e.target.value.replace(/[^\d]/g, "").slice(0, 11))}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Property Type (Unsupported Breakdown)
+            <select className="control-input" value="" disabled aria-label="Property type fixed to all residential">
+              <option value="">All residential sales only</option>
             </select>
           </label>
           <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Sale Date Since
-            <input type="date" className="control-input" value={minDate} onChange={(e) => setMinDate(e.target.value)} disabled={!txAvailable} />
+            <input type="date" className="control-input" value={minDate} onChange={(e) => setMinDate(e.target.value)} disabled={!summaryTargetType} />
           </label>
           <label className="flex items-center gap-1.5 pb-1 text-xs text-ink-2">
-            <input type="checkbox" checked={armsLengthOnly} onChange={(e) => setArmsLengthOnly(e.target.checked)} disabled={!txAvailable} />
-            Arms-length market sales only
+            <input type="checkbox" checked readOnly disabled />
+            Arms-length market sales only (locked)
           </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2 pt-1">
+          <span>Approved recorded-sale jurisdictions:</span>
+          {[
+            ["county:11001", "Washington D.C. (11001)"],
+            ["county:12086", "Miami-Dade FL (12086)"],
+            ["county:24031", "Montgomery MD (24031)"],
+            ["county:34013", "Essex NJ (34013)"],
+            ["county:36061", "Manhattan NYC (36061)"],
+            ["county:48453", "Travis TX (HMDA/UAD only)"],
+          ].map(([gk, lbl]) => (
+            <button
+              key={gk}
+              type="button"
+              className="btn-terminal py-0.5 text-[11px]"
+              onClick={() => {
+                setTractGeoId("");
+                sel.update({ geo: gk });
+              }}
+            >
+              {lbl}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Recorded Deed Transaction Panel (Live if backend enabled, explicit unavailable state otherwise) */}
+      {/* Recorded Deed Transaction Panel (Live for approved V9 jurisdictions, explicit unavailable state otherwise) */}
       <section className="panel p-4 space-y-3" aria-label="Recorded deed transactions">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2">
           <h2 className="panel-title">Recorded Deed Sale Prices &amp; Transfer Volume</h2>
-          <Link href={sel.href("/coverage/")} className="text-xs text-accent underline">
-            Check source licensing &amp; storage budget →
+          <Link href={sel.href("/parcels/")} className="text-xs text-accent underline">
+            Inspect Parcel Coverage &amp; Cleaning Funnel →
           </Link>
         </div>
-        {txAvailable && txSummary.data ? (
-          <div className="space-y-3">
+
+        {!summaryTargetType ? (
+          <Notice kind="info" title="Recorded-sale summary requires state, county, or tract">
+            <code>/api/v1/transactions/summary</code> serves state, county, and tract aggregates only (never metros or nation). Select a county, state, or enter an 11-digit Census tract above.
+          </Notice>
+        ) : txAvailable && txSummary.data ? (
+          <div className="space-y-4">
             {txSummary.data.data.small_sample_warning && (
-              <Notice kind="warning" title="Minimum sample-size warning">
-                Fewer than 30 arms-length transactions observed in this filter window; median sale price and price/sqft may reflect composition noise.
+              <Notice kind="warning" title="Minimum sample-size gate (< 30 qualifying sales)">
+                Fewer than 30 usable single-parcel non-nominal sales in this window (`below_display_threshold`); median, quartiles, total volume, and price/sqft are suppressed to avoid small-sample composition distortion.
               </Notice>
             )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
+              <span>
+                Area: <code>{summaryTargetType}:{summaryTargetId}</code> · Latest year: <strong className="text-ink">{txSummary.data.data.period_label ?? "None in window"}</strong>
+                {txSummary.data.data.release_id && <> · Release <code>{txSummary.data.data.release_id}</code></>}
+              </span>
+              {txSummary.data.data.metrics && (
+                <button
+                  type="button"
+                  className="btn-terminal py-0.5 text-xs"
+                  onClick={() => {
+                    const metricEntries = Object.entries(txSummary.data!.data.metrics ?? {});
+                    const flatRows: (string | number | null)[][] = [];
+                    for (const [mCode, pts] of metricEntries) {
+                      for (const p of pts) {
+                        flatRows.push([
+                          summaryTargetType,
+                          summaryTargetId,
+                          mCode,
+                          p.period_label,
+                          p.value,
+                          p.unit,
+                          p.missing_reason,
+                          p.quality_flags.join(";"),
+                          p.release_id,
+                        ]);
+                      }
+                    }
+                    downloadCsv(
+                      `transactions-${summaryTargetType}-${summaryTargetId}-${txSummary.data!.snapshot_id}.csv`,
+                      buildCsv(
+                        ["geo_type", "geo_id", "metric_code", "period_label", "value", "unit", "missing_reason", "quality_flags", "release_id"],
+                        flatRows,
+                        { snapshotId: txSummary.data!.snapshot_id, attribution: txSummary.data!.attribution },
+                      ),
+                    );
+                  }}
+                >
+                  Export Recorded Sales CSV
+                </button>
+              )}
+            </div>
+
+            {summaryFlags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {summaryFlags.map((f) => (
+                  <span key={f} className="rounded border border-line bg-surface-2 px-2 py-0.5 text-[11px] text-ink-2">
+                    {f}
+                  </span>
+                ))}
+              </div>
+            )}
+
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="kpi-tile">
                 <p className="kpi-label">Median Recorded Sale Price</p>
                 <p className="kpi-value">{formatValue(txSummary.data.data.median_sale_price_usd, "USD")}</p>
+                <p className="text-[11px] text-ink-2">
+                  IQR: {formatValue(txSummary.data.data.p25_sale_price_usd, "USD")} – {formatValue(txSummary.data.data.p75_sale_price_usd, "USD")}
+                </p>
               </div>
               <div className="kpi-tile">
-                <p className="kpi-label">Recorded Transactions</p>
+                <p className="kpi-label">Usable Residential Sales</p>
                 <p className="kpi-value">{txSummary.data.data.transaction_count.toLocaleString()}</p>
-                <p className="text-[11px] text-ink-2">Arms-length: {txSummary.data.data.arms_length_count?.toLocaleString() ?? "Unclassified"}</p>
+                <p className="text-[11px] text-ink-2">Arms-length: {txSummary.data.data.arms_length_count?.toLocaleString() ?? "Unclassified in roll"}</p>
               </div>
               <div className="kpi-tile">
                 <p className="kpi-label">Median Price / Sq Ft</p>
-                <p className="kpi-value">{formatValue(txSummary.data.data.median_price_per_sqft, "USD")}</p>
+                <p className="kpi-value">{formatValue(txSummary.data.data.median_price_per_sqft, "USD per sqft")}</p>
+                <p className="text-[11px] text-ink-2">Where roll building area exists</p>
               </div>
               <div className="kpi-tile">
                 <p className="kpi-label">Total Sales Volume</p>
                 <p className="kpi-value">{formatValue(txSummary.data.data.total_volume_usd, "USD")}</p>
+                <p className="text-[11px] text-ink-2">Single-parcel cleaned deeds</p>
               </div>
             </div>
-            {txRecords.data && txRecords.data.data.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    className="btn-terminal text-xs"
-                    onClick={() => {
-                      const recs = txRecords.data!.data;
-                      downloadCsv(
-                        `transactions-${activeGeo.type}-${activeGeo.id}.csv`,
-                        buildCsv(
-                          ["transaction_id", "sale_date", "recorded_price_usd", "price_per_sqft", "property_type", "arms_length", "transaction_class", "source_id"],
-                          recs.map((r) => [r.transaction_id, r.sale_date, r.recorded_price_usd, r.price_per_sqft, r.property_type, r.arms_length, r.transaction_class, r.source_id]),
-                          { snapshotId: txRecords.data!.snapshot_id, attribution: txRecords.data!.attribution },
-                        ),
-                      );
-                    }}
-                  >
-                    Export Transactions CSV
-                  </button>
-                </div>
-                <div className="overflow-x-auto max-h-80">
-                  <table className="data">
-                    <thead>
-                      <tr>
-                        <th scope="col">Sale Date</th>
-                        <th scope="col" className="num">Recorded Price</th>
-                        <th scope="col" className="num">Price / Sq Ft</th>
-                        <th scope="col">Property Type</th>
-                        <th scope="col">Classification</th>
-                        <th scope="col">Source</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {txRecords.data.data.map((r) => (
-                        <tr key={r.transaction_id}>
-                          <td className="tabular">{r.sale_date}</td>
-                          <td className="num">{formatValue(r.recorded_price_usd, "USD")}</td>
-                          <td className="num">{formatValue(r.price_per_sqft, "USD")}</td>
-                          <td>{r.property_type}</td>
-                          <td>{r.arms_length === true ? "Arms-length" : r.arms_length === false ? "Non-arms-length" : r.transaction_class}</td>
-                          <td className="text-xs text-ink-2">{r.source_id}</td>
+
+            {txSummary.data.data.metrics && (
+              <div className="overflow-x-auto max-h-80">
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th scope="col">Metric</th>
+                      <th scope="col">Year</th>
+                      <th scope="col" className="num">Value</th>
+                      <th scope="col">Quality Flags</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(txSummary.data.data.metrics).flatMap(([code, pts]) =>
+                      pts.map((p) => (
+                        <tr key={`${code}-${p.period_label}-${p.geo_vintage}`}>
+                          <td className="font-medium text-xs">{metrics.name(code)}</td>
+                          <td className="tabular text-xs">{p.period_label}</td>
+                          <td className="num tabular text-xs">{formatValue(p.value, p.unit)}</td>
+                          <td className="text-[11px] text-ink-2">
+                            {p.missing_reason ? `Suppressed (${p.missing_reason})` : p.quality_flags.map((f) => flagText(f) ?? f).join(" · ")}
+                          </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      )),
+                    )}
+                  </tbody>
+                </table>
               </div>
             )}
+
+            <QualityNotice notes={txSummary.data.notes} attribution={txSummary.data.attribution} snapshotId={txSummary.data.snapshot_id} />
           </div>
         ) : (
           <div className="rounded border border-line bg-surface-2 p-3 text-xs text-ink-2 space-y-1.5">
             <p className="font-semibold text-ink">Recorded Deed Sale-Price Datasets Not Currently Ingested</p>
             <p>
-              No national $0 commercially licensed deed-price dataset exists (Redfin Data Center is non-commercial only; ATTOM/CoreLogic require paid
-              enterprise licenses; state/county recorder files like Florida DOR SDF require staged jurisdiction-by-jurisdiction ingestion under the 20 GiB
-              storage budget).
+              {txSummary.error?.status === 404
+                ? `No recorded-sale statistics in this snapshot for ${summaryTargetType}:${summaryTargetId} (outside integrated jurisdictions D.C., FL, MD, NJ, NYC, or < 30 qualifying sales).`
+                : txSummary.error?.status === 409
+                  ? "This backend snapshot was built without property transaction tables (transform v9+ required)."
+                  : "Recorded county deed prices are served only for approved open-data jurisdictions under Decision N3; no commercial nationwide deed feed is enabled."}
             </p>
             <p>
-              <strong>Authorized Proxy Coverage Active Below:</strong> HMDA 2024 nationwide purchase mortgage originations (3,223 counties, 392 metros) and
-              FHFA repeat-sales House Price Indexes.
+              <strong>Authorized Proxy Coverage Active Below:</strong> HMDA purchase mortgage originations, FHFA repeat-sales House Price Indexes, and
+              FHFA UAD appraisal aggregates.
             </p>
           </div>
         )}
       </section>
 
-      {/* Live Authorized HMDA + FHFA Transaction Context */}
+      {/* Live Authorized HMDA + FHFA + UAD Transaction Context */}
       <section className="space-y-3" aria-label="Authorized mortgage origination and repeat-sales indicators">
         <h2 className="panel-title">
-          Authorized Mortgage Origination &amp; Repeat-Sales Telemetry ({GEO_TYPE_LABEL[activeGeo.type]} {activeGeo.id})
+          Authorized Mortgage Origination, Appraisal &amp; Repeat-Sales Telemetry ({GEO_TYPE_LABEL[activeGeo.type]} {activeGeo.id})
         </h2>
-        <Async state={profile} empty="No origination or HPI data in this snapshot for the selected geography.">
+        <Async state={profile} empty="No origination, UAD, or HPI data in this snapshot for the selected geography.">
           {(env) => (
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

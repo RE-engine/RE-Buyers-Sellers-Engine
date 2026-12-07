@@ -7,15 +7,16 @@ import RentalsIntelligencePage from "@/app/rentals/page";
 import PropertyTransactionsPage from "@/app/transactions/page";
 import CensusTractsPage from "@/app/tracts/page";
 import ZctaIntelligencePage from "@/app/zcta/page";
+import { CompareResult } from "@/components/CompareResult";
 import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { MetricCard } from "@/components/MetricCard";
 import { VirtualTable } from "@/components/VirtualTable";
 import { flagText, formatObservationValue, formatValue } from "@/lib/format";
 import { buildGeoBreadcrumbs, GEO_HIERARCHY_LEVELS, geoHrefForExtendedKey } from "@/lib/geoHierarchy";
-import { parseExtendedGeo } from "@/lib/selection";
-import { smallAreaLatestToObservation, smallAreaSeriesToSegments } from "@/lib/smallAreas";
+import { parseExtendedGeo, parseGeo } from "@/lib/selection";
+import { filterSmallAreaByAsOf, smallAreaLatestToObservation, smallAreaSeriesToSegments } from "@/lib/smallAreas";
 import { bboxIntersects, bboxOfGeometry, REGION_BOUNDS, simplifyGeometry } from "@/maps/geometryScale";
-import type { Observation, SmallAreaLatestValue, SmallAreaSeriesRow } from "@/types/api";
+import type { Comparison, Envelope, Observation, SmallAreaLatestValue, SmallAreaSeriesRow } from "@/types/api";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -91,7 +92,7 @@ describe("Nationwide geographic hierarchy & non-nesting rules (Phase 3)", () => 
     expect(hi.nodes.map((n) => n.geoId)).toEqual(["1", "15", "15003"]);
 
     const ct = buildGeoBreadcrumbs("county", "09110", "Capitol Planning Region, CT");
-    expect(ct.warnings[0]).toMatch(/Connecticut replaced legacy counties/i);
+    expect(ct.warnings[0]).toMatch(/replaced legacy counties/i);
 
     const zcta = buildGeoBreadcrumbs("zcta", "99501");
     expect(zcta.warnings[0]).toMatch(/ZCTAs cross county and state boundaries/i);
@@ -267,5 +268,98 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
     const segs = smallAreaSeriesToSegments(rows);
     expect(segs).toHaveLength(2);
     expect(segs.map((s) => s.geo_vintage)).toEqual(["census2010", "census2020"]);
+  });
+
+  it("enforces small-area as_of client filtering, flags undated rows, distinguishes CT boundaries, and parses region", () => {
+    const sample = [
+      { id: "undated", available_from: null },
+      { id: "past", available_from: "2023-12-14" },
+      { id: "future", available_from: "2026-01-29" },
+    ];
+    const strict = filterSmallAreaByAsOf(sample, "2024-06-01");
+    expect(strict.visible.map((x) => x.id)).toEqual(["past"]);
+    expect(strict.excludedCount).toBe(2);
+    expect(strict.undatedCount).toBe(1);
+
+    const legacyCt = buildGeoBreadcrumbs("tract", "09001010100");
+    expect(legacyCt.nodes.some((n) => /Fairfield County \(legacy, pre-2022\)/i.test(n.label))).toBe(true);
+    expect(legacyCt.warnings[0]).toMatch(/legacy county code/i);
+
+    const planningCt = buildGeoBreadcrumbs("tract", "09110400100");
+    expect(planningCt.nodes.some((n) => /Capitol Planning Region \(2022\+\)/i.test(n.label))).toBe(true);
+    expect(planningCt.warnings[0]).toMatch(/Planning Region/i);
+
+    expect(parseGeo("region:3")).toEqual({ type: "region", id: "3" });
+    expect(formatValue(650, "thousand")).toBe("650,000");
+    expect(formatValue(8.4, "months")).toBe("8.4 mo");
+    expect(formatValue(315, "USD per sqft")).toBe("$315/sq ft");
+    expect(flagText("last_sale_per_parcel")).toMatch(/last sale per parcel/i);
+    expect(flagText("new_construction_only")).toMatch(/New construction only/i);
+  });
+
+  it("warns and annotates statistically unreliable estimates (CV > 30%) in CompareResult", () => {
+    const cmpEnv: Envelope<Comparison> = {
+      snapshot_id: "snap-5d94e2836bf3e0e7",
+      available_as_of: null,
+      attribution: ["U.S. Census Bureau"],
+      page: null,
+      notes: [],
+      data: {
+        product: "acs5",
+        release_id: "acs5_2024",
+        values: [
+          {
+            geo_type: "county",
+            geo_id: "48453",
+            geo_vintage: "census",
+            geo_name: "Travis County, TX",
+            metric_code: "acs_median_home_value",
+            category: "",
+            period_label: "2020–2024",
+            period_start: "2020-01-01",
+            period_end: "2024-12-31",
+            value: 520000,
+            moe: 12000,
+            unit: "USD",
+            observation_type: "survey_estimate",
+            missing_reason: null,
+            quality_flags: ["cv:reliable"],
+            source_id: "acs",
+            release_id: "acs5_2024",
+            product: "acs5",
+            published_at: "2026-01-29",
+            available_from: "2026-01-29",
+            first_available_from: "2026-01-29",
+          },
+          {
+            geo_type: "county",
+            geo_id: "48301",
+            geo_vintage: "census",
+            geo_name: "Loving County, TX",
+            metric_code: "acs_median_home_value",
+            category: "",
+            period_label: "2020–2024",
+            period_start: "2020-01-01",
+            period_end: "2024-12-31",
+            value: 190000,
+            moe: 140000,
+            unit: "USD",
+            observation_type: "survey_estimate",
+            missing_reason: null,
+            quality_flags: ["cv:unreliable"],
+            source_id: "acs",
+            release_id: "acs5_2024",
+            product: "acs5",
+            published_at: "2026-01-29",
+            available_from: "2026-01-29",
+            first_available_from: "2026-01-29",
+          },
+        ],
+        differences: [{ a: "county:48453", b: "county:48301", difference: 330000, overlap: false, significant_90: true }],
+      },
+    };
+    render(<CompareResult env={cmpEnv} metricName="Median home value" unit="USD" />);
+    expect(screen.getByText(/Contains statistically unreliable estimates \(CV > 30%\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Caution: CV > 30% input/i)).toBeInTheDocument();
   });
 });

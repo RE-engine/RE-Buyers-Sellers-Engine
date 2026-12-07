@@ -22,6 +22,15 @@ export const GEO_HIERARCHY_LEVELS: GeoLevelMeta[] = [
     routeHref: "/explore/?geo=nation:1",
   },
   {
+    type: "region",
+    label: "Census region",
+    shortLabel: "Region",
+    idFormat: "1=Northeast, 2=Midwest, 3=South, 4=West",
+    nestingNote: "Four Census regions (finest level for Census New Residential Sales & Construction).",
+    backendSupportedToday: true,
+    routeHref: "/explore/?geo=region:3",
+  },
+  {
     type: "state",
     label: "State & D.C. / PR",
     shortLabel: "State",
@@ -190,6 +199,36 @@ export const US_STATE_NAMES: Record<string, string> = {
   "53": "Washington", "54": "West Virginia", "55": "Wisconsin", "56": "Wyoming", "72": "Puerto Rico",
 };
 
+export const CT_LEGACY_COUNTIES: Record<string, string> = {
+  "09001": "Fairfield County (legacy, pre-2022)",
+  "09003": "Hartford County (legacy, pre-2022)",
+  "09005": "Litchfield County (legacy, pre-2022)",
+  "09007": "Middlesex County (legacy, pre-2022)",
+  "09009": "New Haven County (legacy, pre-2022)",
+  "09011": "New London County (legacy, pre-2022)",
+  "09013": "Tolland County (legacy, pre-2022)",
+  "09015": "Windham County (legacy, pre-2022)",
+};
+
+export const CT_PLANNING_REGIONS: Record<string, string> = {
+  "09110": "Capitol Planning Region (2022+)",
+  "09120": "Greater Bridgeport Planning Region (2022+)",
+  "09130": "Lower Connecticut River Valley Planning Region (2022+)",
+  "09140": "Naugatuck Valley Planning Region (2022+)",
+  "09150": "Northeastern Connecticut Planning Region (2022+)",
+  "09160": "Northwest Hills Planning Region (2022+)",
+  "09170": "South Central Connecticut Planning Region (2022+)",
+  "09180": "Southeastern Connecticut Planning Region (2022+)",
+  "09190": "Western Connecticut Planning Region (2022+)",
+};
+
+export const CENSUS_REGION_NAMES: Record<string, string> = {
+  "1": "Northeast Census Region",
+  "2": "Midwest Census Region",
+  "3": "South Census Region",
+  "4": "West Census Region",
+};
+
 export interface BreadcrumbNode {
   label: string;
   geoKey: string | null;
@@ -239,8 +278,9 @@ export function buildGeoBreadcrumbs(
 
   if ((geoType === "tract" || geoType === "block_group" || geoType === "county_subdivision") && geoId.length >= 5) {
     const countyFips = geoId.slice(0, 5);
+    const ctLabel = CT_PLANNING_REGIONS[countyFips] ?? CT_LEGACY_COUNTIES[countyFips];
     nodes.push({
-      label: `County ${countyFips}`,
+      label: ctLabel ? `${ctLabel} (${countyFips})` : `County ${countyFips}`,
       geoKey: `county:${countyFips}`,
       href: `/explore/?geo=county:${countyFips}`,
       geoType: "county",
@@ -282,8 +322,15 @@ export function buildGeoBreadcrumbs(
     warnings.push("CBSAs can span multiple states (OMB 2023 delineation).");
   } else if (geoType.startsWith("school_district")) {
     warnings.push("School districts can cross county boundaries; attendance zones are distinct from district boundaries.");
-  } else if (geoType === "county" && stateFips === "09") {
-    warnings.push("Connecticut replaced legacy counties (09001–09015) with planning regions (09110–09190) in 2022; series are not spliced.");
+  } else if ((geoType === "county" || geoType === "tract" || geoType === "block_group") && stateFips === "09") {
+    const cty = geoId.slice(0, 5);
+    if (CT_LEGACY_COUNTIES[cty]) {
+      warnings.push("Connecticut legacy county code (09001–09015, pre-2022): cannot be spliced with 2022+ Planning Regions (09110–09190).");
+    } else if (CT_PLANNING_REGIONS[cty]) {
+      warnings.push("Connecticut Planning Region (09110–09190, 2022+): replaced legacy counties (09001–09015); historical series are not spliced.");
+    } else {
+      warnings.push("Connecticut replaced legacy counties (09001–09015) with planning regions (09110–09190) in 2022; series are not spliced.");
+    }
   }
 
   const targetRoute =
