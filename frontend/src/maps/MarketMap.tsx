@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { GeoJSONSource, Map as MlMap, MapLayerMouseEvent } from "maplibre-gl";
-import { formatMoe, formatValue, missingReasonText, RELIABILITY_TEXT } from "@/lib/format";
+import { formatMoe, formatObservationValue, missingReasonText, RELIABILITY_TEXT } from "@/lib/format";
+import { bboxIntersects, bboxOfGeometry, centroidOfBBox, REGION_BOUNDS, simplifyGeometry, type BBox, type MapRegionPreset } from "@/maps/geometryScale";
 import type { MapData, MapValue } from "@/types/api";
 
 // Sequential institutional navy-to-ice-cyan ramp; dark slate is "unavailable", never a data class.
 export const CLASS_COLORS = ["#16324f", "#1e5185", "#2974bd", "#4ca1e6", "#9ad0ff"];
 export const NA_COLOR = "#1a202c";
+export const RELIABILITY_COLORS = { reliable: "#1b4d3e", use_caution: "#8a6d1c", unreliable: "#7f1d1d" };
+export const AVAILABILITY_COLORS = { published: "#1e5185", null_suppressed: "#6b4c16", absent: "#1a202c" };
+
+export type MapOverlayMode = "value" | "reliability" | "availability";
 
 /** Quintile class of a value: the number of breaks it exceeds (0-4); -1 when unavailable. */
 export function classOf(value: number | null | undefined, breaks: number[]): number {
@@ -27,7 +32,7 @@ interface Hover {
   v: MapValue | undefined;
 }
 
-const US_BOUNDS: [number, number, number, number] = [-125, 24, -66.5, 49.5];
+const US_BOUNDS = REGION_BOUNDS.contiguous;
 
 function boundsOfFeatures(features: Feature<Geometry, Props>[]): [number, number, number, number] | null {
   let minX = Infinity;
@@ -61,6 +66,13 @@ export function MarketMap({
   data,
   selectedId,
   focusPrefix,
+  regionPreset = "contiguous",
+  overlayMode = "value",
+  simplifyDetail = true,
+  viewportCulling = false,
+  showClusters = false,
+  stateOverlays = null,
+  onViewportStats,
   onSelect,
   label,
 }: {
@@ -68,6 +80,13 @@ export function MarketMap({
   data: MapData;
   selectedId: string | null;
   focusPrefix?: string | null;
+  regionPreset?: MapRegionPreset;
+  overlayMode?: MapOverlayMode;
+  simplifyDetail?: boolean;
+  viewportCulling?: boolean;
+  showClusters?: boolean;
+  stateOverlays?: Boundaries | null;
+  onViewportStats?: (stats: { rendered: number; total: number; zoom: number; simplifiedTolerance: number }) => void;
   onSelect: (geoId: string, name: string) => void;
   label: string;
 }) {
@@ -77,10 +96,19 @@ export function MarketMap({
   const [hover, setHover] = useState<Hover | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [painted, setPainted] = useState(false);
+  const [viewZoom, setViewZoom] = useState(3.5);
+  const [viewBBox, setViewBBox] = useState<BBox | null>(null);
   const byId = useRef(new Map<string, MapValue>());
   const lastViewKey = useRef<string>("");
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onStatsRef = useRef(onViewportStats);
+  onStatsRef.current = onViewportStats;
+
+  const featureBoxes = useMemo(
+    () => boundaries.features.map((f) => bboxOfGeometry(f.geometry)),
+    [boundaries.features],
+  );
 
   useEffect(() => {
     let disposed = false;
@@ -93,7 +121,11 @@ export function MarketMap({
           container: el.current,
           style: {
             version: 8,
-            sources: { geo: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+            sources: {
+              geo: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+              stateLines: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+              centroids: { type: "geojson", data: { type: "FeatureCollection", features: [] }, cluster: true, clusterMaxZoom: 7, clusterRadius: 34 },
+            },
             layers: [
               { id: "bg", type: "background", paint: { "background-color": "#090c10" } },
               {
@@ -101,15 +133,36 @@ export function MarketMap({
                 type: "fill",
                 source: "geo",
                 paint: {
-                  "fill-color": ["match", ["get", "cls"], 0, CLASS_COLORS[0], 1, CLASS_COLORS[1], 2, CLASS_COLORS[2], 3, CLASS_COLORS[3], 4, CLASS_COLORS[4], NA_COLOR],
+                  "fill-color": ["get", "fillColor"],
                   "fill-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.25, 0.95],
                 },
               },
               { id: "outline", type: "line", source: "geo", paint: { "line-color": "#0e131b", "line-width": 0.55 } },
+              { id: "state-border", type: "line", source: "stateLines", paint: { "line-color": "#4d5c73", "line-width": 0.9, "line-opacity": 0.65 } },
               { id: "selected", type: "line", source: "geo", filter: ["==", ["get", "geo_id"], ""], paint: { "line-color": "#f0883e", "line-width": 2.5 } },
+              {
+                id: "clusters",
+                type: "circle",
+                source: "centroids",
+                filter: ["has", "point_count"],
+                paint: {
+                  "circle-color": "#6cb6ff",
+                  "circle-opacity": 0.8,
+                  "circle-radius": ["step", ["get", "point_count"], 11, 20, 15, 80, 20],
+                  "circle-stroke-width": 1,
+                  "circle-stroke-color": "#090c10",
+                },
+              },
+              {
+                id: "cluster-pts",
+                type: "circle",
+                source: "centroids",
+                filter: ["!", ["has", "point_count"]],
+                paint: { "circle-color": "#f0c050", "circle-radius": 3.5, "circle-stroke-width": 1, "circle-stroke-color": "#090c10" },
+              },
             ],
           },
-          bounds: US_BOUNDS,
+          bounds: REGION_BOUNDS[regionPreset] ?? US_BOUNDS,
           fitBoundsOptions: { padding: 14 },
           attributionControl: { compact: true, customAttribution: "U.S. Census Bureau cartographic boundaries" },
           dragRotate: false,
@@ -117,7 +170,19 @@ export function MarketMap({
         });
         m.touchZoomRotate.disableRotation();
         m.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
-        m.on("load", () => !disposed && setReady(true));
+        m.on("load", () => {
+          if (disposed) return;
+          const b = m.getBounds();
+          setViewZoom(m.getZoom());
+          setViewBBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+          setReady(true);
+        });
+        m.on("moveend", () => {
+          if (disposed) return;
+          const b = m.getBounds();
+          setViewZoom(m.getZoom());
+          setViewBBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+        });
         m.on("error", (e) => console.warn("map error", e.error?.message));
         m.on("mousemove", "fill", (e: MapLayerMouseEvent) => {
           const f = e.features?.[0];
@@ -149,15 +214,65 @@ export function MarketMap({
   useEffect(() => {
     byId.current = new Map(data.values.map((v) => [v.geo_id, v]));
     if (!ready || !map.current) return;
-    const features = boundaries.features.map((f) => {
+
+    const tol = simplifyDetail && boundaries.features.length > 100 && viewZoom < 5.5 ? (viewZoom < 4 ? 0.045 : 0.018) : 0;
+    const padBox: BBox | null =
+      viewportCulling && viewBBox
+        ? [viewBBox[0] - 0.5, viewBBox[1] - 0.5, viewBBox[2] + 0.5, viewBBox[3] + 0.5]
+        : null;
+
+    const features: Feature<Geometry, Props & { cls: number; dimmed: number; fillColor: string }>[] = [];
+    const centroidFeatures: Feature<Geometry, { geo_id: string; name: string }>[] = [];
+
+    for (let i = 0; i < boundaries.features.length; i++) {
+      const f = boundaries.features[i];
+      const box = featureBoxes[i];
+      if (padBox && !bboxIntersects(box, padBox)) continue;
+
       const v = byId.current.get(f.properties.geo_id);
+      const cls = classOf(v?.value, data.breaks);
       const dimmed = focusPrefix ? (f.properties.geo_id.startsWith(focusPrefix) ? 0 : 1) : 0;
-      return { ...f, properties: { ...f.properties, cls: classOf(v?.value, data.breaks), dimmed } };
-    });
+      let fillColor = cls >= 0 ? CLASS_COLORS[cls] : NA_COLOR;
+      if (overlayMode === "reliability") {
+        fillColor = v?.reliability ? RELIABILITY_COLORS[v.reliability] : NA_COLOR;
+      } else if (overlayMode === "availability") {
+        fillColor = !v ? AVAILABILITY_COLORS.absent : v.value === null ? AVAILABILITY_COLORS.null_suppressed : AVAILABILITY_COLORS.published;
+      }
+      const geom = tol > 0 && f.geometry ? simplifyGeometry(f.geometry, tol) : f.geometry;
+      features.push({ ...f, geometry: geom, properties: { ...f.properties, cls, dimmed, fillColor } });
+
+      if (showClusters && v && v.value !== null) {
+        const pt = centroidOfBBox(box);
+        if (pt) {
+          centroidFeatures.push({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: pt },
+            properties: { geo_id: f.properties.geo_id, name: f.properties.name },
+          });
+        }
+      }
+    }
+
     setPainted(false);
     const m = map.current;
     (m.getSource("geo") as GeoJSONSource).setData({ type: "FeatureCollection", features });
-    const viewKey = `${boundaries.features.length}:${focusPrefix ?? ""}`;
+    const stateSrc = m.getSource("stateLines") as GeoJSONSource | undefined;
+    if (stateSrc) {
+      stateSrc.setData(stateOverlays ?? { type: "FeatureCollection", features: [] });
+    }
+    const centroidSrc = m.getSource("centroids") as GeoJSONSource | undefined;
+    if (centroidSrc) {
+      centroidSrc.setData({ type: "FeatureCollection", features: showClusters ? centroidFeatures : [] });
+    }
+
+    onStatsRef.current?.({
+      rendered: features.length,
+      total: boundaries.features.length,
+      zoom: viewZoom,
+      simplifiedTolerance: tol,
+    });
+
+    const viewKey = `${boundaries.features.length}:${focusPrefix ?? ""}:${regionPreset}`;
     if (lastViewKey.current !== viewKey) {
       lastViewKey.current = viewKey;
       if (focusPrefix) {
@@ -165,7 +280,7 @@ export function MarketMap({
         const b = boundsOfFeatures(subset);
         if (b) m.fitBounds(b, { padding: 24, duration: 300 });
       } else {
-        m.fitBounds(US_BOUNDS, { padding: 14, duration: 300 });
+        m.fitBounds(REGION_BOUNDS[regionPreset] ?? US_BOUNDS, { padding: 14, duration: 300 });
       }
     }
     const done = () => setPainted(true);
@@ -173,7 +288,7 @@ export function MarketMap({
     return () => {
       m.off("idle", done);
     };
-  }, [ready, boundaries, data, focusPrefix]);
+  }, [ready, boundaries, featureBoxes, data, focusPrefix, regionPreset, overlayMode, simplifyDetail, viewportCulling, viewBBox, viewZoom, showClusters, stateOverlays]);
 
   useEffect(() => {
     if (ready && map.current) map.current.setFilter("selected", ["==", ["get", "geo_id"], selectedId ?? ""]);
@@ -202,7 +317,7 @@ export function MarketMap({
           {hover.v ? (
             <>
               <div className="tabular font-medium text-accent">
-                {formatValue(hover.v.value, hover.v.unit)} {formatMoe(hover.v.moe, hover.v.unit) ?? ""}
+                {formatObservationValue(hover.v.value, hover.v.unit, undefined, data.metric)} {formatMoe(hover.v.moe, hover.v.unit) ?? ""}
               </div>
               {hover.v.value === null && <div className="text-ink-2">{missingReasonText(hover.v.missing_reason)}</div>}
               {hover.v.reliability && <div className="text-ink-2">{RELIABILITY_TEXT[hover.v.reliability]}</div>}

@@ -1,6 +1,6 @@
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
-import { formatMoe, formatValue, missingReasonText, productName, reliabilityOf } from "@/lib/format";
+import { formatMoe, formatObservationValue, formatValue, missingReasonText, productName, reliabilityOf } from "@/lib/format";
 import { geoKey, parseGeo } from "@/lib/selection";
 import type { Comparison, Envelope } from "@/types/api";
 
@@ -47,7 +47,11 @@ export function CompareResult({ env, metricName, unit }: { env: Envelope<Compari
               <th scope="row" className="!font-normal !text-ink">{v.geo_name ?? v.geo_id}</th>
               <td>{v.period_label}</td>
               <td className="num" data-testid="comparison-value">
-                {v.value === null ? <span title={missingReasonText(v.missing_reason)}>Unavailable</span> : formatValue(v.value, v.unit)}
+                {v.value === null ? (
+                  <span title={missingReasonText(v.missing_reason)}>Unavailable</span>
+                ) : (
+                  formatObservationValue(v.value, v.unit, v.quality_flags, v.metric_code)
+                )}
               </td>
               <td className="num">{formatMoe(v.moe, v.unit) ?? "—"}</td>
               <td>

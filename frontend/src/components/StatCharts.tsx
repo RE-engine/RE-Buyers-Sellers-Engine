@@ -486,6 +486,9 @@ export function ServerDistributionPanel({
       <div className="flex flex-wrap gap-3 text-ink-2 tabular">
         <span>n = <strong className="text-ink">{s.n.toLocaleString()}</strong></span>
         <span>CV&gt;30% excluded <strong className="text-ink">{d.excluded_unreliable}</strong></span>
+        {typeof d.excluded_censored === "number" && d.excluded_censored > 0 && (
+          <span>Capped/censored excluded <strong className="text-ink">{d.excluded_censored}</strong></span>
+        )}
         <span>P25 <strong className="text-ink">{formatValue(s.percentiles.p25, unit)}</strong></span>
         <span>Median <strong className="text-ink">{formatValue(s.percentiles.p50, unit)}</strong></span>
         <span>P75 <strong className="text-ink">{formatValue(s.percentiles.p75, unit)}</strong></span>
@@ -613,6 +616,9 @@ export function ServerRelationshipPanel({
           Server Pearson r = <strong className="text-ink">{d.association.pearson_r.toFixed(3)}</strong> (95% Fisher-z CI{" "}
           {d.association.pearson_ci95[0].toFixed(3)} to {d.association.pearson_ci95[1].toFixed(3)}) · Spearman ρ ={" "}
           <strong className="text-ink">{d.association.spearman_rho?.toFixed(3) ?? "—"}</strong>
+          {d.excluded_censored && (d.excluded_censored.x > 0 || d.excluded_censored.y > 0) && (
+            <> · Capped excluded (x={d.excluded_censored.x}, y={d.excluded_censored.y})</>
+          )}
         </p>
       )}
       <CrossMarketScatter points={pts} xLabel={xLabel} yLabel={yLabel} xUnit={xUnit} yUnit={yUnit} geoType={geoType} />

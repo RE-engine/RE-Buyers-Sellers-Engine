@@ -10,7 +10,16 @@ export type GeoType =
   | "school_district_elementary"
   | "school_district_secondary";
 
-export type MapGeoType = "state" | "county" | "metro";
+export type ExtendedGeoType =
+  | GeoType
+  | "micropolitan"
+  | "zcta"
+  | "tract"
+  | "block_group"
+  | "attendance_zone"
+  | "parcel";
+
+export type MapGeoType = "state" | "county" | "metro" | "micropolitan" | "zcta" | "tract" | "block_group" | "parcel";
 
 export interface Page {
   limit: number;
@@ -490,6 +499,65 @@ export interface IndexCatalog {
   notes: string[];
 }
 
+export interface PropertyTransactionRecord {
+  transaction_id: string;
+  parcel_id: string | null;
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  state_fips: string;
+  county_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  sale_date: string;
+  recorded_price_usd: number;
+  price_per_sqft: number | null;
+  property_type: string;
+  arms_length: boolean | null;
+  transaction_class: string;
+  source_id: string;
+  release_id: string;
+  published_at: string | null;
+}
+
+export interface PropertyTransactionSummary {
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  period_label: string;
+  transaction_count: number;
+  arms_length_count: number | null;
+  median_sale_price_usd: number | null;
+  p25_sale_price_usd: number | null;
+  p75_sale_price_usd: number | null;
+  median_price_per_sqft: number | null;
+  total_volume_usd: number | null;
+  small_sample_warning: boolean;
+  source_id: string;
+  release_id: string;
+}
+
+export interface ParcelRecord {
+  parcel_id: string;
+  jurisdiction_fips: string;
+  jurisdiction_name: string;
+  state_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  situs_address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  land_area_sqft: number | null;
+  building_area_sqft: number | null;
+  year_built: number | null;
+  property_class: string | null;
+  assessed_value_usd: number | null;
+  tax_amount_usd: number | null;
+  last_sale_date: string | null;
+  last_sale_price_usd: number | null;
+  effective_date: string | null;
+  source_id: string;
+  limitations: string[];
+}
+
 export interface IndexComponentMeta {
   component: string;
   label: string;
@@ -633,6 +701,7 @@ export interface DistributionAnalyticsData {
   state: string | null;
   release: ScreenReleaseMeta;
   excluded_unreliable: number;
+  excluded_censored?: number;
   n: number;
   minimum_n: number;
   withheld?: string;
@@ -659,6 +728,7 @@ export interface RelationshipAnalyticsData {
   state: string | null;
   releases: { x: ScreenReleaseMeta; y: ScreenReleaseMeta };
   excluded_unreliable: { x: number; y: number };
+  excluded_censored?: { x: number; y: number };
   n: number;
   minimum_n: number;
   withheld?: string;
@@ -763,6 +833,65 @@ export interface RentVsBuyResponse {
   notes: string[];
 }
 
+export interface PropertyTransactionRecord {
+  transaction_id: string;
+  parcel_id: string | null;
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  state_fips: string;
+  county_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  sale_date: string;
+  recorded_price_usd: number;
+  price_per_sqft: number | null;
+  property_type: string;
+  arms_length: boolean | null;
+  transaction_class: string;
+  source_id: string;
+  release_id: string;
+  published_at: string | null;
+}
+
+export interface PropertyTransactionSummary {
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  period_label: string;
+  transaction_count: number;
+  arms_length_count: number | null;
+  median_sale_price_usd: number | null;
+  p25_sale_price_usd: number | null;
+  p75_sale_price_usd: number | null;
+  median_price_per_sqft: number | null;
+  total_volume_usd: number | null;
+  small_sample_warning: boolean;
+  source_id: string;
+  release_id: string;
+}
+
+export interface ParcelRecord {
+  parcel_id: string;
+  jurisdiction_fips: string;
+  jurisdiction_name: string;
+  state_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  situs_address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  land_area_sqft: number | null;
+  building_area_sqft: number | null;
+  year_built: number | null;
+  property_class: string | null;
+  assessed_value_usd: number | null;
+  tax_amount_usd: number | null;
+  last_sale_date: string | null;
+  last_sale_price_usd: number | null;
+  effective_date: string | null;
+  source_id: string;
+  limitations: string[];
+}
+
 export interface SellerProceedsResponse {
   kind: "calculator";
   assumptions: Record<string, number>;
@@ -775,4 +904,63 @@ export interface SellerProceedsResponse {
     excluded: string[];
   };
   notes: string[];
+}
+
+export interface PropertyTransactionRecord {
+  transaction_id: string;
+  parcel_id: string | null;
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  state_fips: string;
+  county_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  sale_date: string;
+  recorded_price_usd: number;
+  price_per_sqft: number | null;
+  property_type: string;
+  arms_length: boolean | null;
+  transaction_class: string;
+  source_id: string;
+  release_id: string;
+  published_at: string | null;
+}
+
+export interface PropertyTransactionSummary {
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  period_label: string;
+  transaction_count: number;
+  arms_length_count: number | null;
+  median_sale_price_usd: number | null;
+  p25_sale_price_usd: number | null;
+  p75_sale_price_usd: number | null;
+  median_price_per_sqft: number | null;
+  total_volume_usd: number | null;
+  small_sample_warning: boolean;
+  source_id: string;
+  release_id: string;
+}
+
+export interface ParcelRecord {
+  parcel_id: string;
+  jurisdiction_fips: string;
+  jurisdiction_name: string;
+  state_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  situs_address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  land_area_sqft: number | null;
+  building_area_sqft: number | null;
+  year_built: number | null;
+  property_class: string | null;
+  assessed_value_usd: number | null;
+  tax_amount_usd: number | null;
+  last_sale_date: string | null;
+  last_sale_price_usd: number | null;
+  effective_date: string | null;
+  source_id: string;
+  limitations: string[];
 }

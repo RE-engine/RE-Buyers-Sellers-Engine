@@ -75,10 +75,16 @@ const PRODUCTS: Record<string, string> = {
   fhfa_hpi: "FHFA HPI",
   bls_laus: "BLS LAUS",
   fhfa_hpi_county: "FHFA county HPI (annual)",
+  fhfa_hpi_zip5: "FHFA ZIP5 HPI (annual)",
   bps: "Census BPS",
   qcew: "BLS QCEW",
   pmms: "Freddie Mac PMMS",
   realtor: "Realtor.com",
+  hud_fmr: "HUD Fair Market Rent",
+  hud_safmr: "HUD Small Area FMR",
+  hud_usps: "HUD-USPS Crosswalk",
+  alfred: "ALFRED Vintages",
+  nces_ccd: "NCES CCD",
 };
 
 export function productName(p: string): string {
@@ -97,6 +103,15 @@ const SOURCES: Record<string, string> = {
   bls_qcew: "BLS QCEW Covered Employment",
   freddie_pmms: "Freddie Mac PMMS",
   realtor_inventory: "Realtor.com Inventory (Gated)",
+  hud_fmr: "HUD Fair Market Rents",
+  hud_usps_crosswalk: "HUD-USPS ZIP Crosswalk",
+  alfred_fhfa: "ALFRED FHFA Historical Vintages",
+  school_districts: "NCES EDGE & CCD School Districts",
+  redfin_datacenter: "Redfin Data Center (Non-Commercial)",
+  zillow_research: "Zillow Research (Bridge Required)",
+  regrid_parcels: "Regrid Parcel Data (Licensed)",
+  attom_property: "ATTOM Property & Deeds (Licensed)",
+  mls_reso: "RESO Web API MLS Feeds (Licensed)",
 };
 
 export function sourceName(s: string): string {
@@ -108,10 +123,55 @@ export const GEO_TYPE_LABEL: Record<string, string> = {
   state: "State",
   county: "County",
   metro: "Metro area",
+  micropolitan: "Micropolitan area",
+  zcta: "ZCTA (approximates ZIP)",
+  tract: "Census tract",
+  block_group: "Census block group",
   school_district_unified: "Unified school district",
   school_district_elementary: "Elementary school district",
   school_district_secondary: "Secondary school district",
+  attendance_zone: "School attendance zone",
+  parcel: "Parcel",
 };
+
+/** Format a value, displaying Census top-coded / bottom-coded intervals as cap labels (e.g. "$3,500+"). */
+export function formatObservationValue(
+  value: number | null | undefined,
+  unit: string | null | undefined,
+  flags?: string[] | null,
+  metricCode?: string | null,
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return UNAVAILABLE;
+  const f = flags ?? [];
+  const isTop = f.includes("top_coded");
+  const isBottom = f.includes("bottom_coded");
+  if (isTop) {
+    if (metricCode === "acs_median_gross_rent" || value === 3501) return "$3,500+";
+    if (metricCode === "acs_median_real_estate_taxes" || value === 10001) return "$10,000+";
+    if (metricCode === "acs_median_household_income" || value === 250001) return "$250,000+";
+    if (unit === "USD" || unit === "usd_nominal") {
+      const cap = value % 10 === 1 ? value - 1 : value;
+      return `${formatValue(cap, unit)}+`;
+    }
+    return `${formatValue(value, unit)}+`;
+  }
+  if (isBottom) {
+    if (metricCode === "acs_median_gross_rent" || value === 99) return "<$100";
+    if (metricCode === "acs_median_real_estate_taxes" || value === 199) return "<$200";
+    if (metricCode === "acs_median_household_income" || value === 2499) return "<$2,500";
+    if (unit === "USD" || unit === "usd_nominal") {
+      const floor = value % 10 === 9 ? value + 1 : value;
+      return `<${formatValue(floor, unit)}`;
+    }
+    return `<${formatValue(value, unit)}`;
+  }
+  return formatValue(value, unit);
+}
+
+export function isCensoredFlags(flags?: string[] | null): boolean {
+  if (!flags) return false;
+  return flags.includes("top_coded") || flags.includes("bottom_coded") || flags.includes("unrecognized_censoring_code");
+}
 
 const FLAG_TEXT: Record<string, string> = {
   moe_approximate: "MOE approximated from components",

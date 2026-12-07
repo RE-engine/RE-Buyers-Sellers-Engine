@@ -1,4 +1,4 @@
-import { flagText, formatDate, formatMoe, formatValue, missingReasonText, productName, RELIABILITY_TEXT, reliabilityOf, sourceName } from "@/lib/format";
+import { flagText, formatDate, formatMoe, formatObservationValue, missingReasonText, productName, RELIABILITY_TEXT, reliabilityOf, sourceName } from "@/lib/format";
 import type { Observation } from "@/types/api";
 
 export function ReliabilityBadge({ grade }: { grade: string | null }) {
@@ -28,7 +28,7 @@ export function MetricCard({ obs, name, caveat }: { obs: Observation; name: stri
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">{name}</h3>
         <p className={`mt-1.5 text-2xl font-semibold tabular tracking-tight ${missing ? "text-na" : "text-ink"}`} data-testid="metric-value">
-          {formatValue(obs.value, obs.unit)}
+          {formatObservationValue(obs.value, obs.unit, obs.quality_flags, obs.metric_code)}
         </p>
         {missing ? (
           <p className="mt-0.5 text-xs text-ink-2">{missingReasonText(obs.missing_reason)}</p>
