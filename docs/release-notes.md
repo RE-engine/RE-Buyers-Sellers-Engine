@@ -3,9 +3,9 @@
 **Branch:** `alex/integration-2026-12-06-v3`. Local only; not pushed or merged.
 
 **Composition:**
-- `alex/development` at `9fded20` (Antigravity's committed stabilization work);
-- merged with `alex/backend-intelligence` at `4e598f0`;
-- plus this documentation commit.
+- `alex/development` at `9fded20`, merged with `alex/backend-intelligence` at `4e598f0`;
+- the release documentation;
+- `alex/development` re-merged at `cd0f370` (Antigravity's accessibility fixes, `80b2f4b`).
 
 **Data:** snapshot `snap-5fee0f4b1d90352f`, transform version 5, forecast version 6.
 
@@ -53,16 +53,19 @@
 |---|---|
 | Lockfile, Python environment | Pass |
 | Backend tests | 308 passed |
-| Typecheck; frontend unit tests; production build | Pass; 46 passed; pass |
+| Typecheck; frontend unit tests; production build | Pass; 47 passed; pass |
 | Real-data route sweep (no 5xx, no look-ahead, horizons under 12 months, every metric catalogued) | No failures |
-| Browser journeys, accessibility (axe, WCAG 2.1 A/AA) and 320 px reflow | 65 passed, 1 skipped (performance test, run by the benchmark), **3 failed** (below) |
+| Browser journeys, accessibility (axe, WCAG 2.1 A/AA) and 320 px reflow | 68 passed, 0 failed, 1 skipped (the performance test, run by the benchmark instead) |
 | `pip-audit`, `npm audit` | No known vulnerabilities |
 | Benchmarks | All standard API queries under 0.75 s; map 0.89 s warm (target 3 s); pages 0.10–0.25 s warm; peak RSS 224 MB |
 | Rebuild reproducibility | The isolated build matches the working build: 6,476,627 rows, identical content hash |
 | Backup | Create, restore and verify on the real record: 2,033 files, no problems |
 | Data quality | 426 series: 374 ok, 28 unreliable, 17 incomplete, 7 undated, 7 unavailable (by design) |
 
-**The 3 failures, all frontend accessibility, all on pages with uncommitted edits in Antigravity's checkout:**
+`validate.sh --audit` ends "all checks passed".
+
+**Resolved during integration.** The first run of this candidate, at `797516b`, had 3 accessibility failures. They
+were fixed by Antigravity in `80b2f4b`:
 
 | Page | axe rule | Element |
 |---|---|---|

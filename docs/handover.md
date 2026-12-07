@@ -119,11 +119,15 @@ the candidate is not ready to fast-forward `alex/development`, and doing so need
 `snap-5fee0f4b1d90352f`, transform version 5, forecast version 6. Its content hash matches the working build.
 
 **Results.** See [release notes](release-notes.md) for the table.
-- 308 backend tests and 46 frontend unit tests passed; typecheck and build pass.
-- The sweep has no failures; both dependency audits are clean; benchmarks are within targets.
-- Browser suite: 65 passed, 1 skipped, **3 failed**. These are frontend accessibility failures on `/data/`,
-  `/screener/` and `/history/`. The specs are Antigravity's own new tests (`e046d8c`), and its checkout holds
-  uncommitted edits to exactly those three pages.
+- After `alex/development` was re-merged at `cd0f370`, `validate.sh --audit` ends "all checks passed":
+  - 308 backend tests and 47 frontend unit tests;
+  - typecheck and build;
+  - the sweep, with no failures;
+  - 68 browser tests passed, 1 skipped by design;
+  - both dependency audits clean.
+- Benchmarks are within targets.
+- The first run had 3 accessibility failures, on `/data/`, `/screener/` and `/history/`. Antigravity fixed them in
+  `80b2f4b`.
 
 **Backend work in this pass:**
 - ACS B25064 and B25103, with verified cap codes. The guard flags any future open-interval code that is not
@@ -132,10 +136,8 @@ the candidate is not ready to fast-forward `alex/development`, and doing so need
 - The backup lock is now probed with `flock`.
 - [Decision matrix](owner-decision-matrix.md) and [acquisition plans](research/acquisition-plans.md).
 
-**Development stops here.** Pending human review:
-1. Antigravity commits its fixes for the three pages.
-2. Re-integrate (commands in [release-checklist.md](release-checklist.md#promotion)), then re-validate.
-3. Approve promotion.
+**Development stops here.** The candidate is ready for human review. Promotion commands are in
+[release-checklist.md](release-checklist.md#promotion), step 2 onward.
 
 [Known limitations](known-limitations.md).
 

@@ -39,19 +39,19 @@ Run on the declared hardware. Record the output in `docs/progress.md`. Owner dec
 
 - [x] `validate.sh --audit` on `alex/integration-2026-12-06-v3` against an isolated v5 build of
   `snap-5fee0f4b1d90352f`:
-  - 308 backend tests, 46 unit tests, typecheck, build, sweep and audits pass;
-  - browser suite: 65 passed, 1 skipped, **3 failed** (frontend accessibility on `/data/`, `/screener/`,
-    `/history/`; see [release notes](release-notes.md)).
+  - first run (`797516b`): 3 frontend accessibility failures;
+  - after re-merging `alex/development` at `cd0f370`: all checks passed (308 backend tests, 47 unit tests,
+    typecheck, build, sweep, 68 browser tests with 1 skipped by design, audits clean).
 - [x] Benchmarks within targets (map 0.89 s warm, peak RSS 224 MB). Backup create, restore and verify are clean.
-- [ ] The three accessibility failures are fixed and committed by Antigravity, and the candidate is re-validated
-  with 0 failures.
+- [x] The three accessibility failures were fixed and committed by Antigravity (`80b2f4b`), and the candidate was
+  re-validated with 0 failures.
 - [ ] Human approval to promote.
 
 ## Promotion
 
 **Run nothing here without the required approval.** Never force-push.
 
-**1. After Antigravity commits its fixes,** bring them into the candidate and re-validate in its worktree. Use an
+**1. Done for `cd0f370`.** Repeat only if `alex/development` moves again: bring the new commits into the candidate and re-validate in its worktree. Use an
 isolated data directory: raw symlinked, metadata copied.
 
 ```sh
