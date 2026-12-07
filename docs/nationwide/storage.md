@@ -11,6 +11,8 @@ download or rebuild (`df -g .`). This file is the coordination record: add your 
 | Start of the nationwide work | 53 GiB |
 | Lowest during a build | 35 GiB (the build stopped for exceeding the temp budget); 43 GiB since the fix (sampled every 5 s) |
 | After the v8 build, intermediate builds removed | 48 GiB |
+| Lowest during the v9 build (sampled every 5 s) | 42.1 GiB |
+| After the v9 build, forecasts and segments | 45 GiB |
 
 ## Persistent data added by the backend (raw files are content-addressed and kept)
 
@@ -23,6 +25,12 @@ download or rebuild (`df -g .`). This file is the coordination record: add your 
 | Census BPS permit-office files, 2014–2025 | 35 MB |
 | **Raw total** | **about 0.77 GB** |
 | One processed build (`data/processed/<snap>/v8`: core, forecasts and segments 118 MB; small-area store 319 MB) | 437 MB |
+| Property records, raw (transform v9): DC sales 4 MB and CAMA 2 MB, NYC sales 19 MB and PLUTO 12 MB, Maryland 52 MB, New Jersey 74 MB, Florida SDF 67 county zips 42 MB | 205 MB |
+| Census new-home sales, construction and HVS workbooks | 1 MB |
+| v9 build: core and forecasts 119 MB; property records and roll (`property_sales` 161 MB, `property_parcels` 80 MB, tract statistics 0.4 MB) | 360 MB |
+| Stage cache (`data/cache/stages`): property 241 MB and small-area 318 MB, both **hardlinked** into the v9 build (and the small-area files into v8): no extra blocks | 0 MB extra |
+
+Total new persistent data through v9: about 1.8 GB of the 20 GiB budget (raw 1.0 GB, builds v8 and v9 0.8 GB).
 
 `data/` in this worktree is an APFS clone (`cp -cRp`) of the main checkout's data: unchanged files share blocks, so
 `du` overstates what the clone costs. Not acquired, because of terms or size: nationwide parcels and deeds (hundreds
@@ -41,6 +49,29 @@ spills whole, sorts run one leading-key chunk at a time (`copy_sorted`), the reg
 time, and a hard `SPILL_CAP` of 4 GB per connection (`pipelines/common/sql.py`). The stages run one after another and
 every temporary file is removed when the build finishes or fails.
 
+## Build performance (v9, snapshot `snap-834d22e9340c2b55`)
+
+| Measure | Value |
+|---|---|
+| Wall time | 438 s (was 900 s): core transforms 183 s, property stage 169 s, load 64 s, small-area store **reused from the stage cache (0.05 s, was 643 s)**, registry 21 s; forecasts and segments 23 s |
+| Peak resident memory | 1.63 GB |
+| Core observations | 9,434,019 (+48,586: Census new-home sales 13,174, construction 20,346, HVS 13,306, property state and county 1,760) |
+| Small-area observations | 63,802,499 (unchanged, reused) + 171,718 property tract rows = 63,974,217 |
+| Property records held locally | 8,478,520 sales read; 4,931,323 usable after cleaning (4,377,971 residential); 6,441,574 parcels |
+
+### Reliability (transform v9)
+
+- Stage cache: `pipelines/stages.py` keys an expensive stage by its code version and the sha256 of every input it
+  reads; a build with the same inputs links the cached files instead of recomputing (v9 reused the v8 small-area
+  store). A failed build resumes from its finished stages. Delete `data/cache/stages` to force a recompute.
+- Progress: every stage prints `[build] <stage> started|done|reused|failed` to stderr and the build writes
+  `data/metadata/build_progress.json` (status, stage, seconds, error): follow a build with a log watcher, not by
+  polling for a marker file. The exit code is non-zero on failure and the failing stage is named.
+- Ingest fetches hosts in parallel (up to 4, one request at a time per host). Paged query releases (ArcGIS, Socrata)
+  retry each page a bounded number of times and check the row count against the server's; a release already held
+  for the month is reused, so a rerun after a failure fetches only what is missing (the PLUTO count query answered
+  503 four times on 2026-12-07; the rerun fetched only PLUTO).
+
 ## Build performance (v8, snapshot `snap-5d94e2836bf3e0e7`)
 
 | Measure | Value |
@@ -50,6 +81,16 @@ every temporary file is removed when the build finishes or fails.
 | Core observations | 9,385,433 |
 | Small-area observations | 63,802,499 (tract 24.4M, block group 24.3M, county subdivision 4.3M, place 4.0M, ZCTA 3.9M, ZIP 1.9M, permit office 0.7M, micro 0.13M, ZIP3 0.11M) |
 | Coverage registry series | 2,212 |
+
+## API performance (v9 additions, in-process, warm median of 3)
+
+| Request | Median |
+|---|---|
+| `/parcels/status` | 208 ms |
+| `/transactions/summary` state (Florida) / county (Manhattan) / tract | 52 / 22 / 82 ms |
+| Region profile; region `census_new_homes_sold` observations | 14 / 29 ms |
+| County ranking of `property_median_sale_price` (Florida) | 46 ms |
+| Tract ranking of `property_median_sale_price` (New York) | 322 ms |
 
 ## API performance (v8, in-process, warm median of 3 after one cold call)
 

@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 AS_OF = (None, "2023-06-30", "2019-01-01")
-GEOS = [("nation", "1"), ("state", "48"), ("county", "48453"), ("county", "51019"), ("metro", "12420"), ("metro", "19100")]
+GEOS = [("nation", "1"), ("region", "3"), ("state", "48"), ("county", "48453"), ("county", "51019"), ("metro", "12420"), ("metro", "19100")]
 METRIC = "acs_median_home_value"
 
 
@@ -87,6 +87,27 @@ def small_area_requests(cur) -> list[tuple[str, dict]]:
     return out
 
 
+# Record-level property routes must refuse (records stay local); the sweep fails on any other status.
+EXPECT_STATUS = {"/parcels/search": 403, "/transactions": 403}
+
+
+def property_requests(cur) -> list[tuple[str, dict]]:
+    """Property aggregates (transform v9): status, summaries at each level, refusals, and Census region metrics."""
+    out = [("/parcels/status", {}), ("/parcels/search", {"q": "0001", "state": "11"}), ("/transactions", {"geo_type": "county", "geo_id": "11001"}),
+           ("/observations", {"metric": "census_new_homes_sold", "geo_type": "region", "limit": 20}),
+           ("/observations", {"metric": "census_rental_vacancy_rate", "geo_type": "state", "limit": 20}),
+           ("/rankings", {"metric": "property_median_sale_price", "geo_type": "county", "state": "12"})]
+    for gt, gid in (("state", "12"), ("state", "34"), ("county", "12086"), ("county", "24031"), ("county", "36061"),
+                    ("county", "11001"), ("county", "48453")):
+        out.append(("/transactions/summary", {"geo_type": gt, "geo_id": gid}))
+    if cur is not None:
+        row = cur.execute("""SELECT geo_id FROM small_area_observations WHERE geo_type = 'tract' AND metric_code = 'property_median_sale_price'
+                             AND value IS NOT NULL ORDER BY geo_id LIMIT 1""").fetchone()
+        if row:
+            out += [("/transactions/summary", {"geo_type": "tract", "geo_id": row[0]}), (f"/small-areas/tract/{row[0]}", {})]
+    return out
+
+
 def _walk(x, key: str):
     if isinstance(x, dict):
         for k, v in x.items():
@@ -143,6 +164,8 @@ def main() -> int:
     c = TestClient(app, raise_server_exceptions=False)
     status, failures, n = Counter(), [], 0
     extra = small_area_requests(snap.cursor() if snap.has_small_area() else None)
+    if snap.has("property_releases"):
+        extra += property_requests(snap.cursor() if snap.has_small_area() else None)
     for path, params in requests(geos, snap.snapshot_id) + extra:
         template = next((t for t in takes_as_of if _matches(t, path)), None)
         for as_of in AS_OF if template and takes_as_of[template] else (None,):
@@ -153,7 +176,8 @@ def main() -> int:
             n += 1
             status[r.status_code] += 1
             body = r.json() if r.headers.get("content-type", "").startswith("application/json") else None
-            probs = ([f"status {r.status_code}"] if r.status_code >= 500 else []) + (check(body, as_of, path) if r.status_code == 200 else [])
+            probs = ([f"status {r.status_code}"] if r.status_code >= 500 else []) + \
+                ([f"status {r.status_code}, expected {EXPECT_STATUS[path]}"] if path in EXPECT_STATUS and r.status_code != EXPECT_STATUS[path] else []) + (check(body, as_of, path) if r.status_code == 200 else [])
             code = (body or {}).get("error", {}).get("code") if isinstance(body, dict) and r.status_code >= 400 else None
             if a.json:
                 print(json.dumps({"path": path, "as_of": as_of, "status": r.status_code, "code": code, "problems": probs}))

@@ -9,7 +9,7 @@ source (N2). Record-level rows stay local (`serve_records: false`); only statist
 
 | Jurisdiction | Source (fetch) | Sale prices | Arm's-length typing | History | Geography |
 |---|---|---|---|---|---|
-| District of Columbia | OTR sales and residential CAMA (ArcGIS REST) | recorded | `QUALIFIED` Q / U | full, 2000 on | state, county, (no tract field) |
+| District of Columbia | OTR sales and residential CAMA (ArcGIS REST) | recorded | `QUALIFIED` Q / U | full, 2000 on | state, county (no tract field); residential = the residential CAMA file (single-family and row houses: condominiums are not in it) |
 | New York City | DOF annualized and rolling sales (Socrata); DCP PLUTO tax lots | recorded | none documented: `unknown` | full, 2000 on | county, tract (2020) |
 | Maryland | SDAT statewide parcel layer, last transfer (ArcGIS REST, MD iMAP) | recorded (`CONSIDR1`) | `CONVEY1` meaning not documented in reach: `unknown` | last sale per parcel | state, county, tract |
 | New Jersey | MOD-IV composite parcels (ArcGIS REST, NJOGIS) | recorded (`SALE_PRICE`) | `SALES_CODE` not documented in reach: `unknown` | last sale per parcel | state, county |
