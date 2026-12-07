@@ -32,12 +32,51 @@ or removed.** No frontend file was modified on this branch.
 - `qcew_employment`, `qcew_avg_annual_pay`, `qcew_establishments` (BLS QCEW; nation, state, county, metro; annual);
 - `pmms_30yr_fixed_rate`, `pmms_15yr_fixed_rate` (Freddie Mac, nation, weekly).
 
+Second pass (same day): the same BPS and QCEW metric codes gain sub-annual rows, told apart by `category`:
+
+- BPS `category = "monthly"` (county and metro, 2000-01 onward; 2015-04 is missing because the Census server refuses
+  that file). Annual rows keep `category = ""`. Monthly county values are first-published estimates (flag
+  `monthly_county_estimate`) and do not sum exactly to the annual file.
+- QCEW `qcew_employment` with `category = "quarterly"` (2014Q1 onward; mean of the three months; not seasonally adjusted:
+  compare with the same quarter a year earlier).
+
+Clients that read these metrics should pass `category` or filter on it; a query without it now mixes frequencies.
+
 Display names are in `configs/metrics.yaml`. The `rdc_*` listing metrics are catalogued but have no data until
 owner decision 18.
 
+## Index metadata (second pass; additive fields only)
+
+- Every index definition (`/indices`, `/indices/{index}` `data.index`, and each entry of
+  `/geographies/{type}/{id}/indices`) gains:
+  - `kind: "descriptive_indicator"`;
+  - `methodology` (a doc path);
+  - `limitations` (strings to show near the score);
+  - `validation`, which is one of:
+    - `{status: "experimental_evidence", spearman: {mean, ci95, n_origins}, baseline_momentum, difference_from_momentum, weighting_comparison, horizon_months, snapshot_id, document}`;
+    - `{status: "not_validated", reason}`;
+    - `{status: "not_available"}`.
+- `/indices/{index}` `data.coverage`: `{geographies_with_inputs, scored, scored_share, oldest_component_period,
+  latest_component_available_from}`.
+- UI: if validation is shown, show it as weak evidence. For buyer demand, the mean is 0.16 against 0.43 for
+  momentum, with an interval that includes zero.
+
+## Forecast changes (second pass, `FORECAST_VERSION` 6)
+
+- **Population forecasts are no longer published.** Its horizons (1 to 5 years) end 12 months or more after the
+  origin period, which breaks the under-12-month policy. It is research-only (`python -m backend.app.forecasting.run
+  --target population_growth` writes `research_*` files that the API does not serve). `/forecasts/targets`,
+  `/forecasts/evaluations` and geography forecasts no longer return `population_growth`. The target is still defined, so
+  a request filtered to it returns an empty page, not `unknown_target`.
+- **New target `property_value_change_monthly`:** the national purchase-only index, monthly, at horizons 1, 3, 6 and 9
+  (`horizon_unit: "month"`). `horizon_unit` was `"quarter" | "year"` and is now `"month" | "quarter" | "year"`
+  (`frontend/src/types/api.ts:273` should widen the union; `plural()` already renders "3 months").
+- Every published forecast now satisfies `months_ahead < 12` and target period − origin period < 11.5 months
+  (asserted at build time and checked by `scripts/sweep.py` for every target).
+
 ## Operational note
 
-`TRANSFORM_VERSION` is now 3. After this branch is merged, the current snapshot must be rebuilt
+`TRANSFORM_VERSION` is now 4 (was 3 after the first pass). After this branch is merged, the current snapshot must be rebuilt
 (`uv run python -m pipelines.build`, about 80 s here). Until then the API answers 409 `snapshot_not_built`. Ingest
 the new sources first:
 

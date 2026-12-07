@@ -71,11 +71,13 @@ def check(body, as_of: str | None, path: str) -> list[str]:
         if late:
             problems.append(f"available_from after as_of {as_of}: {late[:3]}")
     if "forecast" in path and isinstance(body, dict) and isinstance(body.get("data"), list):
-        recs = [r for r in body["data"] if isinstance(r, dict) and str(r.get("target", "")).startswith("property_value")]
-        ahead = [r.get("months_ahead", r.get("max_months_ahead")) for r in recs]  # per forecast, or the target's maximum
-        long = [m for m in ahead if m is None or m >= 12]
+        # Every published forecast of every target: per forecast (months_ahead) or the target's maximum.
+        recs = [r for r in body["data"] if isinstance(r, dict) and r.get("target")
+                and ({"months_ahead", "max_months_ahead", "point"} & r.keys())]
+        long = [(r["target"], r.get("months_ahead", r.get("max_months_ahead"))) for r in recs
+                if r.get("months_ahead", r.get("max_months_ahead")) is None or r.get("months_ahead", r.get("max_months_ahead")) >= 12]
         if long:
-            problems.append(f"property-value forecast not under 12 months: {long[:3]}")
+            problems.append(f"forecast not under 12 months: {long[:3]}")
         if recs and not any("xperimental" in n for n in body.get("notes") or []):
             problems.append("forecast response without the experimental note")
     return problems
