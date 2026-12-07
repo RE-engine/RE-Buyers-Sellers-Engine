@@ -26,6 +26,10 @@ GEOS = [("nation", "1"), ("state", "48"), ("county", "48453"), ("county", "51019
 METRIC = "acs_median_home_value"
 
 
+SCREEN = {"geo_type": "county", "filter": ["acs_median_home_value:lt:400000", "pep_population:gte:50000"],
+          "column": "acs_median_household_income", "sort": ["acs_median_home_value:asc"], "limit": 20}
+
+
 def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict]]:
     """(path, params) pairs; as_of is added by the caller where the route takes it."""
     out = [("/health", {}), ("/snapshots", {}), (f"/snapshots/{snapshot}/releases", {}), ("/metrics", {}),
@@ -38,7 +42,10 @@ def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict
            ("/segments", {}), ("/intelligence/expansion/events", {"limit": 5}), ("/intelligence/expansion/summary", {}),
            ("/intelligence/expansion/event-study", {}), ("/intelligence/expansion/power", {"trials": 5}),
            ("/intelligence/school-districts/status", {}), ("/intelligence/school-districts/rankings", {"state": "48"}),
-           ("/intelligence/school-districts/premium-analysis", {}), ("/indices", {}), ("/data/freshness", {})]
+           ("/intelligence/school-districts/premium-analysis", {}), ("/indices", {}), ("/data/freshness", {}),
+           ("/screen", SCREEN), ("/screen.csv", SCREEN),
+           ("/screen", {"geo_type": "metro", "filter": ["bls_unemployment_rate:lt:5", "fhfa_hpi_po_sa@quarterly:gt:0"],
+                        "sort": "bls_unemployment_rate:asc", "limit": 20})]
     out += [(f"/indices/{i}", {"geo_type": gt, "limit": 20}) for i in ("buyer_demand", "seller_pressure", "market_liquidity",
             "migration_momentum", "affordability", "supply_demand_imbalance", "market_risk", "opportunity") for gt in ("county", "metro")]
     for t, g in geos:
@@ -70,6 +77,8 @@ def check(body, as_of: str | None, path: str) -> list[str]:
         late = sorted({str(v)[:10] for v in _walk(body, "available_from") if v and str(v)[:10] > as_of})
         if late:
             problems.append(f"available_from after as_of {as_of}: {late[:3]}")
+        if isinstance(body, dict) and "available_as_of" in body and not isinstance(body.get("excluded_undated_releases"), list):
+            problems.append("as-of envelope without excluded_undated_releases")
     if "forecast" in path and isinstance(body, dict) and isinstance(body.get("data"), list):
         # Every published forecast of every target: per forecast (months_ahead) or the target's maximum.
         recs = [r for r in body["data"] if isinstance(r, dict) and r.get("target")

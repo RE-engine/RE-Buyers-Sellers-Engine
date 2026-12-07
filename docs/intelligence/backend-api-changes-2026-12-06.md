@@ -83,9 +83,38 @@ owner decision 18.
 - `429 rate_limited` with `Retry-After` is possible only when the operator sets `RE_RATE_LIMIT_PER_MINUTE` (off by
   default).
 
+## Third pass (Phase 1 corrections; additive)
+
+- **New: `GET /api/v1/screen` and `GET /api/v1/screen.csv`.** Multi-indicator screening: repeated
+  `filter=metric[@category]:lt|lte|gt|gte:number` (1–6), `column=`, `sort=metric:asc|desc` (up to 3), `geo_type`,
+  `state`, `acs_product`, `reliability`, `as_of`, `limit`, `offset`. Response
+  `data = {config, releases, universe, matched, excluded, rows: [{geo_id, name, values: {token: {value, moe,
+  reliability, flags} | null}}]}`. Errors 422 `invalid_filter`, `invalid_sort`, `query_too_broad`; 404 `no_data`,
+  `unknown_metric`. Contract: [specs/screening.md](../specs/screening.md). Present it as a filter, never a score.
+- **New: `GET /api/v1/analytics/distribution?metric=` and `GET /api/v1/analytics/relationship?x=&y=`.** Percentiles,
+  histogram, robust outliers; Pearson (95% interval) and Spearman with scatter points. Statistics are `null` with a
+  `withheld` reason below 30 geographies. Contract: [specs/analytics.md](../specs/analytics.md).
+
+- **`availability_basis`** on every observation row (`/observations`, profiles, compare, migration, series rows,
+  exports that use the observation columns): `publication_date` (documented release date), `file_last_modified`,
+  `republished_file` (file re-posted after its publication date; the later date governs), `row_release_date` (PMMS
+  weekly rows), `source_stated_date` (FHFA county), `retrieval_date` (BLS LAUS; an upper bound) or `unknown`. Optional to show; a tooltip beside "available from" is enough.
+- **`excluded_undated_releases`** on the envelope of every JSON GET carrying `as_of`: `[{source_id, release_id,
+  availability_basis, observations}]`, the releases no as-of view can include because their availability date is
+  unknown (currently FHFA and HMDA files). `null`/absent without `as_of`. Suggested UI: a one-line note under the
+  "Data available as of" control when the list is non-empty.
+- **Reliability flags on derived ACS rates.** Rates and ratios (homeownership, vacancy, migration shares,
+  price-to-income) now carry `cv:reliable|use_caution|unreliable` in `quality_flags` like survey estimates, so the
+  existing `reliabilityFromFlags` in `frontend/src/lib/format.ts` grades them with no change. Rankings may now show a
+  grade where they showed none.
+- **Product precedence is explicit.** When a request omits `product` and an ACS 1-year and 5-year release tie on
+  period and availability, the 5-year release is chosen (before, release ids decided; the result was the same on
+  current data). School district institutional flags now use the product of the ranking or detail shown, never a mix.
+- **Home price momentum** uses one FHFA release per geography; values are unchanged on current data (one release).
+
 ## Operational note
 
-`TRANSFORM_VERSION` is now 4 (was 3 after the first pass). After this branch is merged, the current snapshot must be rebuilt
+`TRANSFORM_VERSION` is now 5 (4 after the second pass, 3 after the first). After this branch is merged, the current snapshot must be rebuilt
 (`uv run python -m pipelines.build`, about 80 s here). Until then the API answers 409 `snapshot_not_built`. Ingest
 the new sources first:
 
