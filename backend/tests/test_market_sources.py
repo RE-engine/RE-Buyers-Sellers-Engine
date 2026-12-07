@@ -68,6 +68,36 @@ def test_bps_header_drift_and_wrong_year_quarantined(tmp_path, mk):
     assert validate_release(drift, spec, tmp_path).status == "quarantined"
 
 
+def test_bps_monthly_category_flags_and_first_available(tmp_path, mk):
+    def month(m_, lm):
+        return mk("building_permits", f"co24{m_:02d}c", bps_file([ROW_A], 2024).replace("2024,", f"2024{m_:02d},"),
+                  {"kind": "bps_county_monthly", "year": 2024, "month": m_}, suffix=".txt", last_modified=lm)
+    near = month(3, datetime(2024, 4, 24, tzinfo=timezone.utc))  # posted 24 days after the month: the evidence is used
+    late = month(4, datetime(2025, 9, 1, tzinfo=timezone.utc))  # re-posted much later: the first posting is estimated
+    s = {}
+    con = run_transform(tmp_path, lambda w: s.update(bps.transform([near, late], tmp_path, w, {})))
+    rows = con.execute("""SELECT period_end, category, first_available_from, quality_flags FROM observations
+                          WHERE metric_code = 'bps_units_total' ORDER BY 1""").fetchall()
+    assert [(str(r[0]), r[1], str(r[2])) for r in rows] == [("2024-03-31", "monthly", "2024-04-24"), ("2024-04-30", "monthly", "2024-06-29")]
+    assert "monthly_county_estimate" in rows[0][3] and "first_available_estimated" not in rows[0][3]
+    assert "first_available_estimated" in rows[1][3]
+    assert s["months"] == 2 and s["monthly_first_available_estimated"] == 1
+
+
+def test_bps_monthly_survey_month_checked(tmp_path, mk):
+    p = tmp_path / "co2403c.txt"
+    p.write_text(bps_file([ROW_A], 2024).replace("2024,", "202403,"))
+    assert bps.payload_errors(p, 2024, 3) == []
+    assert bps.payload_errors(p, 2024, 4)
+
+
+def test_bps_monthly_catalog_range_and_exclusions():
+    specs = catalog._bps({"base": "https://example.test/", "terms_url": "t", "annual_years": [2024],
+                          "monthly": {"from": "2014-11", "through": "2015-05", "exclude": ["2015-04"]}})
+    ids = [s.release_id for s in specs]
+    assert ids == ["co2024a", "co1411c", "co1412c", "co1501c", "co1502c", "co1503c", "co1505c"]
+
+
 # ---------- BLS QCEW ----------
 QCEW_HDR = ",".join(f'"{c}"' for c in qcew.REQUIRED)
 
@@ -107,6 +137,30 @@ def test_qcew_payload_checks(tmp_path):
     assert any("county totals" in e for e in qcew.payload_errors(p, 2024))
     p.write_text('"area_fips","year"\n"1","2024"\n')
     assert "schema drift" in qcew.payload_errors(p, 2024)[0]
+
+
+def qqrow(area, agg, m1, m2, m3, own="0", disc="", year=2024, q=2):
+    return f'"{area}","{own}","10","{agg}","{year}","{q}","{disc}",10,{m1},{m2},{m3},1000'
+
+
+def test_qcew_quarterly_average_category_and_availability(tmp_path, mk):
+    hdr = ",".join(f'"{c}"' for c in qcew.REQUIRED_Q)
+    rows = [qqrow("US000", 10, 900, 1000, 1100), qqrow("48453", 70, 290, 300, 310), qqrow("48491", 70, 99, 100, 101),
+            qqrow("01001", 70, "", "", "", disc="N")]
+    m = mk("bls_qcew", "qcew_2024_q2", "\n".join([hdr] + rows) + "\n", {"kind": "bls_qcew_quarterly", "year": 2024, "quarter": 2})
+    con = run_transform(tmp_path, lambda w: qcew.transform_quarterly([m], tmp_path, w, {"12420": {"48453", "48491"}}))
+    v, cat, pe, fa, flags = one(con, """SELECT value, category, period_end, first_available_from, quality_flags FROM observations
+                                        WHERE geo_type = 'county' AND geo_id = '48453' AND metric_code = 'qcew_employment'""")
+    assert (v, cat, str(pe), str(fa)) == (300, "quarterly", "2024-06-30", "2024-12-17")
+    assert {"place_of_work", "not_seasonally_adjusted", "revised_vintage_values"} <= set(flags)
+    assert one(con, "SELECT value FROM observations WHERE geo_type='nation' AND geo_id='1' AND category='quarterly'")[0] == 1000
+    assert one(con, "SELECT value FROM observations WHERE geo_type='metro' AND geo_id='12420' AND category='quarterly'")[0] == 400
+    assert one(con, "SELECT missing_reason FROM observations WHERE geo_id='01001' AND category='quarterly'")[0] == "suppressed_by_source"
+    p = tmp_path / "qq.csv"
+    p.write_text("\n".join([hdr] + rows) + "\n")
+    assert qcew.payload_errors_quarterly(p, 2024, 2, min_counties=1) == []
+    assert qcew.payload_errors_quarterly(p, 2024, 3, min_counties=1)
+    assert any("county totals" in e for e in qcew.payload_errors_quarterly(p, 2024, 2))
 
 
 # ---------- Freddie Mac PMMS ----------

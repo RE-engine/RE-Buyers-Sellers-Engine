@@ -37,9 +37,10 @@ def test_check_requires_name_and_figure_or_place():
 def test_jobs_comparison_uses_year_before_announcement():
     con = duckdb.connect()
     con.execute("""CREATE TABLE observations_by_metric AS SELECT * FROM (VALUES
-        ('qcew_employment', 'county', '48085', DATE '2013-12-31', 100000.0), ('qcew_employment', 'county', '48085', DATE '2025-12-31', 150000.0),
-        ('bps_units_total', 'county', '48085', DATE '2013-12-31', 2000.0), ('bps_units_total', 'county', '48085', DATE '2025-12-31', 3000.0))
-        t(metric_code, geo_type, geo_id, period_end, value)""")
+        ('qcew_employment', 'county', '48085', DATE '2013-12-31', 100000.0, ''), ('qcew_employment', 'county', '48085', DATE '2025-12-31', 150000.0, ''),
+        ('qcew_employment', 'county', '48085', DATE '2025-06-30', 1.0, 'quarterly'),
+        ('bps_units_total', 'county', '48085', DATE '2013-12-31', 2000.0, ''), ('bps_units_total', 'county', '48085', DATE '2025-12-31', 3000.0, ''))
+        t(metric_code, geo_type, geo_id, period_end, value, category)""")
     rows = eo.outcomes(con, [EVENT, {**EVENT, "event_id": "e2", "county": None}, {**EVENT, "event_id": "e3", "announced_on": "2010-01-01"}])
     r = rows[0]
     assert (r["baseline_year"], r["latest_year"], r["county_job_change"], r["county_job_change_pct"]) == (2013, 2025, 50000.0, 50.0)

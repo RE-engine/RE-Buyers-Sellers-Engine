@@ -51,9 +51,12 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
         from pipelines.bls.laus import payload_errors
         errors += payload_errors(path, str(spec.attributes.get("series") or "").split(","))
     kind = spec.attributes.get("kind")
-    if path.is_file() and not errors and kind == "bps_county_annual":
+    if path.is_file() and not errors and kind in ("bps_county_annual", "bps_county_monthly"):
         from pipelines.census.bps import payload_errors as bps_errors
-        errors += bps_errors(path, int(spec.attributes["year"]))
+        errors += bps_errors(path, int(spec.attributes["year"]), spec.attributes.get("month"))
+    if path.is_file() and not errors and kind == "bls_qcew_quarterly":
+        from pipelines.bls.qcew import payload_errors_quarterly
+        errors += payload_errors_quarterly(path, int(spec.attributes["year"]), int(spec.attributes["quarter"]))
     if path.is_file() and not errors and kind == "bls_qcew_annual":
         from pipelines.bls.qcew import payload_errors as qcew_errors
         errors += qcew_errors(path, int(spec.attributes["year"]))

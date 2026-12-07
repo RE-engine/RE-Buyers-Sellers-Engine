@@ -146,18 +146,46 @@ def _school_districts(cfg: dict) -> list[SourceSpec]:
 
 
 def _bps(cfg: dict) -> list[SourceSpec]:
-    return [SourceSpec(source_id="building_permits", release_id=f"co{y}a", url=f"{cfg['base']}co{y}a.txt",
-                       terms_url=cfg["terms_url"], required_columns=["Survey", "FIPS", "County", "1-unit", "5+ units"],
-                       attributes={"kind": "bps_county_annual", "year": y})
-            for y in cfg["annual_years"]]
+    cols = ["Survey", "FIPS", "County", "1-unit", "5+ units"]
+    specs = [SourceSpec(source_id="building_permits", release_id=f"co{y}a", url=f"{cfg['base']}co{y}a.txt",
+                        terms_url=cfg["terms_url"], required_columns=cols, attributes={"kind": "bps_county_annual", "year": y})
+             for y in cfg["annual_years"]]
+    mo = cfg.get("monthly")
+    if mo:
+        specs += [SourceSpec(source_id="building_permits", release_id=f"co{y % 100:02d}{m:02d}c",
+                             url=f"{cfg['base']}co{y % 100:02d}{m:02d}c.txt", terms_url=cfg["terms_url"], required_columns=cols,
+                             attributes={"kind": "bps_county_monthly", "year": y, "month": m})
+                  for y, m in _months(mo["from"], mo["through"]) if f"{y}-{m:02d}" not in mo.get("exclude", [])]
+    return specs
+
+
+def _months(first: str, last: str) -> list[tuple[int, int]]:
+    y, m = map(int, first.split("-"))
+    ly, lm = map(int, last.split("-"))
+    out = []
+    while (y, m) <= (ly, lm):
+        out.append((y, m))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
 
 
 def _qcew(cfg: dict) -> list[SourceSpec]:
-    from pipelines.bls.qcew import REQUIRED
-    return [SourceSpec(source_id="bls_qcew", release_id=f"qcew_{y}_annual", url=cfg["base"].format(year=y),
-                       terms_url=cfg["terms_url"], required_columns=REQUIRED,
-                       attributes={"kind": "bls_qcew_annual", "year": y})
-            for y in cfg["annual_years"]]
+    from pipelines.bls.qcew import REQUIRED, REQUIRED_Q
+    specs = [SourceSpec(source_id="bls_qcew", release_id=f"qcew_{y}_annual", url=cfg["base"].format(year=y),
+                        terms_url=cfg["terms_url"], required_columns=REQUIRED,
+                        attributes={"kind": "bls_qcew_annual", "year": y})
+             for y in cfg["annual_years"]]
+    q = cfg.get("quarterly")
+    if q:
+        fy, fq = map(int, q["from"].split("Q"))
+        ly, lq = map(int, q["through"].split("Q"))
+        y, qq = fy, fq
+        while (y, qq) <= (ly, lq):
+            specs.append(SourceSpec(source_id="bls_qcew", release_id=f"qcew_{y}_q{qq}", url=q["base"].format(year=y, quarter=qq),
+                                    terms_url=cfg["terms_url"], required_columns=REQUIRED_Q,
+                                    attributes={"kind": "bls_qcew_quarterly", "year": y, "quarter": qq}))
+            y, qq = (y + 1, 1) if qq == 4 else (y, qq + 1)
+    return specs
 
 
 def _pmms(cfg: dict) -> list[SourceSpec]:

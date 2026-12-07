@@ -123,12 +123,20 @@ building_permits:
   terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
   base: https://www2.census.gov/econ/bps/County/
   annual_years: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+  # Monthly county files coYYMMc.txt, as first published (the annual file supersedes them). Advance `through`
+  # when a month is posted (about 25 days after it ends); a month that is not yet posted would fail the batch.
+  # exclude: months the server will not serve. co1504c.txt is listed in the directory, but every request for it
+  # returns a "Request Rejected" page (checked 2026-12-06). It stays a documented gap (no 2015-04 county
+  # month) and is not worked around. The annual file for 2015 is unaffected.
+  monthly: {from: "2000-01", through: "2026-10", exclude: ["2015-04"]}
 
 bls_qcew:
   # QCEW open data slices (no key, no request quota stated). Annual averages, all industries (industry 10).
   terms_url: https://www.bls.gov/cew/additional-resources/open-data/
   base: "https://data.bls.gov/cew/data/api/{year}/a/industry/10.csv"
   annual_years: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+  # Quarterly slices exist from 2014 (earlier years answer 404). Advance `through` about 5 months after a quarter ends.
+  quarterly: {base: "https://data.bls.gov/cew/data/api/{year}/{quarter}/industry/10.csv", from: "2014Q1", through: "2026Q2"}
 
 freddie_pmms:
   # Freddie Mac PMMS weekly history. The page states: "Information from this document may be used with proper

@@ -27,7 +27,7 @@ REGISTER = ROOT / "configs" / "intelligence" / "corporate_expansion_events.json"
 def outcomes(cur, events: list[dict]) -> list[dict]:
     series: dict[tuple[str, str], dict[int, float]] = {}
     for metric, g, y, v in cur.execute("""SELECT metric_code, geo_id, year(period_end), value FROM observations_by_metric
-                                          WHERE metric_code IN ('qcew_employment', 'bps_units_total') AND geo_type = 'county'
+                                          WHERE metric_code IN ('qcew_employment', 'bps_units_total') AND geo_type = 'county' AND category = ''
                                           AND value IS NOT NULL""").fetchall():
         series.setdefault((metric, g), {})[y] = v
     out = []
