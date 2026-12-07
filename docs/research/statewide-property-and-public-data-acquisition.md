@@ -109,3 +109,21 @@ Because **Realtor.com** (Move, Inc. personal/non-commercial TOS, Decision 18), *
 2. **Census New Residential Sales (`sold_cust.xls`) + SOC CHARS (`socXX.zip`) + HVS (`histtabs.html`) + SOMA:** Verified `HTTP 200`, `< 25 MB` total, public domain, covering new-home prices, months' supply, asking rents, and multifamily absorption.
 3. **CFPB Mortgage Performance Trends (`< 1 MB` county/metro/state CSVs):** County-level 30–89 day and 90+ day mortgage delinquency rates. Scripted fetch hit `403` WAF; browser/manual download yields `< 1 MB` CSVs with high risk-monitoring value.
 4. **FEMA National Risk Index (NRI) & EPA Smart Location Database (SLD):** County/tract 18-hazard natural risk scores (`~120 MB` CSV) and block-group walkability/transit efficiency (`~200 MB` CSV). FEMA static URL returned `403` WAF (check ArcGIS Hub mirror); EPA SLD v3 URL moved/404 and needs current `edg.epa.gov` catalog link.
+
+---
+
+## Live Endpoint Verification Addendum (2026-12-07 Round 2)
+
+Zero-disk HTTP metadata probes executed against state ArcGIS FeatureServers, Socrata, CARTO SQL, Census EITS, and FHFA NMDB endpoints confirmed:
+
+| Jurisdiction / Source | Verified Endpoint | Status & Observed Schema / Count | Credentials | Notes |
+|---|---|---|---|---|
+| **Illinois (Cook County Assessor)** | `datacatalog.cookcountyil.gov/resource/5pge-nu6u.json` & `tx2p-k2g9.json` | HTTP 200 (`pin`, `class`, `nbhd`, `hd_sf`, `est_land`, `est_bldg`, `sale_date`, `doc_no`, `sale_price`) | None | Zero-key column-selective SoQL/CSV streaming |
+| **Pennsylvania (Philadelphia OPA)** | `phl.carto.com/api/v2/sql` (`opa_properties_public`) | HTTP 200 (`583,739` rows, `max(sale_date)` `2026-10-26`) | None | Full SQL filtering; strip `owner_1`/`owner_2` PII and filter malformed legacy dates |
+| **Indiana (IGIO Parcels)** | `gisdata.in.gov/server/rest/services/Hosted/Parcel_Boundaries_of_Indiana_Current/FeatureServer/0` | HTTP 200 (`maxRecordCount=2000`; `state_parcel_id`, `parcel_id`, `prop_add`, `prop_zip`, `dlgf_prop_class_code`, `county_fips`) | None | Column-selective ArcGIS streaming across all counties |
+| **Vermont (VCGI VTPARCELS)** | `services1.arcgis.com/BkFxaEFNwHqX3tAw/.../FS_VCGI_OPENDATA_Cadastral_VTPARCELS_poly_standardized_parcels_SP_v1/FeatureServer/0` | HTTP 200 (`maxRecordCount=2000`; `SPAN`, `GLIST_SPAN`, `PROPTYPE`, `TOWN`, `TNAME`) | None | Standardized statewide cadastre joining to Grand List / PTTR |
+| **Utah (UGRC Parcels_Utah_LIR)** | `services1.arcgis.com/99lidPhWCzftIe9K/.../Parcels_Utah_LIR/FeatureServer/0` | HTTP 200 (`maxRecordCount=2000`; `PARCEL_ID`, `TOTAL_MKT_VALUE`, `LAND_MKT_VALUE`) | None | Non-disclosure state: valuation & characteristics only, no recorded sale prices |
+| **Virginia (VGIN VA_Parcels)** | `vginmaps.vdem.virginia.gov/.../VA_Parcels/FeatureServer/0` | HTTP 200 (`maxRecordCount=2000`; `VGIN_QPID`, `FIPS`, `LOCALITY`, `PARCELID`) | None | Geometry + FIPS parcel key statewide |
+| **Census HVS / NRS Bulk vs. EITS API** | `census.gov/housing/hvs/data/histtabs.html`, `census.gov/construction/nrs/index.html` | Bulk HTML/Excel/CSV HTTP 200; `api.census.gov/data/timeseries/eits/*` returned `Missing Key` | Bulk: None / EITS API: Key | Use bulk Excel/CSV release downloads rather than EITS JSON API when operating credential-free |
+| **FHFA NMDB Aggregate Statistics** | `fhfa.gov/data/national-mortgage-database-aggregate-statistics` | HTTP 200 | None | Quarterly LTV, note rate, credit score & delinquency across Nation, State & Top 100 CBSAs |
+
