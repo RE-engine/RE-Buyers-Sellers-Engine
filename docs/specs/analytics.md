@@ -20,6 +20,10 @@ and missing data by reason (`/data/quality`, and `excluded` counts in `/screen`)
 - **Minimum sample.** Fewer than 30 geographies (after reliability exclusion): `statistics` or `association` is `null`
   with `withheld` explaining why. Nothing is computed on a handful of areas.
 - **Reliability.** Values graded unreliable (CV over 30%) are left out by default and counted (`excluded_unreliable`).
+- **Capped medians.** A top- or bottom-coded median (flags `top_coded`, `bottom_coded`, `unrecognized_censoring_code`;
+  for example rent "$3,500+" stored as 3,501) is a cap code, not a value. It is always left out of the statistics,
+  whatever `reliability` says, and counted (`excluded_censored`; per axis on `/relationship`). `/screen` keeps these
+  rows, with their flags, because a cap still sorts and filters correctly.
 - **Period mismatch is stated.** When x and y describe different periods (a 5-year ACS window against a PEP year),
   `period_mismatch` says so.
 - **No causal or individual reading.** An association between area values does not show cause and does not describe

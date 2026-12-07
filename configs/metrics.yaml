@@ -401,6 +401,29 @@ metrics:
     aggregation: ratio
     caveat: "context for school-district analysis; not a measure of school demand or quality"
     priority: P1
+  # ---------- Rent and property tax medians (added 2026-12-06); proposed, same conventions ----------
+  acs_median_gross_rent:
+    source: acs
+    variables: {estimate: B25064_001E, moe: B25064_001M}
+    expected_label: "Estimate!!Median gross rent"
+    universe: renter-occupied housing units paying cash rent
+    unit: USD
+    dollar_basis: contract rent plus utilities and fuels, in release dollars
+    observation_type: survey
+    aggregation: none
+    caveat: "what current renters pay, including long-tenure leases; not an asking or market rent. Top-coded at $3,501 ('3,500+'), bottom-coded at $99"
+    priority: P1
+  acs_median_real_estate_taxes:
+    source: acs
+    variables: {estimate: B25103_001E, moe: B25103_001M}
+    expected_label: "Estimate!!Total"
+    universe: owner-occupied housing units
+    unit: USD
+    dollar_basis: annual real estate taxes reported by owners, in release dollars
+    observation_type: survey
+    aggregation: none
+    caveat: "owner-reported yearly taxes, not a tax rate or an assessment; top-coded at $10,001 ('10,000+'), bottom-coded at $199"
+    priority: P1
   irs_domestic_inflow_individuals: {source: irs_soi_migration, direction: inflow, row: "97/000", field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
   irs_domestic_outflow_individuals: {source: irs_soi_migration, direction: outflow, row: "97/000", field: n2, unit: individuals, observation_type: observed, aggregation: flow, priority: P0}
   irs_foreign_inflow_individuals: {source: irs_soi_migration, direction: inflow, row: "98/000", field: n2, unit: individuals, observation_type: observed, aggregation: sum, caveat: "filers whose prior address was abroad; filer universe", priority: P0}
@@ -456,6 +479,8 @@ display_names:
   acs_year_moved_in_distribution: "Owner units by year householder moved in"
   acs_median_household_income: "Median household income"
   acs_median_home_value: "Median home value (owner-reported)"
+  acs_median_gross_rent: "Median gross rent (renters paying cash rent)"
+  acs_median_real_estate_taxes: "Median real estate taxes paid (owners)"
   acs_moved_past_year_rate: "Moved in the past year"
   acs_mobility_by_tenure: "Movers by tenure"
   acs_price_to_income: "Home value to income ratio"

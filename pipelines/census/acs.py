@@ -24,17 +24,24 @@ MOE_CONTROLLED = "-555555555"
 # Summary-file encodings of open-ended medians (table-based SF). Flagged, never treated as exact values.
 # The home-value top code rose from 2,000,001 to 3,000,001 with the 2025 ACS. Both are kept for every year: a published
 # home-value median is rounded to $100, so neither can be a real value.
+# Rent and real-estate-tax codes read from every held release (2021-2025): each is the estimate on rows whose MOE is
+# -333333333, which Census documents as "the median falls in the lowest or upper interval of an open-ended distribution".
 CENSORED = {"B19013": {250001: "top_coded", 2499: "bottom_coded"},
-            "B25077": {3000001: "top_coded", 2000001: "top_coded", 9999: "bottom_coded"}}
+            "B25077": {3000001: "top_coded", 2000001: "top_coded", 9999: "bottom_coded"},
+            "B25064": {3501: "top_coded", 99: "bottom_coded"},
+            "B25103": {10001: "top_coded", 199: "bottom_coded"}}
+MOE_OPEN_INTERVAL = "-333333333"
 ROUNDED_TO = {"B25077": 100}  # a value off this grid is an encoding this module does not know yet
 
 
-def censoring(table: str, est: float | None) -> str | None:
+def censoring(table: str, est: float | None, open_interval: bool = False) -> str | None:
     if est is None:
         return None
     known = CENSORED.get(table, {}).get(int(est))
     if known:
         return known
+    if open_interval and table in CENSORED:  # Census says this median is a cap code, and it is not one we know
+        return "unrecognized_censoring_code"
     step = ROUNDED_TO.get(table)
     return "unrecognized_censoring_code" if step and est % step else None
 
@@ -45,6 +52,7 @@ class Cell:
     moe: float | None
     reason: str | None  # estimate missing reason
     flags: tuple[str, ...] = ()
+    open_interval: bool = False  # MOE -333333333: the estimate is an open-interval cap code
 
 
 def decode(raw_est: str, raw_moe: str) -> Cell:
@@ -69,7 +77,7 @@ def decode(raw_est: str, raw_moe: str) -> Cell:
             moe = float(m)
         except ValueError:
             moe, flags = None, ["moe_unavailable:schema_drift"]
-    return Cell(est, moe, None, tuple(flags))
+    return Cell(est, moe, None, tuple(flags), m == MOE_OPEN_INTERVAL)
 
 
 def read_shells(path: Path) -> dict[str, str]:
@@ -129,6 +137,8 @@ SIMPLE = {
     "acs_owner_occupied_units": ("B25003", 2, "housing units", "Estimate!!Total:!!Owner occupied"),
     "acs_median_household_income": ("B19013", 1, "USD", "Estimate!!Median household income in the past 12 months (in {year} inflation-adjusted dollars)"),
     "acs_median_home_value": ("B25077", 1, "USD", "Estimate!!Median value (dollars)"),
+    "acs_median_gross_rent": ("B25064", 1, "USD", "Estimate!!Median gross rent"),
+    "acs_median_real_estate_taxes": ("B25103", 1, "USD", "Estimate!!Total"),
 }
 # metric -> (table, numerator lines, denominator lines, label check for numerator, caveat flag)
 RATES = {
@@ -288,7 +298,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
                 for metric, (_, ln, unit, _) in simple.items():
                     c = row[ln]
                     flags = list(c.flags)
-                    cens = censoring(t, c.est)
+                    cens = censoring(t, c.est, c.open_interval)
                     if cens:
                         flags.append(cens)
                     if metric in bad:

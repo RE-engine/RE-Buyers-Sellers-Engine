@@ -25,6 +25,8 @@ acs:
     B25070: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     B25091: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     B23025: [1, 2, 3, 4, 5, 6, 7]
+    B25064: [1]  # median gross rent (renter-occupied units paying cash rent)
+    B25103: [1]  # median real estate taxes paid (owner-occupied units)
   core_tables: [B01003, B11001, B25001, B25002, B25003, B19013, B25077]
   releases:
     # cbsa_vintage: OMB delineation used by the release's metro estimates. 2023: ACS 2023 geography-changes page

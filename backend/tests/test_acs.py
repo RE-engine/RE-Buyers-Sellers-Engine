@@ -184,3 +184,33 @@ def test_home_value_codes_from_2025_and_unknown_codes_block_the_ratio(tmp_path, 
     assert "top_coded" in one(con, q, "48453")[0] and "unrecognized_censoring_code" in one(con, q, "48")[0]
     for g in ("48453", "48"):
         assert one(con, "SELECT value, quality_flags FROM observations WHERE metric_code='acs_price_to_income' AND geo_id=?", g) == (None, ["censored_input"])
+
+
+def test_rent_and_tax_medians_flag_cap_codes_and_unknown_open_intervals(tmp_path, mk):
+    # Codes read from the held 2021-2025 summary files: rent 3,501/99, taxes 10,001/199 (MOE -333333333 on each).
+    assert acs.censoring("B25064", 3501) == acs.censoring("B25103", 10001) == "top_coded"
+    assert acs.censoring("B25064", 99) == acs.censoring("B25103", 199) == "bottom_coded"
+    assert acs.censoring("B25064", 3476) is None and acs.censoring("B25103", 9999) is None  # real values below the caps
+    assert acs.censoring("B25064", 4001, open_interval=True) == "unrecognized_censoring_code"  # a future cap change
+    assert acs.censoring("B25077", 3000001, open_interval=True) == "top_coded"
+    assert acs.decode("3501", "-333333333").open_interval and not acs.decode("3501", "-222222222").open_interval
+    v = base_values()
+    v["B25064"] = {"0500000US48453": [(1500, 40)], "0400000US48": [(3501, "-333333333")], "310M700US12420": [(4001, "-333333333")]}
+    v["B25103"] = {"0500000US48453": [(6200, 300)], "0400000US48": [(199, "-333333333")]}
+    shells = {"B25064": [(1, 0, "Median gross rent")], "B25103": [(1, 1, "Total:")]}
+    ms = release(mk, "acs5_2024", "acs5", 2024, v, shells_override=shells)
+    con = run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
+    q = "SELECT value, quality_flags FROM observations WHERE metric_code=? AND geo_id=?"
+    assert one(con, q, "acs_median_gross_rent", "48453") == (1500, ["cv:reliable"])
+    assert "top_coded" in one(con, q, "acs_median_gross_rent", "48")[1]
+    assert "unrecognized_censoring_code" in one(con, q, "acs_median_gross_rent", "12420")[1]
+    assert one(con, q, "acs_median_real_estate_taxes", "48453")[0] == 6200
+    assert "bottom_coded" in one(con, q, "acs_median_real_estate_taxes", "48")[1]
+
+
+def test_rent_label_mismatch_withholds_values(tmp_path, mk):
+    v = base_values()
+    v["B25064"] = {"0500000US48453": [(1500, 40)]}
+    ms = release(mk, "acs5_2024", "acs5", 2024, v, shells_override={"B25064": [(1, 0, "Aggregate gross rent")]})
+    con = run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
+    assert one(con, "SELECT value, missing_reason FROM observations WHERE metric_code='acs_median_gross_rent' AND geo_id='48453'") == (None, "schema_drift")
