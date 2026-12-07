@@ -79,6 +79,22 @@ which was active on that branch.
 4. Ingest BPS and QCEW (`scripts/ingest.py --source building_permits --source bls_qcew`), then run the build,
    forecasts and segments.
 
+## Third backend pass (2026-12-06, branch `alex/backend-intelligence`)
+
+Verified on snapshot `snap-ad524afffd000e96`, transform version 5, forecast version 6. On this branch `bash scripts/validate.sh --audit` passed: 306 backend tests; typecheck (after clearing a stale, git-ignored `frontend/.next` cache left by an earlier candidate build, which typecheck reads before the build regenerates it); 24 frontend unit tests and the build; a sweep of 299 requests with no failures; 49 browser tests (1 performance test skipped by design); `pip-audit` and `npm audit` clean.
+
+| Area | Result |
+|---|---|
+| Phase 1 corrections | Explicit product precedence (acs5 before acs1 on ties) at every release-ordering site; school district flags use one product. Derived ACS rates now carry `cv:` grades (326,010 derived values graded). Every observation records `availability_basis`. As-of responses list `excluded_undated_releases` (FHFA master, HMDA 2020–2022 national files). Home price momentum uses one FHFA release per geography. Each fix has a test that fails on the old code |
+| Screening | `/screen` and `/screen.csv`: 1–6 threshold filters, sorting, reliability, as-of, a reproducible config; filters only, never a score ([spec](specs/screening.md)) |
+| Analytics | `/analytics/distribution` and `/relationship`, withheld below 30 geographies ([spec](specs/analytics.md)) |
+| Data quality | `/data/quality`: 398 series; 347 ok, 28 unreliable (mostly mover-from-abroad rates), 16 incomplete, 7 undated, 7 unavailable (IRS gross flows for metros, null by design) |
+| Risk and calculators | `/geographies/{type}/{id}/risk` (FHFA drawdown history, stated shocks in context); `/calculators/rent-vs-buy` and `/seller-proceeds` on user assumptions only ([risk](specs/risk.md), [calculators](specs/calculators.md)) |
+| Ingestion | `ingest.py --dry-run`; verified `scripts/rollback.py` ([operations](operations.md#refresh)) |
+| Sources and geography | Assessments only; nothing new ingested. ACS rent and tax tables wait on verified censoring codes; HUD FMR and the next geography level wait on owner decisions 24 and 25 ([sources](research/data-source-assessment.md), [geography](research/geography-expansion.md)) |
+| Research | No new hypothesis was tested: the 2024+ holdout has already been used once, and reusing it would overfit it. The next honest evidence is the forecast ledger, which has no matured forecasts yet |
+| API contract | All additive; listed in [backend-api-changes-2026-12-06.md](intelligence/backend-api-changes-2026-12-06.md). Antigravity's new screener (client-side over `/map`) and data page (`/data/freshness`) keep working; `/screen` and `/data/quality` are optional server-side replacements |
+
 ## Final corrective pass (Antigravity release audit)
 
 Each finding was reproduced by a regression test that failed on the old code. Commits: `2aba91d` expansion as-of views, `ddf00eb` CCD 052 ZIP member, `24a1d65` school district as-of flags, re-ranking and `change_metric` validation, `ac8c8fa` SQL path quoting, `de6774d` FHFA summary keys with frequency; the docs commit follows. Details in [progress.md](progress.md#final-corrective-pass-2026-12-06).

@@ -24,6 +24,25 @@ Updated 2026-12-06 on `alex/development` after an independent audit of the core 
 
 M1–M3 now have a working UI over the real backend and a passing release validation, so their exit evidence is complete except owner approval.
 
+## Third backend pass (2026-12-06, `alex/backend-intelligence`)
+
+Summary: [handover](handover.md#third-backend-pass-2026-12-06-branch-alexbackend-intelligence). Benchmarks (warm, in
+process, 15 runs, snapshot `snap-ad524afffd000e96`, transform version 5, Apple arm64):
+
+| Route | p95 ms |
+|---|---|
+| Screen, counties, 2 filters and a sort | 71 |
+| Screen, metros, as of 2025-06-30 | 41 (p50) |
+| Distribution (3,201 counties) | 29 |
+| Relationship with 3,196 scatter points | 99 |
+| Data quality (398 series) | 256 |
+| Price-risk history, one metro | 70 (single request) |
+| School district detail (was 80 ms before the narrowed query) | 18 |
+| School district rankings, Texas | 35 |
+
+- The slowest route is still the expansion event study, at 708 ms (unchanged, research gate).
+- Peak RSS is 233 MB (195 MB before; the larger set of routes exercised).
+
 ## Second backend pass (2026-12-06, `alex/backend-intelligence`)
 
 Summary and integration status: [handover](handover.md#second-backend-pass-2026-12-06-branch-alexbackend-intelligence).
