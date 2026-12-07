@@ -152,7 +152,7 @@ sources:
     terms_quote: "License: Public Domain (Socrata view metadata, read 2026-12-07); attribution: Office of Policy and Management."
     attribution: "Connecticut Office of Policy and Management, Real Estate Sales 2001-2024 GL (data.ct.gov, public domain)."
     serve_records: false
-    open_issue: "List years 2001-2005 carry no property type (published from 2007). A town may skip the year after a revaluation (flagged incomplete_town_reporting). No parcel id or instrument: one price on one date in one town is excluded as multi-parcel."
+    open_issue: "List years 2001-2005 carry no property type (published from 2007). A town may skip the year after a revaluation (flagged incomplete_town_reporting). No parcel id or instrument: one price on one date in one town is excluded as multi-parcel (audit: docs/nationwide/ct-dedup-audit.md; at most 2.5% of usable residential sales a year, likely about 0.2%)."
   philadelphia_opa:
     kind: parcels_and_last_sale
     approved: false
