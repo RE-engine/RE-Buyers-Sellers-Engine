@@ -9,7 +9,7 @@ public sources ──► ingest (scripts/ingest.py, pipelines/common)          c
                     atomic snapshot promotion (CURRENT)
                          │
                          ▼
-                 build (pipelines/build.py)                                one snapshot → data/processed/<snap>/v3/
+                 build (pipelines/build.py)                                one snapshot → data/processed/<snap>/v5/
                     transforms: census/acs, census/pep, irs, fhfa, hmda (county + national), bls,
                                 census/bps, bls/qcew, freddie/pmms, realtor/inventory (approval-gated)
                     geography: names, OMB 2023 metros, series breaks (code changes + Census change list), boundaries
@@ -26,7 +26,13 @@ public sources ──► ingest (scripts/ingest.py, pipelines/common)          c
                     /api/v1/intelligence/school-districts
                     /api/v1/indices*, /geographies/{type}/{id}/indices   (experimental market indices)
                     /api/v1/data/freshness                                (per-source freshness monitor)
-                         │  Envelope{snapshot_id, available_as_of, attribution, data, page, notes}
+                    /api/v1/data/quality                                  (per-series quality states, gates)
+                    /api/v1/screen, /screen.csv                           (multi-indicator threshold screens)
+                    /api/v1/analytics/{distribution,relationship}         (descriptive statistics, n ≥ 30)
+                    /api/v1/geographies/{type}/{id}/risk                  (FHFA drawdown history)
+                    /api/v1/calculators/{rent-vs-buy,seller-proceeds}     (user assumptions only; no data read)
+                         │  Envelope{snapshot_id, available_as_of, excluded_undated_releases (as-of only),
+                         │           attribution, data, page, notes}
                          ▼
                  Next.js static export (frontend/) served by the API at /
                     pages: overview, explore (profile), map, compare, rankings, segments, forecasts, scenarios,
