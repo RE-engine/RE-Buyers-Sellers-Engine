@@ -131,6 +131,15 @@ fhfa_loan_limits:
   base: https://www.fhfa.gov/document/d/cll/fullcountyloanlimitlist
   files: {2022: xlsx, 2023: xlsx, 2024: csv, 2025: csv, 2026: csv, 2027: csv}
 
+hud_fmr_il:
+  # HUD Fair Market Rents and Income Limits by county via the HUD USER API (pipelines/hud/fmr_il.py; owner decision 24
+  # approved 2026-12-07). Needs HUD_API_TOKEN (docs/hud-api-token.md); without it no HUD release is listed. One request
+  # per state, product and fiscal year: 52 x 7 = 364 requests. FY2027 FMRs took effect 2026-10-01; FY2026 income limits
+  # are the latest (FY2027 limits are published about April 2027).
+  terms_url: https://www.huduser.gov/portal/dataset/fmr-api.html
+  fmr_years: [2024, 2025, 2026, 2027]
+  il_years: [2024, 2025, 2026]
+
 fred:
   # FRED API (Federal Reserve Bank of St. Louis), national monthly series of U.S. government agencies only
   # (pipelines/fred/series.py). Needs FRED_API_KEY (docs/fred-api-key.md); without it no FRED release is listed.

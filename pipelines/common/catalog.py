@@ -232,6 +232,14 @@ def _loan_limits(cfg: dict) -> list[SourceSpec]:
                        url=f"{cfg['base']}{y}_hera-based_final_flat.{ext}", terms_url=cfg["terms_url"],
                        attributes={"kind": "fhfa_loan_limits", "year": str(y)}) for y, ext in cfg["files"].items()]
 
+def _hud_fmr_il(cfg: dict) -> list[SourceSpec]:
+    import os
+
+    from pipelines.geography.keys import STATE_FIPS
+    from pipelines.hud import fmr_il
+    return fmr_il.specs(cfg, STATE_FIPS) if os.environ.get("HUD_API_TOKEN") else []  # tokenless: nothing to fetch
+
+
 def _fred(cfg: dict) -> list[SourceSpec]:
     import os
 
@@ -278,7 +286,7 @@ def _property(cfg: dict) -> list[SourceSpec]:
     return out
 
 
-BUILDERS = {"property_records": _property, "acs": _acs, "fhfa_uad": _uad, "fhfa_nmdb": _nmdb, "fhfa_loan_limits": _loan_limits, "lehd_lodes": _lodes, "fred": _fred, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
+BUILDERS = {"property_records": _property, "acs": _acs, "fhfa_uad": _uad, "fhfa_nmdb": _nmdb, "fhfa_loan_limits": _loan_limits, "lehd_lodes": _lodes, "fred": _fred, "hud_fmr_il": _hud_fmr_il, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
             "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
             "school_districts": _school_districts, "building_permits": _bps, "bls_qcew": _qcew,
             "freddie_pmms": _pmms, "realtor_inventory": _realtor, "census_housing": _census_housing}

@@ -75,6 +75,17 @@ sources:
     redistribution: permitted with attribution
     geography: "every county and county equivalent in the 50 states, DC and Puerto Rico"
     note: "1- to 4-unit limits for mortgages acquired in each calendar year 2022-2027; the coming year's list is announced in November"
+  hud_fmr_il:
+    publisher: HUD Office of Policy Development and Research (HUD USER API)
+    category: "B (free token, HUD_API_TOKEN)"
+    status: "integrated, inactive until HUD_API_TOKEN is set"
+    access: "https://www.huduser.gov/hudapi/public/{fmr,il}/statedata/{ST}?year=Y (JSON, Authorization: Bearer)"
+    credentials: HUD_API_TOKEN
+    cost: 0
+    commercial_use: "U.S. government work; HUD's API terms are accepted by the owner when creating the token"
+    redistribution: permitted with attribution
+    geography: "county (whole-county rows); New England towns are not aggregated"
+    note: "Fair Market Rents FY2024-FY2027 by bedroom count; median family income and 4-person income limits FY2024-FY2026. huduser.gov pages and file downloads return an empty HTTP 202 to automated clients and are not used"
   fred:
     publisher: Federal Reserve Bank of St. Louis, FRED API (series of BLS and the Federal Reserve Board)
     category: "B (free key, FRED_API_KEY)"

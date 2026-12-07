@@ -41,6 +41,8 @@ ATTRIBUTION = {
     "fhfa_uad": "Federal Housing Finance Agency, Uniform Appraisal Dataset (UAD) Aggregate Statistics.",
     "fhfa_nmdb": "Federal Housing Finance Agency, National Mortgage Database (NMDB®) Aggregate Statistics.",
     "fhfa_loan_limits": "Federal Housing Finance Agency, Conforming Loan Limits (full county list).",
+    "hud_fmr_il": "U.S. Department of Housing and Urban Development, Office of Policy Development and Research: Fair Market "
+                  "Rents and Income Limits (HUD USER API).",
     "fred": "Federal Reserve Bank of St. Louis, FRED (series of BLS and the Federal Reserve Board). This product uses the "
             "FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
     "lehd_lodes": "U.S. Census Bureau, LEHD Origin-Destination Employment Statistics (LODES), version 8.",

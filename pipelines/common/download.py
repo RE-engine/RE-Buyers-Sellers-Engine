@@ -118,7 +118,7 @@ def fetch_release(
         tmp, last = None, None
         for attempt in range(retries):
             try:
-                if spec.method == "POST":
+                if spec.method == "POST" or secret:  # keyed APIs (BLS, FRED, HUD) are paced per host
                     _pace(urlsplit(spec.url).netloc, API_MIN_INTERVAL)
                 tmp, sha, n, last_modified = _download_to_temp(client, spec.url, release_dir, headers, spec.method, body, params)
                 break

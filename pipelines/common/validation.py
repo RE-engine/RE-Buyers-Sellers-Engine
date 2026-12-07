@@ -73,6 +73,10 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
     if path.is_file() and not errors and spec.source_id == "fhfa_loan_limits":
         from pipelines.fhfa.loan_limits import payload_errors as cll_errors
         errors += cll_errors(path)
+    if path.is_file() and not errors and spec.source_id == "hud_fmr_il":
+        from pipelines.geography.keys import STATE_FIPS
+        from pipelines.hud.fmr_il import payload_errors as hud_errors
+        errors += hud_errors(path, str(kind), STATE_FIPS[str(spec.attributes["state"])])
     if path.is_file() and not errors and spec.source_id == "fred":
         from pipelines.fred.series import payload_errors as fred_errors
         errors += fred_errors(path, str(kind), str(spec.attributes.get("series")))

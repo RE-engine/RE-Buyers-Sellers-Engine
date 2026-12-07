@@ -745,6 +745,9 @@ metrics:
   fred_cpi_owners_equivalent_rent: {source: fred, universe: "CPI-U owners' equivalent rent of residences, U.S. city average (BLS CUSR0000SEHC via FRED), seasonally adjusted", unit: index_1982_84, frequencies: [monthly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national only; needs FRED_API_KEY; an index or rate, not a price", priority: P2}
   fred_fed_funds_rate: {source: fred, universe: "effective federal funds rate, monthly average (Federal Reserve Board H.15, FEDFUNDS via FRED)", unit: percent, frequencies: [monthly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national only; needs FRED_API_KEY; an index or rate, not a price", priority: P2}
   fred_treasury_10y_rate: {source: fred, universe: "10-year Treasury constant maturity yield, monthly average (Federal Reserve Board H.15, GS10 via FRED)", unit: percent, frequencies: [monthly], geographies: [nation], observation_type: observed, aggregation: none, caveat: "national only; needs FRED_API_KEY; an index or rate, not a price", priority: P2}
+  hud_fair_market_rent: {source: hud_fmr_il, universe: "HUD Fair Market Rent: gross rent (contract rent plus essential utilities) at HUD's percentile of recent movers' rents, by unit size (categories br0-br4)", unit: USD_per_month, frequencies: [annual], geographies: [county], observation_type: observed, aggregation: none, caveat: "a voucher program benchmark (usually the 40th percentile), not a market median rent; HUD fiscal year (FY Y = Oct Y-1 to Sep Y); New England counties have town FMRs and no county value; needs HUD_API_TOKEN", priority: P1}
+  hud_median_family_income: {source: hud_fmr_il, universe: "HUD area median family income used for the income limits", unit: USD, frequencies: [annual], geographies: [county], observation_type: observed, aggregation: none, caveat: "HUD's estimate for its FMR area, applied to each county of that area; HUD fiscal year; New England by town; needs HUD_API_TOKEN", priority: P1}
+  hud_income_limit_4person: {source: hud_fmr_il, universe: "HUD income limit for a four-person household (categories extremely_low_30, very_low_50, low_80)", unit: USD, frequencies: [annual], geographies: [county], observation_type: observed, aggregation: none, caveat: "program eligibility limits with HUD's caps and floors, not percentages of the median exactly; HUD fiscal year; needs HUD_API_TOKEN", priority: P2}
 
 display_names:
   uad_appraisal_count: "Appraisals (Enterprise single-family)"
@@ -919,6 +922,9 @@ display_names:
   fred_cpi_owners_equivalent_rent: "CPI owners' equivalent rent (FRED)"
   fred_fed_funds_rate: "Effective federal funds rate (FRED)"
   fred_treasury_10y_rate: "10-year Treasury yield (FRED)"
+  hud_fair_market_rent: "Fair Market Rent (HUD)"
+  hud_median_family_income: "Area median family income (HUD)"
+  hud_income_limit_4person: "Income limit, 4-person household (HUD)"
   fhfa_conforming_loan_limit_2unit: "Conforming loan limit, two-unit (FHFA)"
   fhfa_conforming_loan_limit_3unit: "Conforming loan limit, three-unit (FHFA)"
   fhfa_conforming_loan_limit_4unit: "Conforming loan limit, four-unit (FHFA)"
