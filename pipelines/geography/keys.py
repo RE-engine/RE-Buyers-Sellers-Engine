@@ -4,7 +4,7 @@ import re
 from backend.app.schemas.data import GeographyKey
 
 WIDTHS = {
-    "nation": 1, "state": 2, "county": 5, "metro": 5, "tract": 11, "place": 7, "zcta": 5, "block_group": 12,
+    "nation": 1, "region": 1, "state": 2, "county": 5, "metro": 5, "tract": 11, "place": 7, "zcta": 5, "block_group": 12,
     "school_district_unified": 7, "school_district_elementary": 7, "school_district_secondary": 7,
     "county_subdivision": 10, "micro": 5, "zip": 5, "zip3": 3, "permit_office": 8,
 }
@@ -48,6 +48,17 @@ STATE_FIPS = {
 }
 
 
+# Census regions (1 Northeast, 2 Midwest, 3 South, 4 West): the finest geography of Census new-home sales and
+# construction. State FIPS -> region.
+REGION_STATES = {
+    "1": ("09", "23", "25", "33", "34", "36", "42", "44", "50"),
+    "2": ("17", "18", "19", "20", "26", "27", "29", "31", "38", "39", "46", "55"),
+    "3": ("01", "05", "10", "11", "12", "13", "21", "22", "24", "28", "37", "40", "45", "47", "48", "51", "54"),
+    "4": ("02", "04", "06", "08", "15", "16", "30", "32", "35", "41", "49", "53", "56"),
+}
+STATE_REGION = {st: r for r, sts in REGION_STATES.items() for st in sts}
+
+
 class GeographyError(ValueError):
     pass
 
@@ -61,6 +72,8 @@ def normalize_geoid(geo_type: str, raw: str | int) -> str:
         if s not in ("1", "US", "0100000US"):
             raise GeographyError(f"invalid nation id {raw!r}")
         return "1"
+    if geo_type == "region" and s not in REGION_STATES:
+        raise GeographyError(f"invalid region id {raw!r}")
     width = WIDTHS[geo_type]
     if not s.isdigit() or len(s) > width:
         raise GeographyError(f"invalid {geo_type} id {raw!r}")

@@ -221,6 +221,18 @@ def _uad(cfg: dict) -> list[SourceSpec]:
             for k, f in cfg["files"].items()]
 
 
+def _census_housing(cfg: dict) -> list[SourceSpec]:
+    from pipelines.census.newhomes import HVS, LAYOUTS
+    out = []
+    for source_id, files in cfg["files"].items():
+        for kind, url in files.items():
+            sheet = LAYOUTS[kind][0] if kind in LAYOUTS else "sheet1"
+            assert kind in LAYOUTS or kind in HVS, kind
+            out.append(SourceSpec(source_id=source_id, release_id=kind, url=url, terms_url=cfg["terms_url"],
+                                  required_members=[f"xl/worksheets/{sheet}.xml"], attributes={"kind": kind}))
+    return out
+
+
 def _property(cfg: dict) -> list[SourceSpec]:
     """Jurisdiction property records, each fetched only when approved in configs/property_sources.yaml."""
     from pipelines.property import adapters
@@ -239,7 +251,7 @@ def _property(cfg: dict) -> list[SourceSpec]:
 BUILDERS = {"property_records": _property, "acs": _acs, "fhfa_uad": _uad, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
             "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
             "school_districts": _school_districts, "building_permits": _bps, "bls_qcew": _qcew,
-            "freddie_pmms": _pmms, "realtor_inventory": _realtor}
+            "freddie_pmms": _pmms, "realtor_inventory": _realtor, "census_housing": _census_housing}
 
 
 def catalog_specs(path: Path = ROOT / "configs" / "catalog.yaml") -> list[SourceSpec]:

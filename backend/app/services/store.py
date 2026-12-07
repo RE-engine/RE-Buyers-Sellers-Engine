@@ -32,6 +32,9 @@ ATTRIBUTION = {
     "building_permits": "U.S. Census Bureau, Building Permits Survey.",
     "bls_qcew": "U.S. Bureau of Labor Statistics, Quarterly Census of Employment and Wages. "
                 "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.",
+    "census_new_residential_sales": "U.S. Census Bureau and HUD, New Residential Sales (Survey of Construction). New houses only.",
+    "census_new_residential_construction": "U.S. Census Bureau and HUD, New Residential Construction.",
+    "census_hvs": "U.S. Census Bureau, Current Population Survey/Housing Vacancy Survey.",
     "freddie_pmms": "Freddie Mac, Primary Mortgage Market Survey (PMMS). Used with attribution; values unaltered.",
     "realtor_inventory": "Realtor.com Economic Research.",
     "fhfa_uad": "Federal Housing Finance Agency, Uniform Appraisal Dataset (UAD) Aggregate Statistics.",

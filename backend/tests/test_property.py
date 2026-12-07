@@ -206,3 +206,57 @@ def test_last_sale_sources_publish_latest_complete_year_only(tmp_path, mk):
     assert turnover == pytest.approx(100 * 35 / 70)
     tract = con.execute(f"SELECT count(*) FROM read_parquet('{out}/small_area/geo_type=tract/property.parquet') WHERE geo_id = '24031700100'").fetchone()[0]
     assert tract > 0
+
+
+def test_property_api_serves_aggregates_and_refuses_records(tmp_path, mk):
+    import json
+
+    import duckdb
+    from fastapi.testclient import TestClient
+
+    from backend.app.main import create_app
+    from backend.tests.api_fixture import build_fixture
+    from pipelines import stages
+    from pipelines.common.observations import load_observations
+    from pipelines.build import output_dir
+    from pipelines.common.sql import path_literal
+    from pipelines.property import build as pb
+    sid = build_fixture(tmp_path)
+    out = output_dir(tmp_path, sid)
+    sales = ["SSL,SALE_DATE,SALE_PRICE,QUALIFIED,SALE_CODE,ROW_NUMBER"] + [
+        f"0001 {i:04d},2024-05-{1 + i % 28:02d},{300000 + 1000 * i},Q,01,{i}" for i in range(40)] + ["0001 0001,2024-06-01,250000,U,03,100"]
+    cama = ["SSL,GBA,AYB,EYB,BEDRM,BATHRM,ROOMS,STORIES,STYLE_D,STRUCT_D,GRADE_D,CNDTN_D,USECODE,LANDAREA,NUM_UNITS"]
+    cama += [f"0001 {i:04d},1500,1920,1960,3,2,7,2,2 Story,Row Inside,Good,Good,11,1200,1" for i in range(40)]
+    att = {"vintage": "2026-12"}
+    ms = [mk("dc_otr_sales", "dc_otr_sales_2026-12", _gz("\n".join(sales) + "\n"), {**att, "kind": "property_dc_sales"}, suffix=".csv.gz"),
+          mk("dc_cama_residential", "dc_cama_residential_2026-12", _gz("\n".join(cama) + "\n"),
+             {**att, "kind": "property_dc_cama_residential"}, suffix=".csv.gz")]
+    pdir = tmp_path / "pstage"
+    summary = pb.build(ms, tmp_path, pdir, tmp_path / "scratch")
+    stages.link_tree(pdir, out, exclude=("core_rows.tsv.gz",))
+    con = duckdb.connect()
+    con.execute(f"CREATE TABLE observations AS SELECT * FROM read_parquet({path_literal(out / 'observations.parquet')})")
+    load_observations(con, pdir / "core_rows.tsv.gz", append=True)
+    con.execute(f"COPY observations TO {path_literal(out / 'observations.parquet')} (FORMAT parquet)")
+    con.close()
+    b = json.loads((out / "build.json").read_text())
+    (out / "build.json").write_text(json.dumps({**b, "transform_version": "9", "transforms": {"property": summary}}, default=str))
+
+    c = TestClient(create_app(tmp_path))
+    st = c.get("/api/v1/parcels/status").json()["data"]
+    assert st["records_served"] is False and st["jurisdictions"]["dc"]["usable"] == 40
+    assert {s["source_id"] for s in st["sources"]} >= {"dc_otr_sales", "nj_modiv_parcels"}
+    assert "regrid_parcels" in {s["source_id"] for s in st["gated_sources"]}
+    dc = next(x for x in st["counties"] if x["county_fips"] == "11001")
+    assert dc["sales_usable"] == 40 and dc["residential_parcels"] == 40
+    r = c.get("/api/v1/transactions/summary", params={"geo_type": "county", "geo_id": "11001"}).json()["data"]
+    med = [x for x in r["metrics"]["property_median_sale_price"] if x["period_label"] == "2024"]
+    assert med[0]["value"] == pytest.approx(319500)
+    assert {"year": 2024, "status": "excluded_non_market", "sales": 1} in r["status_counts_by_year"]
+    body = json.dumps(r) + json.dumps(st)
+    assert "0001 0005" not in body and "parcel_id" not in body  # no record identifiers leave the engine
+    for path in ("/api/v1/parcels/search", "/api/v1/transactions"):
+        e = c.get(path)
+        assert e.status_code == 403 and e.json()["error"]["code"] == "records_not_served"
+    assert c.get("/api/v1/transactions/summary", params={"geo_type": "county", "geo_id": "48453"}).status_code == 404
+    assert c.get("/api/v1/transactions/summary", params={"geo_type": "county", "geo_id": "110"}).status_code == 422

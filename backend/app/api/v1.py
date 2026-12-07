@@ -12,11 +12,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 from backend.app.schemas.api import Envelope, HealthOut, Page
 from backend.app.services.store import ATTRIBUTION, PRODUCT_RANK_O, Snapshot, SnapshotNotBuilt, SnapshotNotFound, Store
 from pipelines.build import output_dir
-from pipelines.geography.keys import WIDTHS
+from pipelines.geography.keys import REGION_STATES, STATE_REGION, WIDTHS
 
 router = APIRouter(prefix="/api/v1")
 
-GEO_TYPES = Literal["nation", "state", "county", "metro", "school_district_unified", "school_district_elementary", "school_district_secondary"]
+GEO_TYPES = Literal["nation", "region", "state", "county", "metro", "school_district_unified", "school_district_elementary", "school_district_secondary"]
 METRIC_RE = re.compile(r"[a-z0-9_]{1,64}")
 OBS_COLS = ("o.geo_type, o.geo_id, o.geo_vintage, g.name AS geo_name, o.metric_code, o.category, o.period_label, o.period_start, "
             "o.period_end, o.value, o.moe, o.unit, o.observation_type, o.missing_reason, o.quality_flags, o.source_id, "
@@ -56,6 +56,8 @@ def check_geo(geo_type: str, geo_id: str) -> str:
         if geo_id not in ("1", "US"):
             raise ApiError(422, "invalid_geography", "nation id must be 1")
         return "1"
+    if geo_type == "region" and geo_id not in REGION_STATES:
+        raise ApiError(422, "invalid_geography", "region id must be 1 (Northeast), 2 (Midwest), 3 (South) or 4 (West)")
     if not geo_id.isdigit() or len(geo_id) != width:
         raise ApiError(422, "invalid_geography", f"{geo_type} id must be {width} digits (leading zeros required)")
     return geo_id
@@ -145,7 +147,7 @@ def search_geographies(snap: Snap, q: Annotated[str | None, Query(min_length=1, 
     w = " AND ".join(where)
     cur = snap.cursor()
     total = cur.execute(f"SELECT count(*) FROM (SELECT DISTINCT geo_type, geo_id, geo_vintage FROM geographies WHERE {w})", params).fetchone()[0]
-    order = "CASE geo_type WHEN 'nation' THEN 0 WHEN 'state' THEN 1 WHEN 'metro' THEN 2 WHEN 'county' THEN 3 ELSE 4 END, geo_vintage LIKE 'unverified%', name"
+    order = "CASE geo_type WHEN 'nation' THEN 0 WHEN 'region' THEN 0.5 WHEN 'state' THEN 1 WHEN 'metro' THEN 2 WHEN 'county' THEN 3 ELSE 4 END, geo_vintage LIKE 'unverified%', name"
     data = rows(cur, f"""SELECT geo_type, geo_id, geo_vintage, any_value(name) AS name FROM geographies WHERE {w}
                          GROUP BY 1, 2, 3 ORDER BY {order} NULLS LAST, geo_id LIMIT ? OFFSET ?""", params + [limit, offset])
     return Envelope(snapshot_id=snap.snapshot_id, data=data, page=Page(limit=limit, offset=offset, total=total))
@@ -333,6 +335,12 @@ def overlap(a: tuple[str, str], b: tuple[str, str], members: dict[str, set[str] 
         return False  # one geography type and vintage tiles without overlap (ids are distinct)
     if "nation" in (a[0], b[0]):
         return True
+    if "region" in (a[0], b[0]):
+        (_, r), (t, g) = (a, b) if a[0] == "region" else (b, a)
+        if t == "metro":
+            m = members.get(g)
+            return None if m is None else any(STATE_REGION.get(c[:2]) == r for c in m)
+        return STATE_REGION.get(g[:2]) == r  # states, counties and school districts start with the state FIPS
     order = {"state": 0, "metro": 1, "county": 2}
     (t1, g1), (t2, g2) = sorted((a, b), key=lambda x: order.get(x[0], 3))
     if t1 == "state":

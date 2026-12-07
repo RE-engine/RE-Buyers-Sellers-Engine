@@ -211,6 +211,27 @@ realtor_inventory:
     rdc_county: https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_County_History.csv
     rdc_metro: https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_Metro_History.csv
 
+census_housing:
+  # Census/HUD Survey of Construction (New Residential Sales, New Residential Construction) and CPS/HVS state rates,
+  # as published workbooks (the EITS API now requires a key; none is configured). Census open data (public domain).
+  # The workbooks are revised in place each month: the release id is the file, each revision a new manifest.
+  # New Residential Sales covers NEW single-family houses only: never shown as existing-home or MLS sales.
+  terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
+  files:
+    census_new_residential_sales:
+      nrs_sold: https://www.census.gov/construction/nrs/xls/sold_cust.xlsx
+      nrs_for_sale: https://www.census.gov/construction/nrs/xls/fsale_cust.xlsx
+      nrs_price_region: https://www.census.gov/construction/nrs/xls/pricereg_cust.xlsx
+    census_new_residential_construction:
+      nrc_starts: https://www.census.gov/construction/nrc/xls/starts_cust.xlsx
+      nrc_completions: https://www.census.gov/construction/nrc/xls/comps_cust.xlsx
+      nrc_under_construction: https://www.census.gov/construction/nrc/xls/under_cust.xlsx
+    census_hvs:
+      # Named for the year they run through: advance the file names when the 2027 tables are posted.
+      hvs_state_rental_vacancy: https://www.census.gov/housing/hvs/data/rates/tab1_state05_2026_rvr.xlsx
+      hvs_state_homeowner_vacancy: https://www.census.gov/housing/hvs/data/rates/tab2_state05_2026_hvr.xlsx
+      hvs_state_homeownership: https://www.census.gov/housing/hvs/data/rates/tab3_state05_2026_hmr.xlsx
+
 # Jurisdiction property records from query APIs (pipelines/common/paged.py). A source here is fetched only when
 # configs/property_sources.yaml marks it approved after a terms review. `fields` is the complete request: owner
 # names and mailing addresses are never requested. `vintage` names the retrieval month (one release per month).

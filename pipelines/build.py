@@ -25,6 +25,7 @@ from pipelines.common.observations import ObservationWriter, load_observations
 from pipelines.common.snapshot import current_snapshot, snapshot_releases
 from pipelines.common.sql import SPILL_CAP, copy_sorted, path_literal
 from pipelines.fhfa import county, divisions, hpi, uad
+from pipelines.census import newhomes
 from pipelines.freddie import pmms
 from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
 from pipelines.geography.reference import parse_delineation, series_breaks
@@ -91,6 +92,7 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
             ("qcew", lambda: qcew.transform(manifests, data_dir, w, metros)),
             ("qcew_quarterly", lambda: qcew.transform_quarterly(manifests, data_dir, w, metros)),
             ("pmms", lambda: pmms.transform(manifests, data_dir, w)),
+            ("census_housing", lambda: newhomes.transform(manifests, data_dir, w, names)),
             ("fhfa_uad", lambda: uad.transform(manifests, data_dir, core=w)),
             ("realtor", lambda: inventory.transform(manifests, data_dir, w, set(metros))),
         ):
