@@ -40,9 +40,18 @@ export function MetricCard({ obs, name, caveat }: { obs: Observation; name: stri
         <p className="text-[11px] text-ink-2">
           {productName(obs.product)} · {obs.period_label} · {sourceName(obs.source_id)}
         </p>
-        <p className="text-[11px] text-ink-2">Available from {formatDate(obs.available_from)}</p>
+        <p className="text-[11px] text-ink-2">
+          Available from{" "}
+          {obs.available_from ? (
+            formatDate(obs.available_from)
+          ) : (
+            <span title="No verified publication date recorded; excluded when an as-of date filter is active.">
+              Unknown (excluded by strict as-of cutoff)
+            </span>
+          )}
+        </p>
         <div className="mt-1.5 flex flex-wrap gap-1">
-          <ReliabilityBadge grade={reliabilityOf(obs.quality_flags)} />
+          <ReliabilityBadge grade={reliabilityOf(obs.quality_flags, obs.value, obs.moe)} />
           {flags.map((f) => (
             <span key={f} className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] text-ink-2">
               {f}

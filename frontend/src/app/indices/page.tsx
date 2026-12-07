@@ -198,9 +198,17 @@ export default function IndicesPage() {
                 {activeDef && (
                   <section className="panel p-3 text-xs space-y-2" aria-label="Index definition">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-semibold text-ink">{activeDef.question}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-ink">{activeDef.question}</p>
+                        {activeDef.kind && (
+                          <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-ink-2">
+                            {activeDef.kind.replaceAll("_", " ")}
+                          </span>
+                        )}
+                      </div>
                       <span className="text-ink-2">
                         Index v{cat.version} · ACS max CV {cat.acs_max_cv_pct}% · min {Math.round(cat.minimum_component_share * 100)}% components
+                        {activeDef.methodology && <> · <code>{activeDef.methodology}</code></>}
                       </span>
                     </div>
                     {activeDef.components && (
@@ -220,6 +228,33 @@ export default function IndicesPage() {
                           </span>
                         ))}
                       </div>
+                    )}
+                    {activeDef.validation && (
+                      <div className="rounded border border-line bg-surface-2 px-2.5 py-1.5 text-[11px] text-ink-2">
+                        <strong className="text-ink">9-month Spearman validation: </strong>
+                        {activeDef.validation.status === "experimental_evidence" && activeDef.validation.spearman ? (
+                          <span className="tabular">
+                            mean {activeDef.validation.spearman.mean.toFixed(3)} (95% CI{" "}
+                            {activeDef.validation.spearman.ci95[0].toFixed(3)} to {activeDef.validation.spearman.ci95[1].toFixed(3)},{" "}
+                            {activeDef.validation.spearman.n_origins} origins)
+                            {activeDef.validation.baseline_momentum && (
+                              <> · naive 4Q momentum {activeDef.validation.baseline_momentum.mean.toFixed(3)}</>
+                            )}
+                            {activeDef.validation.difference_from_momentum && (
+                              <> · diff vs momentum {activeDef.validation.difference_from_momentum.mean.toFixed(3)}</>
+                            )}
+                          </span>
+                        ) : (
+                          <span>{activeDef.validation.reason ?? activeDef.validation.status.replaceAll("_", " ")}</span>
+                        )}
+                      </div>
+                    )}
+                    {activeDef.limitations && activeDef.limitations.length > 0 && (
+                      <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-ink-2">
+                        {activeDef.limitations.map((lim) => (
+                          <li key={lim}>{lim}</li>
+                        ))}
+                      </ul>
                     )}
                   </section>
                 )}
@@ -253,7 +288,16 @@ export default function IndicesPage() {
                             <span className="panel-title">
                               {d.index.label} ({d.scored.toLocaleString()} scored {geoType === "metro" ? "metros" : "counties"})
                             </span>
-                            <span className="text-xs text-ink-2">Showing {rows.length} rows (filtered total: {total.toLocaleString()})</span>
+                            <span className="text-xs text-ink-2 tabular">
+                              Showing {rows.length} rows (filtered total: {total.toLocaleString()})
+                              {d.coverage && (
+                                <>
+                                  {" "}· coverage {d.coverage.scored}/{d.coverage.geographies_with_inputs} (
+                                  {(d.coverage.scored_share * 100).toFixed(0)}%)
+                                  {d.coverage.latest_component_available_from && ` · latest avail. ${formatDate(d.coverage.latest_component_available_from)}`}
+                                </>
+                              )}
+                            </span>
                           </div>
                           <div className="overflow-x-auto">
                             <table className="data">

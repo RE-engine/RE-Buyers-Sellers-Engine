@@ -11,6 +11,7 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public details: unknown = null,
+    public requestId: string | null = null,
   ) {
     super(message);
   }
@@ -47,14 +48,26 @@ function getBucket(fetchFn: typeof globalThis.fetch): CacheBucket {
   return b;
 }
 
+export function invalidateApiCache(prefix?: string): void {
+  const bucket = getBucket(globalThis.fetch);
+  if (!prefix) {
+    bucket.resolved.clear();
+    return;
+  }
+  for (const key of bucket.resolved.keys()) {
+    if (key.includes(prefix)) bucket.resolved.delete(key);
+  }
+}
+
 async function rawFetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { signal, headers: { Accept: "application/json" } });
+    res = await fetch(url, { signal, cache: "no-cache", headers: { Accept: "application/json" } });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
     throw new ApiError(0, "api_unreachable", "The local API is not reachable. Start it with `bash scripts/dev.sh`.");
   }
+  const headerReqId = res.headers?.get?.("X-Request-ID") ?? null;
   if (!res.ok) {
     let body: ApiErrorBody | null = null;
     try {
@@ -62,7 +75,14 @@ async function rawFetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
     } catch {
       /* non-JSON error */
     }
-    throw new ApiError(res.status, body?.error.code ?? "http_error", body?.error.message ?? res.statusText, body?.error.details);
+    const detailObj = body?.error.details && typeof body.error.details === "object" ? (body.error.details as Record<string, unknown>) : null;
+    const reqId = (typeof detailObj?.request_id === "string" ? detailObj.request_id : null) ?? headerReqId;
+    const retryAfter = res.status === 429 ? res.headers?.get?.("Retry-After") : null;
+    const msg =
+      res.status === 429
+        ? `${body?.error.message ?? "Too many requests."}${retryAfter ? ` Retry after ${retryAfter}s.` : ""}`
+        : (body?.error.message ?? res.statusText);
+    throw new ApiError(res.status, body?.error.code ?? "http_error", msg, body?.error.details, reqId);
   }
   return (await res.json()) as T;
 }

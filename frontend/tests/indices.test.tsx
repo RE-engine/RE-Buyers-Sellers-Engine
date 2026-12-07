@@ -136,6 +136,13 @@ describe("IndicesPage & GeoIndicesPanel", () => {
             index: "buyer_demand",
             label: "Buyer demand index",
             question: "Where is demand growing fastest?",
+            kind: "descriptive_indicator",
+            limitations: ["Does not beat price momentum over 2015-2025"],
+            validation: {
+              status: "experimental_evidence",
+              spearman: { mean: 0.16, ci95: [-0.073, 0.394], n_origins: 8 },
+              baseline_momentum: { mean: 0.431, ci95: [0.3, 0.562], n_origins: 11 },
+            },
             score: 79.5,
             rank: 14,
             of: 386,
@@ -171,6 +178,8 @@ describe("IndicesPage & GeoIndicesPanel", () => {
     render(<GeoIndicesPanel geo={{ type: "metro", id: "12420" }} />);
     expect(await screen.findByText("79.5")).toBeInTheDocument();
     expect(screen.getByText(/Sensitivity range: 74\.0–84\.1/)).toBeInTheDocument();
+    expect(screen.getByText(/Spearman ρ 0\.16 \(vs momentum 0\.43\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Does not beat price momentum/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Inspect underlying components" }));
     expect(screen.getByText("Population growth")).toBeInTheDocument();
     expect(screen.getByText(/approval_gated_owner_18/)).toBeInTheDocument();

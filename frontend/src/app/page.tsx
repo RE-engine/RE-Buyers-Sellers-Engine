@@ -349,7 +349,13 @@ export default function OverviewPage() {
                     )}
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       {pick("acs_median_home_value") && (
-                        <ReliabilityBadge grade={reliabilityOf(pick("acs_median_home_value")!.quality_flags)} />
+                        <ReliabilityBadge
+                          grade={reliabilityOf(
+                            pick("acs_median_home_value")!.quality_flags,
+                            pick("acs_median_home_value")!.value,
+                            pick("acs_median_home_value")!.moe,
+                          )}
+                        />
                       )}
                       <Link href={sel.href("/forecasts/", { geo: activeKey })} className="text-accent underline">
                         View &lt;12m forecasts →

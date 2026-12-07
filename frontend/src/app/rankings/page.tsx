@@ -6,7 +6,7 @@ import { Async, useMetrics } from "@/components/Async";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { formatMoe, formatValue, GEO_TYPE_LABEL } from "@/lib/format";
+import { defaultCategoryForMetric, formatMoe, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import type { Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
@@ -24,6 +24,8 @@ export default function RankingsPage() {
 
   const geoType = (TYPES as string[]).includes(sel.get("rank_geo") ?? "") ? (sel.get("rank_geo") as GeoType) : "metro";
   const metric = sel.get("metric") ?? "acs_median_home_value";
+  const freqOptions = FREQUENCY_OPTIONS_BY_METRIC[metric] ?? null;
+  const category = defaultCategoryForMetric(metric, sel.get("category"));
   const product = sel.get("product");
   const state = STATE_SCOPED.has(geoType) && /^\d{2}$/.test(sel.get("state") ?? "") ? sel.get("state") : null;
   const order = sel.get("order") === "asc" ? "asc" : "desc";
@@ -40,9 +42,9 @@ export default function RankingsPage() {
   );
 
   const r = useApi<Envelope<Rankings>>(
-    apiUrl("/rankings", { metric, geo_type: geoType, product, state, order, include_unreliable: unreliable, limit: PAGE, offset: page * PAGE, ...sel.apiParams }),
+    apiUrl("/rankings", { metric, category, geo_type: geoType, product, state, order, include_unreliable: unreliable, limit: PAGE, offset: page * PAGE, ...sel.apiParams }),
   );
-  const options = metrics.list.filter((m) => m.observations > 0 && !m.metric_code.endsWith("_distribution") && !m.metric_code.startsWith("fhfa_"));
+  const options = metrics.list.filter((m) => m.observations > 0 && !m.metric_code.endsWith("_distribution"));
 
   return (
     <div className="space-y-4">
@@ -59,7 +61,7 @@ export default function RankingsPage() {
       <form className="panel flex flex-wrap items-end gap-3 p-3" onSubmit={(e) => e.preventDefault()}>
         <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
           Measure
-          <select className="control-input max-w-[min(24rem,calc(100vw-2rem))]" value={metric} onChange={(e) => sel.update({ metric: e.target.value, page: null })}>
+          <select className="control-input max-w-[min(24rem,calc(100vw-2rem))]" value={metric} onChange={(e) => sel.update({ metric: e.target.value, category: null, page: null })}>
             {options.map((m) => (
               <option key={m.metric_code} value={m.metric_code}>
                 {m.name}
@@ -67,6 +69,18 @@ export default function RankingsPage() {
             ))}
           </select>
         </label>
+        {freqOptions && (
+          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Frequency
+            <select className="control-input" value={category} onChange={(e) => sel.update({ category: e.target.value, page: null })}>
+              {freqOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
           Geography
           <select className="control-input" value={geoType} onChange={(e) => sel.update({ rank_geo: e.target.value, page: null })}>

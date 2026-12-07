@@ -158,10 +158,52 @@ export function flagText(flag: string): string | null {
   return FLAG_TEXT[key] ?? key.replaceAll("_", " ");
 }
 
-/** Reliability grade from an ACS-style flag list (cv:reliable, cv:use_caution, cv:unreliable). */
-export function reliabilityOf(flags: string[] | null | undefined): string | null {
+/** Reliability grade from cv:* quality flags, falling back to 90% MOE-derived CV when flags omit it. */
+export function reliabilityOf(
+  flags: string[] | null | undefined,
+  value?: number | null,
+  moe?: number | null,
+): string | null {
   const f = flags?.find((x) => x.startsWith("cv:"));
-  return f ? f.slice(3) : null;
+  if (f) return f.slice(3);
+  if (value !== null && value !== undefined && moe !== null && moe !== undefined && Number.isFinite(value) && Number.isFinite(moe) && value !== 0) {
+    const cv = (Math.abs(moe) / 1.645 / Math.abs(value)) * 100;
+    if (cv <= 15) return "reliable";
+    if (cv <= 30) return "use_caution";
+    return "unreliable";
+  }
+  return null;
+}
+
+export const FREQUENCY_OPTIONS_BY_METRIC: Record<string, { value: string; label: string }[]> = {
+  fhfa_hpi_po_sa: [
+    { value: "quarterly", label: "Quarterly (SA)" },
+    { value: "monthly", label: "Monthly (Nation SA)" },
+  ],
+  fhfa_hpi_at_nsa: [{ value: "quarterly", label: "Quarterly (NSA)" }],
+  bps_units_total: [
+    { value: "", label: "Annual total" },
+    { value: "monthly", label: "Monthly (first-published)" },
+  ],
+  bps_units_single_family: [
+    { value: "", label: "Annual total" },
+    { value: "monthly", label: "Monthly (first-published)" },
+  ],
+  bps_units_multifamily_5plus: [
+    { value: "", label: "Annual total" },
+    { value: "monthly", label: "Monthly (first-published)" },
+  ],
+  qcew_employment: [
+    { value: "", label: "Annual average" },
+    { value: "quarterly", label: "Quarterly (NSA)" },
+  ],
+};
+
+export function defaultCategoryForMetric(metric: string, requested?: string | null): string {
+  const opts = FREQUENCY_OPTIONS_BY_METRIC[metric];
+  if (!opts?.length) return "";
+  if (requested !== null && requested !== undefined && opts.some((o) => o.value === requested)) return requested;
+  return opts[0].value;
 }
 
 export const RELIABILITY_TEXT: Record<string, string> = {

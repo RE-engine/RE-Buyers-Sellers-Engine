@@ -7,14 +7,13 @@ import { GeoSearch } from "@/components/GeoSearch";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { formatGrowth, formatMoe, formatValue, GEO_TYPE_LABEL, missingReasonText, productName } from "@/lib/format";
+import { defaultCategoryForMetric, formatGrowth, formatMoe, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL, missingReasonText, productName } from "@/lib/format";
 import { geoKey, useSelection } from "@/lib/selection";
 import { CLASS_COLORS, MarketMap, NA_COLOR, type Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
 import type { Coverage, Envelope, GeographyDetail, MapData, MapGeoType, Observation, Profile, Signals } from "@/types/api";
 
 const GEO_TYPES: MapGeoType[] = ["state", "metro", "county"];
-const CATEGORY: Record<string, string> = { fhfa_hpi_po_sa: "quarterly", fhfa_hpi_at_nsa: "quarterly" };
 const DISTRIBUTIONS = /_distribution$/;
 
 const QUICK_OVERLAYS: [string, string][] = [
@@ -39,7 +38,8 @@ export default function MapPage() {
   const geoType = (GEO_TYPES as string[]).includes(sel.get("map_geo") ?? "") ? (sel.get("map_geo") as MapGeoType) : "county";
   const stateFilter = geoType === "county" && /^\d{2}$/.test(sel.get("state") ?? "") ? sel.get("state") : null;
   const metric = sel.get("metric") ?? "acs_median_home_value";
-  const category = CATEGORY[metric] ?? "";
+  const freqOptions = FREQUENCY_OPTIONS_BY_METRIC[metric] ?? null;
+  const category = defaultCategoryForMetric(metric, sel.get("category"));
   const options = metrics.list.filter((m) => m.observations > 0 && !DISTRIBUTIONS.test(m.metric_code) && m.status !== "blocked_pending_owner_decision");
   const availableCodes = useMemo(() => new Set(options.map((m) => m.metric_code)), [options]);
 
@@ -139,7 +139,7 @@ export default function MapPage() {
             <select
               className="control-input max-w-[min(24rem,calc(100vw-2rem))]"
               value={metric}
-              onChange={(e) => sel.update({ metric: e.target.value, product: null })}
+              onChange={(e) => sel.update({ metric: e.target.value, category: null, product: null })}
             >
               {options.map((m) => (
                 <option key={m.metric_code} value={m.metric_code}>
@@ -148,6 +148,19 @@ export default function MapPage() {
               ))}
             </select>
           </label>
+
+          {freqOptions && (
+            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+              Frequency
+              <select className="control-input" value={category} onChange={(e) => sel.update({ category: e.target.value })}>
+                {freqOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Product

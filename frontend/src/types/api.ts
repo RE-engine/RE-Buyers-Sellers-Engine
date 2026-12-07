@@ -270,7 +270,7 @@ export interface ForecastTarget {
   target: string;
   metric_code: string;
   horizon: number;
-  horizon_unit: "year" | "quarter";
+  horizon_unit: "month" | "quarter" | "year";
   model: string;
   validation_status: string;
   status_meaning: string | null;
@@ -435,10 +435,34 @@ export interface IndexPartDef {
   direction: 1 | -1;
 }
 
+export interface IndexValidation {
+  status: "experimental_evidence" | "not_validated" | "not_available";
+  spearman?: { mean: number; ci95: [number, number]; n_origins: number };
+  baseline_momentum?: { mean: number; ci95: [number, number]; n_origins: number };
+  difference_from_momentum?: { mean: number; ci95: [number, number]; n_origins: number };
+  weighting_comparison?: Record<string, unknown>;
+  horizon_months?: number;
+  snapshot_id?: string;
+  document?: string;
+  reason?: string;
+}
+
+export interface IndexCoverage {
+  geographies_with_inputs: number;
+  scored: number;
+  scored_share: number;
+  oldest_component_period: string | null;
+  latest_component_available_from: string | null;
+}
+
 export interface IndexDef {
   index: IndexName;
   label: string;
   question: string;
+  kind?: "descriptive_indicator";
+  methodology?: string;
+  limitations?: string[];
+  validation?: IndexValidation;
   components?: IndexComponentDef[];
   combines?: IndexPartDef[];
   minimum_parts?: number;
@@ -489,6 +513,7 @@ export interface IndexRankingData {
   geo_type: "county" | "metro";
   state: string | null;
   scored: number;
+  coverage?: IndexCoverage;
   components: IndexComponentMeta[];
   unavailable_components: Record<string, string>;
   rows: IndexRankedRow[];

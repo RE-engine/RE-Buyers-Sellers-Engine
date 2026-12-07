@@ -51,7 +51,7 @@ export function CompareResult({ env, metricName, unit }: { env: Envelope<Compari
               </td>
               <td className="num">{formatMoe(v.moe, v.unit) ?? "—"}</td>
               <td>
-                <ReliabilityBadge grade={reliabilityOf(v.quality_flags)} />
+                <ReliabilityBadge grade={reliabilityOf(v.quality_flags, v.value, v.moe)} />
               </td>
               <td aria-hidden="true">
                 {v.value !== null && (

@@ -143,9 +143,13 @@ export default function ForecastsPage() {
                       <tr key={`${t.target}-${t.horizon}`}>
                         <td>
                           <span>{t.target.replaceAll("_", " ")}</span>
-                          {t.horizon_unit === "quarter" && (
+                          {(t.horizon_unit === "quarter" || t.horizon_unit === "month") ? (
                             <span className="ml-1.5 rounded border border-accent/40 bg-accent-soft px-1 py-0.5 font-mono text-[10px] text-accent">
                               &lt;12m
+                            </span>
+                          ) : (
+                            <span className="ml-1.5 rounded border border-warn/50 bg-warn-soft px-1 py-0.5 font-mono text-[10px] text-warn">
+                              &ge;12m legacy
                             </span>
                           )}
                         </td>
@@ -274,8 +278,9 @@ function TargetForecast({ geo, target, recs }: { geo: GeoRef; target: string; re
   const metrics = useMetrics();
   const metric = recs[0].metric_code;
   const unit = metrics.byCode[metric]?.unit ?? "";
+  const histCategory = target === "property_value_change_monthly" ? "monthly" : (CATEGORY[metric] ?? "");
   const hist = useApi<Envelope<Series>>(
-    apiUrl(`/geographies/${geo.type}/${geo.id}/series`, { metric, category: CATEGORY[metric] ?? "", ...sel.apiParams }),
+    apiUrl(`/geographies/${geo.type}/${geo.id}/series`, { metric, category: histCategory, ...sel.apiParams }),
   );
   const sorted = [...recs].sort((a, b) => a.horizon - b.horizon);
   const points = sorted.map((r) => ({

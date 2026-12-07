@@ -64,6 +64,14 @@ function IndexCard({ idx }: { idx: GeoIndexEntry }) {
       {!hasScore && idx.missing_reason && (
         <p className="text-[11px] text-ink-2">Reason: {idx.missing_reason.replaceAll("_", " ")}</p>
       )}
+      {idx.validation?.status === "experimental_evidence" && idx.validation.spearman && (
+        <p className="text-[10px] text-ink-2 tabular">
+          Spearman ρ {idx.validation.spearman.mean.toFixed(2)} (vs momentum {idx.validation.baseline_momentum?.mean.toFixed(2) ?? "—"}) · descriptive only
+        </p>
+      )}
+      {idx.limitations && idx.limitations.length > 0 && (
+        <p className="text-[10px] text-ink-2 italic">{idx.limitations[0]}</p>
+      )}
 
       {(idx.components?.length || idx.parts?.length) && (
         <div>
