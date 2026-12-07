@@ -144,8 +144,10 @@ def forecast_prospective(snap: Snap):
     from backend.app.forecasting.ledger import summary
     _need(snap)
     run = json.loads((snap.path / "forecast_run.json").read_text())
-    data = {"targets": run.get("prospective", {}), **summary(snap.path.parents[2])}
+    targets = run.get("prospective", {})
+    pending_snapshot = snap.snapshot_id if not any(targets.values()) else None
+    data = {"targets": targets, **summary(snap.path.parents[2], pending_snapshot=pending_snapshot)}
     return Envelope(snapshot_id=snap.snapshot_id, data=data, notes=[
         "Each forecast counts once, as first issued, and is scored only after its truth is observed; nothing here was used to fit or choose models.",
-        "Until forecasts mature this record is empty: property-value forecasts mature one to three quarters after issue, population forecasts after one to five years.",
+        "Forecasts remain pending until their outcomes are published. Property-value horizons span one to three quarters, and population horizons span one to five years.",
         "Ledger files are checked against the sha256 recorded when each was written; a changed or unindexed file is reported in integrity_problems and not scored."])

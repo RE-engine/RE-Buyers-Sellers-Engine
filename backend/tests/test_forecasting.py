@@ -327,7 +327,10 @@ def test_end_to_end_forecasts_and_api(tmp_path):
     # The real-time record: this snapshot's own forecasts are never scored against it, so nothing has matured.
     pr = c.get("/api/v1/forecasts/prospective").json()["data"]
     assert pr["ledger_files"] == sum(1 for v in report["targets"].values() if v["cases"]) and pr["first_snapshot"] == sid and pr["integrity_problems"] == []
-    assert all(h["matured"] == 0 for hs in pr["targets"].values() for h in hs)
+    assert set(pr["targets"]) == {v.target for v in parsed if v.role == "published"}
+    assert all(hs for hs in pr["targets"].values())
+    assert all(h["matured"] == 0 and h["pending"] > 0 and h["next_target_period"]
+               for hs in pr["targets"].values() for h in hs)
 
 
 def test_forecast_cli(tmp_path, monkeypatch, capsys):
