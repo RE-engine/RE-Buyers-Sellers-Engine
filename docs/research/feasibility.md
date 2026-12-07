@@ -97,7 +97,8 @@ Payloads were downloaded by the run harness at 2026-11-30T15:08:49–50 −08:00
 | IRS county outflow 2021–2022 | `www.irs.gov/pub/irs-soi/countyoutflow2122.csv` | **verified** CSV | 4,468,798 (90,409 data rows) | `51b988a3…0535e4` | filename `2122` only | Header mirrors inflow with `y1`/`y2` swapped |
 | IRS state inflow 2021–2022; county inflow headers | HEAD `www.irs.gov/pub/irs-soi/stateinflow2122.csv`, `…/countyinflow2122.csv` | **unavailable**: curl exit 56 (proxy 403). `Last-Modified` still uncaptured | 0 | — | — | State-file schema unverified. The user guide requires state files for state totals (reported) |
 | IRS 2021–2022 user guide | `www.irs.gov/pub/irs-soi/2122inpublicmigdoc.pdf` | **reported** by cross-review: disclosure rules and the state-file requirement. Worker: curl exit 56 | 0 | — | — | Numeric thresholds not transcribed |
-| IRS other years | — | **not run** | — | — | — | — |
+| IRS county 2018–2019 | IRS bulk CSVs `countyinflow1819` and `countyoutflow1819` | **verified** HTTP 200 | 4,268,559 / 4,275,091 | See source registry | Both Last-Modified headers dated 2021-05-25 | Destination first for inflow and origin first for outflow. Travis County totals reconcile to domestic plus foreign in both directions for n1 and n2. |
+| IRS remaining selected years | — | **not run** | — | — | — | — |
 
 Full hashes are in `configs/sources.yaml`.
 
@@ -158,7 +159,7 @@ The following records the original worker checks unless identified as a recovery
 | ACS 5-year | 2014–2018, 2019–2023 | metadata 2019–2023 B25003 only |
 | ACS 1-year | 2017, 2018, 2019, 2021, 2022, 2023 (2020 explicit gap) | none |
 | HMDA | 2018–2023 (one schema since the 2018 Reg C revision) | 2023 aggregation (year not echoed) |
-| IRS SOI | 2018–2019 … 2021–2022 county pairs | 2021–2022 |
+| IRS SOI | 2018–2019 … 2021–2022 county pairs | 2018–2019 and 2021–2022 county payloads; see coverage matrix for sampled geographies |
 | Population Estimates | Vintage 2023 + 2010–2020 intercensal | none |
 | Cartographic boundaries | 2018, 2021, 2023 (500k) | none |
 

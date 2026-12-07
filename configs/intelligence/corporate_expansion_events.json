@@ -1,0 +1,4312 @@
+{
+  "schema_version": "2.1",
+  "generated_on": "2026-12-05",
+  "status": "proposed_research_only",
+  "caveat": "All announced jobs and investment_usd figures are company- or government-announced estimates (unverified unless independently audited). Pending owner decisions D1-D5 in docs/decisions/0004-blocked-work-proposals.md.",
+  "events": [
+    {
+      "event_id": "toyota-na-hq-plano-2014",
+      "organization": "Toyota Motor North America",
+      "headquarters_country": "JP",
+      "event_type": "headquarters_relocation",
+      "sector": "Automotive",
+      "announced_on": "2014-04-28",
+      "date_precision": "day",
+      "opened_on": "2017-07-01",
+      "operational_on": "2017-07-01",
+      "jobs_announced": 4000,
+      "investment_usd": null,
+      "state": "48",
+      "county": "48085",
+      "metro": "19100",
+      "municipality": "Plano, TX",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2014-04-28"
+        ],
+        [
+          "operational",
+          "2017-07-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://pressroom.toyota.com/toyota-new-north-american-headquarters/",
+          "published_on": "2014-04-28",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Toyota Motor North America",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Consolidated U.S. sales, marketing, corporate and finance headquarters to Plano, TX (~4,000 affected roles).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "volvo-ridgeville-2015",
+      "organization": "Volvo Car Group",
+      "headquarters_country": "SE",
+      "event_type": "new_facility",
+      "sector": "Automotive",
+      "announced_on": "2015-05-11",
+      "date_precision": "day",
+      "opened_on": "2018-06-01",
+      "operational_on": "2018-09-01",
+      "jobs_announced": 4000,
+      "investment_usd": 500000000.0,
+      "initial_investment_usd": 500000000.0,
+      "state": "45",
+      "county": "45015",
+      "metro": "16700",
+      "municipality": "Ridgeville, SC",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2015-05-11"
+        ],
+        [
+          "operational",
+          "2018-09-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.sccommerce.com/newsroom/volvo-cars-selects-south-carolina-first-american-plant",
+          "published_on": "2015-05-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "South Carolina Department of Commerce",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.volvocars.com/us/media/press-releases/7A9263C1A7ECB097/",
+          "published_on": "2015-05-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Volvo Cars USA",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "First U.S. vehicle manufacturing facility; initial $500M commitment later expanded to $1.3B with up to 4,000 projected jobs.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "mbusa-hq-sandy-springs-2015",
+      "organization": "Mercedes-Benz USA",
+      "headquarters_country": "DE",
+      "event_type": "headquarters_relocation",
+      "sector": "Automotive",
+      "announced_on": "2015-01-06",
+      "date_precision": "month",
+      "opened_on": "2018-03-01",
+      "operational_on": "2018-03-01",
+      "jobs_announced": 800,
+      "investment_usd": null,
+      "state": "13",
+      "county": "13121",
+      "metro": "12060",
+      "municipality": "Sandy Springs, GA",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2015-01-06"
+        ],
+        [
+          "operational",
+          "2018-03-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.prnewswire.com/news-releases/mercedes-benz-usa-announces-move-of-corporate-headquarters-to-atlanta-300016748.html",
+          "published_on": "2015-01-06",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Mercedes-Benz USA (PR Newswire)",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Relocated U.S. corporate headquarters from Montvale, NJ to Sandy Springs, GA; grand opening March 2018.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "kubota-na-hq-grapevine-2015",
+      "organization": "Kubota Tractor Corporation",
+      "headquarters_country": "JP",
+      "event_type": "headquarters_relocation",
+      "sector": "Industrial Machinery",
+      "announced_on": "2015-05-01",
+      "date_precision": "month",
+      "opened_on": "2017-04-01",
+      "operational_on": "2017-04-01",
+      "jobs_announced": 340,
+      "investment_usd": 50000000.0,
+      "state": "48",
+      "county": "48439",
+      "metro": "19100",
+      "municipality": "Grapevine, TX",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2015-05-01"
+        ],
+        [
+          "operational",
+          "2017-04-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.kubotausa.com/docs/default-source/press-kit/kubota-headquarters.pdf?sfvrsn=85a74a6f_2",
+          "published_on": "2015-05-01",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Kubota Tractor Corporation",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "North American headquarters relocation from Torrance, CA to Grapevine, TX; $50M facility opened April 2017.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "daikin-waller-texas-park-2015",
+      "organization": "Daikin Industries",
+      "headquarters_country": "JP",
+      "event_type": "new_facility",
+      "sector": "HVAC Manufacturing",
+      "announced_on": "2015-01-15",
+      "date_precision": "month",
+      "construction_started_on": "2015-06-01",
+      "opened_on": "2017-05-01",
+      "operational_on": "2017-05-01",
+      "jobs_announced": 4000,
+      "investment_usd": null,
+      "state": "48",
+      "county": "48473",
+      "metro": "26420",
+      "municipality": "Waller, TX",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2015-01-15"
+        ],
+        [
+          "under_construction",
+          "2015-06-01"
+        ],
+        [
+          "operational",
+          "2017-05-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://businessintexas.com/success-stories/daikin/",
+          "published_on": "2017-05-24",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Texas Economic Development & Tourism",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.daikin.com/press/2017/170525",
+          "published_on": "2017-05-25",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Daikin Industries",
+          "url_granularity": "primary_article",
+          "accessibility_status": "timeout_or_error",
+          "http_status": null,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Daikin Texas Technology Park (DTTP) consolidated HVAC manufacturing and engineering campus; grand opening May 2017.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "infosys-indianapolis-hub-2017",
+      "organization": "Infosys Limited",
+      "headquarters_country": "IN",
+      "event_type": "regional_office",
+      "sector": "Technology & R&D",
+      "announced_on": "2017-05-02",
+      "date_precision": "day",
+      "opened_on": "2018-01-01",
+      "operational_on": "2018-01-01",
+      "jobs_announced": 2000,
+      "investment_usd": null,
+      "state": "18",
+      "county": "18097",
+      "metro": "26900",
+      "municipality": "Indianapolis, IN",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2017-05-02"
+        ],
+        [
+          "operational",
+          "2018-01-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.newswire.ca/news-releases/infosys-to-hire-10000-american-workers-over-the-next-two-years-and-establish-four-technology-and-innovation-hubs-in-the-united-states-620969193.html",
+          "published_on": "2017-05-02",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Infosys (CNW)",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "First U.S. Technology and Innovation Hub announced in Indiana; later expanded into U.S. education/training campus.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "foxconn-mount-pleasant-2017",
+      "organization": "Foxconn Technology Group",
+      "headquarters_country": "TW",
+      "event_type": "new_facility",
+      "sector": "Electronics Manufacturing",
+      "announced_on": "2017-07-26",
+      "date_precision": "day",
+      "revised_on": "2021-04-20",
+      "jobs_announced": 1454,
+      "investment_usd": 672000000.0,
+      "initial_jobs_announced": 13000,
+      "initial_investment_usd": 10000000000.0,
+      "revision_notes": "Scaled back from $10B / 13,000-job LCD fab promise to renegotiated 2021 contract after manufacturing scope shifted.",
+      "state": "55",
+      "county": "55101",
+      "metro": "39540",
+      "municipality": "Mount Pleasant, WI",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2017-07-26"
+        ],
+        [
+          "delayed",
+          "2019-01-30"
+        ],
+        [
+          "confirmed",
+          "2021-04-20"
+        ],
+        [
+          "operational",
+          "2022-01-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://wedc.org/wedc-foxconn-announce-additional-569-million-investment-in-racine-county/",
+          "published_on": "2025-11-10",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Wisconsin Economic Development Corporation",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://dnr.wisconsin.gov/Business/Foxconn.html",
+          "published_on": "2018-06-01",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Wisconsin Department of Natural Resources",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Landmark revised/scaled-back FDI project: initial $10B / 13,000-job LCD megaplant renegotiated in April 2021.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "ultium-cells-warren-oh-2019",
+      "organization": "Ultium Cells (GM / LG Energy Solution)",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2019-12-05",
+      "date_precision": "day",
+      "operational_on": "2022-08-01",
+      "jobs_announced": 1100,
+      "investment_usd": 2300000000.0,
+      "state": "39",
+      "county": "39155",
+      "metro": "49660",
+      "municipality": "Warren, OH",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2019-12-05"
+        ],
+        [
+          "operational",
+          "2022-08-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.lgcorp.com/media/release/21399",
+          "published_on": "2019-12-05",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "LG Corp / LG Energy Solution",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.ultiumcell.com/our-locations/warren-ohio",
+          "published_on": "2022-08-31",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Ultium Cells",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "GM-LG Energy Solution joint venture battery cell plant in Lordstown/Warren, OH; employment scaled beyond 1,100 as lines ramped.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "ericsson-lewisville-5g-factory-2019",
+      "organization": "Ericsson",
+      "headquarters_country": "SE",
+      "event_type": "new_facility",
+      "sector": "Telecom Manufacturing",
+      "announced_on": "2019-06-26",
+      "date_precision": "day",
+      "opened_on": "2020-03-01",
+      "operational_on": "2020-03-01",
+      "jobs_announced": 500,
+      "investment_usd": 100000000.0,
+      "state": "48",
+      "county": "48121",
+      "metro": "19100",
+      "municipality": "Lewisville, TX",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2019-09-01"
+        ],
+        [
+          "operational",
+          "2020-03-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.prnewswire.com/news-releases/ericsson-extends-global-supply-chain-with-companys-first-smart-factory-in-the-us-300875136.html",
+          "published_on": "2019-06-26",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Ericsson (PR Newswire)",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.ericsson.com/en/blog/2021/1/smart-factory-of-the-future",
+          "published_on": "2021-01-15",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Ericsson",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Automated 5G smart factory in Lewisville, TX (opened Spring 2020 with $100M initial investment).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "tsmc-phoenix-fab1-2020",
+      "organization": "TSMC (Taiwan Semiconductor Manufacturing Company)",
+      "headquarters_country": "TW",
+      "event_type": "new_facility",
+      "sector": "Semiconductors",
+      "announced_on": "2020-05-15",
+      "date_precision": "day",
+      "construction_started_on": "2021-04-01",
+      "operational_on": "2024-12-01",
+      "jobs_announced": 1600,
+      "investment_usd": 12000000000.0,
+      "state": "04",
+      "county": "04013",
+      "metro": "38060",
+      "municipality": "Phoenix, AZ",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2020-05-15"
+        ],
+        [
+          "under_construction",
+          "2021-04-01"
+        ],
+        [
+          "operational",
+          "2024-12-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://pr.tsmc.com/english/news/2033",
+          "published_on": "2020-05-15",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "TSMC",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Initial Fab 21 5nm semiconductor fab announcement in Phoenix, AZ ($12B, >1,600 direct high-tech jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "tesla-gigafactory-austin-2020",
+      "organization": "Tesla, Inc.",
+      "headquarters_country": "US",
+      "event_type": "new_facility",
+      "sector": "Automotive & Energy",
+      "announced_on": "2020-07-22",
+      "date_precision": "day",
+      "opened_on": "2022-04-07",
+      "operational_on": "2022-04-07",
+      "jobs_announced": 5000,
+      "investment_usd": 1000000000.0,
+      "state": "48",
+      "county": "48453",
+      "metro": "12420",
+      "municipality": "Austin, TX",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2020-07-22"
+        ],
+        [
+          "operational",
+          "2022-04-07"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://gov.texas.gov/news/post/governor-abbott-welcomes-tesla-to-texas",
+          "published_on": "2020-07-22",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Texas Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Domestic comparison anchor in Travis County sample market: Gigafactory Texas initial $1B / 5,000 direct jobs commitment.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "fujifilm-holly-springs-2021",
+      "organization": "FUJIFILM Diosynth Biotechnologies",
+      "headquarters_country": "JP",
+      "event_type": "new_facility",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2021-03-18",
+      "date_precision": "day",
+      "opened_on": "2025-09-01",
+      "operational_on": "2025-09-01",
+      "jobs_announced": 725,
+      "investment_usd": 2000000000.0,
+      "state": "37",
+      "county": "37183",
+      "metro": "39580",
+      "municipality": "Holly Springs, NC",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-03-18"
+        ],
+        [
+          "operational",
+          "2025-09-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://fujifilmbiotechnologies.fujifilm.com/about/news/fujifilm-selects-north-carolina-as-the-location-to-build-the-largest-cell-culture-biopharmaceutical-cdmo-facility-in-north-america/",
+          "published_on": "2021-03-18",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "FUJIFILM Diosynth Biotechnologies",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Large-scale cell culture biopharmaceutical manufacturing facility; ribbon-cutting September 2025.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "ultium-cells-spring-hill-tn-2021",
+      "organization": "Ultium Cells (GM / LG Energy Solution)",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2021-04-16",
+      "date_precision": "month",
+      "jobs_announced": 1300,
+      "investment_usd": 2300000000.0,
+      "state": "47",
+      "county": "47119",
+      "metro": "34980",
+      "municipality": "Spring Hill, TN",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-04-16"
+        ],
+        [
+          "operational",
+          "2024-03-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.tn.gov/ecd/news/2021/4/16/governor-lee--commissioner-rolfe-announce-general-motors-and-lg-energy-solution-to-invest--2-3-billion-to-build-ultium-cells-manufacturing-plant-in-spring-hill.html",
+          "published_on": "2021-04-16",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Tennessee Department of Economic & Community Development",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Second GM-LG Energy Solution battery cell manufacturing facility in Spring Hill, TN.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "kore-power-buckeye-2021",
+      "organization": "KORE Power",
+      "headquarters_country": "US",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2021-07-29",
+      "date_precision": "month",
+      "delayed_on": "2024-01-01",
+      "cancelled_on": "2025-02-01",
+      "delay_reason": "Financing delays and restructuring prior to cancellation.",
+      "jobs_announced": 3000,
+      "investment_usd": 1250000000.0,
+      "state": "04",
+      "county": "04013",
+      "metro": "38060",
+      "municipality": "Buckeye, AZ",
+      "status": "cancelled",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-07-29"
+        ],
+        [
+          "delayed",
+          "2024-01-01"
+        ],
+        [
+          "cancelled",
+          "2025-02-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "news_report",
+          "url": "https://www.enr.com/articles/60273-contractor-yates-says-canceled-battery-plant-owner-owes-it-104m",
+          "published_on": "2025-02-12",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Engineering News-Record",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "news_report",
+          "url": "https://www.manufacturingdive.com/news/kore-power-nixes-plans-for-1-25-billion-battery-cell-plant-buckeye-arizona/739430/",
+          "published_on": "2025-02-04",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Manufacturing Dive",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Canceled KOREPlex lithium-ion battery gigafactory in Buckeye, AZ; 214-acre property placed for sale in Feb 2025.",
+      "verified_on": "2026-12-06",
+      "verification_status": "secondary_verified"
+    },
+    {
+      "event_id": "sk-siltron-bay-city-2021",
+      "organization": "SK Siltron CSS",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "Semiconductor Materials",
+      "announced_on": "2021-08-01",
+      "date_precision": "month",
+      "opened_on": "2022-09-01",
+      "operational_on": "2022-09-01",
+      "jobs_announced": 150,
+      "investment_usd": 300000000.0,
+      "state": "26",
+      "county": "26017",
+      "metro": "13020",
+      "municipality": "Bay City, MI",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-08-01"
+        ],
+        [
+          "operational",
+          "2022-09-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.michiganbusiness.org/press-releases/2022/09/tji-sk-siltron-css-new-manufacturing-facility-bay-city-strengthens-michigans-semiconductor-sector-leadership/",
+          "published_on": "2022-09-21",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Michigan Economic Development Corporation",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Silicon carbide wafer plant opened Sept 2022; subsequent 2024 $544M DOE loan commitment and July 2026 wind-down announcement.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "blueoval-sk-glendale-ky-2021",
+      "organization": "BlueOval SK (Ford / SK On)",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2021-09-27",
+      "date_precision": "day",
+      "jobs_announced": 5000,
+      "investment_usd": 5800000000.0,
+      "state": "21",
+      "county": "21093",
+      "metro": "21060",
+      "municipality": "Glendale, KY",
+      "status": "delayed",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-09-27"
+        ],
+        [
+          "under_construction",
+          "2022-12-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.kentucky.gov/Pages/Activity-stream.aspx?n=GovernorBeshear&prId=981",
+          "published_on": "2021-09-27",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Kentucky Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.fordenergy.com/newsroom/kentucky-gigafactory",
+          "published_on": "2025-12-15",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Ford Energy",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://corporate.ford.com/articles/electrification/blue-oval-city.html",
+          "published_on": "2021-09-27",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Ford Motor Company",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Twin EV battery plants in Hardin County, KY ($5.8B share of $11.4B Ford/SK Innovation commitment).",
+      "delayed_on": "2025-12-01",
+      "revised_on": "2025-12-01",
+      "delay_reason": "Ford and SK On dissolved the BlueOval SK joint venture in Dec 2025; EV cell production halted (~1,600 layoffs) as Ford pivoted the Glendale facility toward stationary energy storage (~2027).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "saab-west-lafayette-2021",
+      "organization": "Saab, Inc.",
+      "headquarters_country": "SE",
+      "event_type": "new_facility",
+      "sector": "Aerospace & Defense",
+      "announced_on": "2019-05-08",
+      "date_precision": "day",
+      "opened_on": "2021-10-13",
+      "operational_on": "2021-10-01",
+      "jobs_announced": 240,
+      "investment_usd": 37000000,
+      "state": "18",
+      "county": "18157",
+      "metro": "29200",
+      "municipality": "West Lafayette, IN",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2019-05-01"
+        ],
+        [
+          "operational",
+          "2021-10-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.saab.com/newsroom/press-releases/2019/saab-announces-new-u.s.-site-for-advanced-manufacturing-and-production",
+          "published_on": "2019-05-08",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Saab",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.saab.com/newsroom/press-kits/grand-opening-of-new-us-facility",
+          "published_on": "2021-10-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Saab",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Aerospace advanced manufacturing facility for T-7A Red Hawk aft fuselage production; opened October 2021.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "samsung-taylor-tx-2021",
+      "organization": "Samsung Electronics",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "Semiconductors",
+      "announced_on": "2021-11-23",
+      "date_precision": "day",
+      "expected_start": "2024-07-01",
+      "delayed_on": "2024-04-01",
+      "delay_reason": "Yield stabilization and market conditions pushed initial production target from 2024 to late 2026 / 2027.",
+      "jobs_announced": 2000,
+      "investment_usd": 17000000000.0,
+      "initial_jobs_announced": 2000,
+      "initial_investment_usd": 17000000000.0,
+      "state": "48",
+      "county": "48491",
+      "metro": "12420",
+      "municipality": "Taylor, TX",
+      "status": "delayed",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-11-23"
+        ],
+        [
+          "under_construction",
+          "2022-06-01"
+        ],
+        [
+          "delayed",
+          "2024-04-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.nist.gov/chips/samsung-electronics-texas-taylor",
+          "published_on": "2024-04-15",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NIST CHIPS Program",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "http://www.taylortx.gov/m/newsflash/Archive/Item/1588?arcId=2617",
+          "published_on": "2021-11-23",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "City of Taylor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://news.samsung.com/us/samsung-new-advanced-semiconductor-fab-site-taylor-texas/",
+          "published_on": "2021-11-23",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Samsung Electronics America",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Williamson County sample market: initial $17B fab (2,000 direct jobs) later expanded under $40B+ Central Texas CHIPS ecosystem.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "transcom-hq-greenville-2021",
+      "organization": "Transcom Worldwide AB",
+      "headquarters_country": "SE",
+      "event_type": "headquarters_relocation",
+      "sector": "Business Services",
+      "announced_on": "2021-12-01",
+      "date_precision": "day",
+      "jobs_announced": 450,
+      "investment_usd": null,
+      "state": "45",
+      "county": "45045",
+      "metro": "24860",
+      "municipality": "Greenville, SC",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-12-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.sccommerce.com/newsroom/transcom-establishing-operations-greenville-county",
+          "published_on": "2021-12-01",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "South Carolina Department of Commerce",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "North American corporate headquarters in Greenville County, SC (initial 450 roles).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "toyota-liberty-nc-2021",
+      "organization": "Toyota Motor Corporation",
+      "headquarters_country": "JP",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2021-12-06",
+      "date_precision": "day",
+      "revised_on": "2023-10-31",
+      "operational_on": "2025-11-01",
+      "jobs_announced": 5100,
+      "investment_usd": 13900000000.0,
+      "initial_jobs_announced": 1750,
+      "initial_investment_usd": 1290000000.0,
+      "revision_notes": "Multi-phase expansion scaled cumulative investment from $1.29B to $13.9B and jobs to 5,100+.",
+      "state": "37",
+      "county": "37151",
+      "metro": "24660",
+      "municipality": "Liberty, NC",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-12-06"
+        ],
+        [
+          "operational",
+          "2025-11-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.commerce.nc.gov/news/press-releases/governor-cooper-announces-toyota-will-build-company%E2%80%99s-first-north-american",
+          "published_on": "2021-12-06",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NC Department of Commerce",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Toyota Battery Manufacturing North Carolina; celebrated start of production in late 2025.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "evolt-hq-north-charleston-2021",
+      "organization": "Evolt",
+      "headquarters_country": "AU",
+      "event_type": "headquarters_relocation",
+      "sector": "Health Technology",
+      "announced_on": "2021-12-09",
+      "date_precision": "day",
+      "jobs_announced": 80,
+      "investment_usd": 100000.0,
+      "state": "45",
+      "county": "45019",
+      "metro": "16700",
+      "municipality": "North Charleston, SC",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-12-09"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.sccommerce.com/news/evolt-establishing-operations-charleston-county",
+          "published_on": "2021-12-09",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "South Carolina Department of Commerce",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Australian digital body composition analytics firm selected North Charleston for North American HQ.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "hapag-lloyd-hq-dunwoody-2021",
+      "organization": "Hapag-Lloyd AG",
+      "headquarters_country": "DE",
+      "event_type": "headquarters_relocation",
+      "sector": "Shipping & Logistics",
+      "announced_on": "2021-12-13",
+      "date_precision": "day",
+      "jobs_announced": 250,
+      "investment_usd": 18000000,
+      "state": "13",
+      "county": "13089",
+      "metro": "12060",
+      "municipality": "Dunwoody, GA",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-12-13"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "news_report",
+          "url": "https://rebusinessonline.com/logistics-firm-signs-127000-sf-lease-at-three-ravinia-office-building-in-atlanta/",
+          "published_on": "2021-12-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "REBusinessOnline",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.hapag-lloyd.com/en/company/about-us/newsletter/2022/02/hapag-lloyd-to-move-its-us-headquarter-to-atlanta-this-summer.html",
+          "published_on": "2022-02-01",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Hapag-Lloyd",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "German container shipping line selected Dunwoody, DeKalb County, GA for North American HQ consolidation.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "rivian-stanton-springs-ga-2021",
+      "organization": "Rivian Automotive",
+      "headquarters_country": "US",
+      "event_type": "new_facility",
+      "sector": "Electric Vehicles",
+      "announced_on": "2021-12-16",
+      "date_precision": "day",
+      "delayed_on": "2024-03-07",
+      "construction_started_on": "2025-09-16",
+      "delay_reason": "Capital optimization pause in 2024 before DOE conditional loan and Sept 2025 groundbreaking.",
+      "jobs_announced": 7500,
+      "investment_usd": 5000000000.0,
+      "state": "13",
+      "county": "13211",
+      "metro": "12060",
+      "municipality": "Social Circle / Stanton Springs, GA",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2021-12-16"
+        ],
+        [
+          "delayed",
+          "2024-03-07"
+        ],
+        [
+          "under_construction",
+          "2025-09-16"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://rivian.com/newsroom/article/rivian-holds-kickoff-ceremony-for-georgia-plant-accelerating-american-manufacturing-growth",
+          "published_on": "2025-09-16",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Rivian",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://georgia.org/rivian",
+          "published_on": "2021-12-16",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Georgia Department of Economic Development",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Domestic EV manufacturing campus across Morgan/Walton/Newton/Jasper corridor; paused in 2024 and broke ground Sept 16, 2025.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "intel-new-albany-oh-2022",
+      "organization": "Intel Corporation",
+      "headquarters_country": "US",
+      "event_type": "new_facility",
+      "sector": "Semiconductors",
+      "announced_on": "2022-01-21",
+      "date_precision": "day",
+      "construction_started_on": "2022-09-09",
+      "delayed_on": "2025-02-28",
+      "revised_on": "2025-02-28",
+      "delay_reason": "Fab 1 completion pushed to 2030 (operations 2030-2031) and Fab 2 to 2031 due to market demand and capital management.",
+      "jobs_announced": 3000,
+      "investment_usd": 28000000000.0,
+      "initial_investment_usd": 20000000000.0,
+      "state": "39",
+      "county": "39089",
+      "metro": "18140",
+      "municipality": "New Albany, OH",
+      "status": "delayed",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-01-21"
+        ],
+        [
+          "under_construction",
+          "2022-09-09"
+        ],
+        [
+          "delayed",
+          "2025-02-28"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.nist.gov/chips/intel-corporation-ohio-new-albany",
+          "published_on": "2024-11-26",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NIST CHIPS Program",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://download.intel.com/newsroom/archive/2025/de-de-2022-01-21-intel-announces-next-us-site-with-landmark-investment-in-ohio.pdf",
+          "published_on": "2022-01-21",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Intel Corporation",
+          "url_granularity": "primary_article",
+          "accessibility_status": "timeout_or_error",
+          "http_status": null,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Domestic semiconductor megasite in Licking County, OH; delayed timeline announced Feb/Mar 2025.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "ultium-cells-lansing-mi-2022",
+      "organization": "Ultium Cells (GM / LG Energy Solution)",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2022-01-25",
+      "date_precision": "day",
+      "jobs_announced": 1700,
+      "investment_usd": 2600000000.0,
+      "state": "26",
+      "county": "26065",
+      "metro": "29620",
+      "municipality": "Lansing, MI",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-01-25"
+        ],
+        [
+          "under_construction",
+          "2022-09-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://news.gm.com/home.detail.html/Pages/news/us/en/2022/jan/0125-gmandlg.html",
+          "published_on": "2022-01-25",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "General Motors",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://news.gm.com/home.detail.html/Pages/news/us/en/2024/dec/1202-lansing.html",
+          "published_on": "2024-12-02",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "General Motors",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Third U.S. Ultium battery manufacturing plant in Ingham County, MI ($2.6B, 1,700 jobs).",
+      "revised_on": "2024-12-02",
+      "revision_notes": "GM announced agreement on Dec 2, 2024 to sell its 50% stake in Ultium Cells Lansing to JV partner LG Energy Solution.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "lg-energy-queen-creek-az-2022",
+      "organization": "LG Energy Solution",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2022-03-24",
+      "date_precision": "month",
+      "jobs_announced": null,
+      "investment_usd": 1400000000.0,
+      "initial_investment_usd": 1400000000.0,
+      "state": "04",
+      "county": "04013",
+      "metro": "38060",
+      "municipality": "Queen Creek, AZ",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-03-24"
+        ],
+        [
+          "under_construction",
+          "2024-04-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://news.lgensol.com/company-news/press-releases/1168/",
+          "published_on": "2022-03-24",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "LG Energy Solution",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "North American cylindrical battery manufacturing complex in Queen Creek, Maricopa County, AZ.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "vinfast-chatham-nc-2022",
+      "organization": "VinFast Auto",
+      "headquarters_country": "VN",
+      "event_type": "new_facility",
+      "sector": "Electric Vehicles",
+      "announced_on": "2022-03-29",
+      "date_precision": "day",
+      "delayed_on": "2024-07-01",
+      "revised_on": "2026-03-01",
+      "delay_reason": "Production target pushed back to 2028; job target reduced from 7,500 to 1,400 in 2026 ahead of NC state contract litigation.",
+      "jobs_announced": 1400,
+      "investment_usd": 2000000000.0,
+      "initial_jobs_announced": 7500,
+      "initial_investment_usd": 2000000000.0,
+      "revision_notes": "Originally announced 7,500 jobs; delayed to 2028 in July 2024 and reduced to 1,400 jobs in March 2026.",
+      "state": "37",
+      "county": "37037",
+      "metro": "20500",
+      "municipality": "Moncure / Chatham County, NC",
+      "status": "delayed",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-03-29"
+        ],
+        [
+          "delayed",
+          "2024-07-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://governor.nc.gov/news/press-releases/2022/03/29/governor-cooper-announces-vinfast-automotive-selects-north-carolina-electric-vehicle-assembly-plant",
+          "published_on": "2022-03-29",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the NC Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://vinfastauto.us/newsroom/press-release/vinfast-receives-12-billion-in-incentives-for-us-manufacturing-hub-in-north",
+          "published_on": "2022-07-14",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "VinFast Auto",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Triangle Innovation Point EV assembly plant; subject to delays and May 2026 state breach-of-agreement litigation.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "ecopol-hq-griffin-ga-2022",
+      "organization": "Ecopol S.p.A.",
+      "headquarters_country": "IT",
+      "event_type": "headquarters_relocation",
+      "sector": "Sustainable Materials",
+      "announced_on": "2022-04-12",
+      "date_precision": "day",
+      "jobs_announced": 130,
+      "investment_usd": 38000000,
+      "state": "13",
+      "county": "13255",
+      "metro": "12060",
+      "municipality": "Griffin, GA",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-04-12"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://gov.georgia.gov/press-releases/2022-04-12/gov-kemp-ecopol-establish-manufacturing-plant-north-american-headquarters",
+          "published_on": "2022-04-12",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Georgia Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://georgia.org/press-releases/2022/ecopol-establish-manufacturing-plant-north-american-headquarters-spalding-county",
+          "published_on": "2022-04-12",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Georgia Department of Economic Development",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Italian biodegradable PVA film manufacturer establishing North American headquarters and plant in Spalding County, GA.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "envision-aesc-bowling-green-2022",
+      "organization": "Envision AESC",
+      "headquarters_country": "JP",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2022-04-13",
+      "date_precision": "month",
+      "construction_started_on": "2022-08-30",
+      "jobs_announced": 2000,
+      "investment_usd": 2000000000.0,
+      "state": "21",
+      "county": "21227",
+      "metro": "14540",
+      "municipality": "Bowling Green, KY",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-04-13"
+        ],
+        [
+          "under_construction",
+          "2022-08-30"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://ced.ky.gov/Newsroom/NewsPage/20220413_EnvisionAESC",
+          "published_on": "2022-04-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Kentucky Cabinet for Economic Development",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://us.aesc-group.com/gov-beshear-aesc-break-ground-on-electric-vehicle-battery-factory-in-bowling-green/",
+          "published_on": "2022-09-07",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "AESC",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "EV battery gigafactory in Warren County, KY ($2B, 2,000 jobs; groundbreaking August 30, 2022).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "eli-lilly-lebanon-in-2022",
+      "organization": "Eli Lilly and Company",
+      "headquarters_country": "US",
+      "event_type": "new_facility",
+      "sector": "Pharmaceuticals",
+      "announced_on": "2022-05-26",
+      "date_precision": "month",
+      "revised_on": "2024-05-24",
+      "revision_notes": "Originally announced May 2022 ($2.1B, 500 jobs across two Lebanon parcels), then expanded through 2023-2024 to ~$9B total cumulative plans (~900 jobs).",
+      "jobs_announced": 900,
+      "investment_usd": 7400000000.0,
+      "initial_investment_usd": 2100000000,
+      "state": "18",
+      "county": "18011",
+      "metro": "26900",
+      "municipality": "Lebanon, IN",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-05-26"
+        ],
+        [
+          "under_construction",
+          "2023-04-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://events.in.gov/event/iedc_lilly_chooses_indiana_for_21b_investment_in_two_new_manufacturing_sites",
+          "published_on": "2022-05-26",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Indiana Economic Development Corporation",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Domestic pharmaceutical manufacturing campus in LEAP Lebanon Innovation District, Boone County, IN.",
+      "initial_jobs_announced": 500,
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "hyundai-metaplant-bryan-ga-2022",
+      "organization": "Hyundai Motor Group",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "Electric Vehicles",
+      "announced_on": "2022-05-20",
+      "date_precision": "day",
+      "construction_started_on": "2022-10-25",
+      "jobs_announced": 8500,
+      "investment_usd": 5540000000.0,
+      "state": "13",
+      "county": "13029",
+      "metro": "42340",
+      "municipality": "Ellabell, GA",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-05-20"
+        ],
+        [
+          "under_construction",
+          "2022-10-25"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.hyundainews.com/releases/hyundai-motor-group-to-establish-first-dedicated-ev-plant-and-battery-manufacturing-facility-in-the-us",
+          "published_on": "2022-05-20",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Hyundai Motor Group",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.hyundainews.com/releases/hyundai-motor-group-metaplant-america-celebrates-grand-opening-powering-us-economic-growth",
+          "published_on": "2025-03-26",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Hyundai Motor Group",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Hyundai Motor Group Metaplant America (HMGMA) dedicated EV and battery campus in Bryan County, GA.",
+      "opened_on": "2025-03-26",
+      "operational_on": "2025-03-26",
+      "initial_jobs_announced": 8100,
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "asml-wilton-ct-2022",
+      "organization": "ASML Holding N.V.",
+      "headquarters_country": "NL",
+      "event_type": "expansion",
+      "sector": "Semiconductor Equipment & R&D",
+      "announced_on": "2022-05-31",
+      "date_precision": "day",
+      "jobs_announced": 1000,
+      "investment_usd": 200000000.0,
+      "state": "09",
+      "county": "09190",
+      "metro": "14860",
+      "municipality": "Wilton, CT",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-05-31"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.advancect.org/news-and-media/p/item/43734/asml-investing-200-million-in-connecticut-facility-adding-1000-jobs",
+          "published_on": "2022-05-31",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "AdvanceCT",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "R&D and EUV lithography cleanroom expansion at largest U.S. ASML engineering site (Western CT planning region 09190).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "ti-sherman-tx-2022",
+      "organization": "Texas Instruments",
+      "headquarters_country": "US",
+      "event_type": "new_facility",
+      "sector": "Semiconductors",
+      "announced_on": "2022-05-19",
+      "date_precision": "day",
+      "construction_started_on": "2022-05-19",
+      "opened_on": "2025-12-01",
+      "jobs_announced": 3000,
+      "investment_usd": 30000000000.0,
+      "state": "48",
+      "county": "48181",
+      "metro": "43300",
+      "municipality": "Sherman, TX",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-05-19"
+        ],
+        [
+          "under_construction",
+          "2022-05-19"
+        ],
+        [
+          "operational",
+          "2025-12-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.nist.gov/chips/texas-instruments-texas-sherman",
+          "published_on": "2024-08-16",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NIST CHIPS Program",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://investor.ti.com/news-releases/news-release-details/texas-instruments-breaks-ground-new-300-mm-semiconductor-wafer",
+          "published_on": "2022-05-18",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Texas Instruments",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Domestic analog/embedded 300mm fab campus in Grayson County, TX; production milestone in Dec 2025.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "panasonic-desoto-ks-2022",
+      "organization": "Panasonic Energy",
+      "headquarters_country": "JP",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2022-07-13",
+      "date_precision": "day",
+      "opened_on": "2025-07-01",
+      "operational_on": "2025-07-01",
+      "jobs_announced": 4000,
+      "investment_usd": 4000000000.0,
+      "state": "20",
+      "county": "20091",
+      "metro": "28140",
+      "municipality": "De Soto, KS",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-07-13"
+        ],
+        [
+          "operational",
+          "2025-07-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.kansascommerce.gov/2022/07/kansas-lands-4b-4000-job-panasonic-energy-electric-vehicle-battery-plant/",
+          "published_on": "2022-07-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Kansas Department of Commerce",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://energy.na.panasonic.com/news/powering-progress-panasonics-new-ev-battery-facility",
+          "published_on": "2022-07-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Panasonic Energy",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "EV battery manufacturing facility in Johnson County, KS; grand opening and mass production start in July 2025.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "wolfspeed-siler-city-2022",
+      "organization": "Wolfspeed, Inc.",
+      "headquarters_country": "US",
+      "event_type": "new_facility",
+      "sector": "Semiconductors",
+      "announced_on": "2022-09-09",
+      "date_precision": "day",
+      "jobs_announced": 1800,
+      "investment_usd": 5000000000.0,
+      "state": "37",
+      "county": "37037",
+      "metro": "20500",
+      "municipality": "Siler City, NC",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-09-09"
+        ],
+        [
+          "under_construction",
+          "2023-03-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://governor.nc.gov/news/press-releases/2022/09/09/governor-cooper-announces-wolfspeed-selects-north-carolina-445-acre-manufacturing-campus",
+          "published_on": "2022-09-09",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the NC Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://investor.wolfspeed.com/news/news-details/2022/Wolfspeed-Selects-North-Carolina-for-Worlds-Largest-Silicon-Carbide-Materials-Facility/default.aspx",
+          "published_on": "2022-09-09",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Wolfspeed",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Domestic silicon carbide materials manufacturing campus in Chatham County, NC.",
+      "revision_notes": "Achieved initial silicon carbide wafer production readiness in late 2025 amid Chapter 11 balance-sheet restructuring; full ramp contingent on market demand.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "micron-clay-ny-2022",
+      "organization": "Micron Technology",
+      "headquarters_country": "US",
+      "event_type": "new_facility",
+      "sector": "Semiconductors",
+      "announced_on": "2022-10-04",
+      "date_precision": "day",
+      "construction_started_on": "2026-01-01",
+      "jobs_announced": 9000,
+      "investment_usd": 100000000000.0,
+      "state": "36",
+      "county": "36067",
+      "metro": "45060",
+      "municipality": "Clay, NY",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-10-04"
+        ],
+        [
+          "under_construction",
+          "2026-01-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.nist.gov/chips/micron-new-york-clay",
+          "published_on": "2024-04-25",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NIST CHIPS Program",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.micron.com/content/micron/us/en/manufacturing-expansion/ny.html",
+          "published_on": "2022-10-04",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Micron Technology",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Domestic 4-fab DRAM memory megafab in Onondaga County, NY ($100B multi-decade plan, 9,000 direct jobs; broke ground Jan 2026).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "honda-lg-fayette-oh-2022",
+      "organization": "Honda / LG Energy Solution JV",
+      "headquarters_country": "JP",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2022-10-11",
+      "date_precision": "day",
+      "jobs_announced": 2200,
+      "investment_usd": 3500000000.0,
+      "state": "39",
+      "county": "39047",
+      "metro": null,
+      "municipality": "Jeffersonville / Fayette County, OH",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-10-11"
+        ],
+        [
+          "under_construction",
+          "2023-02-28"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://global.honda/en/newsroom/news/2022/c221011aeng.html",
+          "published_on": "2022-10-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Honda Motor Co.",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://news.lgensol.com/company-news/press-releases/1547/",
+          "published_on": "2022-10-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "LG Energy Solution",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Non-metro rural county (Fayette County, OH) EV battery JV plant ($3.5B, 2,200 jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "bmw-woodruff-sc-2022",
+      "organization": "BMW Group",
+      "headquarters_country": "DE",
+      "event_type": "expansion",
+      "sector": "EV & Battery Manufacturing",
+      "announced_on": "2022-10-19",
+      "date_precision": "day",
+      "jobs_announced": 300,
+      "investment_usd": 1700000000.0,
+      "state": "45",
+      "county": "45083",
+      "metro": "43900",
+      "municipality": "Woodruff / Spartanburg, SC",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-10-19"
+        ],
+        [
+          "under_construction",
+          "2023-06-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://governor.sc.gov/news/2022-10/bmw-investing-17-billion-expand-sc-manufacturing-capacity-and-footprint",
+          "published_on": "2022-10-19",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the SC Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$1.7B expansion of Spartanburg operations including new high-voltage battery assembly plant in Woodruff, SC.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "bosch-charleston-sc-2022",
+      "organization": "Robert Bosch GmbH",
+      "headquarters_country": "DE",
+      "event_type": "expansion",
+      "sector": "EV Components",
+      "announced_on": "2022-10-25",
+      "date_precision": "month",
+      "jobs_announced": 350,
+      "investment_usd": 260000000.0,
+      "state": "45",
+      "county": "45035",
+      "metro": "16700",
+      "municipality": "North Charleston, SC",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-10-25"
+        ],
+        [
+          "operational",
+          "2025-06-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.sccommerce.com/newsroom/bosch-expanding-dorchester-county-operations-launch-electric-motor-production",
+          "published_on": "2022-10-25",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "South Carolina Department of Commerce",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://us.bosch-press.com/pressportal/us/en/press-release-19392.html",
+          "published_on": "2022-10-25",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Bosch North America",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$260M e-mobility electric motor expansion at Charleston campus targeting 350 jobs by 2025.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "freyr-coweta-ga-2022",
+      "organization": "FREYR Battery",
+      "headquarters_country": "NO",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2022-11-11",
+      "date_precision": "day",
+      "cancelled_on": "2025-02-06",
+      "delay_reason": "Company abandoned Georgia Giga America plans, sold 368-acre site, and pivoted to Texas solar manufacturing.",
+      "jobs_announced": 723,
+      "investment_usd": 2570000000.0,
+      "state": "13",
+      "county": "13077",
+      "metro": "12060",
+      "municipality": "Newnan / Coweta County, GA",
+      "status": "cancelled",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-11-11"
+        ],
+        [
+          "cancelled",
+          "2025-02-06"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://gov.georgia.gov/press-releases/2022-11-11/gov-kemp-battery-manufacturer-invest-257b-create-over-700-jobs-coweta",
+          "published_on": "2022-11-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Georgia Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "news_report",
+          "url": "https://www.enr.com/articles/60309-battery-maker-cancels-26b-plant-near-atlanta",
+          "published_on": "2025-02-20",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Engineering News-Record",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Norwegian battery developer announced $2.57B Giga America plant Nov 2022; formally canceled Feb 6, 2025.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "lg-chem-clarksville-tn-2022",
+      "organization": "LG Chem",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "Battery Materials",
+      "announced_on": "2022-11-22",
+      "date_precision": "day",
+      "construction_started_on": "2023-12-01",
+      "jobs_announced": 860,
+      "investment_usd": 3200000000.0,
+      "state": "47",
+      "county": "47125",
+      "metro": "17300",
+      "municipality": "Clarksville, TN",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-11-22"
+        ],
+        [
+          "under_construction",
+          "2023-12-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.lgcorp.com/media/release/25594",
+          "published_on": "2022-11-22",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "LG Chem",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://www.clarksvilletned.com/news/2022/11/21/econdev/governor-lee-commissioner-mcwhorter-announce-lg-chem-to-invest-more-than-3-billion-to-establish-manufacturing-operations-in-clarksville/",
+          "published_on": "2022-11-21",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Clarksville-Montgomery County EDC",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$3.2B cathode manufacturing facility in Montgomery County, TN (~860 jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "tsmc-phoenix-fab2-2022",
+      "organization": "TSMC (Taiwan Semiconductor Manufacturing Company)",
+      "headquarters_country": "TW",
+      "event_type": "expansion",
+      "sector": "Semiconductors",
+      "announced_on": "2022-12-06",
+      "date_precision": "day",
+      "jobs_announced": 4500,
+      "investment_usd": 28000000000.0,
+      "state": "04",
+      "county": "04013",
+      "metro": "38060",
+      "municipality": "Phoenix, AZ",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-12-06"
+        ],
+        [
+          "under_construction",
+          "2023-06-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://pr.tsmc.com/english/news/2977",
+          "published_on": "2022-12-06",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "TSMC",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Second 3nm Phoenix fab expanding cumulative commitment from $12B to $40B (+$28B incremental) and adding 4,500 direct TSMC jobs.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "envision-aesc-florence-sc-2022",
+      "organization": "Envision AESC",
+      "headquarters_country": "JP",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2022-12-06",
+      "date_precision": "day",
+      "jobs_announced": 1170,
+      "investment_usd": 810000000.0,
+      "state": "45",
+      "county": "45041",
+      "metro": "22500",
+      "municipality": "Florence, SC",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-12-06"
+        ],
+        [
+          "under_construction",
+          "2023-06-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.sccommerce.com/newsroom/envision-aesc-establish-florence-county-electric-vehicle-battery-gigafactory",
+          "published_on": "2022-12-06",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "South Carolina Department of Commerce",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://us.aesc-group.com/aescs-investment-in-30gwh-south-carolina-gigafactory-creates-1170-new-jobs-and-cements-the-states-reputation-as-an-automotive-hub/",
+          "published_on": "2022-12-06",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "AESC",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$810M EV battery gigafactory in Florence County, SC supplying BMW Spartanburg (1,170 jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "qcells-cartersville-ga-2023",
+      "organization": "Hanwha Qcells",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "Solar Manufacturing",
+      "announced_on": "2023-01-11",
+      "date_precision": "day",
+      "jobs_announced": 2500,
+      "investment_usd": 2500000000.0,
+      "state": "13",
+      "county": "13015",
+      "metro": "12060",
+      "municipality": "Cartersville, GA",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2023-01-11"
+        ],
+        [
+          "under_construction",
+          "2023-09-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://us.qcells.com/blog/qcells-invests-2-5-billion-in-building-complete-solar-supply-chain-in-u-s/",
+          "published_on": "2023-01-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Qcells",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://georgia.org/press-releases/2023/qcells-more-double-production-georgia-create-2500-new-jobs",
+          "published_on": "2023-01-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Georgia Department of Economic Development",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$2.5B integrated solar supply chain expansion in Bartow County (Cartersville) and Dalton, GA.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "ford-marshall-mi-2023",
+      "organization": "Ford Motor Company",
+      "headquarters_country": "US",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2023-02-13",
+      "date_precision": "day",
+      "delayed_on": "2023-09-25",
+      "revised_on": "2023-11-21",
+      "delay_reason": "Construction paused Sept 2023 and scaled back Nov 2023 due to EV adoption pace and cost discipline.",
+      "revision_notes": "Scaled down from $3.5B / 2,500 jobs to $2.5B / 1,700 jobs; state incentives adjusted in July 2024.",
+      "jobs_announced": 1700,
+      "investment_usd": 2500000000.0,
+      "initial_jobs_announced": 2500,
+      "initial_investment_usd": 3500000000.0,
+      "state": "26",
+      "county": "26025",
+      "metro": "12980",
+      "municipality": "Marshall, MI",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2023-02-13"
+        ],
+        [
+          "delayed",
+          "2023-09-25"
+        ],
+        [
+          "under_construction",
+          "2023-11-21"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.michiganbusiness.org/press-releases/2023/02/marshall-ford-investment/",
+          "published_on": "2023-02-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Michigan Economic Development Corporation",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.fromtheroad.ford.com/us/en/articles/2023/ford-taps-michigan-for-new-lfp-battery-plant--new-battery-chemis",
+          "published_on": "2023-02-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Ford Motor Company",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "BlueOval Battery Park Michigan: paused in Sept 2023 and formally downsized in Nov 2023.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "scout-motors-blythewood-2023",
+      "organization": "Scout Motors (Volkswagen Group)",
+      "headquarters_country": "DE",
+      "event_type": "new_facility",
+      "sector": "Electric Vehicles",
+      "announced_on": "2023-03-03",
+      "date_precision": "day",
+      "construction_started_on": "2024-02-15",
+      "jobs_announced": 4000,
+      "investment_usd": 2000000000.0,
+      "state": "45",
+      "county": "45079",
+      "metro": "17900",
+      "municipality": "Blythewood, SC",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2023-03-03"
+        ],
+        [
+          "under_construction",
+          "2024-02-15"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://governor.sc.gov/news/2023-03/scout-motors-selects-south-carolina-production-site-plans-create-4000-jobs",
+          "published_on": "2023-03-03",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the SC Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.scoutmotors.com/newsroom/scout-motors-breaks-ground-on-production-center-in-south-carolina",
+          "published_on": "2024-02-15",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Scout Motors",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Volkswagen Group EV truck/SUV manufacturing campus in Richland County, SC ($2B, 4,000 jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "siemens-mobility-lexington-2023",
+      "organization": "Siemens Mobility",
+      "headquarters_country": "DE",
+      "event_type": "new_facility",
+      "sector": "Rail Manufacturing",
+      "announced_on": "2023-03-07",
+      "date_precision": "day",
+      "opened_on": "2026-04-01",
+      "operational_on": "2026-04-01",
+      "jobs_announced": 506,
+      "investment_usd": 220000000.0,
+      "state": "37",
+      "county": "37057",
+      "metro": "49180",
+      "municipality": "Lexington, NC",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2023-03-07"
+        ],
+        [
+          "operational",
+          "2026-04-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://governor.nc.gov/news/press-releases/2023/03/07/governor-cooper-announces-500-new-jobs-siemens-mobility-selects-davidson-county-major-east-coast-0",
+          "published_on": "2023-03-07",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the NC Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.mobility.siemens.com/us/en/company/newsroom/press-releases/siemens-marks-new-era-in-american-rail-manufacturing-with-opening-of-north-carolina-facility.html",
+          "published_on": "2025-10-08",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Siemens Mobility",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$220M passenger rail manufacturing facility in Davidson County, NC; opened April 2026.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "samsung-sdi-new-carlisle-2023",
+      "organization": "Samsung SDI",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2023-06-13",
+      "date_precision": "day",
+      "revised_on": "2026-06-01",
+      "revision_notes": "June 13, 2023 IEDC release cited up to 1,700 jobs; GM later exited its JV stake in 2026 as Samsung SDI pivoted planned lines toward ESS batteries.",
+      "jobs_announced": 1700,
+      "investment_usd": 3500000000.0,
+      "state": "18",
+      "county": "18141",
+      "metro": "43780",
+      "municipality": "New Carlisle, IN",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2023-06-13"
+        ],
+        [
+          "under_construction",
+          "2024-08-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://iedc.in.gov/events/news/details/2023/06/13/gov.-holcomb-announces-largest-ev-investment-in-state-history-attracting-a-more-than-3b-battery-plant",
+          "published_on": "2023-06-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Indiana Economic Development Corporation",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.samsungsdi.com/sdi-now/sdi-news/4982.html",
+          "published_on": "2023-06-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Samsung SDI",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "St. Joseph County battery plant; restructured ownership in 2026.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "kia-west-point-ev9-2023",
+      "organization": "Kia Corporation",
+      "headquarters_country": "KR",
+      "event_type": "expansion",
+      "sector": "Automotive",
+      "announced_on": "2023-07-12",
+      "date_precision": "day",
+      "jobs_announced": 200,
+      "investment_usd": 200000000.0,
+      "state": "13",
+      "county": "13285",
+      "metro": null,
+      "municipality": "West Point, GA",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2023-07-01"
+        ],
+        [
+          "operational",
+          "2024-06-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.kiamedia.com/us/en/media/pressreleases/20791/kia-georgia-plans-expansion-to-accommodate-ev9-production",
+          "published_on": "2023-07-12",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Kia America",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://georgia.org/press-releases/2023/kia-invest-over-200-million-ev9-production-expansion",
+          "published_on": "2023-07-12",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Georgia Department of Economic Development",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$200M expansion at West Point plant for U.S. assembly of EV9 electric SUV (200 jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "meyer-burger-colorado-springs-2023",
+      "organization": "Meyer Burger Technology AG",
+      "headquarters_country": "CH",
+      "event_type": "new_facility",
+      "sector": "Solar Manufacturing",
+      "announced_on": "2023-07-24",
+      "date_precision": "day",
+      "cancelled_on": "2024-08-26",
+      "delay_reason": "Financially non-viable amid global solar module price declines.",
+      "jobs_announced": 380,
+      "investment_usd": 403500000.0,
+      "state": "08",
+      "county": "08041",
+      "metro": "17820",
+      "municipality": "Colorado Springs, CO",
+      "status": "cancelled",
+      "status_history": [
+        [
+          "confirmed",
+          "2023-07-24"
+        ],
+        [
+          "cancelled",
+          "2024-08-26"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "news_report",
+          "url": "https://www.constructiondive.com/news/solar-cell-manufacturer-meyer-burger-colorado-plant/725419/",
+          "published_on": "2024-08-27",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Construction Dive",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "news_report",
+          "url": "https://www.manufacturingdive.com/news/meyer-burger-cancels-colorado-springs-solar-cell-plant-goodyear-arizona/725357/",
+          "published_on": "2024-08-26",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Manufacturing Dive",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Swiss solar cell plant announced July 24, 2023 ($403.5M, ~380 jobs); canceled August 2024.",
+      "verified_on": "2026-12-06",
+      "verification_status": "secondary_verified"
+    },
+    {
+      "event_id": "gotion-manteno-il-2023",
+      "organization": "Gotion Inc.",
+      "headquarters_country": "CN",
+      "event_type": "new_facility",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2023-09-08",
+      "date_precision": "day",
+      "jobs_announced": 2600,
+      "investment_usd": 2000000000.0,
+      "state": "17",
+      "county": "17091",
+      "metro": "28100",
+      "municipality": "Manteno, IL",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2023-09-08"
+        ],
+        [
+          "under_construction",
+          "2024-06-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://gov.illinois.gov/news/press-release.26993.html",
+          "published_on": "2023-09-08",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Illinois Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "news_report",
+          "url": "https://capitolnewsillinois.com/news/battery-manufacturing-plant-coming-to-illinois-with-530m-incentive-deal/",
+          "published_on": "2023-09-08",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Capitol News Illinois",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$2B lithium battery gigafactory in Kankakee County, IL (2,600 projected jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "samsung-sdi-kokomo-plant2-2023",
+      "organization": "StarPlus Energy (Stellantis / Samsung SDI)",
+      "headquarters_country": "KR",
+      "event_type": "expansion",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2023-10-11",
+      "date_precision": "day",
+      "expected_start": "2027-01-01",
+      "jobs_announced": 1400,
+      "investment_usd": 3200000000.0,
+      "state": "18",
+      "county": "18067",
+      "metro": "29020",
+      "municipality": "Kokomo, IN",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2023-10-11"
+        ],
+        [
+          "under_construction",
+          "2024-06-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://iedc.in.gov/events/news/details/2023/10/11/gov-holcomb-announces-second-stellantis-samsung-sdi-ev-battery-manufacturing-facility-3b-investment",
+          "published_on": "2023-10-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Indiana Economic Development Corporation",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.stellantis.com/en/news/press-releases/2023/october/stellantis-samsung-sdi-announce-kokomo-indiana-as-site-for-second-us-starplus-energy-gigafactory",
+          "published_on": "2023-10-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Stellantis",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Second StarPlus Energy battery gigafactory in Howard County, IN (>$3.2B, 1,400 jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "globalfoundries-malta-ny-2024",
+      "organization": "GlobalFoundries",
+      "headquarters_country": "US",
+      "event_type": "expansion",
+      "sector": "Semiconductors",
+      "announced_on": "2024-02-19",
+      "date_precision": "day",
+      "construction_started_on": "2026-11-13",
+      "jobs_announced": 1000,
+      "investment_usd": 10000000000.0,
+      "state": "36",
+      "county": "36091",
+      "metro": "10580",
+      "municipality": "Malta, NY",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2024-02-19"
+        ],
+        [
+          "under_construction",
+          "2026-11-13"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.nist.gov/document/globalfoundries-amendment-chips-release",
+          "published_on": "2024-02-19",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NIST CHIPS Program",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://gf.com/manufacturing/malta/malta-expansion/",
+          "published_on": "2024-02-19",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "GlobalFoundries",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "CHIPS PMT announced Feb 19, 2024; Fab 8.2 groundbreaking Nov 13, 2026 in Saratoga County, NY.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "siemens-energy-charlotte-2024",
+      "organization": "Siemens Energy",
+      "headquarters_country": "DE",
+      "event_type": "expansion",
+      "sector": "Energy Infrastructure",
+      "announced_on": "2024-02-01",
+      "date_precision": "month",
+      "jobs_announced": 559,
+      "investment_usd": 149800000.0,
+      "state": "37",
+      "county": "37119",
+      "metro": "16740",
+      "municipality": "Charlotte, NC",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2024-02-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://governor.nc.gov/news/press-releases/2024/02/13/governor-cooper-announces-559-new-jobs-north-carolina-siemens-energy-expands-mecklenburg-county",
+          "published_on": "2024-02-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the NC Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$149.8M Large Power Transformer manufacturing expansion in Mecklenburg County, NC (559 jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "fujifilm-holly-springs-exp-2024",
+      "organization": "FUJIFILM Diosynth Biotechnologies",
+      "headquarters_country": "JP",
+      "event_type": "expansion",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2024-04-11",
+      "date_precision": "day",
+      "jobs_announced": 680,
+      "investment_usd": 1200000000.0,
+      "state": "37",
+      "county": "37183",
+      "metro": "39580",
+      "municipality": "Holly Springs, NC",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2024-04-11"
+        ],
+        [
+          "under_construction",
+          "2024-10-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://fujifilmbiotechnologies.fujifilm.com/about/news/fujifilm-to-invest-additional-1-2-billion-to-expand-its-large-scale-cell-culture-cdmo-business-in-north-carolina/",
+          "published_on": "2024-04-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "FUJIFILM Diosynth Biotechnologies",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://governor.nc.gov/news/press-releases/2024/04/11/fujifilm-diosynth-biotechnologies-expands-holly-springs-facility-create-one-largest-end-end-cell",
+          "published_on": "2024-04-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the NC Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$1.2B Phase 2 biomanufacturing expansion in Wake County, NC (680 jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "tesa-hq-grand-rapids-2024",
+      "organization": "tesa SE",
+      "headquarters_country": "DE",
+      "event_type": "headquarters_relocation",
+      "sector": "Industrial Materials",
+      "announced_on": "2024-04-01",
+      "date_precision": "month",
+      "jobs_announced": 60,
+      "investment_usd": 1200000.0,
+      "state": "26",
+      "county": "26081",
+      "metro": "24340",
+      "municipality": "Grand Rapids, MI",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2024-04-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.rightplace.org/news/the-right-place-assists-tesa-tape-with-grand-rapids-expansion",
+          "published_on": "2024-04-01",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "The Right Place (West Michigan EDC)",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "German adhesive tape manufacturer relocating North American headquarters to Kent County, MI.",
+      "operational_on": "2024-04-01",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "ericsson-lewisville-exp-2024",
+      "organization": "Ericsson",
+      "headquarters_country": "SE",
+      "event_type": "expansion",
+      "sector": "Telecom Manufacturing",
+      "announced_on": "2024-05-20",
+      "date_precision": "day",
+      "jobs_announced": null,
+      "investment_usd": 50000000.0,
+      "state": "48",
+      "county": "48121",
+      "metro": "19100",
+      "municipality": "Lewisville, TX",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2024-05-20"
+        ],
+        [
+          "operational",
+          "2025-01-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.ericsson.com/en/press-releases/6/2024/ericsson-propels-5g-made-in-the-usa-at-expanded-smart-factory-in-texas",
+          "published_on": "2024-05-20",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Ericsson",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$50M Build America Buy America Act (BABAA) expansion of Lewisville 5G smart factory.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "novo-nordisk-clayton-nc-2024",
+      "organization": "Novo Nordisk A/S",
+      "headquarters_country": "DK",
+      "event_type": "expansion",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2024-06-24",
+      "date_precision": "day",
+      "jobs_announced": 1000,
+      "investment_usd": 4100000000.0,
+      "state": "37",
+      "county": "37101",
+      "metro": "39580",
+      "municipality": "Clayton, NC",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2024-06-24"
+        ],
+        [
+          "under_construction",
+          "2024-11-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://edpnc.com/news/june-2024-novo-nordisk-announcement/",
+          "published_on": "2024-06-24",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Economic Development Partnership of North Carolina",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.novonordisk-us.com/about/perspectives/building-the-future-for-patients.html",
+          "published_on": "2024-06-24",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Novo Nordisk US",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$4.1B aseptic fill-and-finish manufacturing facility in Johnston County, NC (1,000 new jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "sk-hynix-west-lafayette-2024",
+      "organization": "SK hynix Inc.",
+      "headquarters_country": "KR",
+      "event_type": "new_facility",
+      "sector": "Semiconductors & R&D",
+      "announced_on": "2024-08-06",
+      "date_precision": "day",
+      "construction_started_on": "2026-08-27",
+      "expected_start": "2028-07-01",
+      "jobs_announced": 1000,
+      "investment_usd": 3870000000.0,
+      "state": "18",
+      "county": "18157",
+      "metro": "29200",
+      "municipality": "West Lafayette, IN",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2024-08-06"
+        ],
+        [
+          "under_construction",
+          "2026-08-27"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.nist.gov/chips/sk-hynix-indiana-west-lafayette",
+          "published_on": "2024-08-06",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NIST CHIPS Program",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://news.skhynix.com/en/preliminary-mou-terms-signed-with-us-doc-for-advanced-packaging-facility-in-indiana/",
+          "published_on": "2024-08-06",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "SK hynix",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "HBM advanced packaging fabrication and R&D facility in Tippecanoe County, IN; groundbreaking Aug 27, 2026.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "bosch-roseville-ca-2024",
+      "organization": "Robert Bosch GmbH",
+      "headquarters_country": "DE",
+      "event_type": "expansion",
+      "sector": "Semiconductors",
+      "announced_on": "2024-12-13",
+      "date_precision": "day",
+      "jobs_announced": null,
+      "investment_usd": 225000000.0,
+      "state": "06",
+      "county": "06061",
+      "metro": "40900",
+      "municipality": "Roseville, CA",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2024-12-13"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.nist.gov/chips/bosch-california-roseville",
+          "published_on": "2024-12-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NIST CHIPS Program",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "CHIPS PMT ($225M proposed direct funding) for Roseville silicon carbide power semiconductor transformation in Placer County, CA.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "siemens-pomona-ca-2025",
+      "organization": "Siemens AG",
+      "headquarters_country": "DE",
+      "event_type": "expansion",
+      "sector": "Electrical Infrastructure",
+      "announced_on": "2025-03-04",
+      "date_precision": "day",
+      "jobs_announced": 900,
+      "investment_usd": 95000000,
+      "state": "06",
+      "county": "06037",
+      "metro": "31080",
+      "municipality": "Pomona, CA",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2025-03-01"
+        ],
+        [
+          "under_construction",
+          "2025-09-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://press.siemens.com/global/en/pressrelease/siemens-boosting-us-investments-more-10-billion-american-manufacturing-jobs-software",
+          "published_on": "2025-03-04",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Siemens",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.siemens.com/en-us/company/about/siemens-usa/southern-california/manufacturing/",
+          "published_on": "2025-03-04",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Siemens USA",
+          "url_granularity": "official_project_page",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Siemens March 4, 2025 $285M US electrical manufacturing announcement split across Pomona CA ($95M) and Fort Worth TX ($190M); register assigns Pomona site amount ($95M) to avoid double-counting.",
+      "initial_investment_usd": 285000000,
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "schneider-mt-juliet-tn-2025",
+      "organization": "Schneider Electric SE",
+      "headquarters_country": "FR",
+      "event_type": "new_facility",
+      "sector": "Electrical Equipment",
+      "announced_on": "2025-03-20",
+      "date_precision": "month",
+      "jobs_announced": null,
+      "investment_usd": null,
+      "state": "47",
+      "county": "47189",
+      "metro": "34980",
+      "municipality": "Mount Juliet, TN",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2025-03-20"
+        ],
+        [
+          "under_construction",
+          "2025-10-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.prnewswire.com/news-releases/schneider-electric-plans-to-invest-over-700-million-in-the-us-supporting-energy--ai-sectors-and-job-growth-302409612.html",
+          "published_on": "2025-03-20",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Schneider Electric (PR Newswire)",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.prnewswire.com/news-releases/schneider-electric-opens-new-energy-manufacturing-facility-in-middle-tennessee-302611965.html",
+          "published_on": "2025-11-11",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Schneider Electric (PR Newswire)",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "New medium-voltage power facility in Wilson County, TN as part of $700M+ U.S. operations investment plan.",
+      "operational_on": "2025-11-11",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "roche-holly-springs-nc-2025",
+      "organization": "Roche / Genentech",
+      "headquarters_country": "CH",
+      "event_type": "new_facility",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2025-05-12",
+      "date_precision": "day",
+      "construction_started_on": "2025-08-25",
+      "jobs_announced": 500,
+      "investment_usd": 2000000000,
+      "state": "37",
+      "county": "37183",
+      "metro": "39580",
+      "municipality": "Holly Springs, NC",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2025-04-22"
+        ],
+        [
+          "under_construction",
+          "2025-07-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://governor.nc.gov/news/press-releases/2025/05/12/governor-stein-announces-genentech-will-build-new-manufacturing-plant-wake-county-creating-400-jobs",
+          "published_on": "2025-05-12",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the NC Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.gene.com/media/press-releases/15074/2025-08-25/genentech-and-roche-break-ground-on-stat",
+          "published_on": "2025-08-25",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Genentech / Roche",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$2B metabolic medicine manufacturing facility in Wake County, NC (part of $50B U.S. pledge).",
+      "initial_investment_usd": 700000000,
+      "initial_jobs_announced": 400,
+      "revised_on": "2025-08-25",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "tokyo-electron-austin-rd-2025",
+      "organization": "Tokyo Electron Limited",
+      "headquarters_country": "JP",
+      "event_type": "regional_office",
+      "sector": "Semiconductor Equipment & R&D",
+      "announced_on": "2025-05-01",
+      "date_precision": "month",
+      "jobs_announced": null,
+      "investment_usd": 30000000.0,
+      "state": "48",
+      "county": "48453",
+      "metro": "12420",
+      "municipality": "Austin, TX",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2025-05-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://gov.texas.gov/news/P1063",
+          "published_on": "2025-05-01",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Texas Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$30M+ R&D, software and training expansion in Travis County, TX backed by Texas Semiconductor Innovation Fund.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "mbusa-rd-consolidation-ga-2025",
+      "organization": "Mercedes-Benz USA",
+      "headquarters_country": "DE",
+      "event_type": "headquarters_relocation",
+      "sector": "Automotive & R&D",
+      "announced_on": "2025-05-22",
+      "date_precision": "day",
+      "opened_on": "2026-07-01",
+      "operational_on": "2026-07-01",
+      "jobs_announced": 500,
+      "investment_usd": null,
+      "state": "13",
+      "county": "13121",
+      "metro": "12060",
+      "municipality": "Sandy Springs, GA",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2025-05-15"
+        ],
+        [
+          "operational",
+          "2026-07-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.sandyspringsga.gov/news/mercedes-benz-expands-sandy-springs/",
+          "published_on": "2025-05-22",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "City of Sandy Springs",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://georgia.org/press-releases/2025/mercedes-benz-establishing-north-american-headquarters-new-research-development-hub",
+          "published_on": "2025-05-22",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Georgia Department of Economic Development",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "R&D tech center opened July 2026 and corporate/financial services roles consolidated from Michigan (up to 500 roles).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "vikan-hq-westfield-in-2025",
+      "organization": "Vikan A/S",
+      "headquarters_country": "DK",
+      "event_type": "headquarters_relocation",
+      "sector": "Industrial Manufacturing",
+      "announced_on": "2025-06-23",
+      "date_precision": "day",
+      "jobs_announced": 56,
+      "investment_usd": 11200000.0,
+      "state": "18",
+      "county": "18057",
+      "metro": "26900",
+      "municipality": "Westfield, IN",
+      "status": "confirmed",
+      "status_history": [],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.westfieldin.gov/CivicAlerts.asp?AID=129",
+          "published_on": "2025-06-23",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "City of Westfield",
+          "url_granularity": "primary_article",
+          "accessibility_status": "timeout_or_error",
+          "http_status": null,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Danish manufacturer relocating North American HQ to 80,000-sq-ft campus in Hamilton County, IN ($11.2M); pending primary release verification.",
+      "verified_on": "2026-12-06",
+      "verification_status": "partially_verified"
+    },
+    {
+      "event_id": "astrazeneca-albemarle-va-2025",
+      "organization": "AstraZeneca plc",
+      "headquarters_country": "GB",
+      "event_type": "new_facility",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2025-07-21",
+      "date_precision": "day",
+      "construction_started_on": "2025-10-09",
+      "jobs_announced": 600,
+      "investment_usd": 4500000000.0,
+      "state": "51",
+      "county": "51003",
+      "metro": "16820",
+      "municipality": "Albemarle County, VA",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2025-07-21"
+        ],
+        [
+          "under_construction",
+          "2025-10-09"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.astrazeneca.com/media-centre/press-releases/2025/astrazeneca-plans-to-invest-50-billion-in-america-for-medicines-manufacturing-and-rd.html",
+          "published_on": "2025-07-21",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "AstraZeneca",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$4.5B manufacturing facilities in Albemarle County, VA (600 initial direct roles; broke ground Oct 9, 2025).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "hitachi-rail-hagerstown-2025",
+      "organization": "Hitachi Rail",
+      "headquarters_country": "JP",
+      "event_type": "new_facility",
+      "sector": "Rail Manufacturing",
+      "announced_on": "2022-04-01",
+      "date_precision": "month",
+      "opened_on": "2025-09-08",
+      "operational_on": "2025-09-08",
+      "jobs_announced": 500,
+      "investment_usd": 100000000.0,
+      "state": "24",
+      "county": "24043",
+      "metro": "25180",
+      "municipality": "Hagerstown, MD",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2022-04-01"
+        ],
+        [
+          "operational",
+          "2025-09-08"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.hitachi.com/en-us/press/hitachi-rail-opens-lighthouse-digital-factory-in-the-us/",
+          "published_on": "2025-09-08",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Hitachi Rail",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://governor.maryland.gov/news/press-releases/hitachi-rail-digital-rail-factory-grand-opening-create-more-500-direct-advanced-manufacturing-jobs",
+          "published_on": "2025-09-08",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Maryland Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://business.maryland.gov/news/hitachi-rail-bringing-hundreds-jobs-hagerstown/",
+          "published_on": "2022-04-28",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Maryland Department of Commerce",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$100M carbon-neutral digital railcar factory in Washington County, MD; opened Sept 8, 2025 (>500 direct jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "novartis-durham-nc-2025",
+      "organization": "Novartis AG",
+      "headquarters_country": "CH",
+      "event_type": "expansion",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2025-11-19",
+      "date_precision": "day",
+      "jobs_announced": 700,
+      "investment_usd": 771000000.0,
+      "state": "37",
+      "county": "37063",
+      "metro": "20500",
+      "municipality": "Durham, NC",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2025-11-19"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://governor.nc.gov/news/press-releases/2025/11/19/novartis-expand-us-manufacturing-footprint-durham-and-wake-counties-adding-700-jobs-771-million",
+          "published_on": "2025-11-19",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the NC Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.novartis.com/news/media-releases/novartis-announces-plans-build-flagship-manufacturing-hub-north-carolina",
+          "published_on": "2025-11-19",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Novartis",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$771M North Carolina flagship manufacturing hub expansion across Durham and Wake counties (700 new jobs by 2030).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "nokia-allentown-pa-2026",
+      "organization": "Nokia Corporation",
+      "headquarters_country": "FI",
+      "event_type": "expansion",
+      "sector": "Optical Semiconductors & R&D",
+      "announced_on": "2026-06-16",
+      "date_precision": "day",
+      "jobs_announced": 250,
+      "investment_usd": 30000000.0,
+      "state": "42",
+      "county": "42077",
+      "metro": "10900",
+      "municipality": "Allentown, PA",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2026-06-16"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.pa.gov/governor/newsroom/2026-press-releases/gov-shapiro-announces--30-million-investment-from-nokia-in-penns",
+          "published_on": "2026-06-16",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Commonwealth of Pennsylvania",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.nokia.com/newsroom/nokia-announces-major-expansion-of-us-semiconductor-advanced-test-and-packaging-in-pennsylvania-to-bolster-ai-growth/",
+          "published_on": "2026-06-16",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Nokia",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Nokia/PA June 16, 2026 announcement specifies ~250 new jobs plus ~300 retained positions (>500 total site headcount); recorded 250 new positions.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "airbus-mobile-cdc-2026",
+      "organization": "Airbus SE",
+      "headquarters_country": "FR",
+      "event_type": "expansion",
+      "sector": "Aerospace",
+      "announced_on": "2026-08-01",
+      "date_precision": "month",
+      "jobs_announced": 50,
+      "investment_usd": 82000000.0,
+      "state": "01",
+      "county": "01097",
+      "metro": "33660",
+      "municipality": "Mobile, AL",
+      "status": "reported",
+      "status_history": [
+        [
+          "confirmed",
+          "2026-08-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "news_report",
+          "url": "https://thebusinessview.com/airbus-projects-to-generate-82-million-in-investment-and-50-new-jobs-in-mobile/",
+          "published_on": "2026-08-01",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "The Business View",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Single-outlet trade report of $82M / 50-job Central Distribution Center & solar canopies; status downgraded from confirmed to reported pending primary Airbus or Alabama Commerce release.",
+      "verified_on": "2026-12-06",
+      "verification_status": "secondary_verified"
+    },
+    {
+      "event_id": "rolls-royce-indianapolis-2026",
+      "organization": "Rolls-Royce Holdings plc",
+      "headquarters_country": "GB",
+      "event_type": "expansion",
+      "sector": "Aerospace & Defense",
+      "announced_on": "2015-05-01",
+      "date_precision": "month",
+      "operational_on": "2026-08-27",
+      "jobs_announced": null,
+      "investment_usd": 1000000000.0,
+      "state": "18",
+      "county": "18097",
+      "metro": "26900",
+      "municipality": "Indianapolis, IN",
+      "status": "operational",
+      "status_history": [
+        [
+          "confirmed",
+          "2015-05-01"
+        ],
+        [
+          "operational",
+          "2026-08-27"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.rolls-royce.com/media/press-releases/2026/27-08-2026-rr-completes-dollars-1-billion-investment-in-indiana.aspx",
+          "published_on": "2026-08-27",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Rolls-Royce",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://iedc.in.gov/events/news/details/2026/08/27/gov.-braun-powers-indiana-defense-industry-with-1b-rolls-royce-investment",
+          "published_on": "2026-08-27",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Indiana Economic Development Corporation",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Completed $1B modernization and advanced engine manufacturing/test campus investment in Marion County, IN.",
+      "investment_realized_usd": 1000000000,
+      "realized_as_of": "2026-08-27",
+      "realized_source": "Company & IEDC completion announcement (Aug 27, 2026); payroll/tax-credit audit still pending QCEW verification.",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "roche-hillsboro-or-2026",
+      "organization": "Roche / Genentech",
+      "headquarters_country": "CH",
+      "event_type": "expansion",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2026-08-20",
+      "date_precision": "day",
+      "expected_start": "2031-01-01",
+      "jobs_announced": 250,
+      "investment_usd": 750000000.0,
+      "state": "41",
+      "county": "41067",
+      "metro": "38900",
+      "municipality": "Hillsboro, OR",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2026-08-01"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.gene.com/media/press-releases/15123/2026-08-20/genentech-announces-manufacturing-expans",
+          "published_on": "2026-08-20",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Genentech / Roche",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.gene.com/media/press-releases/15129/2026-09-28/genentech-breaks-ground-on-750-million-m",
+          "published_on": "2026-09-28",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Genentech / Roche",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$750M device fill-finish and injectable assembly expansion in Washington County, OR (250 roles).",
+      "construction_started_on": "2026-09-28",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "lonza-bend-or-2026",
+      "organization": "Lonza Group AG",
+      "headquarters_country": "CH",
+      "event_type": "expansion",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2026-09-10",
+      "date_precision": "day",
+      "expected_start": "2029-01-01",
+      "jobs_announced": 80,
+      "investment_usd": 235000000.0,
+      "state": "41",
+      "county": "41017",
+      "metro": "13460",
+      "municipality": "Bend, OR",
+      "status": "under_construction",
+      "status_history": [
+        [
+          "confirmed",
+          "2026-09-10"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://apps.oregon.gov/oregon-newsroom/OR/GOV/Posts/Post/governor-kotek-breaks-ground-on-new-facility-for-advanced-manufacturing-in-bend",
+          "published_on": "2026-09-10",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Oregon Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.lonza.com/news/2026-09-10-07-00",
+          "published_on": "2026-09-10",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Lonza",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$235M commercial spray-drying dispersion facility in Deschutes County, OR (>80 permanent jobs).",
+      "construction_started_on": "2026-09-10",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "hitachi-energy-gallman-ms-2026",
+      "organization": "Hitachi Energy",
+      "headquarters_country": "JP",
+      "event_type": "new_facility",
+      "sector": "Energy Infrastructure",
+      "announced_on": "2026-09-15",
+      "date_precision": "day",
+      "jobs_announced": 700,
+      "investment_usd": 528000000.0,
+      "state": "28",
+      "county": "28029",
+      "metro": "27140",
+      "municipality": "Gallman, MS",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2026-09-15"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://www.hitachienergy.com/us/en/news-and-events/press-releases/2026/09/hitachi-deepens-commitment-to-u-s-manufacturing-with-528-million-mississippi-transformer-factory",
+          "published_on": "2026-09-15",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Hitachi Energy",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$528M transformer factory in Copiah County, MS (>700 new jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "gsk-upper-merion-pa-2026",
+      "organization": "GSK plc",
+      "headquarters_country": "GB",
+      "event_type": "expansion",
+      "sector": "Biopharmaceuticals & R&D",
+      "announced_on": "2026-10-09",
+      "date_precision": "day",
+      "jobs_announced": 300,
+      "investment_usd": 800000000.0,
+      "state": "42",
+      "county": "42091",
+      "metro": "37980",
+      "municipality": "Upper Merion, PA",
+      "status": "confirmed",
+      "status_history": [
+        [
+          "confirmed",
+          "2026-10-09"
+        ]
+      ],
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.pa.gov/governor/newsroom/2026-press-releases/gov--shapiro-secures-investment-from-gsk-growing-life-sciences-i",
+          "published_on": "2026-10-09",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Commonwealth of Pennsylvania",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "news_report",
+          "url": "https://www.fiercepharma.com/pharma/gsk-commits-800m-rd-manufacturing-hub-pennsylvania-bonds-deepen",
+          "published_on": "2026-10-09",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Fierce Pharma",
+          "url_granularity": "primary_article",
+          "accessibility_status": "bot_blocked_or_403",
+          "http_status": 403,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": ">$800M biopharmaceutical innovation and manufacturing hub in Montgomery County, PA (>300 new jobs).",
+      "verified_on": "2026-12-06",
+      "verification_status": "primary_verified"
+    },
+    {
+      "event_id": "lg-energy-holland-mi-2022",
+      "organization": "LG Energy Solution Michigan",
+      "headquarters_country": "KR",
+      "event_type": "expansion",
+      "sector": "EV Battery Manufacturing",
+      "announced_on": "2022-03-24",
+      "date_precision": "day",
+      "jobs_announced": 1200,
+      "investment_usd": 1700000000,
+      "state": "26",
+      "county": "26139",
+      "metro": "24340",
+      "municipality": "Holland",
+      "status": "under_construction",
+      "verification_status": "primary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://news.lgensol.com/company-news/supplementary-stories/681/",
+          "published_on": "2022-03-24",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "LG Energy Solution",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$1.7B expansion at existing Holland, MI battery facility alongside Queen Creek AZ announcement."
+    },
+    {
+      "event_id": "lego-chesterfield-va-2022",
+      "organization": "The LEGO Group",
+      "headquarters_country": "DK",
+      "event_type": "new_facility",
+      "sector": "Consumer Manufacturing",
+      "announced_on": "2022-06-15",
+      "date_precision": "day",
+      "construction_started_on": "2023-04-13",
+      "jobs_announced": 1760,
+      "investment_usd": 1000000000,
+      "state": "51",
+      "county": "51041",
+      "metro": "40060",
+      "municipality": "Chesterfield County",
+      "status": "under_construction",
+      "verification_status": "primary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.vedp.org/press-release/2022-06/lego-group-chesterfield-county",
+          "published_on": "2022-06-15",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Virginia Economic Development Partnership",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.lego.com/en-us/aboutus/news/2022/june/the-lego-group-to-build-us-1-billion-carbon-neutral-run-factory-in-virginia-usa",
+          "published_on": "2022-06-15",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "The LEGO Group",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "event_id": "honda-ohio-ev-hub-2022",
+      "organization": "Honda Development & Manufacturing of America",
+      "headquarters_country": "JP",
+      "event_type": "expansion",
+      "sector": "Electric Vehicles",
+      "announced_on": "2022-10-11",
+      "date_precision": "day",
+      "jobs_announced": 300,
+      "investment_usd": 700000000,
+      "state": "39",
+      "county": "39159",
+      "metro": "18140",
+      "municipality": "Marysville",
+      "status": "under_construction",
+      "verification_status": "primary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://global.honda/en/newsroom/news/2023/c230315aeng.html",
+          "published_on": "2023-03-15",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Honda Motor Co.",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "$700M EV Hub retooling across Marysville (Union County), East Liberty, and Anna OH plants; separate from Honda/LG JV battery plant in Fayette County."
+    },
+    {
+      "event_id": "abb-auburn-hills-mi-2023",
+      "organization": "ABB Robotics",
+      "headquarters_country": "CH",
+      "event_type": "expansion",
+      "sector": "Industrial Robotics",
+      "announced_on": "2023-03-01",
+      "date_precision": "month",
+      "opened_on": "2024-03-14",
+      "operational_on": "2024-03-14",
+      "jobs_announced": 72,
+      "investment_usd": 20000000,
+      "state": "26",
+      "county": "26125",
+      "metro": "19820",
+      "municipality": "Auburn Hills",
+      "status": "operational",
+      "verification_status": "secondary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "news_report",
+          "url": "https://www.signatureassociates.com/abb-opens-20m-robotics-center-at-its-auburn-hills-headquarters/",
+          "published_on": "2024-03-14",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Signature Associates",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://new.abb.com/news/detail/100845/abb-to-expand-robotics-factory-in-us",
+          "published_on": "2023-03-01",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "ABB",
+          "url_granularity": "primary_article",
+          "accessibility_status": "timeout_or_error",
+          "http_status": null,
+          "verified_on": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "event_id": "abb-new-berlin-wi-2024",
+      "organization": "ABB Motion",
+      "headquarters_country": "CH",
+      "event_type": "new_facility",
+      "sector": "Electrical & Industrial Drives",
+      "announced_on": "2023-04-04",
+      "date_precision": "day",
+      "opened_on": "2024-10-01",
+      "operational_on": "2024-10-01",
+      "jobs_announced": 100,
+      "investment_usd": 100000000,
+      "state": "55",
+      "county": "55133",
+      "metro": "33340",
+      "municipality": "New Berlin",
+      "status": "operational",
+      "verification_status": "secondary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "news_report",
+          "url": "https://www.plantservices.com/industry-news/news/55242701/abb-invests-100m-to-open-industrial-electric-drive-manufacturing-campus-in-wisconsin",
+          "published_on": "2024-11-12",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Plant Services",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://mkeregion.com/news/2023/04/04/business-success-stories/construction-well-underway-on-a-new-100-million-plant-and-offices-for-global-manufacturer/",
+          "published_on": "2023-04-04",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Milwaukee 7 Regional Economic Development",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Consolidated ~720 regional staff with plans for ~100 new manufacturing positions."
+    },
+    {
+      "event_id": "toyota-georgetown-ky-ev-2024",
+      "organization": "Toyota Motor Manufacturing Kentucky",
+      "headquarters_country": "JP",
+      "event_type": "expansion",
+      "sector": "Electric Vehicles",
+      "announced_on": "2024-02-06",
+      "date_precision": "day",
+      "investment_usd": 1300000000,
+      "state": "21",
+      "county": "21209",
+      "metro": "30460",
+      "municipality": "Georgetown",
+      "status": "confirmed",
+      "verification_status": "primary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://pressroom.toyota.com/toyota-bringing-battery-electric-vehicle-production-to-kentucky/",
+          "published_on": "2024-02-06",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Toyota Motor North America",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://www.kentucky.gov/Pages/Activity-stream.aspx?n=GovernorBeshear&prId=2090",
+          "published_on": "2024-02-06",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Kentucky Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "event_id": "astrazeneca-rockville-md-2024",
+      "organization": "AstraZeneca",
+      "headquarters_country": "GB",
+      "event_type": "expansion",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2024-02-13",
+      "date_precision": "day",
+      "jobs_announced": 150,
+      "investment_usd": 300000000,
+      "state": "24",
+      "county": "24031",
+      "metro": "47900",
+      "municipality": "Rockville",
+      "status": "confirmed",
+      "verification_status": "primary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://governor.maryland.gov/news/press-releases/governor-moore-announces-astrazeneca-expand-manufacturing-operations-montgomery-county",
+          "published_on": "2024-02-13",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Maryland Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "event_id": "tsmc-phoenix-fab3-2024",
+      "organization": "TSMC Arizona",
+      "headquarters_country": "TW",
+      "event_type": "expansion",
+      "sector": "Semiconductors",
+      "announced_on": "2024-04-08",
+      "date_precision": "day",
+      "jobs_announced": null,
+      "investment_usd": 25000000000,
+      "state": "04",
+      "county": "04013",
+      "metro": "38060",
+      "municipality": "Phoenix",
+      "status": "confirmed",
+      "verification_status": "primary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "company_release",
+          "url": "https://pr.tsmc.com/english/news/3122",
+          "published_on": "2024-04-08",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "TSMC",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "government_release",
+          "url": "https://www.nist.gov/news-events/news/2024/04/biden-harris-administration-announces-preliminary-terms-tsmc-expanded",
+          "published_on": "2024-04-08",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NIST CHIPS Program",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Incremental $25B commitment adding third Phoenix fab (bringing cumulative TSMC AZ total to $65B across Fab 1 $12B, Fab 2 $28B, Fab 3 $25B)."
+    },
+    {
+      "event_id": "polar-bloomington-mn-2024",
+      "organization": "Polar Semiconductor",
+      "headquarters_country": "JP",
+      "event_type": "expansion",
+      "sector": "Semiconductors",
+      "announced_on": "2024-09-16",
+      "date_precision": "day",
+      "jobs_announced": 160,
+      "investment_usd": 525000000,
+      "state": "27",
+      "county": "27053",
+      "metro": "33460",
+      "municipality": "Bloomington",
+      "status": "under_construction",
+      "verification_status": "primary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.nist.gov/news-events/news/2024/09/biden-harris-administration-announces-first-chips-commercial-fabrication",
+          "published_on": "2024-09-16",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "NIST CHIPS Program",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://polarsemi.com/news/polar-semiconductor-receives-chips-award/",
+          "published_on": "2024-09-16",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Polar Semiconductor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "event_id": "gsk-marietta-pa-2024",
+      "organization": "GSK",
+      "headquarters_country": "GB",
+      "event_type": "expansion",
+      "sector": "Biopharmaceuticals",
+      "announced_on": "2024-10-09",
+      "date_precision": "day",
+      "jobs_announced": 200,
+      "investment_usd": 800000000,
+      "state": "42",
+      "county": "42071",
+      "metro": "29540",
+      "municipality": "Marietta",
+      "status": "under_construction",
+      "verification_status": "primary_verified",
+      "verified_on": "2026-12-06",
+      "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://www.pa.gov/governor/newsroom/2024-press-releases/pa-gsd--gov-shapiro--gsk-leadership-announce-global-biopharma-in",
+          "published_on": "2024-10-09",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Commonwealth of Pennsylvania",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://us.gsk.com/en-us/media/press-releases/gsk-invests-up-to-800-million-in-pennsylvania-site-largest-manufacturing-investment-in-us/",
+          "published_on": "2024-10-09",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "GSK US",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "event_id": "sk-siltron-bay-city-closure-2026",
+      "organization": "SK Siltron CSS",
+      "headquarters_country": "KR",
+      "event_type": "closure",
+      "sector": "Semiconductor Materials",
+      "announced_on": "2026-07-15",
+      "date_precision": "month",
+      "jobs_announced": 140,
+      "investment_usd": null,
+      "state": "26",
+      "county": "26017",
+      "metro": "13020",
+      "municipality": "Bay City",
+      "status": "confirmed",
+      "verification_status": "secondary_verified",
+      "verified_on": "2026-12-06",
+      "jobs_realized": 140,
+      "realized_as_of": "2026-09-15",
+      "realized_source": "Michigan Q3 2026 WARN Act notice tracking (Upjohn Institute Layoff Tracker); ~140 layoffs reported upon Bay City plant shutdown.",
+      "evidence": [
+        {
+          "source_type": "regulatory_filing",
+          "url": "https://www.upjohn.org/research-highlights/michigan-layoff-tracker-2899-jobs-affected-warn-notices-third-quarter-2026",
+          "published_on": "2026-10-01",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "W.E. Upjohn Institute (MI WARN Tracker)",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "news_report",
+          "url": "https://compoundsemiconductor.net/article/124743/SK_Siltron_to_close_Michigan_SiC_fab",
+          "published_on": "2026-07-20",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Compound Semiconductor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        }
+      ],
+      "project_notes": "Complete closure and winding-down of Monitor Township/Bay City SiC wafer manufacturing plant following EV market slowdown (WARN filed July 2026, effective Sept 2026). Distinct closure record preserving sk-siltron-bay-city-2021 history."
+    }
+  ],
+  "audited_on": "2026-12-06",
+  "notes": "Independently audited corporate expansion register (87 events: 76 audited + 11 newly verified, including 1 closure). All generic news-index URLs replaced with direct primary-source releases, official project pages, or WARN/ENR/reporting links with live HTTP accessibility recorded."
+}

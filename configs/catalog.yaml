@@ -1,0 +1,118 @@
+# Artifact catalog for M1+ ingestion. Expanded by pipelines/common/catalog.py into SourceSpecs.
+# published_at is set only from an official page read on 2026-12-05 (publication_evidence). Otherwise it is null,
+# and point-in-time availability falls back to the server Last-Modified of the bytes held (strict policy).
+# Retrieval of every entry is bounded and read-only; nothing here needs credentials.
+schema_version: 1
+
+acs:
+  terms_url: https://www.census.gov/data/developers/about/terms-of-service.html
+  base: https://www2.census.gov/programs-surveys/acs/summary_file/
+  # Variables needed per table (estimate columns; the paired M column is required too).
+  tables:
+    B01003: [1]
+    B11001: [1]
+    B11005: [1, 2]
+    B25001: [1]
+    B25002: [1, 2, 3]
+    B25003: [1, 2, 3]
+    B25007: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+    B25038: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    B19001: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    B19013: [1]
+    B25077: [1]
+    B07001: [1, 17, 33, 49, 65, 81]
+    B07013: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    B25070: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    B25091: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    B23025: [1, 2, 3, 4, 5, 6, 7]
+  core_tables: [B01003, B11001, B25001, B25002, B25003, B19013, B25077]
+  releases:
+    # cbsa_vintage: OMB delineation used by the release's metro estimates. 2023: ACS 2023 geography-changes page
+    # (July 21, 2023 delineation supersedes March 6, 2020). 2024/2025 pages list no CBSA change. 2018/2019 unverified.
+    acs1_2018p: {product: acs1, end_year: 2018, dir: 2018/prototype/1YRData/, prefix: acsdt1y2018, geos: 2018/prototype/20181YRGeos.csv, prototype: true, tables: core, column_style: suffix,
+                 published_at: 2019-09-26, publication_evidence: "https://www.census.gov/programs-surveys/acs/news/updates/2019.html", cbsa_vintage: unverified_2018}
+    acs1_2019p: {product: acs1, end_year: 2019, dir: 2019/prototype/1YRData/, prefix: acsdt1y2019, geos: 2019/prototype/Geos20191YR.csv, prototype: true, tables: core,
+                 published_at: 2020-09-17, publication_evidence: "https://www.census.gov/programs-surveys/acs/news/updates/2020.html", cbsa_vintage: unverified_2019}
+    acs5_2019p: {product: acs5, end_year: 2019, dir: 2019/prototype/5YRData/, prefix: acsdt5y2019, geos: 2019/prototype/Geos20195YR.csv, prototype: true, tables: core,
+                 published_at: 2020-12-10, publication_evidence: "https://www.census.gov/programs-surveys/acs/news/updates/2020.html", cbsa_vintage: unverified_2019}
+    acs1_2021: {product: acs1, end_year: 2021, dir: 2021/table-based-SF/data/1YRData/, prefix: acsdt1y2021, geos: 2021/table-based-SF/documentation/Geos20211YR.txt, shells: 2021/table-based-SF/documentation/ACS20211YR_Table_Shells.txt, tables: all,
+                published_at: 2022-09-15, publication_evidence: "https://www.census.gov/programs-surveys/acs/news/updates/2022.html", cbsa_vintage: cbsa2020}
+    acs1_2022: {product: acs1, end_year: 2022, dir: 2022/table-based-SF/data/1YRData/, prefix: acsdt1y2022, geos: 2022/table-based-SF/documentation/Geos20221YR.txt, shells: 2022/table-based-SF/documentation/ACS20221YR_Table_Shells.txt, tables: all,
+                published_at: 2023-09-14, publication_evidence: "https://www.census.gov/programs-surveys/acs/news/updates/2023.html", cbsa_vintage: cbsa2020}
+    acs1_2023: {product: acs1, end_year: 2023, dir: 2023/table-based-SF/data/1YRData/, prefix: acsdt1y2023, geos: 2023/table-based-SF/documentation/Geos20231YR.txt, shells: 2023/table-based-SF/documentation/ACS20231YR_Table_Shells.txt, tables: all,
+                published_at: 2024-09-12, publication_evidence: "https://www.census.gov/programs-surveys/acs/news/updates/2024.html", cbsa_vintage: cbsa2023}
+    acs1_2024: {product: acs1, end_year: 2024, dir: 2024/table-based-SF/data/1YRData/, prefix: acsdt1y2024, geos: 2024/table-based-SF/documentation/Geos20241YR.txt, shells: 2024/table-based-SF/documentation/ACS20241YR_Table_Shells.txt, tables: all,
+                published_at: 2025-09-11, publication_evidence: "https://www.census.gov/programs-surveys/acs/news/updates/2025.html", cbsa_vintage: cbsa2023}
+    acs1_2025: {product: acs1, end_year: 2025, dir: 2025/table-based-SF/data/1YRData/, prefix: acsdt1y2025, geos: 2025/table-based-SF/documentation/Geos20251YR.txt, shells: 2025/table-based-SF/documentation/ACS20251YR_Table_Shells.txt, tables: all,
+                published_at: 2026-10-29, publication_evidence: "https://www.census.gov/programs-surveys/acs/news/updates/2026.html", cbsa_vintage: cbsa2023}
+    acs5_2024: {product: acs5, end_year: 2024, dir: 2024/table-based-SF/data/5YRData/, prefix: acsdt5y2024, geos: 2024/table-based-SF/documentation/Geos20245YR.txt, shells: 2024/table-based-SF/documentation/ACS20245YR_Table_Shells.txt, tables: all,
+                published_at: 2026-01-29, publication_evidence: "https://www.census.gov/programs-surveys/acs/news/updates/2026.html", cbsa_vintage: cbsa2023}
+
+irs_soi_migration:
+  terms_url: null
+  base: https://www.irs.gov/pub/irs-soi/
+  releases: ["1819", "1920", "2021", "2122", "2223"]
+  # IRS publishes no release dates on the landing page; availability uses Last-Modified (strict policy).
+
+population_estimates:
+  terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
+  base: https://www2.census.gov/programs-surveys/popest/datasets/
+  county_vintages: [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+  cbsa_vintages: [2025]
+
+fhfa_hpi:
+  terms_url: https://www.fhfa.gov/data/hpi
+  url: https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv
+  # Every release re-estimates the full history; only the latest vintage is retrievable here.
+  # Observation availability: period end + 63 days. The 2026-2027 schedule on https://www.fhfa.gov/data/hpi
+  # shows quarterly and monthly releases 54-62 days after the last included period ends.
+  release_lag_days: 63
+  release_lag_evidence: https://www.fhfa.gov/data/hpi
+  # Annual county indexes (developmental, all-transactions, NSA), listed on https://www.fhfa.gov/data/hpi/datasets.
+  # Published only as .xlsx; the workbook states its own update date.
+  county_annual_url: https://www.fhfa.gov/hpi/download/annual/hpi_at_county.xlsx
+
+geography:
+  terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
+  artifacts:
+    delineation_2023: {kind: delineation_2023, url: "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2023/delineation-files/list1_2023.xlsx", members: ["xl/workbook.xml"]}
+    cb_2023_state_20m: {kind: cb_state, url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_20m.zip", members: [cb_2023_us_state_20m.shp, cb_2023_us_state_20m.dbf]}
+    cb_2023_county_20m: {kind: cb_county, url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_county_20m.zip", members: [cb_2023_us_county_20m.shp, cb_2023_us_county_20m.dbf]}
+    cb_2023_cbsa_20m: {kind: cb_cbsa, url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_cbsa_20m.zip", members: [cb_2023_us_cbsa_20m.shp, cb_2023_us_cbsa_20m.dbf]}
+
+hmda:
+  terms_url: https://ffiec.cfpb.gov/documentation/
+  base: "https://ffiec.cfpb.gov/v2/data-browser-api/view/csv?years={year}&counties={county}&actions_taken=1&loan_purposes=1"
+  # Sample markets (feasibility §4): Austin metro members, Loving County and legacy Hartford County, CT.
+  counties: ["48021", "48055", "48209", "48453", "48491", "48301", "09003"]
+  years: [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+  required_columns: [activity_year, state_code, county_code, action_taken, loan_purpose, lien_status, reverse_mortgage, open-end_line_of_credit, business_or_commercial_purpose, derived_dwelling_category, occupancy_type, loan_amount, income, applicant_age]
+  # Nationwide loan-level files, pinned per year. The One Year dataset is the publisher's frozen release one year after
+  # the snapshot (it includes late resubmissions). 2024: HEAD on 2026-12-05 returned 666,476,625 bytes, Last-Modified
+  # 2026-06-23, one ZIP64 member. The publication pages are rendered by JavaScript and state no date we can capture, so
+  # availability is the Last-Modified date (strict policy). Added on the 2026-12-05 session request (decision 0004 P3).
+  national:
+    2024: {dataset: one_year, url: "https://files.ffiec.cfpb.gov/static-data/one-year/2024/2024_public_lar_one_year_csv.zip",
+           member: 2024_public_lar_one_year_csv.csv}
+
+bls_laus:
+  # BLS Public Data API v2 (LAUS, not seasonally adjusted). Without BLS_API_KEY: every state plus the sample markets,
+  # inside the anonymous limits (25 series and 10 years per request, 25 requests a day; about 12 requests here).
+  # With BLS_API_KEY (free registration; owner decision 0001): every state, county and 2023 metro in areas_file.
+  areas_file: configs/bls_laus_areas.json
+  # Sample markets: Austin metro members, Loving County, and Connecticut's Capitol planning region (which replaced
+  # Hartford County, 09003, in 2022; LAUS has no series for the legacy county).
+  sample_counties: ["48021", "48055", "48209", "48453", "48491", "48301", "09110"]
+  sample_metros: ["12420", "25540"]
+
+school_districts:
+  # NCES EDGE school district relationship files and CCD LEA membership (configs/intelligence/school_district_sources.yaml).
+  # Not fetched: the sources await owner decision 0004 P2 D1. To enable, the owner sets approved: true and each release
+  # pins one public file (URL, and sha256 once verified). The build then writes school_district_crosswalk and
+  # school_district_enrollment tables for /api/v1/intelligence/school-districts. Example entries (not live):
+  #   - {release_id: grf_county_2024, kind: edge_grf_county, vintage: sd2024, url: "https://nces.ed.gov/programs/edge/data/<file>.zip", member: "<file>.csv"}
+  #   - {release_id: ccd_lea_052_2324, kind: ccd_membership, school_year: "2023-2024", url: "https://nces.ed.gov/ccd/Data/zip/<file>.zip", member: "<file>.csv"}
+  approved: false
+  decision: "0004 P2 D1"
+  terms_url: https://nces.ed.gov/ccd/ccddata.asp
+  releases: []
