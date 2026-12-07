@@ -175,19 +175,19 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
             row = {**row, "grp": g}
             (ws if what == "sale" else wp).writerow([_cell(row.get(c)) for c in (sale_cols if what == "sale" else parcel_cols)])
     con = duckdb.connect(str(scratch / "property.duckdb"), config={"memory_limit": "1GB", "temp_directory": str(scratch / "spill"),
-                                                                   "max_temp_directory_size": SPILL_CAP})
+                                                                   "max_temp_directory_size": SPILL_CAP,
+                                                                   "preserve_insertion_order": False})
     try:
         opts = "delim='\t', header=true, nullstr='\\N', quote='', escape='', all_varchar=true"
         con.execute(f"CREATE TABLE raw_s AS SELECT * FROM read_csv({path_literal(sales_tsv)}, {opts})")
         con.execute(f"CREATE TABLE raw_p AS SELECT * FROM read_csv({path_literal(parcels_tsv)}, {opts})")
-        con.execute(f"""
-            CREATE TABLE s AS
+        sales_sql = f"""
             WITH t AS (
               SELECT grp, county_fips, jurisdiction, parcel_id, transaction_id, TRY_CAST(sale_date AS DATE) AS sale_date,
                      TRY_CAST(sale_price AS DOUBLE) AS sale_price, transfer_type, source_code, residential = 'True' AS residential,
                      property_type, TRY_CAST(building_area_sqft AS DOUBLE) AS building_area_sqft, tract, zip, history,
                      instrument, coalesce(multi_parcel = 'True', false) AS multi_parcel
-              FROM raw_s),
+              FROM raw_s WHERE grp = ?),
             d1 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, transaction_id ORDER BY parcel_id) AS r1 FROM t),
             d2 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, jurisdiction, parcel_id, sale_date, sale_price
                                                 ORDER BY transaction_id) AS r2 FROM d1 WHERE r1 = 1),
@@ -202,7 +202,14 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
                         WHEN transfer_type = 'non_market' THEN 'excluded_non_market'
                         WHEN multi_parcel OR same_price_parcels > 1 THEN 'excluded_multi_parcel'
                         ELSE 'usable' END AS status
-            FROM m""")
+            FROM m"""
+        # One group at a time: every dedup and multi-parcel window is keyed by county and no county is in two groups, so
+        # the result is the same as one pass, and the spill stays within SPILL_CAP (about 10 million sales in v11).
+        shared = con.execute("SELECT county_fips FROM raw_s GROUP BY 1 HAVING count(DISTINCT grp) > 1 LIMIT 5").fetchall()
+        if shared:
+            raise ValueError(f"counties in two jurisdiction groups: {[c for c, in shared]}")
+        for i, g in enumerate(groups):
+            con.execute(("CREATE TABLE s AS " if i == 0 else "INSERT INTO s ") + sales_sql, [g])
         con.execute("""CREATE TABLE p AS SELECT grp, county_fips, jurisdiction, parcel_id, residential = 'True' AS residential,
                        property_type, TRY_CAST(year_built AS DOUBLE) AS year_built, TRY_CAST(building_area_sqft AS DOUBLE) AS building_area_sqft,
                        TRY_CAST(land_area_sqft AS DOUBLE) AS land_area_sqft, TRY_CAST(assessed_land AS DOUBLE) AS assessed_land,

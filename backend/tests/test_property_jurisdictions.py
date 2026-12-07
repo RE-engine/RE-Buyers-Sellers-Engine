@@ -227,3 +227,17 @@ def test_connecticut_list_years_nonuse_codes_and_town_gaps(tmp_path, mk):
     assert "incomplete_town_reporting" in flags["2023"] and "incomplete_town_reporting" not in flags["2022"]
     assert con.execute("""SELECT count(*) FROM observations WHERE geo_id = '09120' AND period_label = '2023'
                           AND metric_code = 'property_recorded_sales'""").fetchone()[0] == 0
+
+
+def test_build_refuses_a_county_shared_by_two_groups(tmp_path, mk, monkeypatch):
+    # The sales table is built one group at a time; that equals one pass only while no county is in two groups.
+    monkeypatch.setitem(src.CT_TOWN_REGION, "Hartford", "53033")
+    ct = mk("ct_opm_sales", "ct_opm_sales_2026-12", _gz([
+        "serialnumber,listyear,daterecorded,town,saleamount,propertytype,residentialtype,nonusecode",
+        "1,2023,2023-11-01T00:00:00.000,Hartford,300000,Residential,Single Family,"]),
+        {**ATT, "kind": "property_ct_sales"}, suffix=".csv.gz")
+    king = mk("king_county_sales", "king_county_sales_2026-12", _gz([
+        "PIN,ExciseTaxNum,SaleDate,SalePrice,Property_Type,Principal_Use,Property_Class",
+        "K1,1,2025-05-05,700000,NA,RESIDENTIAL,Res-Improved property"]), {**ATT, "kind": "property_king_sales"}, suffix=".csv.gz")
+    with pytest.raises(ValueError, match="two jurisdiction groups"):
+        pb.build([ct, king], tmp_path, tmp_path / "out", tmp_path / "scratch")
