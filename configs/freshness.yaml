@@ -18,6 +18,8 @@ sources:
   fhfa_nmdb:            {cadence: quarterly, max_period_age_days: 270,  max_retrieval_age_days: 120}   # quarterly; 2026-09 files reach 2026Q2 (outstanding, performance), 2025 (new, annual)
   fhfa_loan_limits:     {cadence: annual,    max_period_age_days: 0,    max_retrieval_age_days: 400}   # next year's limits announced each November: the latest period is the coming year
   fhfa_conforming_loan_limits: {superseded_by: fhfa_loan_limits}   # first id of the loan-limit files (2026-12-07); renamed to match the frontend
+  fema_nri:             {cadence: irregular, max_period_age_days: 760,  max_retrieval_age_days: 400}   # versions roughly yearly (December 2025 = 1.20.0)
+  cfpb_mpt:             {cadence: quarterly, max_period_age_days: 330,  max_retrieval_age_days: 120}   # Nov 2026 file reaches 2026-03 (~7 month lag)
   hud_fmr_il:           {cadence: annual,    max_period_age_days: 400,  max_retrieval_age_days: 400}   # FY FMRs from Oct 1 (announced ~Sep); IL ~Apr; needs HUD_API_TOKEN
   fred:                 {cadence: monthly,   max_period_age_days: 75,   max_retrieval_age_days: 35}    # needs FRED_API_KEY; CPI ~2 weeks after the month
   lehd_lodes:           {cadence: annual,    max_period_age_days: 1100, max_retrieval_age_days: 400}   # LODES8 year Y is released about two years after Y

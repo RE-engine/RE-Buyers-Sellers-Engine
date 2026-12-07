@@ -150,8 +150,28 @@ sources:
   census_new_residential_construction: {publisher: Census Bureau and HUD, category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "nation, 4 Census regions", frequency: monthly, note: "starts, completions, under construction (NSA); published workbooks, the EITS API needs a key"}
   census_new_residential_sales: {publisher: Census Bureau and HUD (Survey of Construction), category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "nation, 4 Census regions", frequency: "monthly; prices quarterly", note: "NEW single-family houses only: sold, for sale, months' supply, median and average price; never existing-home or MLS sales"}
   census_soma: {publisher: Census Survey of Market Absorption, category: A, status: documented, note: "national/regional absorption of new multifamily rentals; tables page lists no machine-readable files (checked 2026-12-07); not integrated"}
-  cfpb_mortgage_performance: {publisher: CFPB Mortgage Performance Trends, category: A, status: blocked, note: "download page answers HTTP 403 to automated requests (Antigravity registry, 2026-12-07); not worked around"}
-  fema_nri: {publisher: FEMA National Risk Index, category: A, status: blocked, note: "county table download answered HTTP 403 (Antigravity registry, 2026-12-07); not worked around"}
+  cfpb_mpt:
+    publisher: CFPB, Mortgage Performance Trends
+    category: A
+    status: integrated
+    access: "https://files.consumerfinance.gov/data/mortgage-performance/downloads/ (CSV; the download page and files answered HTTP 200 to the pipeline client on 2026-12-07)"
+    credentials: none
+    cost: 0
+    commercial_use: "public domain: 'Information created by the CFPB is in the public domain and you may reproduce, publish, or otherwise use it without the Bureau's permission'"
+    redistribution: permitted (citation requested)
+    geography: "nation, 51 states, 310 metros (2023 CBSAs), 509 counties (areas with at least 1,000 sampled mortgages)"
+    note: "share of mortgages 30-89 and 90+ days delinquent, monthly 2008-01 to 2026-03 (replaces the blocked entry cfpb_mortgage_performance)"
+  fema_nri:
+    publisher: FEMA, National Risk Index
+    category: A
+    status: integrated
+    access: "FEMA's ArcGIS Online layer National_Risk_Index_Counties (owner FEMA_NationalRiskIndex); the NRI download page answers HTTP 403 to automated requests and is not used"
+    credentials: none
+    cost: 0
+    commercial_use: "FEMA terms: the data 'do not include controls over its end use'; planning purposes only"
+    redistribution: permitted with attribution
+    geography: "3,232 counties and county equivalents"
+    note: "composite risk, expected annual loss, social vulnerability, community resilience and nine hazard risk scores; data version December 2025 (1.20.0)"
   lehd_lodes: {publisher: Census LEHD LODES8, category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "2020 tract, county, state (summed from blocks)", frequency: "annual; 2014, 2019, 2024 (Alaska 2016, Michigan 2021 latest)", note: "Workplace Area Characteristics, all jobs: total, monthly earnings bands, NAICS sectors (county and state); jobs by workplace, a demand-side context measure; race, ethnicity, sex, education and age not ingested; origin-destination flows not fetched"}
   sec_edgar: {publisher: SEC EDGAR, category: A, status: documented, note: "primary source for corporate events; SEC fair-access policy requires a User-Agent naming a contact, which is an owner action"}
   state_warn_notices: {publisher: state labor departments, category: "A to C by state", status: documented, note: "layoff/closure notices; fragmented formats and terms per state"}

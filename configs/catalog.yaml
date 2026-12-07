@@ -131,6 +131,21 @@ fhfa_loan_limits:
   base: https://www.fhfa.gov/document/d/cll/fullcountyloanlimitlist
   files: {2022: xlsx, 2023: xlsx, 2024: csv, 2025: csv, 2026: csv, 2027: csv}
 
+fema_nri:
+  # FEMA National Risk Index, counties, from FEMA's own ArcGIS Online layer (pipelines/fema/nri.py). `version` must
+  # match the layer's NRI_VER: a new FEMA release fails validation until it is named here (then set `vintage` too).
+  terms_url: https://www.arcgis.com/home/item.html?id=39485e8035d446a5bff03259508ae355
+  endpoint: https://services.arcgis.com/XG15cJAlne2vxtgt/arcgis/rest/services/National_Risk_Index_Counties/FeatureServer/0
+  version: December 2025
+  vintage: "2025-12"
+
+cfpb_mpt:
+  # CFPB Mortgage Performance Trends, "most recent" files (full series with revisions; pipelines/cfpb/mpt.py).
+  # Advance `through` when CFPB posts a newer file (published November 2026: January 2008 - March 2026).
+  terms_url: https://www.consumerfinance.gov/privacy/website-privacy-policy/
+  base: https://files.consumerfinance.gov/data/mortgage-performance/downloads/
+  through: "2026-03"
+
 hud_fmr_il:
   # HUD Fair Market Rents and Income Limits by county via the HUD USER API (pipelines/hud/fmr_il.py; owner decision 24
   # approved 2026-12-07). Needs HUD_API_TOKEN (docs/hud-api-token.md); without it no HUD release is listed. One request

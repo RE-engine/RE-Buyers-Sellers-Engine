@@ -73,6 +73,12 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
     if path.is_file() and not errors and spec.source_id == "fhfa_loan_limits":
         from pipelines.fhfa.loan_limits import payload_errors as cll_errors
         errors += cll_errors(path)
+    if path.is_file() and not errors and spec.source_id == "fema_nri":
+        from pipelines.fema.nri import payload_errors as nri_errors
+        errors += nri_errors(path, str(spec.attributes["version"]))
+    if path.is_file() and not errors and spec.source_id == "cfpb_mpt":
+        from pipelines.cfpb.mpt import payload_errors as mpt_errors
+        errors += mpt_errors(path, str(spec.attributes["level"]), str(spec.attributes["through"]))
     if path.is_file() and not errors and spec.source_id == "hud_fmr_il":
         from pipelines.geography.keys import STATE_FIPS
         from pipelines.hud.fmr_il import payload_errors as hud_errors

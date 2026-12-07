@@ -41,6 +41,8 @@ ATTRIBUTION = {
     "fhfa_uad": "Federal Housing Finance Agency, Uniform Appraisal Dataset (UAD) Aggregate Statistics.",
     "fhfa_nmdb": "Federal Housing Finance Agency, National Mortgage Database (NMDB®) Aggregate Statistics.",
     "fhfa_loan_limits": "Federal Housing Finance Agency, Conforming Loan Limits (full county list).",
+    "fema_nri": "FEMA, National Risk Index (county layer, data version as stated in each release); for planning purposes only.",
+    "cfpb_mpt": "Consumer Financial Protection Bureau, Mortgage Performance Trends (National Mortgage Database sample).",
     "hud_fmr_il": "U.S. Department of Housing and Urban Development, Office of Policy Development and Research: Fair Market "
                   "Rents and Income Limits (HUD USER API).",
     "fred": "Federal Reserve Bank of St. Louis, FRED (series of BLS and the Federal Reserve Board). This product uses the "
