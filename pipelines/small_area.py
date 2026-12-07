@@ -128,6 +128,12 @@ class SmallAreaWriter:
         return counts
 
 
+def _parents(geo_type: str, geo_id: str, office_county: dict[str, str]) -> dict:
+    """GEOID parents; a permit office's county is not in its ID but in its BPS row."""
+    par = parents(geo_type, geo_id)
+    return {**par, "county": office_county.get(geo_id)} if geo_type == "permit_office" else par
+
+
 def _load_rows(con: duckdb.DuckDBPyConnection, table: str, columns: dict[str, str], rows, path: Path) -> None:
     """Bulk-load Python rows through a TSV (executemany is far too slow for hundreds of thousands of rows)."""
     with open(path, "w", newline="") as f:
@@ -152,6 +158,7 @@ def build(manifests, data_dir: Path, out: Path, cbsas: dict, scratch: Path) -> d
         permits = bps_place.transform(manifests, data_dir, w)
         names.update({("permit_office", g, "bps"): n for g, n in permits.pop("names").items()})
         permit_links = permits.pop("links")
+        office_county = permits.pop("county")
     finally:
         w.close()
     con = duckdb.connect(str(scratch / "small_area.duckdb"), config={"memory_limit": "1GB", "temp_directory": str(scratch / "spill_small_area"),
@@ -168,7 +175,7 @@ def build(manifests, data_dir: Path, out: Path, cbsas: dict, scratch: Path) -> d
         con.execute(f"COPY (SELECT * FROM rel ORDER BY release_id) TO {path_literal(out / 'small_area_releases.parquet')} (FORMAT parquet, COMPRESSION zstd)")
         _load_rows(con, "geo", {"geo_type": "VARCHAR", "geo_id": "VARCHAR", "geo_vintage": "VARCHAR", "name": "VARCHAR",
                                 "state_fips": "VARCHAR", "county_fips": "VARCHAR", "tract": "VARCHAR"},
-                   ((t, g, v, n, *parents(t, g).values()) for (t, g, v), n in sorted(names.items()) if t in SMALL_AREA_TYPES),
+                   ((t, g, v, n, *_parents(t, g, office_county).values()) for (t, g, v), n in sorted(names.items()) if t in SMALL_AREA_TYPES),
                    scratch / "small_area_geographies.tsv")
         # FHFA ZIP and tract areas with no ACS name (USPS ZIPs have no Census name) still get a row.
         con.execute("""INSERT INTO geo SELECT DISTINCT o.geo_type, o.geo_id, o.geo_vintage, NULL, o.state_fips, o.county_fips,

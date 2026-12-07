@@ -47,11 +47,13 @@ def _int(s: str) -> int:
 
 
 def transform(manifests: list[ReleaseManifest], data_dir: Path, w) -> dict:
-    """Emit permit-office rows into a small-area writer. Returns a summary plus `names` and `links` for the store."""
+    """Emit permit-office rows into a small-area writer. Returns a summary plus `names`, `links` and `county` (each
+    office's county in its latest survey year) for the store."""
     ms = sorted((m for m in manifests if m.attributes.get("kind") == "bps_place_annual"),
                 key=lambda m: (int(m.attributes["year"]), m.attributes["region"]))
     summary: dict = {"years": sorted({int(m.attributes["year"]) for m in ms}), "rows": 0, "offices": set(),
-                     "identical_duplicates": 0, "names": {}, "links": set()}
+                     "identical_duplicates": 0, "names": {}, "links": set(),
+                     "county": {}}
     by_year: dict[int, list] = {}
     for m in ms:
         by_year.setdefault(int(m.attributes["year"]), []).append(m)
@@ -78,6 +80,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w) -> dict:
                       unit="housing_units", observation_type="observed", county_fips=county_fips)
                 summary["rows"] += 1
             summary["names"][gid] = r[16].strip()
+            summary["county"][gid] = county_fips  # years ascend: the latest survey year's county wins
             place, mcd = r[5].strip(), r[6].strip()
             if place.isdigit() and int(place) and int(place) < 99990:  # 99990/99999: remainder or none
                 summary["links"].add((gid, "place", st + place.zfill(5), "fips_place"))

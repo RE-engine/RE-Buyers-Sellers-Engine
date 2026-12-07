@@ -67,6 +67,26 @@ def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict
     return out
 
 
+def small_area_requests(cur) -> list[tuple[str, dict]]:
+    """Small-area and coverage-registry routes for one Travis County area of each type (none before transform v6)."""
+    out = [("/coverage/sources", {}), ("/coverage/registry", {"geo_type": "tract"}), ("/small-areas/types", {}),
+           ("/small-areas/geographies", {"geo_type": "tract", "county": "48453", "limit": 20}),
+           ("/small-areas/geographies", {"geo_type": "zcta", "county": "48453"}),
+           ("/small-areas/near", {"geo_type": "tract", "lat": 30.27, "lon": -97.74, "radius_miles": 3}),
+           ("/small-areas/rankings", {"geo_type": "tract", "metric": METRIC, "state": "48", "limit": 20}),
+           ("/small-areas/rankings", {"geo_type": "zip", "metric": "fhfa_hpi_zip5_annual_change", "limit": 20}),
+           ("/small-areas/export.csv", {"geo_type": "block_group", "metric": METRIC, "county": "48453"})]
+    if cur is None:
+        return out
+    for t, like in (("tract", "48453%"), ("block_group", "48453%"), ("zcta", "787%"), ("place", "48%"),
+                    ("county_subdivision", "48453%"), ("zip", "787%"), ("permit_office", "48%"), ("micro", "%")):
+        row = cur.execute("SELECT geo_id FROM small_area_geographies WHERE geo_type = ? AND geo_id LIKE ? ORDER BY geo_id LIMIT 1",
+                          [t, like]).fetchone()
+        if row:
+            out += [(f"/small-areas/{t}/{row[0]}", {}), (f"/small-areas/{t}/{row[0]}/series", {"metric": METRIC})]
+    return out
+
+
 def _walk(x, key: str):
     if isinstance(x, dict):
         for k, v in x.items():
@@ -122,7 +142,8 @@ def main() -> int:
                    for p, ops in api_paths.items()}
     c = TestClient(app, raise_server_exceptions=False)
     status, failures, n = Counter(), [], 0
-    for path, params in requests(geos, snap.snapshot_id):
+    extra = small_area_requests(snap.cursor() if snap.has_small_area() else None)
+    for path, params in requests(geos, snap.snapshot_id) + extra:
         template = next((t for t in takes_as_of if _matches(t, path)), None)
         for as_of in AS_OF if template and takes_as_of[template] else (None,):
             p = dict(params, snapshot=snap.snapshot_id) if template and template != "/health" else dict(params)

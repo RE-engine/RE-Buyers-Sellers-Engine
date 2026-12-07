@@ -15,7 +15,7 @@ from pathlib import Path
 
 import duckdb
 
-from pipelines.common.sql import path_literal
+from pipelines.common.sql import SPILL_CAP, path_literal
 from pipelines.geography.keys import STATES_AND_DC
 
 STATE_EXPR = """CASE WHEN geo_type = 'state' THEN geo_id
@@ -25,7 +25,8 @@ STATE_EXPR = """CASE WHEN geo_type = 'state' THEN geo_id
 
 
 def build_registry(out: Path) -> dict:
-    con = duckdb.connect(config={"memory_limit": "1GB", "temp_directory": str(out / "spill_coverage")})
+    con = duckdb.connect(config={"memory_limit": "1GB", "temp_directory": str(out / "spill_coverage"),
+                                 "max_temp_directory_size": SPILL_CAP})
     try:
         parts = [f"""SELECT source_id, product, metric_code, geo_type, geo_vintage, geo_id, category, period_end, release_id, value,
                             quality_flags FROM read_parquet({path_literal(out / 'observations.parquet')})"""]
@@ -50,11 +51,14 @@ def build_registry(out: Path) -> dict:
             SELECT source_id, product, metric_code, geo_type, geo_vintage, arg_max(release_id, period_end) AS release_id,
                    max(period_end) AS period_end
             FROM obs WHERE value IS NOT NULL GROUP BY 1, 2, 3, 4, 5""")
-        con.execute(f"""
-            CREATE TEMP TABLE reg AS
+        # One geography type at a time: the distinct counts over every row at once spill several GB.
+        types = [t for (t,) in con.execute("SELECT DISTINCT geo_type FROM obs ORDER BY 1").fetchall()]
+        for i, gt in enumerate(types or [None]):  # no rows at all: one empty pass still creates the table
+            con.execute(f"""
+            {'INSERT INTO reg' if i else 'CREATE TEMP TABLE reg AS'}
             WITH base AS (
               SELECT o.*, coalesce({STATE_EXPR.replace('geo_type', 'o.geo_type').replace('geo_id', 'o.geo_id')}, z.st) AS st
-              FROM obs o LEFT JOIN zst z ON o.geo_type = 'zcta' AND z.geo_id = o.geo_id)
+              FROM obs o LEFT JOIN zst z ON o.geo_type = 'zcta' AND z.geo_id = o.geo_id WHERE o.geo_type = ?)
             SELECT b.source_id, b.product, b.metric_code, b.geo_type, b.geo_vintage,
                    count(*) AS observations, count(b.value) AS observations_with_value,
                    count(DISTINCT b.geo_id) AS geographies, count(DISTINCT b.geo_id) FILTER (WHERE b.value IS NOT NULL) AS with_value,
@@ -66,7 +70,7 @@ def build_registry(out: Path) -> dict:
                    count(*) FILTER (WHERE b.release_id = l.release_id AND b.period_end = l.period_end AND b.value IS NOT NULL) AS latest_values,
                    list(DISTINCT b.st) FILTER (WHERE b.value IS NOT NULL AND b.st IS NOT NULL) AS states
             FROM base b LEFT JOIN latest l USING (source_id, product, metric_code, geo_type, geo_vintage)
-            GROUP BY 1, 2, 3, 4, 5""")
+            GROUP BY 1, 2, 3, 4, 5""", [gt])
         con.execute(f"""
             COPY (SELECT r.* EXCLUDE (states), u.n AS universe,
                          CASE WHEN u.n > 0 THEN round(r.latest_with_value / u.n, 4) END AS coverage_share,

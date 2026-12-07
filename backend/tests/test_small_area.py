@@ -207,6 +207,8 @@ def test_permit_offices(tmp_path, mk):
     links = con.execute(f"SELECT from_id, to_type, to_id FROM read_parquet('{out}/small_area_relationships.parquet') WHERE from_type = 'permit_office' ORDER BY 1, 2").fetchall()
     assert ("48000123", "place", "4805000") in links and ("09000456", "county_subdivision", "0900337070") in links
     assert not any(t == "place" and f == "09000456" for f, t, _ in links)  # no place code: no place link
+    geo = con.execute(f"SELECT county_fips FROM read_parquet('{out}/small_area_geographies.parquet') WHERE geo_type = 'permit_office' AND geo_id = '48000123'").fetchall()
+    assert geo == [("48453",)]  # from the BPS row: the county filter on permit offices depends on it
 
 
 def test_copy_sorted_chunks_keep_global_order(tmp_path):

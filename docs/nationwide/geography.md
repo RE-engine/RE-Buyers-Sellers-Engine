@@ -57,8 +57,8 @@ every ZCTA that overlaps the county, with a note. Shares are land area, not popu
 - **Alaska**: boroughs and census areas are county equivalents; the 2019 split of Valdez-Cordova (02261) into
   Chugach (02063) and Copper River (02066) is a code change, already detected as a series break.
 - **Connecticut**: 2022+ files use nine planning regions (09110-09190) instead of eight counties. ACS 2020-2024 tracts
-  carry planning-region county codes; the 2020 relationship files and some FHFA/UAD tract IDs use the old codes, which
-  is the main source of the tract residue above.
+  carry planning-region county codes; the 2020 relationship files and some FHFA/UAD tract IDs use the old codes. Of
+  the 880 2020-tract IDs that only FHFA or UAD files use (no ACS name), 866 are Connecticut and 14 New York.
 - **Virginia** independent cities are county equivalents; **Hawaii**'s Kalawao County (15005) is tiny and often
   suppressed; **Puerto Rico** (72) is published by ACS and kept, but reported separately from the 50 states and DC
   in the coverage registry.
@@ -67,4 +67,6 @@ every ZCTA that overlaps the county, with a note. Shares are land area, not popu
 
 `GET /api/v1/coverage/registry` reports, per source, metric, type and vintage: areas with a value, the universe from
 the geography lists, the coverage share, states (of 50 + DC) with any value and the missing ones, and how many latest
-values are unreliable (CV over 30%). Nothing is called complete unless every area in the universe has a value.
+values are unreliable (CV over 30%). Nothing is called complete unless every area in the universe has a value. The
+universe is every area of that type and vintage the snapshot knows, so 2020 tracts count 86,262 (85,382 in the ACS
+list plus the 880 source-only IDs above). Each product is its own row: ACS 1-year covers only areas of 65,000+.
