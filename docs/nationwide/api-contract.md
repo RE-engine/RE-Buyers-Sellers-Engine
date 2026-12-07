@@ -134,5 +134,14 @@ calls do not reach the data that is now served:
 | Parcels, transactions | `/parcels/search`, `/parcels/status`, `/transactions/summary`, `/transactions` | `/parcels/status` and `/transactions/summary` served for the five jurisdictions (shapes above; `jurisdictions` is the array the page probes). `/parcels/search` and `/transactions` answer `403 records_not_served`: record rows stay local. The page's `property_type` select must stay disabled (422); `arms_length=true` is the only mode |
 | Rentals, listings | metrics `hud_fmr_2br`, `rdc_active_listing_count` | Not in the catalog: HUD (decision 24) and Realtor.com (decision 18) are gated |
 
+**Frontend items for transform v9 (not changed here; Antigravity's files).** `sourceName()` in
+`frontend/src/lib/format.ts` has no labels for `census_new_residential_sales`, `census_new_residential_construction`,
+`census_hvs` and `property_records`, so the overview's data-dates list shows the raw id as a heading; at 320 px the
+35-character `census_new_residential_construction` overflows by 10 px and `tests/e2e/a11y.spec.ts` "reflow 320px:
+overview" fails on a v9 snapshot (the only failing check of `validate.sh --audit`, 2026-12-07). Suggested labels:
+"Census New Residential Sales (new homes)", "Census New Residential Construction", "Census Housing Vacancy Survey",
+"Recorded property sales (DC, FL, MD, NJ, NYC)"; or let that heading wrap (`break-words`). `GEO_TYPE_LABEL` needs
+`region: "Census region"`.
+
 The tract and ZCTA banners cite owner decision 25 as pending; the backend now serves those levels (see
 `docs/owner-decisions.md`, row 25). Changing the frontend is Antigravity's work; this backend does not edit it.
