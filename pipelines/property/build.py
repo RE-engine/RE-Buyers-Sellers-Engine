@@ -8,9 +8,11 @@ retrieval month. Cleaning follows pipelines/property/transactions.py, in SQL so 
    non-market transfer (source code), one price recorded on several parcels on the same date (multi-parcel);
 3. statistics use usable residential sales only; a price statistic needs MIN_SALES sales, price per square foot
    MIN_SALES_PER_SQFT sales with building area; otherwise the value is null with `below_display_threshold`.
-Sources holding each parcel's most recent sale only (Maryland, New Jersey) publish only the last complete year and
-are flagged `last_sale_per_parcel`; Florida's Sale Data File holds the roll year's sales (month precision) and also
-publishes the last complete year only (`roll_year_sales_file`); full-history sources (DC, NYC) publish every complete year from FIRST_YEAR.
+Sources holding each parcel's most recent sale only (Maryland, New Jersey, Massachusetts, Twin Cities) publish only
+the last covered year and are flagged `last_sale_per_parcel`; Florida's Sale Data File holds the roll year's sales
+(month precision) and also publishes the last complete year only (`roll_year_sales_file`); King County's rolling
+three-year window publishes its complete years (`rolling_window_sales_file`); full-history sources (DC, NYC, Cook,
+Allegheny) publish every complete year from FIRST_YEAR.
 Assessments are published as assessments and never fill a sale price. Records stay local; only statistics are served.
 
 Outputs (in `out`): property_sales.parquet, property_parcels.parquet, property_releases.parquet,
@@ -38,8 +40,14 @@ GROUPS = {  # jurisdiction group -> (kinds, whole-state FIPS or None)
     "md": (("property_md_parcels",), "24"),
     "nj": (("property_nj_parcels",), "34"),
     "fl": (("property_fl_sdf",), "12"),
+    "cook": (("property_cook_sales", "property_cook_parcels"), None),
+    "allegheny": (("property_allegheny_sales", "property_allegheny_assessments"), None),
+    "ma": (("property_ma_parcels", "property_ma_towns"), "25"),
+    "king": (("property_king_sales",), None),
+    "mn": (("property_mn_parcels",), None),
 }
-HISTORY_FLAGS = {"full": [], "last_sale_per_parcel": ["last_sale_per_parcel"], "roll_year_sales_file": ["roll_year_sales_file"]}
+HISTORY_FLAGS = {"full": [], "last_sale_per_parcel": ["last_sale_per_parcel"], "roll_year_sales_file": ["roll_year_sales_file"],
+                 "rolling_window": ["rolling_window_sales_file"]}
 QUANTILES = {"property_p10_sale_price": 0.10, "property_p25_sale_price": 0.25, "property_median_sale_price": 0.5,
              "property_p75_sale_price": 0.75, "property_p90_sale_price": 0.90}
 SMALL_COLUMNS = ["geo_type", "geo_id", "geo_vintage", "state_fips", "county_fips", "metric_code", "category", "period_start",
@@ -84,6 +92,39 @@ def _records(groups: dict, data_dir: Path, today: date):
             for m in by_kind.get("property_fl_sdf", []):
                 for s in src.fl_sdf(data_dir / m.artifact_path):
                     yield "sale", g, s
+        elif g == "cook":
+            where = {}
+            for m in by_kind.get("property_cook_parcels", []):
+                for p in src.cook_parcels(data_dir / m.artifact_path):
+                    where[p["parcel_id"]] = (p["tract"], p["zip"])
+                    yield "parcel", g, p
+            for m in by_kind.get("property_cook_sales", []):
+                for s in src.cook_sales(data_dir / m.artifact_path, where):
+                    yield "sale", g, s
+        elif g == "allegheny":
+            homes = {}
+            for m in by_kind.get("property_allegheny_assessments", []):
+                for p in src.allegheny_assessments(data_dir / m.artifact_path):
+                    homes[p["parcel_id"]] = (p["residential"], p["building_area_sqft"])
+                    yield "parcel", g, p
+            for m in by_kind.get("property_allegheny_sales", []):
+                for s in src.allegheny_sales(data_dir / m.artifact_path, homes):
+                    yield "sale", g, s
+        elif g == "ma":
+            towns = {}
+            for m in by_kind.get("property_ma_towns", []):
+                towns.update(src.ma_towns(data_dir / m.artifact_path))
+            for m in by_kind.get("property_ma_parcels", []):
+                for what, row in src.ma_parcels(data_dir / m.artifact_path, towns, today):
+                    yield what, g, row
+        elif g == "king":
+            for m in by_kind.get("property_king_sales", []):
+                for s in src.king_sales(data_dir / m.artifact_path):
+                    yield "sale", g, s
+        elif g == "mn":
+            for m in by_kind.get("property_mn_parcels", []):
+                for what, row in src.mn_parcels(data_dir / m.artifact_path, today):
+                    yield what, g, row
         elif g == "nyc":
             for m in by_kind.get("property_nyc_sales", []):
                 for s in src.nyc_sales(data_dir / m.artifact_path):
@@ -219,7 +260,12 @@ def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
             # through 2024). Publish the latest complete year with at least COVERAGE_RATIO of the prior year's sales.
             last_year = _covered_year(con, g, last_year)
             flags = flags + ["latest_covered_year"]
-        years = (FIRST_YEAR, last_year) if hist == "full" else (last_year, last_year)
+        if hist == "rolling_window":
+            # A rolling window (King County: the last three years) starts mid-year: publish its complete years only.
+            first = con.execute("SELECT min(sale_date) FROM s WHERE grp = ? AND status = 'usable'", [g]).fetchone()[0]
+            years = ((first.year if (first.month, first.day) == (1, 1) else first.year + 1) if first else last_year + 1, last_year)
+        else:
+            years = (FIRST_YEAR, last_year) if hist == "full" else (last_year, last_year)
         levels = [("county", "county_fips", "census")] + ([("state", f"'{state}'", "census")] if state else []) + \
                  [("tract", "tract", "census2020")]
         res_parcels = dict(con.execute(f"SELECT county_fips, count(*) FROM p WHERE grp = ? AND residential GROUP BY 1", [g]).fetchall())

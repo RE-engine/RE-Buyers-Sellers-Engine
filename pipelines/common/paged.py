@@ -1,4 +1,4 @@
-"""Paged retrieval from ArcGIS REST feature layers and Socrata (SODA) datasets into one gzip CSV.
+"""Paged retrieval from ArcGIS REST feature layers, Socrata (SODA) and CKAN DataStore resources into one gzip CSV.
 
 Used for property sources published as query APIs rather than files (configs/catalog.yaml `property_records`).
 Only the listed columns are requested, so fields that are not needed (owner names, mailing addresses) never reach
@@ -17,7 +17,8 @@ from pathlib import Path
 
 import httpx
 
-PERSONAL = re.compile(r"own|mail|grant(or|ee)|taxpayer|buyer|seller|phone|e_?mail", re.I)
+# "own" only at a word start (OWNER1, OWN_ADDR, owner_name), so TOWN_ID and township_code are not refused.
+PERSONAL = re.compile(r"(^|_)own|mail|grant(or|ee)|taxpayer|tax_(name|add)|buyer|seller|phone", re.I)
 PAGE_RETRIES = 4
 PAGE_PAUSE = 0.1  # seconds between pages to one host
 COUNT_TOLERANCE = 0.001  # a live layer may change slightly while it is paged
@@ -132,7 +133,44 @@ def socrata(client: httpx.Client, endpoint: str, fields: list[str], out, where: 
     return rows
 
 
-FETCHERS = {"arcgis": arcgis, "socrata": socrata}
+def ckan(client: httpx.Client, endpoint: str, fields: list[str], out, where: str | None = None, page: int = 32000,
+         label: str = "") -> int:
+    """Write every row of a CKAN DataStore resource (selected fields, ordered by _id) to `out`. `endpoint` is the
+    datastore_search action URL with `?resource_id=...`; `where` is not supported (DataStore filters are equality only)."""
+    if where:
+        raise PagedError(f"{label}: ckan fetcher takes no where clause")
+    url, _, query = endpoint.partition("?")
+    rid = dict(p.split("=", 1) for p in query.split("&") if "=" in p).get("resource_id")
+    if not rid or not url.endswith("/datastore_search"):
+        raise PagedError(f"{label}: endpoint must be .../datastore_search?resource_id=<id>")
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow(fields)
+    rows, total = 0, None
+    while True:
+        body = _get(client, url, {"resource_id": rid, "fields": ",".join(fields), "sort": "_id", "limit": page,
+                                  "offset": rows, "include_total": "true"}, f"{label} offset {rows}")
+        if not body.get("success"):
+            raise PagedError(f"{label}: CKAN reported failure")
+        res = body["result"]
+        if total is None:
+            total = int(res["total"])
+            got = [f["id"] for f in res.get("fields") or []]
+            if set(fields) - set(got):
+                raise PagedError(f"{label}: schema drift, fields not in resource: {sorted(set(fields) - set(got))}")
+        batch = res.get("records") or []
+        for r in batch:
+            w.writerow([_cell(r.get(k), False) for k in fields])
+        rows += len(batch)
+        _progress(label, rows, total)
+        if len(batch) < page:
+            break
+        time.sleep(PAGE_PAUSE)
+    if abs(rows - total) > max(1, total * COUNT_TOLERANCE):
+        raise PagedError(f"{label}: fetched {rows} rows, server counted {total}")
+    return rows
+
+
+FETCHERS = {"arcgis": arcgis, "socrata": socrata, "ckan": ckan}
 
 
 def fetch_to(path: Path, client: httpx.Client, fetcher: str, endpoint: str, fields: list[str], where: str | None,

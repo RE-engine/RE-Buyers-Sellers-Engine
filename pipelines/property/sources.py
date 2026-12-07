@@ -8,15 +8,22 @@ refused. Arms-length typing comes only from the source's own documented code:
   (05 is a multi-parcel sale and 06 crosses a county line: both are excluded from price statistics as multi-parcel),
   11-43 disqualified -> non_market, 98/99 (pending or unprocessable) -> unknown. The file holds the roll year's
   sales (month precision), not a parcel's history: flagged `roll_year_sales_file`, latest complete year only.
-- NYC, Maryland, New Jersey: no documented arms-length code in the fields read -> unknown; the price rules
-  (pipelines/property/transactions.py) then exclude missing, nominal and multi-parcel prices. The raw code is kept.
-Maryland and New Jersey rolls carry each parcel's most recent sale only, so their history is survivorship-biased:
-those sources are flagged `last_sale_per_parcel` and only recent years are published from them.
+- Cook County: the Assessor's own sale filters (non-arm's-length deed type, under $10,000, same sale within 365
+  days) -> non_market; otherwise unknown. Multi-parcel from is_multisale / num_parcels_sale.
+- Allegheny County: SALECODE 0 (VALID SALE) -> arms_length; H (MULTI-PARCEL SALE) -> multi-parcel; codes whose own
+  description marks the sale invalid (love and affection, quit claim, sheriff, government, ...) -> non_market.
+- NYC, Maryland, New Jersey, Massachusetts, King County, Twin Cities: no documented arms-length code in the fields
+  read -> unknown; the price rules (pipelines/property/transactions.py) then exclude missing, nominal and multi-parcel
+  prices. The raw code is kept.
+Maryland, New Jersey, Massachusetts and Twin Cities rolls carry each parcel's most recent sale only, so their history
+is survivorship-biased: those sources are flagged `last_sale_per_parcel` and only recent years are published from
+them. King County's layer is a rolling three-year window (`rolling_window`): only its complete years are published.
 Assessed values are kept in parcel rows and never fill a sale price.
 """
 import csv
 import gzip
 import io
+import re
 import zipfile
 from datetime import date
 from pathlib import Path
@@ -299,3 +306,196 @@ def nyc_pluto(path: Path):
                "assessed_land": land, "assessed_improvements": total - land if total is not None and land is not None else None,
                "assessed_total": total, "assessment_year": None, "tract": tract,
                "zip": (r["zipcode"] or "").strip()[:5] or None}
+
+
+def _true(s) -> bool:
+    return str(s or "").strip().lower() in ("true", "1", "t", "y", "yes")
+
+
+def _zip5(s) -> str | None:
+    s = str(s or "").strip()[:5]
+    return s.zfill(5) if s.isdigit() else None
+
+
+# Cook County Assessor classes that are homes: 202-210 single-family by size and age, 211 apartments of 2-6 units,
+# 234 split level, 278 two-story, 295 townhome, 299 condominium unit (CCAO "Property Class Codes").
+COOK_RESIDENTIAL = {"202", "203", "204", "205", "206", "207", "208", "209", "210", "211", "234", "278", "295", "299"}
+
+
+def cook_parcels(path: Path):
+    """Parcel universe of the current assessment year: class, 2020 tract and ZIP per PIN."""
+    for r in _rows(path):
+        pin = (r["pin"] or "").strip()
+        if not pin:
+            continue
+        cls = (r["class"] or "").strip()
+        tract = (r["census_tract_geoid"] or "").strip()
+        yield {"county_fips": "17031", "jurisdiction": "cook_ccao", "parcel_id": pin, "residential": cls in COOK_RESIDENTIAL,
+               "property_type": cls or None, "year_built": None, "building_area_sqft": None, "land_area_sqft": None,
+               "assessed_land": None, "assessed_improvements": None, "assessed_total": None,
+               "assessment_year": int(r["year"]) if (r["year"] or "").strip().isdigit() else None,
+               "tract": tract if len(tract) == 11 and tract.startswith("17031") else None, "zip": _zip5(r["zip_code"])}
+
+
+def cook_sales(path: Path, parcels: dict[str, tuple]):
+    """`parcels` maps PIN -> (tract, zip). The class is the one recorded with the sale. The Assessor's own sale
+    filters (non-arm's-length deed type, under $10,000, the same sale within 365 days) type a sale non_market."""
+    for r in _rows(path):
+        pin, doc = (r["pin"] or "").strip(), (r["doc_no"] or "").strip()
+        if not pin:
+            continue
+        cls = (r["class"] or "").strip()
+        filters = [k for k in ("sale_filter_deed_type", "sale_filter_less_than_10k", "sale_filter_same_sale_within_365") if _true(r[k])]
+        n = _num(r["num_parcels_sale"])
+        tract, zip5 = parcels.get(pin, (None, None))
+        yield {"county_fips": "17031", "jurisdiction": "cook_ccao", "parcel_id": pin,
+               "transaction_id": f"{doc or r['row_id']}|{pin}", "sale_date": _iso(r["sale_date"]), "sale_price": _num(r["sale_price"]),
+               "transfer_type": "non_market" if filters else "unknown",
+               "source_code": "/".join([(r["deed_type"] or "").strip()] + filters), "residential": cls in COOK_RESIDENTIAL,
+               "property_type": cls or None, "building_area_sqft": None, "tract": tract, "zip": zip5, "history": "full",
+               "instrument": f"doc:{doc}" if doc else None, "multi_parcel": _true(r["is_multisale"]) or (n is not None and n > 1)}
+
+
+# Allegheny County use codes that are homes: single, two, three and four family, condominium, townhouse, rowhouse.
+ALLEGHENY_HOMES = {"010", "020", "030", "040", "050", "060", "070"}
+# SALECODE values whose own description (SALEDESC) marks the sale invalid for market analysis.
+ALLEGHENY_NON_MARKET = {"1", "2", "3", "9", "13", "32", "33", "34", "35", "36", "37", "99", "BK", "GV"}
+
+
+def allegheny_assessments(path: Path):
+    for r in _rows(path):
+        parid = (r["PARID"] or "").strip()
+        if not parid:
+            continue
+        use = (r["USECODE"] or "").strip().zfill(3)
+        res = (r["CLASS"] or "").strip() == "R" and use in ALLEGHENY_HOMES
+        tax_year = (r["TAXYEAR"] or "").strip()
+        land, bldg = _num(r["FAIRMARKETLAND"]), _num(r["FAIRMARKETBUILDING"])
+        yield {"county_fips": "42003", "jurisdiction": "allegheny_opa", "parcel_id": parid, "residential": res,
+               "property_type": use, "year_built": _num(r["YEARBLT"]) or None,
+               "building_area_sqft": _num(r["FINISHEDLIVINGAREA"]) or None, "land_area_sqft": _num(r["LOTAREA"]) or None,
+               "assessed_land": land, "assessed_improvements": bldg, "assessed_total": _num(r["FAIRMARKETTOTAL"]),
+               "assessment_year": int(float(tax_year)) if tax_year.replace(".", "").isdigit() else None,
+               "tract": None, "zip": _zip5(r["PROPERTYZIP"])}
+
+
+def allegheny_sales(path: Path, parcels: dict[str, tuple]):
+    """`parcels` maps PARID -> (residential, finished living area). SALECODE 0 (VALID SALE) is arm's length, H
+    (MULTI-PARCEL SALE) is multi-parcel, codes described as invalid are non_market; others are unknown."""
+    for r in _rows(path):
+        parid = (r["PARID"] or "").strip()
+        if not parid:
+            continue
+        code = (r["SALECODE"] or "").strip().upper()
+        book, page = (r["DEEDBOOK"] or "").strip(), (r["DEEDPAGE"] or "").strip()
+        inst = f"deed:{book}/{page}" if book and page else None
+        res, area = parcels.get(parid, (False, None))
+        sale = _iso(r["SALEDATE"])
+        yield {"county_fips": "42003", "jurisdiction": "allegheny_opa", "parcel_id": parid,
+               "transaction_id": f"{inst or sale}|{parid}", "sale_date": sale, "sale_price": _num(r["PRICE"]),
+               "transfer_type": "arms_length" if code == "0" else "non_market" if code in ALLEGHENY_NON_MARKET else "unknown",
+               "source_code": f"{code}:{(r['SALEDESC'] or '').strip()}", "residential": res, "property_type": None,
+               "building_area_sqft": area if res else None, "tract": None, "zip": _zip5(r["PROPERTYZIP"]), "history": "full",
+               "instrument": inst, "multi_parcel": code == "H"}
+
+
+# Massachusetts DOR property type classification (first three digits; towns may append a local digit): 101 single
+# family, 102 condominium, 103 mobile home, 104 two-family, 105 three-family.
+MA_HOMES = {"101", "102", "103", "104", "105"}
+
+
+def ma_towns(path: Path) -> dict[str, str]:
+    """MassGIS TOWN_ID -> county FIPS."""
+    out = {}
+    for r in _rows(path):
+        tid, fips = (r["TOWN_ID"] or "").strip(), (r["FIPS_STCO"] or "").strip()
+        if tid.isdigit() and len(fips) == 5 and fips.startswith("25"):
+            out[str(int(tid))] = fips
+    return out
+
+
+def ma_parcels(path: Path, towns: dict[str, str], today: date):
+    """Yields ('parcel', row) and ('sale', row) per assessor record (condominium units are separate records)."""
+    for r in _rows(path):
+        tid = (r["TOWN_ID"] or "").strip()
+        county = towns.get(str(int(tid))) if tid.isdigit() else None
+        prop = (r["PROP_ID"] or r["LOC_ID"] or "").strip()
+        if not county or not prop:
+            continue
+        pid = f"{int(tid)}|{prop}"
+        use = (r["USE_CODE"] or "").strip()[:3]
+        res = use in MA_HOMES
+        area = _num(r["RES_AREA"])
+        area = area if area and area > 0 else None  # 0 means not recorded (often new construction)
+        lot, units = _num(r["LOT_SIZE"]), (r["LOT_UNITS"] or "").strip().lower()
+        land = lot * 43560 if lot and units.startswith("acre") else lot if lot and units.startswith("sq") else None
+        fy = (r["FY"] or "").strip()
+        zip5 = _zip5(r["ZIP"])
+        yield "parcel", {"county_fips": county, "jurisdiction": f"ma_town_{int(tid)}", "parcel_id": pid, "residential": res,
+                         "property_type": use or None, "year_built": _num(r["YEAR_BUILT"]) or None, "building_area_sqft": area,
+                         "land_area_sqft": land, "assessed_land": _num(r["LAND_VAL"]), "assessed_improvements": _num(r["BLDG_VAL"]),
+                         "assessed_total": _num(r["TOTAL_VAL"]), "assessment_year": int(fy) if fy.isdigit() else None,
+                         "tract": None, "zip": zip5}
+        sale = _ymd(r["LS_DATE"])
+        if sale and sale <= today:
+            book, page = (r["LS_BOOK"] or "").strip(), (r["LS_PAGE"] or "").strip()
+            inst = f"deed:{county}:{book}/{page}" if book and page else None
+            yield "sale", {"county_fips": county, "jurisdiction": f"ma_town_{int(tid)}", "parcel_id": pid,
+                           "transaction_id": f"{pid}|{sale}", "sale_date": sale, "sale_price": _num(r["LS_PRICE"]),
+                           "transfer_type": "unknown", "source_code": use, "residential": res, "property_type": use or None,
+                           "building_area_sqft": area, "tract": None, "zip": zip5, "history": "last_sale_per_parcel",
+                           "instrument": inst}
+
+
+def king_sales(path: Path):
+    """King County sales of the last three years (a rolling window). Several parcels on one excise tax affidavit are
+    one transaction: the shared affidavit is the instrument, so one price on several parcels is excluded as multi-parcel."""
+    for r in _rows(path):
+        pin, excise = (r["PIN"] or "").strip(), (r["ExciseTaxNum"] or "").strip()
+        if not pin:
+            continue
+        use, cls = (r["Principal_Use"] or "").strip().upper(), (r["Property_Class"] or "").strip()
+        yield {"county_fips": "53033", "jurisdiction": "king_assessor", "parcel_id": pin,
+               "transaction_id": f"{excise}|{pin}", "sale_date": _iso(r["SaleDate"]), "sale_price": _num(r["SalePrice"]),
+               "transfer_type": "unknown", "source_code": f"{use}/{cls}",
+               "residential": use == "RESIDENTIAL" and cls.startswith("Res-Improved"),
+               "property_type": (r["Property_Type"] or "").strip() or None, "building_area_sqft": None, "tract": None,
+               "zip": None, "history": "rolling_window", "instrument": f"excise:{excise}" if excise else None}
+
+
+MN_COUNTIES = {"27003", "27019", "27037", "27053", "27123", "27139", "27163"}
+# USECLASS1 is free text chosen by each county ("Residential", "1a RESIDENTIAL SINGLE UNIT", "Res 1 unit",
+# "Condominium ...", "Townhouse", "Double Bungalow"): homes by keyword, minus land, garages, commercial, apartments
+# and limited-equity cooperatives (their prices are restricted).
+MN_HOME = re.compile(r"res|condo|town|bungalow|co-?op|twin", re.I)
+MN_NOT_HOME = re.compile(r"vacant|land\b|garage|misc|commercial|apart|exempt|common|limited|seasonal|agri", re.I)
+
+
+def mn_residential(use: str) -> bool:
+    use = " ".join((use or "").split())
+    return bool(MN_HOME.search(use)) and not MN_NOT_HOME.search(use)
+
+
+def mn_parcels(path: Path, today: date):
+    for r in _rows(path):
+        county, pin = (r["CO_CODE"] or "").strip(), (r["PIN"] or "").strip()
+        if county not in MN_COUNTIES or not pin:
+            continue
+        use = " ".join((r["USECLASS1"] or "").split())
+        res = mn_residential(use)
+        area = _num(r["FIN_SQ_FT"])
+        area = area if area and area > 0 else None
+        acres = _num(r["ACRES_POLY"])
+        ty = (r["TAX_YEAR"] or "").strip()
+        zip5 = _zip5(r["ZIP"])
+        yield "parcel", {"county_fips": county, "jurisdiction": "mn_metc", "parcel_id": pin, "residential": res,
+                         "property_type": use or None, "year_built": _num(r["YEAR_BUILT"]) or None, "building_area_sqft": area,
+                         "land_area_sqft": acres * 43560 if acres else None, "assessed_land": _num(r["EMV_LAND"]),
+                         "assessed_improvements": _num(r["EMV_BLDG"]), "assessed_total": _num(r["EMV_TOTAL"]),
+                         "assessment_year": int(ty) if ty.isdigit() else None, "tract": None, "zip": zip5}
+        sale = _iso(r["SALE_DATE"])
+        if sale and sale <= today:
+            yield "sale", {"county_fips": county, "jurisdiction": "mn_metc", "parcel_id": pin, "transaction_id": f"{pin}|{sale}",
+                           "sale_date": sale, "sale_price": _num(r["SALE_VALUE"]), "transfer_type": "unknown",
+                           "source_code": use, "residential": res, "property_type": use or None, "building_area_sqft": area,
+                           "tract": None, "zip": zip5, "history": "last_sale_per_parcel"}

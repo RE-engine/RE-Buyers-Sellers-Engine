@@ -61,7 +61,7 @@ def test_adapters_gated_by_default():
     assert not approved & {"regrid_parcels", "attom_transactions", "county_open_data_csv", "redfin_data_center", "hud_fmr"}
     for sid in approved:
         e = adapters.config()[sid]
-        assert e["category"] == "A" and e["terms_url"].startswith("https://") and e["terms_quote"] and e["serve_records"] is False
+        assert (e["category"] == "A" or e["category"] == "B" and e["terms_note"]) and e["terms_url"].startswith("https://") and e["terms_quote"] and e["serve_records"] is False
     with pytest.raises(adapters.NotApproved, match="decision"):
         adapters.require("regrid_parcels")
 

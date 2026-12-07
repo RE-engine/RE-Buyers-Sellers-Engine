@@ -390,3 +390,64 @@ property_records:
       page: 1000
       fields: [PAMS_PIN, PCL_MUN, COUNTY, PROP_CLASS, BLDG_CLASS, YR_CONSTR, CALC_ACRE, LAND_VAL, IMPRVT_VAL, NET_VALUE,
                LAST_YR_TX, DEED_DATE, SALE_PRICE, SALES_CODE, PCLLASTUPD]
+    cook_county_sales:
+      # Cook County Assessor parcel sales (Socrata wvhk-k5uv; about 2.7 million rows from 1999). Buyer and seller names
+      # are not requested. The Assessor's own sale filters (deed type, under $10,000, same sale within 365 days) type a
+      # sale non-market.
+      fetcher: socrata
+      endpoint: https://datacatalog.cookcountyil.gov/resource/wvhk-k5uv.json
+      kind: property_cook_sales
+      where: "sale_date >= '2000-01-01'"
+      fields: [pin, year, class, sale_date, sale_price, doc_no, deed_type, is_multisale, num_parcels_sale,
+               sale_filter_same_sale_within_365, sale_filter_less_than_10k, sale_filter_deed_type, row_id]
+    cook_county_parcels:
+      # Assessor parcel universe, current year (pabr-t5kh; about 1.86 million PINs): class, 2020 tract and ZIP per PIN.
+      fetcher: socrata
+      endpoint: https://datacatalog.cookcountyil.gov/resource/pabr-t5kh.json
+      kind: property_cook_parcels
+      fields: [pin, year, class, census_tract_geoid, zip_code]
+    allegheny_county_sales:
+      # Allegheny County real estate sales via WPRDC (CKAN DataStore; about 509,000 rows from 2012). Addresses are not
+      # requested; the file has no buyer or seller names.
+      fetcher: ckan
+      endpoint: https://data.wprdc.org/api/3/action/datastore_search?resource_id=5bbe6c55-bce6-4edb-9d04-68edeb6bf7b1
+      kind: property_allegheny_sales
+      fields: [PARID, PROPERTYZIP, MUNICODE, RECORDDATE, SALEDATE, PRICE, DEEDBOOK, DEEDPAGE, SALECODE, SALEDESC, INSTRTYP]
+    allegheny_county_assessments:
+      # Allegheny County property assessments via WPRDC (about 585,000 parcels). Owner and change-notice address fields
+      # are not requested.
+      fetcher: ckan
+      endpoint: https://data.wprdc.org/api/3/action/datastore_search?resource_id=65855e14-549e-4992-b5be-d629afc676fa
+      kind: property_allegheny_assessments
+      fields: [PARID, PROPERTYZIP, CLASS, USECODE, YEARBLT, FINISHEDLIVINGAREA, LOTAREA, FAIRMARKETLAND,
+               FAIRMARKETBUILDING, FAIRMARKETTOTAL, TAXYEAR]
+    massgis_parcels:
+      # MassGIS standardized Level 3 assessor parcels, all 351 cities and towns (about 2.56 million records), MassGIS's
+      # own ArcGIS Online layer. Owner names and mailing addresses are not requested; LS_* is each parcel's last sale.
+      fetcher: arcgis
+      endpoint: https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0
+      kind: property_ma_parcels
+      fields: [LOC_ID, PROP_ID, TOWN_ID, USE_CODE, FY, YEAR_BUILT, RES_AREA, UNITS, LOT_SIZE, LOT_UNITS, LAND_VAL, BLDG_VAL,
+               TOTAL_VAL, LS_DATE, LS_PRICE, LS_BOOK, LS_PAGE, ZIP]
+    massgis_towns:
+      # MassGIS municipalities (351): TOWN_ID -> county FIPS for the parcel layer.
+      fetcher: arcgis
+      endpoint: https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Municipalities/FeatureServer/1
+      kind: property_ma_towns
+      fields: [TOWN_ID, TOWN, FIPS_STCO]
+    king_county_sales:
+      # King County (WA) parcel sales of the last three years (about 111,000 rows; a rolling window). Buyer and seller
+      # names and addresses are not requested.
+      fetcher: arcgis
+      endpoint: https://gismaps.kingcounty.gov/arcgis/rest/services/Property/KingCo_PropertyInfo/MapServer/3
+      kind: property_king_sales
+      page: 1000
+      fields: [PIN, ExciseTaxNum, SaleDate, SalePrice, Property_Type, Principal_Use, Property_Class]
+    metrogis_parcels:
+      # Metropolitan Council 7-county Twin Cities parcel points, 2025 annual edition (about 1.15 million parcels).
+      # Owner and taxpayer names and addresses are not requested; SALE_* is each parcel's last sale.
+      fetcher: arcgis
+      endpoint: https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcel_Points_2025/FeatureServer/7
+      kind: property_mn_parcels
+      fields: [PIN, CO_CODE, ZIP, USECLASS1, DWELL_TYPE, YEAR_BUILT, FIN_SQ_FT, NUM_UNITS, ACRES_POLY, EMV_LAND, EMV_BLDG,
+               EMV_TOTAL, TAX_YEAR, SALE_DATE, SALE_VALUE]

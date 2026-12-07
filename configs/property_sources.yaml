@@ -77,3 +77,77 @@ sources:
     attribution: "NJ Office of Information Technology, Office of GIS (NJOGIS), Parcels and MOD-IV Composite."
     serve_records: false
     open_issue: "SALES_CODE letter codes are not documented in the layer metadata; sales are typed unknown"
+  cook_county_sales: &cook
+    kind: transactions
+    approved: true
+    category: B
+    jurisdiction: "17031 Cook County, Illinois (Cook County Assessor's Office, via the Cook County Open Data portal)"
+    decision: "N3, owner brief 2026-12-07 (Cook County named); terms review 2026-12-07"
+    terms_url: "https://www.cookcountyil.gov/terms-use"
+    terms_quote: "By use of this system and any data contained therein, you agree that your use shall conform to all applicable laws and regulations and you shall not violate the rights of any third parties."
+    terms_note: "The datasets carry no licence field. The County's open data release (https://www.cookcountyil.gov/news/county-eliminates-charge-gis-data, 2013) states: 'Commercial users are authorized to utilize the Open GIS Data to further their commercial enterprise if they are compiling it with other data.' The terms' copyright clause concerns images and graphics. Used here only as aggregate statistics compiled with other sources; records are not redistributed."
+    attribution: "Cook County Assessor's Office, via the Cook County Open Data portal."
+    serve_records: false
+  cook_county_parcels:
+    <<: *cook
+    kind: parcels
+  allegheny_county_sales: &allegheny
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "42003 Allegheny County, Pennsylvania (Office of Property Assessments, via WPRDC)"
+    decision: "N3, owner brief 2026-12-07 (Allegheny County named); terms review 2026-12-07"
+    terms_url: "https://data.wprdc.org/dataset/real-estate-sales"
+    terms_quote: "License: Creative Commons CCZero (CKAN package_show license_id cc-zero, read 2026-12-07)"
+    attribution: "Allegheny County Office of Property Assessments, via the Western Pennsylvania Regional Data Center (CC0)."
+    serve_records: false
+  allegheny_county_assessments:
+    <<: *allegheny
+    kind: parcels
+    terms_url: "https://data.wprdc.org/dataset/property-assessments"
+  massgis_parcels: &massgis
+    kind: parcels_and_last_sale
+    approved: true
+    category: A
+    jurisdiction: "25 Massachusetts, all 351 cities and towns (MassGIS standardized Level 3 assessor parcels)"
+    decision: "N3, owner brief 2026-12-07 (Massachusetts named); terms review 2026-12-07"
+    terms_url: "https://gis.boston.gov/arcgis/rest/services/Parcels/Parcels21/MapServer/0/metadata"
+    terms_quote: "This parcel data is in the public domain and should not be redistributed for a fee beyond reproduction costs."
+    terms_note: "Quoted from the Level 3 parcel standard metadata (MassGIS contact), as served by the City of Boston. mass.gov pages answer automated requests with HTTP 403 and were not read; MassGIS's FAQ ('the data are in the public domain and therefore can be used by anyone for any purpose') is known only through a secondary quotation. The parcel layer is MassGIS's own ArcGIS Online item 73d4c766167848b795f1048cad3919c7."
+    attribution: "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts, EOTSS: Standardized Assessors' Parcels."
+    serve_records: false
+  massgis_towns:
+    <<: *massgis
+    kind: reference
+  king_county_sales:
+    kind: transactions
+    approved: true
+    category: B
+    jurisdiction: "53033 King County, Washington (Department of Assessments, via King County GIS)"
+    decision: "N3, owner brief 2026-12-07 (King County named); terms review 2026-12-07"
+    terms_url: "https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights"
+    terms_quote: "To the extent copyright in said information is held by King County, you are hereby permitted by King County to copy, distribute, and otherwise use the information with one exception: no one is permitted to sell this information except in accordance with a written agreement with King County."
+    terms_note: "Statistics only; records are never sold or redistributed. Selling King County information itself (records or a product that is mainly this data) needs a written agreement with King County. The general kingcounty.gov website terms are stricter (no commercial exploitation of website content without permission); the GIS data terms above are the ones the data's ArcGIS item links to."
+    attribution: "King County Department of Assessments, via King County GIS."
+    serve_records: false
+    open_issue: "The layer holds the last three years of sales only (a rolling window); sale reason and instrument codes are not in it, so sales are typed unknown."
+  metrogis_parcels:
+    kind: parcels_and_last_sale
+    approved: true
+    category: A
+    jurisdiction: "Minneapolis-St. Paul, 7 counties (Anoka, Carver, Dakota, Hennepin, Ramsey, Scott, Washington; Metropolitan Council)"
+    decision: "N3, owner brief 2026-12-07 (Minnesota named); terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=a789985ca4b8469885943a06e4dd0cd3"
+    terms_quote: "This dataset is public domain under the Minnesota Government Data Practices Act (Minnesota Statutes Chapter 13)."
+    attribution: "Metropolitan Council and the seven metro counties (MetroGIS), Regional Parcel Dataset."
+    serve_records: false
+    open_issue: "Land use (USECLASS1) is free text that differs by county; homes are recognised by keyword (pipelines/property/sources.py MN_HOME). No sale validity code."
+  philadelphia_opa:
+    kind: parcels_and_last_sale
+    approved: false
+    category: D
+    jurisdiction: "42101 Philadelphia (Office of Property Assessment)"
+    decision: "N3 terms review 2026-12-07: not approvable without the City's written permission"
+    terms_url: "https://www.phila.gov/terms-of-use/"
+    terms_quote: "Commercial use is prohibited without the prior written permission of the City."
+    terms_note: "The dataset page adds: 'The City of Philadelphia reserves all rights in the database and any data contained therein' and an indemnity for any use. Requesting written permission is the owner's decision."

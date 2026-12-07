@@ -32,3 +32,11 @@ sources:
   nyc_dcp_pluto:            *adapter
   md_sdat_parcels:          *adapter
   nj_modiv_parcels:         *adapter
+  cook_county_sales:        *adapter
+  cook_county_parcels:      *adapter
+  allegheny_county_sales:   *adapter
+  allegheny_county_assessments: *adapter
+  massgis_parcels:          *adapter
+  massgis_towns:            *adapter
+  king_county_sales:        *adapter
+  metrogis_parcels:         *adapter
