@@ -41,6 +41,10 @@ ROUTES = [
     "/api/v1/intelligence/expansion/event-study",
     "/api/v1/intelligence/school-districts/rankings?state=48",
     "/api/v1/intelligence/school-districts/school_district_unified/4808940/detail",
+    "/api/v1/indices/buyer_demand?geo_type=metro",
+    "/api/v1/indices/opportunity?geo_type=county&as_of=2024-06-30",
+    "/api/v1/geographies/metro/12420/indices",
+    "/api/v1/data/freshness",
 ]
 
 
@@ -52,6 +56,7 @@ def main() -> int:
     t = time.perf_counter()
     os.environ.setdefault("RE_RESEARCH_PREVIEW", "1")  # benchmark only; the served app keeps the owner gate
     c = TestClient(create_app(a.data_dir.resolve()))
+    __import__("logging").getLogger("re").setLevel("WARNING")  # no per-request access lines in the report
     first = c.get(ROUTES[0])
     print(f"# {platform.platform()} {platform.machine()} python {platform.python_version()}; cold start {1000 * (time.perf_counter() - t):.0f} ms;"
           f" snapshot {first.json().get('current_snapshot')}; {a.runs} warm runs per route")

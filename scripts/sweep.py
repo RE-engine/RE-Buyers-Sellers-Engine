@@ -93,6 +93,7 @@ def main() -> int:
 
     from backend.app.main import create_app
     app = create_app(a.data_dir.resolve())
+    __import__("logging").getLogger("re").setLevel("WARNING")  # no per-request access lines in the report
     store = app.state.store
     snap = store.get(a.snapshot)
     geos = list(GEOS)
