@@ -4,6 +4,9 @@ import { Shell } from "@/components/Shell";
 import { SegmentPeers } from "@/components/SegmentPeers";
 import { ServerDistributionPanel, ServerRelationshipPanel } from "@/components/StatCharts";
 import IndicesPage from "@/app/indices/page";
+import DataPage from "@/app/data/page";
+import HistoryPage from "@/app/history/page";
+import ScreenerPage from "@/app/screener/page";
 import { WorkspaceProvider } from "@/lib/workspace";
 
 const mockParams = new URLSearchParams("geo=metro:12420");
@@ -203,6 +206,129 @@ describe("Integration stabilization regressions (Part A & Part B)", () => {
     expect(await screen.findByText(/Distribution withheld \(20 published geographies; minimum 30 required/)).toBeInTheDocument();
     expect(await screen.findByText(/95% Fisher-z CI 0\.620 to 0\.800/)).toBeInTheDocument();
     expect(screen.getByText(/Period mismatch:/)).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("ensures focusable scroll regions and labeled controls on data, history, and screener pages", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/health")) {
+          return new Response(JSON.stringify({ status: "ok", data_status: "ready", current_snapshot: "snap-1111222233334444", built: true }), { status: 200 });
+        }
+        if (url.includes("/metrics")) {
+          return new Response(
+            JSON.stringify({
+              snapshot_id: "snap-1111222233334444",
+              data: [
+                {
+                  metric_code: "qcew_avg_annual_pay",
+                  name: "Avg annual pay",
+                  unit: "usd",
+                  display_format: "currency",
+                  category: "economy",
+                  status: "published",
+                  supported_geo_types: ["metro", "county"],
+                },
+              ],
+              notes: [],
+              attribution: [],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes("/meta")) {
+          return new Response(JSON.stringify({ snapshot_id: "snap-1111222233334444", data: {}, notes: [], attribution: [] }), { status: 200 });
+        }
+        if (url.includes("/snapshots") && url.includes("/releases")) {
+          return new Response(JSON.stringify({ snapshot_id: "snap-1111222233334444", data: [], attribution: [] }), { status: 200 });
+        }
+        if (url.includes("/snapshots")) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (url.includes("/data/freshness")) {
+          return new Response(JSON.stringify({ error: { code: "no_data", message: "none", details: null } }), { status: 404 });
+        }
+        if (url.includes("/coverage")) {
+          return new Response(JSON.stringify({ error: { code: "no_data", message: "none", details: null } }), { status: 404 });
+        }
+        if (url.includes("/data/quality")) {
+          return new Response(
+            JSON.stringify({
+              snapshot_id: "snap-1111222233334444",
+              notes: [],
+              data: {
+                series_total: 1,
+                summary: { ok: 1, unreliable: 0, incomplete: 0, undated: 0, unavailable: 0, stale: 0 },
+                series: [
+                  {
+                    metric_code: "acs_vacancy_rate",
+                    geo_type: "county",
+                    category: "",
+                    product: "acs5",
+                    release_id: "acs5_2024",
+                    availability_basis: "publication_date",
+                    states: ["ok"],
+                    by_design: false,
+                    published_rows: 100,
+                    with_value: 100,
+                    unreliable_share: 0,
+                    missing_by_reason: {},
+                  },
+                ],
+                restricted: { sources: [] },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith("/data")) {
+          return new Response(JSON.stringify({ snapshot_id: "snap-1111222233334444", attribution: [], notes: [], sources: [] }), { status: 200 });
+        }
+        if (url.includes("/catalog")) {
+          return new Response(
+            JSON.stringify({
+              snapshot_id: "snap-1111222233334444",
+              metrics: [{ metric_code: "qcew_avg_annual_pay", category: "economy", name: "Avg annual pay", unit: "usd", display_format: "currency", supported_geo_types: ["county"], description: "", source_id: "qcew" }],
+              categories: [],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes("/screen")) {
+          return new Response(JSON.stringify({ error: { code: "no_data", message: "none", details: null } }), { status: 404 });
+        }
+        return new Response(JSON.stringify({ error: { code: "no_data", message: "none", details: null } }), { status: 404 });
+      }),
+    );
+
+    const dataView = render(
+      <WorkspaceProvider>
+        <DataPage />
+      </WorkspaceProvider>,
+    );
+    const qualityScroll = await screen.findByLabelText("Series quality states table");
+    expect(qualityScroll).toHaveAttribute("tabindex", "0");
+    dataView.unmount();
+
+    const historyView = render(
+      <WorkspaceProvider>
+        <HistoryPage />
+      </WorkspaceProvider>,
+    );
+    expect(screen.getByLabelText("Comparison Date B (as of)")).toBeInTheDocument();
+    const timelineScroll = screen.getByLabelText("Source release timeline table");
+    expect(timelineScroll).toHaveAttribute("tabindex", "0");
+    historyView.unmount();
+
+    const screenerView = render(
+      <WorkspaceProvider>
+        <ScreenerPage />
+      </WorkspaceProvider>,
+    );
+    const colSelect = await screen.findByLabelText("Additional display column");
+    expect(colSelect.tagName).toBe("SELECT");
+    screenerView.unmount();
     vi.unstubAllGlobals();
   });
 });

@@ -784,7 +784,7 @@ export default function ScreenerPage() {
             ))}
             {config.extraColumns.length < 4 && (
               <span className="inline-flex flex-wrap items-center gap-1 max-w-full">
-                <select className="control-input py-1 max-w-[min(20rem,calc(100vw-4rem))] min-w-0" value={extraPicker} onChange={(e) => setExtraPicker(e.target.value)}>
+                <select aria-label="Additional display column" className="control-input py-1 max-w-[min(20rem,calc(100vw-4rem))] min-w-0" value={extraPicker} onChange={(e) => setExtraPicker(e.target.value)}>
                   {availableMetrics.map((m) => (
                     <option key={m.metric_code} value={m.metric_code}>
                       {m.name}
