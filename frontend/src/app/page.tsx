@@ -550,7 +550,7 @@ export default function OverviewPage() {
                     return (
                       <li key={s.source}>
                         <div className="flex items-start justify-between gap-1">
-                          <h3>{sourceName(s.source)}</h3>
+                          <h3 className="min-w-0 break-words">{sourceName(s.source)}</h3>
                           {fr && (
                             <span
                               className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${

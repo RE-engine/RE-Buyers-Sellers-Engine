@@ -11,7 +11,8 @@ import { CompareResult } from "@/components/CompareResult";
 import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { MetricCard } from "@/components/MetricCard";
 import { VirtualTable } from "@/components/VirtualTable";
-import { flagText, formatObservationValue, formatValue } from "@/lib/format";
+import { flagText, formatObservationValue, formatValue, productName, sourceName } from "@/lib/format";
+import { NATIONWIDE_SOURCE_REGISTRY } from "@/lib/nationwideCatalog";
 import { buildGeoBreadcrumbs, GEO_HIERARCHY_LEVELS, geoHrefForExtendedKey } from "@/lib/geoHierarchy";
 import { parseExtendedGeo, parseGeo } from "@/lib/selection";
 import { filterSmallAreaByAsOf, smallAreaLatestToObservation, smallAreaSeriesToSegments } from "@/lib/smallAreas";
@@ -361,5 +362,30 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
     render(<CompareResult env={cmpEnv} metricName="Median home value" unit="USD" />);
     expect(screen.getByText(/Contains statistically unreliable estimates \(CV > 30%\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Caution: CV > 30% input/i)).toBeInTheDocument();
+  });
+
+  it("provides human-readable labels and deferred adapter entries for V9 and V10 readiness", () => {
+    expect(sourceName("property_records")).toContain("DC, FL, MD, NJ, NYC");
+    expect(sourceName("census_new_residential_construction")).toBe("Census New Residential Construction");
+    expect(sourceName("fhfa_nmdb")).toContain("National Mortgage Database");
+    expect(sourceName("cook_county_sales")).toContain("Cook County, IL");
+    expect(productName("nmdb_outstanding")).toContain("NMDB Outstanding");
+    expect(flagText("origin_last_modified_header")).toContain("Last-Modified");
+    expect(flagText("archive_crawl_unverified_pub_date")).toContain("unverified");
+
+    const byId = new Map(NATIONWIDE_SOURCE_REGISTRY.map((s) => [s.sourceId, s]));
+    expect(byId.get("property_records")?.accessClass).toBe("public_integrated");
+    for (const nextId of [
+      "cook_county_sales",
+      "allegheny_county_sales",
+      "massgis_parcels",
+      "philadelphia_opa",
+      "king_county_sales",
+      "metrogis_parcels",
+      "fhfa_nmdb",
+      "fhfa_hpi_archive",
+    ]) {
+      expect(byId.get(nextId)?.accessClass).toBe("public_deferred");
+    }
   });
 });

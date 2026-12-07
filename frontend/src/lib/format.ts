@@ -104,6 +104,15 @@ const PRODUCTS: Record<string, string> = {
   census_new_residential_sales: "Census New Residential Sales",
   census_new_residential_construction: "Census New Residential Construction",
   census_hvs: "Census HVS",
+  nmdb_outstanding: "FHFA NMDB Outstanding Mortgages",
+  nmdb_new: "FHFA NMDB New Originations",
+  nmdb_performance: "FHFA NMDB Mortgage Performance",
+  fhfa_hpi_archive: "FHFA Historical Archive Vintages",
+  property_dc: "D.C. OTR Property Sales & CAMA",
+  property_fl: "Florida DOR SDF Sales & Rolls",
+  property_md: "Maryland SDAT Parcel Rolls",
+  property_nj: "New Jersey MOD-IV Tax Lists",
+  property_nyc: "NYC DOF Sales & DCP PLUTO",
 };
 
 export function productName(p: string): string {
@@ -137,6 +146,15 @@ const SOURCES: Record<string, string> = {
   census_new_residential_sales: "Census / HUD Survey of Construction (New Sales)",
   census_new_residential_construction: "Census New Residential Construction",
   census_hvs: "Census Housing Vacancies & Homeownership (CPS/HVS)",
+  fhfa_nmdb: "FHFA National Mortgage Database (NMDB)",
+  fhfa_hpi_archive: "FHFA HPI Historical Archive Vintages",
+  wayback_fhfa: "Internet Archive FHFA Vintages (Unverified Dates)",
+  cook_county_sales: "Cook County, IL Assessor Parcel Sales (Adapter Ready)",
+  allegheny_county_sales: "Allegheny County, PA Property Sales & Assessments (Adapter Ready)",
+  massgis_parcels: "MassGIS Massachusetts Standardized Parcels (Adapter Ready)",
+  philadelphia_opa: "City of Philadelphia OPA Property Assessments (Adapter Ready)",
+  king_county_sales: "King County, WA Assessor Sales & Parcels (Adapter Ready)",
+  metrogis_parcels: "Twin Cities MetroGIS Regional Parcels (Adapter Ready)",
 };
 
 export function sourceName(s: string): string {
@@ -247,6 +265,10 @@ const FLAG_TEXT: Record<string, string> = {
   derived_from_metropolitan_divisions: "Derived from FHFA's metropolitan division indexes (FHFA publishes none for this metro)",
   small_population: "Small population (<10,000): rates may be noisy",
   current_rate_on_latest_acs_values: "Latest PMMS mortgage rate applied to latest ACS values",
+  origin_last_modified_header: "Publication date reflects origin HTTP Last-Modified header",
+  archive_crawl_unverified_pub_date: "Wayback archive capture timestamp only — publication date unverified for strict as_of",
+  suppressed_by_source: "Suppressed by source for disclosure/sample protection",
+  last_sale_only_no_full_deed_history: "Roll holds latest sale per parcel only (no multi-year deed history)",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */

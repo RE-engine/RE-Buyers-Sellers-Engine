@@ -94,6 +94,13 @@ export default function ParcelExplorerPage() {
         <code>403 records_not_served</code>) and only jurisdictional parcel characteristics and cleaning provenance are served.
       </Notice>
 
+      {sel.asOf && (
+        <Notice kind="warning" title={`Historical as-of limit active (${sel.asOf}) — Roll Status Limitation`}>
+          <code>/api/v1/parcels/status</code> reports snapshot-level jurisdiction and county roll counts without <code>available_from</code> filtering. Assessor
+          roll profile cards below obey strict <code>as_of={sel.asOf}</code> cutoffs and withhold series lacking verified source publication dates.
+        </Notice>
+      )}
+
       {selectedParcel && (
         <div className="panel px-3 py-2">
           <GeoBreadcrumbs

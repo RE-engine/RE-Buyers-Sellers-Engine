@@ -95,6 +95,14 @@ export default function PropertyTransactionsPage() {
         <code>/api/v1/transactions</code> answers <code>403 records_not_served</code>).
       </Notice>
 
+      {sel.asOf && (
+        <Notice kind="warning" title={`Historical as-of limit active (${sel.asOf}) — Summary Endpoint Limitation`}>
+          <code>/api/v1/transactions/summary</code> does not filter by <code>available_from</code> and reflects snapshot-current clean totals. Area profile
+          cards below obey strict <code>as_of={sel.asOf}</code> filtering (Florida transfers became available Dec 3, 2026; D.C., Maryland, New Jersey, and
+          NYC lack verifiable source publication dates and are withheld under strict historical cutoffs).
+        </Notice>
+      )}
+
       <div className="panel p-4 space-y-3">
         <GeoBreadcrumbs geoType={activeGeo.type} geoId={activeGeo.id} geoName={allObs[0]?.geo_name} />
         <div className="flex flex-wrap items-end gap-3 pt-1">
