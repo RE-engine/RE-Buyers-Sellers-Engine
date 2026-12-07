@@ -638,13 +638,13 @@ export default function ScreenerPage() {
               const freqOpts = FREQUENCY_OPTIONS_BY_METRIC[r.metric];
               const mDef = metrics.byCode[r.metric];
               return (
-                <div key={r.id} className="grid gap-2 rounded border border-line bg-surface-2 p-2 sm:grid-cols-12 items-end text-xs">
-                  <label className="sm:col-span-4 flex flex-col gap-0.5">
+                <div key={r.id} className="grid gap-2 rounded border border-line bg-surface-2 p-2 sm:grid-cols-12 items-end text-xs min-w-0">
+                  <label className="sm:col-span-4 flex flex-col gap-0.5 min-w-0">
                     <span className="text-[10px] font-semibold uppercase text-ink-2">
                       Rule {idx + 1} · Measure {mDef?.unit ? `(${mDef.unit})` : ""}
                     </span>
                     <select
-                      className="control-input"
+                      className="control-input w-full max-w-full min-w-0"
                       value={r.metric}
                       onChange={(e) => updateRule(r.id, { metric: e.target.value, category: defaultCategoryForMetric(e.target.value, null), product: null })}
                     >
@@ -737,8 +737,8 @@ export default function ScreenerPage() {
               </span>
             ))}
             {config.extraColumns.length < 4 && (
-              <span className="inline-flex items-center gap-1">
-                <select className="control-input py-1" value={extraPicker} onChange={(e) => setExtraPicker(e.target.value)}>
+              <span className="inline-flex flex-wrap items-center gap-1 max-w-full">
+                <select className="control-input py-1 max-w-[min(20rem,calc(100vw-4rem))] min-w-0" value={extraPicker} onChange={(e) => setExtraPicker(e.target.value)}>
                   {availableMetrics.map((m) => (
                     <option key={m.metric_code} value={m.metric_code}>
                       {m.name}
