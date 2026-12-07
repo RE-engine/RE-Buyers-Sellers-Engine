@@ -33,3 +33,17 @@ Each finding was reproduced by a regression test that failed on the old code. Co
 - Node is not on PATH by default here: `export PATH=$HOME/.nvm/versions/node/v22.22.2/bin:$PATH`.
 - The existing v2 build keeps its old `division_parents` summary keys (`parent:metric`); the next build writes `parent:metric:frequency`. Observation rows are unaffected.
 - Never ship with `RE_RESEARCH_PREVIEW=1` set.
+
+## Final release stabilization (Frontend on `alex/development`)
+
+Stabilized the frontend against third-pass backend integration candidate `alex/integration-2026-12-06-v2` and snapshot `snap-ad524afffd000e96` (`v5`, `RE_RESEARCH_PREVIEW=1` for browser tests):
+
+- **Commits on `alex/development`:** `1b1f52d` (Part A accessibility/reflow fixes + Part B v5 API integrations), `e046d8c` (E2E `a11y` & 320 px coverage for `screener`, `workspace`, `reports`, `historical replay`), `9fded20` (`.gitignore` `/reports/` anchor), `80b2f4b` (accessibility focus/label fixes on `data`, `history`, `screener` + unit regressions), followed by this handover doc update.
+- **Resolved browser defects:** WCAG 2.5.3 `label-content-name-mismatch` on `Shell.tsx` Watch button and `forecasts/page.tsx`; 320 px horizontal overflow in `SegmentPeers.tsx` tables and `indices/page.tsx` min-population `<select>`; `scrollable-region-focusable` (`tabIndex={0}` + `aria-label`) on `data/page.tsx` and `history/page.tsx`; form label violations on `history/page.tsx` (`Comparison Date B (as of)`) and `screener/page.tsx` (`Additional display column`).
+- **Integrated third-pass backend APIs & metadata:** `/api/v1/screen`, `/api/v1/screen.csv`, `/api/v1/analytics/distribution` (`minimum_n=30`, `modified_z`, withholding below 30), `/api/v1/analytics/relationship` (95% Fisher-z CI, Spearman, `period_mismatch`), `/api/v1/data/quality`, `/api/v1/geographies/{type}/{id}/risk`, `/api/v1/calculators/rent-vs-buy`, `/api/v1/calculators/seller-proceeds`, `availability_basis`, and `excluded_undated_releases`.
+- **Verified integration checks (after `80b2f4b`):**
+  - Frontend typecheck & unit tests: `tsc --noEmit` clean; `vitest run` **47 passed** across 7 files (`stabilization.test.tsx`, `workflows.test.tsx`, `metrics.test.tsx`, `indices.test.tsx`, `intelligence.test.tsx`, `lib.test.ts`, `export.test.ts`).
+  - Static export build: `node scripts/copy-map-worker.mjs && ./node_modules/.bin/next build --webpack` built all 19 routes cleanly (`out/maplibre/maplibre-gl-worker.mjs` included; note `prebuild` only runs automatically via `npm run build`, so run `copy-map-worker.mjs` first when invoking `next build` directly).
+  - Merged integration backend (`alex/integration-2026-12-06-v2` + `alex/development` at `80b2f4b`): `pytest -q` **306 passed, 1 warning**.
+  - Full Playwright E2E + performance suite (`E2E_PERF=1`): **69 passed, 0 failed** across `a11y.spec.ts` (including 320 px reflow across all routes), `institutional.spec.ts`, `intelligence.spec.ts`, `journey.spec.ts`, and `perf.spec.ts` (`profile (metro)` `171/163 ms`, `comparison (3 metros)` `300/241 ms`, `forecasts (metro)` `179/132 ms`, `map (3,222 counties)` `1005/875 ms`).
+- **Branch hygiene:** Nothing merged or pushed; backend source files in `/Users/alexpark/Projects/RE-Engine-Backend` and shared snapshots remain untouched.
