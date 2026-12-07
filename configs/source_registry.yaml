@@ -102,8 +102,13 @@ sources:
   nces_edge_ccd: {publisher: NCES (EDGE boundaries, Common Core of Data), category: C, status: gated, gate: "0004 P2 D1 (catalog school_districts.approved: false)", note: "district boundaries and enrollment; public data, gated by owner decision"}
   nces_sabs: {publisher: NCES School Attendance Boundary Survey, category: E, status: rejected, note: "experimental 2015-16 only; attendance zones joined to values are the school premium excluded by decisions 16 and 23"}
   education_outcomes: {publisher: "state education departments, EDFacts", category: C, status: gated, gate: "school-district D3 (outcomes out of scope)"}
-  census_hvs: {publisher: Census Housing Vacancies and Homeownership, category: A, status: documented, note: "national, regional and 75 metros only; ACS vacancy covers all areas"}
-  census_new_residential_construction: {publisher: Census, category: A, status: documented, note: "starts and completions national/regional only"}
+  census_hvs: {publisher: Census Housing Vacancies and Homeownership (CPS/HVS), category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "state (quarterly rental and homeowner vacancy, homeownership, 2005 on, with 90% MOE)", frequency: quarterly, note: "75-metro tables use older delineations and are not integrated; ACS vacancy covers small areas"}
+  census_new_residential_construction: {publisher: Census Bureau and HUD, category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "nation, 4 Census regions", frequency: monthly, note: "starts, completions, under construction (NSA); published workbooks, the EITS API needs a key"}
+  census_new_residential_sales: {publisher: Census Bureau and HUD (Survey of Construction), category: A, status: integrated, credentials: none, cost: 0, commercial_use: permitted, redistribution: permitted, geography: "nation, 4 Census regions", frequency: "monthly; prices quarterly", note: "NEW single-family houses only: sold, for sale, months' supply, median and average price; never existing-home or MLS sales"}
+  census_soma: {publisher: Census Survey of Market Absorption, category: A, status: documented, note: "national/regional absorption of new multifamily rentals; tables page lists no machine-readable files (checked 2026-12-07); not integrated"}
+  cfpb_mortgage_performance: {publisher: CFPB Mortgage Performance Trends, category: A, status: blocked, note: "download page answers HTTP 403 to automated requests (Antigravity registry, 2026-12-07); not worked around"}
+  fema_nri: {publisher: FEMA National Risk Index, category: A, status: blocked, note: "county table download answered HTTP 403 (Antigravity registry, 2026-12-07); not worked around"}
+  lehd_lodes: {publisher: Census LEHD LODES8, category: A, status: documented, note: "block-level jobs by workplace/residence, about 1-2 GB nationally; employment context, not a direct housing-market measure; deferred within the storage budget"}
   sec_edgar: {publisher: SEC EDGAR, category: A, status: documented, note: "primary source for corporate events; SEC fair-access policy requires a User-Agent naming a contact, which is an owner action"}
   state_warn_notices: {publisher: state labor departments, category: "A to C by state", status: documented, note: "layoff/closure notices; fragmented formats and terms per state"}
   regrid_parcels: {publisher: Regrid (Loveland Technologies), category: D, status: gated, note: "nationwide parcels under paid licence; adapter contract only (docs/nationwide/parcels-transactions.md)"}
@@ -112,4 +117,14 @@ sources:
     publisher: county assessors and recorders; statewide GIS portals
     category: "A to D by jurisdiction"
     status: gated
-    note: "terms vary by jurisdiction; parcel records and owner names out of scope by design; adapter contract only until a jurisdiction's terms are reviewed"
+    note: "terms vary by jurisdiction; owner names out of scope by design; enabled one jurisdiction at a time after a terms review (property_records)"
+  property_records:
+    publisher: "DC Office of Tax and Revenue (Open Data DC), NYC Department of Finance (NYC Open Data), Maryland SDAT (MD iMAP), NJ MOD-IV (NJOGIS)"
+    category: A
+    status: integrated
+    credentials: none
+    cost: 0
+    commercial_use: "per each publisher's terms as quoted in configs/property_sources.yaml"
+    redistribution: "aggregates only; record-level rows are not served (serve_records: false)"
+    geography: "state, county, tract (DC, Maryland, New Jersey, New York City)"
+    note: "actual recorded sale prices after cleaning; Maryland and New Jersey hold each parcel's last sale only"

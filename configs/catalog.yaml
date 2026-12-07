@@ -238,6 +238,81 @@ census_housing:
 property_records:
   vintage: "2026-12"
   sources:
+    fl_dor_sdf:
+      # Florida DOR Sale Data Files, one zip per county (DOR county number 11-77), 2026 final rolls (2026F) except
+      # DeSoto (24), for which only the 2026 preliminary roll is posted (checked 2026-12-07 through the portal's
+      # SharePoint listing). About 41 MB in all. DOR posts only the latest roll: advance these names when the 2027
+      # rolls are posted. Plain file downloads (no fetcher); the payload check reads the zip's one CSV.
+      kind: property_fl_sdf
+      columns: [CO_NO, PARCEL_ID, ASMNT_YR, DOR_UC, SALE_ID_CD, VI_CD, OR_BOOK, OR_PAGE, CLERK_NO, QUAL_CD, SALE_YR, SALE_MO, SALE_PRC, MULTI_PAR_SAL]
+      files:
+        "11": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Alachua%2011%20Final%20SDF%202026.zip"  # Alachua 11 Final SDF 2026.zip, 407,513 bytes
+        "12": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Baker%2012%20Final%20SDF%202026.zip"  # Baker 12 Final SDF 2026.zip, 47,463 bytes
+        "13": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Bay%2013%20Final%20SDF%202026.zip"  # Bay 13 Final SDF 2026.zip, 551,216 bytes
+        "14": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Bradford%2014%20Final%20SDF%202026.zip"  # Bradford 14 Final SDF 2026.zip, 72,687 bytes
+        "15": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Brevard%2015%20Final%20SDF%202026.zip"  # Brevard 15 Final SDF 2026.zip, 1,435,025 bytes
+        "16": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Broward%2016%20Final%20SDF%202026.zip"  # Broward 16 Final SDF 2026.zip, 2,186,585 bytes
+        "17": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Calhoun%2017%20Final%20SDF%202026.zip"  # Calhoun 17 Final SDF 2026.zip, 36,503 bytes
+        "18": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Charlotte%2018%20Final%20SDF%202026.zip"  # Charlotte 18 Final SDF 2026.zip, 888,705 bytes
+        "19": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Citrus%2019%20Final%20SDF%202026.zip"  # Citrus 19 Final SDF 2026.zip, 635,772 bytes
+        "20": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Clay%2020%20Final%20SDF%202026.zip"  # Clay 20 Final SDF 2026.zip, 419,754 bytes
+        "21": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Collier%2021%20Final%20SDF%202026.zip"  # Collier 21 Final SDF 2026.zip, 1,275,369 bytes
+        "22": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Columbia%2022%20Final%20SDF%202026.zip"  # Columbia 22 Final SDF 2026.zip, 124,479 bytes
+        "23": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Dade%2023%20Final%20SDF%202026.zip"  # Dade 23 Final SDF 2026.zip, 2,324,867 bytes
+        "24": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026P/DeSoto%2024%20Preliminary%20SDF%202026.zip"  # DeSoto 24 Preliminary SDF 2026.zip, 49,115 bytes
+        "25": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Dixie%2025%20Final%20SDF%202026.zip"  # Dixie 25 Final SDF 2026.zip, 82,011 bytes
+        "26": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Duval%2026%20Final%20SDF%202026.zip"  # Duval 26 Final SDF 2026.zip, 1,326,551 bytes
+        "27": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Escambia%2027%20Final%20SDF%202026.zip"  # Escambia 27 Final SDF 2026.zip, 779,789 bytes
+        "28": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Flagler%2028%20Final%20SDF%202026.zip"  # Flagler 28 Final SDF 2026.zip, 365,883 bytes
+        "29": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Franklin%2029%20Final%20SDF%202026.zip"  # Franklin 29 Final SDF 2026.zip, 60,261 bytes
+        "30": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Gadsden%2030%20Final%20SDF%202026.zip"  # Gadsden 30 Final SDF 2026.zip, 74,261 bytes
+        "31": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Gilchrist%2031%20Final%20SDF%202026.zip"  # Gilchrist 31 Final SDF 2026.zip, 49,320 bytes
+        "32": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Glades%2032%20Final%20SDF%202026.zip"  # Glades 32 Final SDF 2026.zip, 37,019 bytes
+        "33": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Gulf%2033%20Final%20SDF%202026.zip"  # Gulf 33 Final SDF 2026.zip, 79,029 bytes
+        "34": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hamilton%2034%20Final%20SDF%202026.zip"  # Hamilton 34 Final SDF 2026.zip, 40,119 bytes
+        "35": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hardee%2035%20Final%20SDF%202026.zip"  # Hardee 35 Final SDF 2026.zip, 48,645 bytes
+        "36": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hendry%2036%20Final%20SDF%202026.zip"  # Hendry 36 Final SDF 2026.zip, 118,604 bytes
+        "37": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hernando%2037%20Final%20SDF%202026.zip"  # Hernando 37 Final SDF 2026.zip, 540,418 bytes
+        "38": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Highlands%2038%20Final%20SDF%202026.zip"  # Highlands 38 Final SDF 2026.zip, 422,777 bytes
+        "39": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hillsborough%2039%20Final%20SDF%202026.zip"  # Hillsborough 39 Final SDF 2026.zip, 1,709,778 bytes
+        "40": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Holmes%2040%20Final%20SDF%202026.zip"  # Holmes 40 Final SDF 2026.zip, 49,612 bytes
+        "41": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Indian%20River%2041%20Final%20SDF%202026.zip"  # Indian River 41 Final SDF 2026.zip, 350,737 bytes
+        "42": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Jackson%2042%20Final%20SDF%202026.zip"  # Jackson 42 Final SDF 2026.zip, 139,838 bytes
+        "43": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Jefferson%2043%20Final%20SDF%202026.zip"  # Jefferson 43 Final SDF 2026.zip, 38,366 bytes
+        "44": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Lafayette%2044%20Final%20SDF%202026.zip"  # Lafayette 44 Final SDF 2026.zip, 30,535 bytes
+        "45": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Lake%2045%20Final%20SDF%202026.zip"  # Lake 45 Final SDF 2026.zip, 972,874 bytes
+        "46": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Lee%2046%20Final%20SDF%202026.zip"  # Lee 46 Final SDF 2026.zip, 2,400,628 bytes
+        "47": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Leon%2047%20Final%20SDF%202026.zip"  # Leon 47 Final SDF 2026.zip, 416,264 bytes
+        "48": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Levy%2048%20Final%20SDF%202026.zip"  # Levy 48 Final SDF 2026.zip, 166,385 bytes
+        "49": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Liberty%2049%20Final%20SDF%202026.zip"  # Liberty 49 Final SDF 2026.zip, 16,344 bytes
+        "50": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Madison%2050%20Final%20SDF%202026.zip"  # Madison 50 Final SDF 2026.zip, 53,978 bytes
+        "51": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Manatee%2051%20Final%20SDF%202026.zip"  # Manatee 51 Final SDF 2026.zip, 965,475 bytes
+        "52": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Marion%2052%20Final%20SDF%202026.zip"  # Marion 52 Final SDF 2026.zip, 1,555,273 bytes
+        "53": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Martin%2053%20Final%20SDF%202026.zip"  # Martin 53 Final SDF 2026.zip, 396,060 bytes
+        "54": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Monroe%2054%20Final%20SDF%202026.zip"  # Monroe 54 Final SDF 2026.zip, 211,218 bytes
+        "55": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Nassau%2055%20Final%20SDF%202026.zip"  # Nassau 55 Final SDF 2026.zip, 228,651 bytes
+        "56": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Okaloosa%2056%20Final%20SDF%202026.zip"  # Okaloosa 56 Final SDF 2026.zip, 402,397 bytes
+        "57": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Okeechobee%2057%20Final%20SDF%202026.zip"  # Okeechobee 57 Final SDF 2026.zip, 128,078 bytes
+        "58": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Orange%2058%20Final%20SDF%202026.zip"  # Orange 58 Final SDF 2026.zip, 1,472,303 bytes
+        "59": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Osceola%2059%20Final%20SDF%202026.zip"  # Osceola 59 Final SDF 2026.zip, 695,735 bytes
+        "60": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Palm%20Beach%2060%20Final%20SDF%202026.zip"  # Palm Beach 60 Final SDF 2026.zip, 2,375,280 bytes
+        "61": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Pasco%2061%20Final%20SDF%202026.zip"  # Pasco 61 Final SDF 2026.zip, 1,473,732 bytes
+        "62": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Pinellas%2062%20Final%20SDF%202026.zip"  # Pinellas 62 Final SDF 2026.zip, 2,221,684 bytes
+        "63": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Polk%2063%20Final%20SDF%202026.zip"  # Polk 63 Final SDF 2026.zip, 1,533,795 bytes
+        "64": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Putnam%2064%20Final%20SDF%202026.zip"  # Putnam 64 Final SDF 2026.zip, 404,812 bytes
+        "65": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Saint%20Johns%2065%20Final%20SDF%202026.zip"  # Saint Johns 65 Final SDF 2026.zip, 638,754 bytes
+        "66": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Saint%20Lucie%2066%20Final%20SDF%202026.zip"  # Saint Lucie 66 Final SDF 2026.zip, 762,356 bytes
+        "67": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Santa%20Rosa%2067%20Final%20SDF%202026.zip"  # Santa Rosa 67 Final SDF 2026.zip, 435,124 bytes
+        "68": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Sarasota%2068%20Final%20SDF%202026.zip"  # Sarasota 68 Final SDF 2026.zip, 1,025,895 bytes
+        "69": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Seminole%2069%20Final%20SDF%202026.zip"  # Seminole 69 Final SDF 2026.zip, 731,553 bytes
+        "70": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Sumter%2070%20Final%20SDF%202026.zip"  # Sumter 70 Final SDF 2026.zip, 565,624 bytes
+        "71": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Suwannee%2071%20Final%20SDF%202026.zip"  # Suwannee 71 Final SDF 2026.zip, 133,727 bytes
+        "72": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Taylor%2072%20Final%20SDF%202026.zip"  # Taylor 72 Final SDF 2026.zip, 61,570 bytes
+        "73": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Union%2073%20Final%20SDF%202026.zip"  # Union 73 Final SDF 2026.zip, 29,783 bytes
+        "74": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Volusia%2074%20Final%20SDF%202026.zip"  # Volusia 74 Final SDF 2026.zip, 1,143,700 bytes
+        "75": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Wakulla%2075%20Final%20SDF%202026.zip"  # Wakulla 75 Final SDF 2026.zip, 105,176 bytes
+        "76": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Walton%2076%20Final%20SDF%202026.zip"  # Walton 76 Final SDF 2026.zip, 400,243 bytes
+        "77": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Washington%2077%20Final%20SDF%202026.zip"  # Washington 77 Final SDF 2026.zip, 106,231 bytes
     dc_otr_sales:
       fetcher: arcgis
       endpoint: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/MapServer/57

@@ -11,6 +11,19 @@ sources:
   # Jurisdiction open data named in the owner's brief of 2026-12-07 (decision N3: one jurisdiction at a time after a
   # terms review). Approved only where the publisher's own terms, quoted below as read on 2026-12-07, permit reuse.
   # Statistics are served; record-level rows stay local (serve_records: false keeps the aggregate research scope).
+  fl_dor_sdf:
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "12 Florida, all 67 counties (Department of Revenue, Property Tax Oversight: Sale Data Files)"
+    decision: "N3, owner brief 2026-12-07 (Florida DOR named); terms review 2026-12-07"
+    terms_url: "https://floridarevenue.com/property/Pages/DataPortal_RequestAssessmentRollGISData.aspx"
+    terms_quote: "There are no restrictions on the use of tax rolls or public records unless specified here: Ch. 119, F.S. - Public Records"
+    terms_note: "The same page states the published files 'do not contain confidential records'. The SDF has no owner name or address fields; only the listed columns are read."
+    attribution: "Florida Department of Revenue, Property Tax Oversight, Sale Data Files (public records, ch. 119, F.S.)."
+    serve_records: false
+    open_issue: "Sale dates are month precision; no census block is filled in the 2026 files, so Florida statistics are county and state only."
+
   dc_otr_sales: &dc
     kind: transactions
     approved: true

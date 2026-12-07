@@ -7,8 +7,8 @@ GET /api/v1/parcels/search, GET /api/v1/transactions
                                   configs/property_sources.yaml) so the engine keeps its aggregate research scope.
 
 Sale prices are actual recorded prices after cleaning (pipelines/property/build.py); assessed values are separate
-metrics and never fill a sale price. Coverage is the approved jurisdictions only: DC, Maryland, New Jersey and New
-York City. Not MLS data.
+metrics and never fill a sale price. Coverage is the approved jurisdictions only: DC, Florida, Maryland, New Jersey
+and New York City. Not MLS data.
 """
 from typing import Annotated, Literal
 
@@ -21,9 +21,9 @@ from pipelines.property import adapters
 
 router = APIRouter(prefix="/api/v1", tags=["property"])
 NOTES = [
-    "Actual recorded sale prices from approved open-data jurisdictions (DC, Maryland, New Jersey, New York City); not MLS data.",
-    "Cleaning: duplicates, undated, missing, nominal (< $1,000), non-market (DC qualified flag) and multi-parcel sales are excluded and counted.",
-    "Maryland and New Jersey rolls keep each parcel's last sale only: their statistics cover the latest complete year (flag last_sale_per_parcel).",
+    "Actual recorded sale prices from approved open-data jurisdictions (DC, Florida, Maryland, New Jersey, New York City); not MLS data.",
+    "Cleaning: duplicates, undated, missing, nominal (< $1,000), non-market (DC qualified flag, Florida DOR qualification code) and multi-parcel sales are excluded and counted.",
+    "Maryland and New Jersey rolls keep each parcel's last sale only (flag last_sale_per_parcel); Florida's Sale Data File holds the roll year's sales (flag roll_year_sales_file): both publish the latest complete year only.",
     "Medians, percentiles and price per square foot are null below 30 qualifying sales (below_display_threshold).",
     "Assessed values are not sale prices and never substitute for them.",
 ]

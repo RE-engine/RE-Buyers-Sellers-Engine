@@ -260,3 +260,51 @@ def test_property_api_serves_aggregates_and_refuses_records(tmp_path, mk):
         assert e.status_code == 403 and e.json()["error"]["code"] == "records_not_served"
     assert c.get("/api/v1/transactions/summary", params={"geo_type": "county", "geo_id": "48453"}).status_code == 404
     assert c.get("/api/v1/transactions/summary", params={"geo_type": "county", "geo_id": "110"}).status_code == 422
+
+
+def _fl_zip(rows: list[str]) -> bytes:
+    import io
+    import zipfile
+    hdr = ("CO_NO,PARCEL_ID,ASMNT_YR,ATV_STRT,GRP_NO,DOR_UC,NBRHD_CD,MKT_AR,CENSUS_BK,SALE_ID_CD,SAL_CHG_CD,VI_CD,OR_BOOK,"
+           "OR_PAGE,CLERK_NO,QUAL_CD,SALE_YR,SALE_MO,SALE_PRC,MULTI_PAR_SAL,RS_ID,MP_ID,STATE_PARCEL_ID")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("SDF47F202601.csv", "\n".join([hdr] + rows) + "\n")
+    return buf.getvalue()
+
+
+def test_florida_sdf_codes_instruments_and_month_dates(tmp_path, mk):
+    import duckdb
+    from pipelines.common.observations import load_observations
+    from pipelines.property import build as pb
+    from pipelines.property import sources as src
+    cols = src.FL_SDF_COLUMNS
+    # 35 qualified single-family sales in Leon (47 -> 12073), each its own instrument, many at one round price in one
+    # month (not multi-parcel: different deeds); one deed covering two parcels; one disqualified; one pending.
+    rows = [f'47,"P{i:04d}",2026,,,"001",,,,"S{i}",,"I","{9000 + i}","1",,"01",2025,"06",300000,,,,' for i in range(35)]
+    rows += ['47,"Q0001",2026,,,"001",,,,"T1",,"I","870","34",,"05",2025,"07",500000,C,,,',
+             '47,"Q0002",2026,,,"001",,,,"T1",,"I","870","34",,"05",2025,"07",500000,C,,,',
+             '47,"R0001",2026,,,"001",,,,"U1",,"I","871","1",,"11",2025,"08",150000,,,,',
+             '47,"R0002",2026,,,"001",,,,"U2",,"I","871","2",,"99",2025,"08",250000,,,,',
+             '47,"V0001",2026,,,"000",,,,"V1",,"V","872","1",,"01",2025,"08",90000,,,,',
+             '47,"W0001",2026,,,"001",,,,"W1",,"I","873","1",,"01",2026,"03",400000,,,,']
+    p = tmp_path / "leon.zip"
+    p.write_bytes(_fl_zip(rows))
+    assert src.payload_errors(p, cols) == []
+    recs = list(src.fl_sdf(p))
+    assert recs[0]["county_fips"] == "12073" and recs[0]["sale_date"] == date(2025, 6, 1)
+    by = {r["parcel_id"]: r for r in recs}
+    assert by["Q0001"]["multi_parcel"] and by["R0001"]["transfer_type"] == "non_market" and by["R0002"]["transfer_type"] == "unknown"
+    assert not by["V0001"]["residential"]
+    m = mk("fl_dor_sdf", "fl_dor_sdf_47_2026-12", _fl_zip(rows), {"vintage": "2026-12", "kind": "property_fl_sdf"}, suffix=".zip")
+    out = tmp_path / "out"
+    s = pb.build([m], tmp_path, out, tmp_path / "scratch")["jurisdictions"]["fl"]
+    assert s["excluded_multi_parcel"] == 2 and s["excluded_non_market"] == 1 and s["usable"] == 38  # 35 + pending + vacant + 2026
+    con = duckdb.connect()
+    load_observations(con, out / "core_rows.tsv.gz")
+    got = dict(con.execute("SELECT metric_code || ':' || geo_type || ':' || period_label, value FROM observations").fetchall())
+    # same price, same month, separate deeds: all 35 count (a date-only rule would have dropped them as multi-parcel)
+    assert got["property_recorded_sales:county:2025"] == 36 and got["property_median_sale_price:county:2025"] == 300000
+    assert "property_recorded_sales:county:2026" not in got and got["property_recorded_sales:state:2025"] == 36
+    flags = con.execute("SELECT DISTINCT quality_flags FROM observations WHERE metric_code = 'property_recorded_sales'").fetchone()[0]
+    assert "roll_year_sales_file" in flags and "last_sale_per_parcel" not in flags

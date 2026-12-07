@@ -20,7 +20,8 @@ SNAPSHOT_RE = re.compile(r"snap-[0-9a-f]{16}")
 ATTRIBUTION = {
     "property_records": "Recorded sales and assessor rolls: District of Columbia Office of Tax and Revenue via Open Data DC (CC BY 4.0); "
                         "NYC Department of Finance via NYC Open Data; State of Maryland (SDAT, Department of Planning, MD iMAP); "
-                        "NJ Office of Information Technology, Office of GIS (NJOGIS), Parcels and MOD-IV Composite.",
+                        "NJ Office of Information Technology, Office of GIS (NJOGIS), Parcels and MOD-IV Composite; "
+                        "Florida Department of Revenue, Property Tax Oversight, Sale Data Files (public records, ch. 119, F.S.).",
     "acs": "U.S. Census Bureau, American Community Survey. This product uses Census Bureau data but is not endorsed or certified by the Census Bureau.",
     "population_estimates": "U.S. Census Bureau, Population Estimates Program.",
     "irs_soi_migration": "Internal Revenue Service, Statistics of Income, SOI Tax Stats - Migration Data.",

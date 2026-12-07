@@ -9,7 +9,8 @@ retrieval month. Cleaning follows pipelines/property/transactions.py, in SQL so 
 3. statistics use usable residential sales only; a price statistic needs MIN_SALES sales, price per square foot
    MIN_SALES_PER_SQFT sales with building area; otherwise the value is null with `below_display_threshold`.
 Sources holding each parcel's most recent sale only (Maryland, New Jersey) publish only the last complete year and
-are flagged `last_sale_per_parcel`; full-history sources (DC, NYC) publish every complete year from FIRST_YEAR.
+are flagged `last_sale_per_parcel`; Florida's Sale Data File holds the roll year's sales (month precision) and also
+publishes the last complete year only (`roll_year_sales_file`); full-history sources (DC, NYC) publish every complete year from FIRST_YEAR.
 Assessments are published as assessments and never fill a sale price. Records stay local; only statistics are served.
 
 Outputs (in `out`): property_sales.parquet, property_parcels.parquet, property_releases.parquet,
@@ -36,7 +37,9 @@ GROUPS = {  # jurisdiction group -> (kinds, whole-state FIPS or None)
     "nyc": (("property_nyc_sales",), None),
     "md": (("property_md_parcels",), "24"),
     "nj": (("property_nj_parcels",), "34"),
+    "fl": (("property_fl_sdf",), "12"),
 }
+HISTORY_FLAGS = {"full": [], "last_sale_per_parcel": ["last_sale_per_parcel"], "roll_year_sales_file": ["roll_year_sales_file"]}
 QUANTILES = {"property_p10_sale_price": 0.10, "property_p25_sale_price": 0.25, "property_median_sale_price": 0.5,
              "property_p75_sale_price": 0.75, "property_p90_sale_price": 0.90}
 SMALL_COLUMNS = ["geo_type", "geo_id", "geo_vintage", "state_fips", "county_fips", "metric_code", "category", "period_start",
@@ -76,6 +79,10 @@ def _records(groups: dict, data_dir: Path, today: date):
                     yield "parcel", g, p
             for m in by_kind.get("property_dc_sales", []):
                 for s in src.dc_sales(data_dir / m.artifact_path, m.release_id, cama):
+                    yield "sale", g, s
+        elif g == "fl":
+            for m in by_kind.get("property_fl_sdf", []):
+                for s in src.fl_sdf(data_dir / m.artifact_path):
                     yield "sale", g, s
         elif g == "nyc":
             for m in by_kind.get("property_nyc_sales", []):
@@ -122,19 +129,22 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
             WITH t AS (
               SELECT grp, county_fips, jurisdiction, parcel_id, transaction_id, TRY_CAST(sale_date AS DATE) AS sale_date,
                      TRY_CAST(sale_price AS DOUBLE) AS sale_price, transfer_type, source_code, residential = 'True' AS residential,
-                     property_type, TRY_CAST(building_area_sqft AS DOUBLE) AS building_area_sqft, tract, zip, history
+                     property_type, TRY_CAST(building_area_sqft AS DOUBLE) AS building_area_sqft, tract, zip, history,
+                     instrument, coalesce(multi_parcel = 'True', false) AS multi_parcel
               FROM raw_s),
             d1 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, transaction_id ORDER BY parcel_id) AS r1 FROM t),
             d2 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, jurisdiction, parcel_id, sale_date, sale_price
                                                 ORDER BY transaction_id) AS r2 FROM d1 WHERE r1 = 1),
-            m AS (SELECT *, count(*) OVER (PARTITION BY county_fips, jurisdiction, sale_date, sale_price) AS same_price_parcels
+            -- one price on several parcels in one recorded instrument (or, without an instrument id, on one date)
+            m AS (SELECT *, count(*) OVER (PARTITION BY county_fips, jurisdiction, coalesce(instrument, CAST(sale_date AS VARCHAR)),
+                                                        sale_price) AS same_price_parcels
                   FROM d2 WHERE r2 = 1)
             SELECT * EXCLUDE (r1, r2),
                    CASE WHEN sale_date IS NULL OR sale_date > DATE '{today}' THEN 'excluded_missing_date'
                         WHEN sale_price IS NULL THEN 'excluded_missing_price'
                         WHEN sale_price < {NOMINAL_PRICE} THEN 'excluded_nominal_price'
                         WHEN transfer_type = 'non_market' THEN 'excluded_non_market'
-                        WHEN same_price_parcels > 1 THEN 'excluded_multi_parcel'
+                        WHEN multi_parcel OR same_price_parcels > 1 THEN 'excluded_multi_parcel'
                         ELSE 'usable' END AS status
             FROM m""")
         con.execute("""CREATE TABLE p AS SELECT grp, county_fips, jurisdiction, parcel_id, residential = 'True' AS residential,
@@ -189,7 +199,7 @@ def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
         last_year = int(vintage[g][:4]) - 1  # the retrieval year is incomplete
         hist = con.execute("SELECT any_value(history) FROM s WHERE grp = ?", [g]).fetchone()[0]
         years = (FIRST_YEAR, last_year) if hist == "full" else (last_year, last_year)
-        flags = ["last_sale_per_parcel"] if hist != "full" else []
+        flags = HISTORY_FLAGS[hist]
         levels = [("county", "county_fips", "census")] + ([("state", f"'{state}'", "census")] if state else []) + \
                  [("tract", "tract", "census2020")]
         res_parcels = dict(con.execute(f"SELECT county_fips, count(*) FROM p WHERE grp = ? AND residential GROUP BY 1", [g]).fetchall())

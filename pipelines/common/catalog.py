@@ -241,6 +241,12 @@ def _property(cfg: dict) -> list[SourceSpec]:
         if not adapters.enabled(sid):
             continue
         entry = adapters.require(sid)
+        if "files" in s:  # plain downloads, one per county file (no paged fetcher)
+            out += [SourceSpec(source_id=sid, release_id=f"{sid}_{part}_{cfg['vintage']}", url=url, terms_url=entry["terms_url"],
+                               attributes={"kind": s["kind"], "fields": ",".join(s["columns"]), "part": str(part),
+                                           "vintage": cfg["vintage"]})
+                    for part, url in sorted(s["files"].items())]
+            continue
         out.append(SourceSpec(source_id=sid, release_id=f"{sid}_{cfg['vintage']}", url=s["endpoint"],
                               terms_url=entry["terms_url"],
                               attributes={"kind": s["kind"], "fetcher": s["fetcher"], "fields": ",".join(s["fields"]),
