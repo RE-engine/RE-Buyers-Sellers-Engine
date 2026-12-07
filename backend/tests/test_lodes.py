@@ -76,3 +76,52 @@ def test_build_sums_blocks_to_tracts_counties_and_states(tmp_path):
     assert [r[0][:15] for r in rel] == ["lodes_wac_2014_", "lodes_wac_2024_"] and {r[1] for r in rel} == {"lehd_lodes"}
     assert rel[1][2].startswith("lodes_wac_tx_2024@")
     assert json.dumps(s)  # summary is plain JSON for build.json
+
+
+OD_HEAD = ",".join(lodes.OD_HEADER + ["createdate"])
+
+
+def _pair(w: str, h: str, n: int) -> str:
+    return ",".join([w, h, str(n), str(n), "0", "0", str(n), "0", "0", str(n), "0", "0", "20251201"])
+
+
+def _od(pairs: list[str]) -> bytes:
+    return gzip.compress(("\n".join([OD_HEAD, *pairs]) + "\n").encode())
+
+
+def test_od_payload_checks(tmp_path):
+    p = tmp_path / "m.csv.gz"
+    p.write_bytes(_od([_pair("482015100001001", "481130100001001", 3)]))
+    assert lodes.od_payload_errors(p, "48", "main") == []
+    assert "does not fit a aux file" in lodes.od_payload_errors(p, "48", "aux")[0]  # main: home in state
+    p.write_bytes(_od([_pair("482015100001001", "481130100001001", 3).replace(",3,3,", ",4,3,", 1)]))
+    assert "age bands" in lodes.od_payload_errors(p, "48", "main")[0]
+
+
+def test_commuting_flows_county_statistics(tmp_path):
+    from pipelines.common.catalog import catalog_specs
+    od_specs = [s for s in catalog_specs() if s.source_id == "lehd_lodes" and s.attributes["kind"] == "lodes_od"]
+    assert len(od_specs) == 49 * 2 and not {s.attributes["state"] for s in od_specs} & {"ak", "mi"}
+    data = tmp_path / "data"
+    att = {"kind": "lodes_od", "year": "2024"}
+    # Texas: Harris (201) workplaces hold 10 Harris residents and 5 from Dallas (113); 2 Dallas residents work in Dallas.
+    main = make_manifest(data, "lehd_lodes", "lodes_od_main_tx_2024", _od([
+        _pair("482015100001001", "482015100002001", 10), _pair("482015100001001", "481130100001001", 5),
+        _pair("481130100001001", "481130100002002", 2)]), {**att, "state": "tx", "part": "main"}, suffix=".csv.gz")
+    # aux: 4 Oklahoma (40109) residents work in Harris
+    aux = make_manifest(data, "lehd_lodes", "lodes_od_aux_tx_2024", _od([_pair("482015100001001", "401090001001001", 4)]),
+                        {**att, "state": "tx", "part": "aux"}, suffix=".csv.gz")
+    out = tmp_path / "out"
+    s = lodes.build([main, aux], data, out, tmp_path / "scratch")
+    assert s["od"]["2024"]["jobs"] == 21 and "ak" not in s["od"]["2024"]["states_without_od"]
+    core = [line.split("\t") for line in gzip.decompress((out / "core_rows.tsv.gz").read_bytes()).decode().splitlines()]
+    recs = [dict(zip(core[0], r)) for r in core[1:]]
+    val = {(r["geo_id"], r["metric_code"], r["category"]): float(r["value"]) for r in recs}
+    assert val[("48201", "lodes_live_and_work_in_county", "")] == 10 and val[("48201", "lodes_commuters_inbound", "")] == 9
+    assert val[("48201", "lodes_commuters_inbound_from", "48113")] == 5 and val[("48201", "lodes_commuters_inbound_from", "40109")] == 4
+    assert val[("48113", "lodes_resident_workers", "")] == 7 and val[("48113", "lodes_commuters_outbound", "")] == 5
+    assert val[("48113", "lodes_commuters_outbound_to", "48201")] == 5
+    assert ("40109", "lodes_resident_workers", "") not in val  # Oklahoma's own main file is not in this build
+    flags = {r["quality_flags"] for r in recs}
+    assert all("od_excludes_ak_mi" in f and "commuting_flows" in f for f in flags)
+    assert {r["release_id"][:13] for r in recs} == {"lodes_od_2024"}

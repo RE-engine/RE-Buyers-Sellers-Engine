@@ -170,6 +170,8 @@ lehd_lodes:
   years: [2014, 2019, 2024]
   unavailable: {ak: [2019, 2024], mi: [2024]}
   latest_available: {ak: 2016, mi: 2021}
+  # Origin-Destination files (commuting flows), summed to county pairs in the stage: about 0.75 GiB for 2024.
+  od_years: [2024]
 
 geography:
   terms_url: https://www.census.gov/about/policies/open-gov/open-data.html

@@ -258,10 +258,13 @@ def _fred(cfg: dict) -> list[SourceSpec]:
 
 
 def _lodes(cfg: dict) -> list[SourceSpec]:
-    from pipelines.census.lodes import specs_for
+    from pipelines.census.lodes import od_specs_for, specs_for
     return [SourceSpec(source_id="lehd_lodes", release_id=rid, url=f"{cfg['base']}{st}/wac/{st}_wac_S000_JT00_{y}.csv.gz",
                        terms_url=cfg["terms_url"], attributes={"kind": "lodes_wac", "state": st, "year": str(y)})
-            for rid, st, y in specs_for(cfg)]
+            for rid, st, y in specs_for(cfg)] + \
+        [SourceSpec(source_id="lehd_lodes", release_id=rid, url=f"{cfg['base']}{st}/od/{st}_od_{part}_JT00_{y}.csv.gz",
+                    terms_url=cfg["terms_url"], attributes={"kind": "lodes_od", "state": st, "part": part, "year": str(y)})
+         for rid, st, part, y in od_specs_for(cfg)]
 
 def _census_housing(cfg: dict) -> list[SourceSpec]:
     from pipelines.census.newhomes import HVS, LAYOUTS

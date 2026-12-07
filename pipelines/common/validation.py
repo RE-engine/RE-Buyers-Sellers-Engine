@@ -89,7 +89,11 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
     if path.is_file() and not errors and spec.source_id == "lehd_lodes":
         from pipelines.census.lodes import payload_errors as lodes_errors
         from pipelines.geography.keys import STATE_FIPS
-        errors += lodes_errors(path, STATE_FIPS[str(spec.attributes["state"]).upper()])
+        if kind == "lodes_od":
+            from pipelines.census.lodes import od_payload_errors
+            errors += od_payload_errors(path, STATE_FIPS[str(spec.attributes["state"]).upper()], str(spec.attributes["part"]))
+        else:
+            errors += lodes_errors(path, STATE_FIPS[str(spec.attributes["state"]).upper()])
     if path.is_file() and not errors and spec.source_id == "fhfa_nmdb":
         from pipelines.fhfa.nmdb import payload_errors as nmdb_errors
         errors += nmdb_errors(path, str(kind))
