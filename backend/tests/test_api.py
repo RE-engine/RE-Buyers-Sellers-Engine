@@ -89,6 +89,29 @@ def test_observations_validation_and_filters(api):
         assert {"release_id", "published_at", "available_from", "quality_flags", "moe"} <= o.keys()
 
 
+def test_compare_csv_matches_the_selected_release(api):
+    c, sid = api
+    params = [("geo", "county:48453"), ("geo", "county:48491"), ("metric", "acs_homeownership_rate"),
+              ("product", "acs1"), ("as_of", "2025-01-01"), ("snapshot_id", sid)]
+    view = c.get(f"{API}/compare", params=params).json()
+    export = c.get(f"{API}/compare/export.csv", params=params)
+    assert export.status_code == 200
+    assert export.headers["content-type"].startswith("text/csv")
+    assert f"comparison_{sid}.csv" in export.headers["content-disposition"]
+    records = list(csv.DictReader(io.StringIO(export.text)))
+    assert len(records) == 2
+    assert {r["release_id"] for r in records} == {view["data"]["release_id"]} == {"acs1_2023"}
+    assert {r["snapshot_id"] for r in records} == {sid}
+    assert {r["available_as_of"] for r in records} == {"2025-01-01"}
+    assert {r["unit"] for r in records} == {"proportion"}
+    assert [float(r["value"]) for r in records] == [item["value"] for item in view["data"]["values"]]
+    assert [float(r["moe"]) for r in records] == [item["moe"] for item in view["data"]["values"]]
+    assert all("Census Bureau" in r["attribution"] for r in records)
+    assert records[1]["geo_name"].startswith("'=HYPERLINK")
+    params[1] = ("geo", "county:48301")
+    err(c.get(f"{API}/compare/export.csv", params=params), 404, "no_common_release")
+
+
 def test_compare_uses_one_common_release(api):
     c, _ = api
     r = c.get(f"{API}/compare", params=[("geo", "county:48453"), ("geo", "county:48491"), ("metric", "acs_homeownership_rate")]).json()
