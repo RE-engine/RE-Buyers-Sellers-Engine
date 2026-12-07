@@ -10,6 +10,7 @@ Sale prices are actual recorded prices after cleaning (pipelines/property/build.
 metrics and never fill a sale price. Coverage is the approved jurisdictions only: DC, Florida, Maryland, New Jersey
 and New York City. Not MLS data.
 """
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
@@ -18,6 +19,7 @@ from backend.app.api.v1 import ApiError, Snap, attributions, rows
 from backend.app.schemas.api import Envelope
 from pipelines.geography.keys import WIDTHS
 from pipelines.property import adapters
+from pipelines.property.transactions import MIN_SALES
 
 router = APIRouter(prefix="/api/v1", tags=["property"])
 NOTES = [
@@ -46,9 +48,14 @@ def _sources() -> tuple[list[dict], list[dict]]:
     return approved, gated
 
 
+GROUP_NAMES = {"dc": ("11", "District of Columbia"), "fl": ("12", "Florida (67 counties)"), "md": ("24", "Maryland"),
+               "nj": ("34", "New Jersey"), "nyc": ("36", "New York City (5 counties)")}
+
+
 @router.get("/parcels/status")
 def status(snap: Snap):
-    """Which jurisdictions are integrated, under what terms, how many records were read and kept, and where."""
+    """Which jurisdictions are integrated, under what terms, how many records were read and kept, and where.
+    `jurisdictions` is one row per jurisdiction group: fips (state), name, parcel_count, effective_date (retrieval)."""
     _require(snap)
     approved, gated = _sources()
     cur = snap.cursor()
@@ -68,41 +75,82 @@ def status(snap: Snap):
         ORDER BY county_fips""", [])
     exclusions = rows(cur, "SELECT grp AS jurisdiction_group, status, count(*) AS sales FROM property_sales GROUP BY 1, 2 ORDER BY 1, 2", [])
     releases = rows(cur, "SELECT * FROM property_releases ORDER BY 1", [])
-    summary = (snap.build.get("transforms") or {}).get("property") or {}
+    built = (snap.build.get("transforms") or {}).get("property") or {}
+    effective = {r["release_id"]: r for r in releases}
+    jurisdictions = []
+    for g, counts in sorted((built.get("jurisdictions") or {}).items()):
+        fips, name = GROUP_NAMES.get(g, (None, g))
+        rel = effective.get((built.get("releases") or {}).get(g)) or {}
+        jurisdictions.append({"group": g, "fips": fips, "name": name, "parcel_count": counts.get("parcels", 0),
+                              "effective_date": str(rel.get("retrieved_at") or "")[:10] or None, **counts})
     return Envelope(snapshot_id=snap.snapshot_id, attribution=attributions(["property_records"]), data={
-        "records_served": False, "sources": approved, "gated_sources": gated,
-        "jurisdictions": summary.get("jurisdictions"), "status_counts": exclusions, "counties": counties,
-        "releases": releases}, notes=NOTES)
+        "records_served": False, "sources": approved, "gated_sources": gated, "jurisdictions": jurisdictions,
+        "status_counts": exclusions, "counties": counties, "releases": releases}, notes=NOTES)
+
+
+def _latest(series: dict, since: date | None) -> dict:
+    """The latest published year (on or after `since`) as one flat row, in the frontend's summary shape."""
+    sales = [m for m in series.get("property_recorded_sales", []) if since is None or m["period_end"] >= since]
+    if not sales:  # the same keys, empty, so a client can render "no sales in the period" without guarding fields
+        return {"period_label": None, "transaction_count": 0, "median_sale_price_usd": None, "p25_sale_price_usd": None,
+                "p75_sale_price_usd": None, "median_price_per_sqft": None, "small_sample_warning": True, "quality_flags": None,
+                "source_id": "property_records", "arms_length_count": None, "total_volume_usd": None, "release_id": None}
+    last = max(sales, key=lambda m: m["period_start"])
+    at = lambda code: next((m["value"] for m in series.get(code, []) if m["period_start"] == last["period_start"]), None)  # noqa: E731
+    n = int(last["value"])
+    return {"period_label": last["period_label"], "transaction_count": n, "median_sale_price_usd": at("property_median_sale_price"),
+            "p25_sale_price_usd": at("property_p25_sale_price"), "p75_sale_price_usd": at("property_p75_sale_price"),
+            "median_price_per_sqft": at("property_median_price_per_sqft"), "small_sample_warning": n < MIN_SALES,
+            "quality_flags": last["quality_flags"], "source_id": "property_records"}
 
 
 @router.get("/transactions/summary")
 def summary(snap: Snap, geo_type: Literal["state", "county", "tract"], geo_id: Annotated[str, Query(pattern=r"^\d{2,11}$")],
-            residential_only: bool = True):
-    """Recorded-sale statistics by year for one area: counts, price distribution, price per sq ft, turnover, and the
-    parcel roll. Values are the build's published metrics (null below the sample threshold, with the reason)."""
+            residential_only: bool = True, since: date | None = None, property_type: str | None = None,
+            arms_length: bool | None = None):
+    """Recorded-sale statistics for one area: the latest published year as flat fields (transaction_count, median and
+    quartile prices, price per sq ft, total volume, small_sample_warning) and every year as `metrics` series.
+    Counts and prices are usable residential sales: non-market transfers are always excluded (arms_length=false is
+    refused), and a property-type breakdown is not published (property_type is refused rather than ignored)."""
     _require(snap)
     if len(geo_id) != WIDTHS[geo_type]:
         raise ApiError(422, "invalid_geography", f"{geo_type} id must be {WIDTHS[geo_type]} digits (leading zeros required)")
+    if property_type:
+        raise ApiError(422, "unsupported_filter", "statistics are published for all residential sales only; no property-type breakdown")
+    if arms_length is False:
+        raise ApiError(422, "unsupported_filter", "non-market transfers are excluded from every statistic and are not published")
     cur = snap.cursor()
     table = "small_area_observations" if geo_type == "tract" else "observations"
     if geo_type == "tract" and not snap.has_small_area():
         raise ApiError(409, "small_area_not_built", "this snapshot has no small-area store")
     metrics = rows(cur, f"""
-        SELECT metric_code, period_start, period_end, period_label, value, unit, quality_flags, missing_reason, geo_vintage
+        SELECT metric_code, period_start, period_end, period_label, value, unit, quality_flags, missing_reason, geo_vintage, release_id
         FROM {table} WHERE geo_type = ? AND geo_id = ? AND metric_code LIKE 'property\\_%' ESCAPE '\\'
-        ORDER BY metric_code, period_start""", [geo_type, geo_id])
+          AND (? IS NULL OR period_end >= ?)
+        ORDER BY metric_code, period_start""", [geo_type, geo_id, since, since])
     if not metrics:
-        raise ApiError(404, "no_property_data", f"no recorded-sale statistics for {geo_type} {geo_id}: outside the approved "
-                                                "jurisdictions (DC, Maryland, New Jersey, New York City) or no qualifying sales")
+        raise ApiError(404, "no_property_data", f"no recorded-sale statistics for {geo_type} {geo_id}: outside the approved jurisdictions "
+                                                "(DC, Florida, Maryland, New Jersey, New York City) or no qualifying sales")
     col = {"state": "left(county_fips, 2)", "county": "county_fips", "tract": "tract"}[geo_type]
     res = " AND residential" if residential_only else ""
     counts = rows(cur, f"""SELECT year(sale_date) AS year, status, count(*) AS sales FROM property_sales
-                           WHERE {col} = ?{res} AND sale_date IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2""", [geo_id])
+                           WHERE {col} = ?{res} AND sale_date IS NOT NULL AND (? IS NULL OR sale_date >= ?)
+                           GROUP BY 1, 2 ORDER BY 1, 2""", [geo_id, since, since])
     series: dict[str, list] = {}
     for m in metrics:
         series.setdefault(m.pop("metric_code"), []).append(m)
+    latest = _latest(series, since)
+    if latest["period_label"]:
+        y = int(latest["period_label"][:4])
+        arms, volume = cur.execute(f"""
+            SELECT count(*) FILTER (WHERE transfer_type = 'arms_length'), sum(sale_price)
+            FROM property_sales WHERE {col} = ? AND status = 'usable' AND residential AND year(sale_date) = ?""", [geo_id, y]).fetchone()
+        n = latest["transaction_count"]
+        latest.update(arms_length_count=arms or None,  # null where the source has no arm's-length code
+                      total_volume_usd=float(volume) if volume is not None and n >= MIN_SALES else None,
+                      release_id=next((m["release_id"] for m in series["property_recorded_sales"] if m["period_label"] == latest["period_label"]), None))
     return Envelope(snapshot_id=snap.snapshot_id, attribution=attributions(["property_records"]), data={
-        "geo_type": geo_type, "geo_id": geo_id, "metrics": series, "status_counts_by_year": counts,
+        "geo_type": geo_type, "geo_id": geo_id, **latest, "metrics": series, "status_counts_by_year": counts,
         "residential_only_counts": residential_only}, notes=NOTES)
 
 

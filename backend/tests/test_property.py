@@ -244,7 +244,9 @@ def test_property_api_serves_aggregates_and_refuses_records(tmp_path, mk):
 
     c = TestClient(create_app(tmp_path))
     st = c.get("/api/v1/parcels/status").json()["data"]
-    assert st["records_served"] is False and st["jurisdictions"]["dc"]["usable"] == 40
+    dcj = next(j for j in st["jurisdictions"] if j["group"] == "dc")
+    assert st["records_served"] is False and dcj["usable"] == 40 and dcj["fips"] == "11" and dcj["parcel_count"] == 40
+    assert dcj["effective_date"]
     assert {s["source_id"] for s in st["sources"]} >= {"dc_otr_sales", "nj_modiv_parcels"}
     assert "regrid_parcels" in {s["source_id"] for s in st["gated_sources"]}
     dc = next(x for x in st["counties"] if x["county_fips"] == "11001")
@@ -253,6 +255,14 @@ def test_property_api_serves_aggregates_and_refuses_records(tmp_path, mk):
     med = [x for x in r["metrics"]["property_median_sale_price"] if x["period_label"] == "2024"]
     assert med[0]["value"] == pytest.approx(319500)
     assert {"year": 2024, "status": "excluded_non_market", "sales": 1} in r["status_counts_by_year"]
+    assert r["period_label"] == "2024" and r["transaction_count"] == 40 and r["arms_length_count"] == 40
+    assert r["median_sale_price_usd"] == pytest.approx(319500) and r["total_volume_usd"] == sum(300000 + 1000 * i for i in range(40))
+    assert r["small_sample_warning"] is False and r["release_id"]
+    q = {"geo_type": "county", "geo_id": "11001"}
+    assert c.get("/api/v1/transactions/summary", params={**q, "property_type": "condo"}).json()["error"]["code"] == "unsupported_filter"
+    assert c.get("/api/v1/transactions/summary", params={**q, "arms_length": "false"}).status_code == 422
+    empty = c.get("/api/v1/transactions/summary", params={**q, "since": "2025-01-01"}).json()["data"]
+    assert empty["transaction_count"] == 0 and empty["median_sale_price_usd"] is None and empty["small_sample_warning"] is True
     body = json.dumps(r) + json.dumps(st)
     assert "0001 0005" not in body and "parcel_id" not in body  # no record identifiers leave the engine
     for path in ("/api/v1/parcels/search", "/api/v1/transactions"):
