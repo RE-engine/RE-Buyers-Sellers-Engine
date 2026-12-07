@@ -1,8 +1,33 @@
 # Parcels, transactions, listings and rents: contracts and gates (2026-12-07)
 
-**Status.** Nothing in this page is integrated. No nationwide parcel, deed or listing dataset is available at $0
-under terms that allow this engine to use it, and the owner has not authorized any paid or restricted source. What
-exists is the infrastructure an authorized source would plug into:
+**Status.** Five jurisdictions are integrated from their own open-data publications, each approved one at a time
+under owner decision N3 after a terms review (quotes in `configs/property_sources.yaml`). No nationwide parcel or
+deed dataset is used: none is available at $0 under terms that allow it, and the owner has not authorized a paid
+source (N2). Record-level rows stay local (`serve_records: false`); only statistics are served.
+
+## Integrated jurisdictions (transform version 9)
+
+| Jurisdiction | Source (fetch) | Sale prices | Arm's-length typing | History | Geography |
+|---|---|---|---|---|---|
+| District of Columbia | OTR sales and residential CAMA (ArcGIS REST) | recorded | `QUALIFIED` Q / U | full, 2000 on | state, county, (no tract field) |
+| New York City | DOF annualized and rolling sales (Socrata); DCP PLUTO tax lots | recorded | none documented: `unknown` | full, 2000 on | county, tract (2020) |
+| Maryland | SDAT statewide parcel layer, last transfer (ArcGIS REST, MD iMAP) | recorded (`CONSIDR1`) | `CONVEY1` meaning not documented in reach: `unknown` | last sale per parcel | state, county, tract |
+| New Jersey | MOD-IV composite parcels (ArcGIS REST, NJOGIS) | recorded (`SALE_PRICE`) | `SALES_CODE` not documented in reach: `unknown` | last sale per parcel | state, county |
+| Florida | DOR Sale Data Files, 67 county zips (file download) | recorded (`SALE_PRC`) | DOR `QUAL_CD`: 01–06 arm's length, 11–43 non-market, 98/99 unknown | roll year's sales, month precision | state, county |
+
+Only the listed columns are requested; a requested column that looks personal is refused before any request and a
+payload whose header carries one is quarantined. Owner names, mailing addresses (the New Jersey ZIP fields are the
+owner's mailing address and are not read) and contact fields never reach disk.
+
+Open issues (documented, not worked around): the Maryland conveyance code `CONVEY1` and the New Jersey `SALES_CODE`
+could not be matched to a published code list (the SDAT user guide link answered 404 on 2026-12-07), so those sales
+are typed `unknown` and only the price rules exclude non-market transfers; Florida 2026 files leave the census block
+empty (no Florida tract statistics); DeSoto County (FL) has only its preliminary 2026 roll posted.
+
+Candidates not integrated: Massachusetts (MassGIS Level 3, HTTP 403 to automated requests), Connecticut, Vermont,
+North Carolina, Montana, Wisconsin, Virginia, Delaware, Indiana, Hawaii, Arkansas, West Virginia (statewide parcel
+layers, mostly assessment and characteristics without sale prices; terms not yet reviewed), Texas and Utah (non-
+disclosure states: no sale prices). Each needs its own terms review before an adapter is enabled.
 
 | Piece | Where | Tested |
 |---|---|---|
@@ -37,9 +62,12 @@ non-nominal (at least $1,000), not-non-market sales only. A median, quartiles or
 only from 30 or more qualifying sales; otherwise null with `below_display_threshold`. Assessed values, appraisals
 (FHFA UAD) and model estimates are separate metrics and are never substituted for a sale price.
 
-Planned outputs, once a source is authorized: median sale price, quartiles, sales count and volume, price per square
-foot, turnover (sales / housing units from ACS, same vintage), year-over-year change of the median, and sales
-density per square mile (Gazetteer land area).
+Published (pipelines/property/build.py): usable residential sales count, median and 10th/25th/75th/90th percentile
+price, median price per square foot (where building area exists), turnover (sales in the latest complete year /
+residential parcels on the current roll; not NYC, where a condominium is one tax lot but many sold units), and the
+parcel roll (residential parcels, median assessed value, year built, building area). Multi-parcel sales are found by
+the recorded instrument where the source has one (Florida), else by one price on one date. Not yet published: sales
+volume as a metric (served only in the summary route, from 30 sales), year-over-year change, sales density.
 
 ## Sources considered
 
@@ -47,7 +75,7 @@ density per square mile (Gazetteer land area).
 |---|---|---|---|
 | Regrid nationwide parcels | D | gated (N2) | paid licence; free tiers do not permit bulk use here |
 | ATTOM, CoreLogic/Cotality and similar | D | gated (N2) | paid; outside the $0 budget |
-| County assessor and recorder open data | A–D by jurisdiction | gated (N3) | terms differ by county; many forbid resale or bulk use; each jurisdiction needs a terms review before an adapter is enabled |
+| County assessor and recorder open data | A–D by jurisdiction | **5 integrated** (N3) | DC, NYC, Maryland, New Jersey, Florida after terms reviews (above); others need their own review |
 | Statewide parcel layers (state GIS portals) | A–C by state | documented | geometry and assessment fields only, rarely sale prices; terms to verify per state |
 | FHFA UAD aggregate statistics | A | **integrated** | appraisal aggregates down to the tract: a value signal, not transactions |
 | HMDA purchase originations | A | integrated | loan counts, not sales; cash purchases absent |

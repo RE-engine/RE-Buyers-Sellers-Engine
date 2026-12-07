@@ -1,8 +1,9 @@
 # Nationwide API contract for the frontend (2026-12-07, branch `alex/nationwide-backend`)
 
 All routes are **additive**. Every existing route, parameter and response shape is unchanged; the core geography
-types stay `nation, state, county, metro, school_district_*`. New types are served only under
-`/api/v1/small-areas`. Responses use the existing envelope `{snapshot_id, data, page?, attribution, notes}` and the
+types stay `nation, state, county, metro, school_district_*`, plus `region` (transform version 9: the four Census
+regions, ids `1` Northeast, `2` Midwest, `3` South, `4` West, the finest level of Census new-home statistics). Other
+new types are served only under `/api/v1/small-areas`. Responses use the existing envelope `{snapshot_id, data, page?, attribution, notes}` and the
 existing error shape `{"error": {"code", "message", "details"}}`. A snapshot built before transform version 6
 answers `409 small_area_not_built` / `409 registry_not_built`; the UI should show "not available in this snapshot".
 
@@ -36,6 +37,33 @@ different areas: never draw a line across vintages.
 | `GET /api/v1/small-areas/export.csv` | Research export with MOE, flags, lineage | as rankings; block groups need `state` or `county`; ≤ 100,000 rows |
 | `GET /api/v1/coverage/registry` | Measured coverage per source × product × metric × type × vintage | `source`, `product` (e.g. `acs1`, `acs5`), `metric`, `geo_type` |
 | `GET /api/v1/coverage/sources` | Source register (category A–E, status, terms) | `category`, `status` |
+| `GET /api/v1/parcels/status` | Integrated property jurisdictions, terms as read, cleaning counts, county coverage | — |
+| `GET /api/v1/transactions/summary` | Recorded-sale statistics for one area | `geo_type` (`state`, `county`, `tract`), `geo_id`, `since` (date), `residential_only` (counts) |
+| `GET /api/v1/parcels/search`, `GET /api/v1/transactions` | Always `403 records_not_served` | — |
+
+### Property routes (transform version 9; `409 property_not_built` before)
+
+Jurisdictions: DC, Florida (67 counties), Maryland, New Jersey, New York City. Prices are actual recorded sale
+prices after cleaning; assessments are separate metrics and never fill a price. Not MLS data.
+
+`/parcels/status` → `data.jurisdictions[]`: `group`, `fips` (state), `name`, `parcel_count`, `effective_date`
+(retrieval), `input_sales`, `usable`, `usable_residential`, `duplicates`, `excluded_missing_date`,
+`excluded_missing_price`, `excluded_nominal_price`, `excluded_non_market`, `excluded_multi_parcel`. Also
+`sources[]` (terms URL and quote, attribution, open issues), `gated_sources[]`, `counties[]` (sales read/usable,
+first/last sale, history type, parcels), `releases[]`, and `records_served: false`.
+
+`/transactions/summary` → the latest published year as flat fields (`period_label`, `transaction_count`,
+`arms_length_count` (null where the source has no arm's-length code), `median_sale_price_usd`, `p25_sale_price_usd`,
+`p75_sale_price_usd`, `median_price_per_sqft`, `total_volume_usd` (null below 30 sales), `small_sample_warning`,
+`quality_flags`, `source_id`, `release_id`), plus `metrics` (every `property_*` series by year), and
+`status_counts_by_year`. With no sales in the period the same keys come back with `transaction_count: 0` and nulls.
+`404 no_property_data` outside the jurisdictions; `422 unsupported_filter` for `property_type` (no breakdown is
+published) and `arms_length=false` (non-market transfers are never published). Metros and nation: not served (422).
+
+Quality flags to show: `last_sale_per_parcel` (Maryland, New Jersey: the roll keeps each parcel's last sale, so only
+the latest complete year is published), `roll_year_sales_file` (Florida: the roll year's sales, month precision),
+`below_display_threshold` (a missing reason: under 30 sales), `parcel_count_current_roll` (turnover denominator is
+today's roll), `records_not_redistributed`.
 
 ### Profile `latest` rows
 
@@ -65,6 +93,19 @@ people; show the 5-year (`acs5`) row as the area's coverage.
 
 ## New core metrics (existing routes)
 
+Census new-home and vacancy indicators (transform version 9), through the core routes:
+- `nation` and `region`: `census_new_homes_sold` (NSA, thousands), `census_new_homes_sold_saar`,
+  `census_new_homes_for_sale`, `census_new_home_median_price` and `_average_price` (quarterly, price includes land),
+  `census_housing_starts`, `census_housing_completions`, `census_housing_under_construction` (each also
+  `_single_family`); `nation` only: `census_new_homes_months_supply` (seasonally adjusted).
+  Label these **new construction only** (flag `new_construction_only`): never "home sales" or MLS figures.
+- `state` (quarterly, 2005 on, with `moe` = 90% margin): `census_rental_vacancy_rate`, `census_homeowner_vacancy_rate`,
+  `census_homeownership_rate`. State samples are small: show the margin.
+- Property records for state and county (and tracts under `/small-areas`): `property_recorded_sales`,
+  `property_median_sale_price`, `property_p10/p25/p75/p90_sale_price`, `property_median_price_per_sqft`,
+  `property_turnover_rate`, and the parcel roll `property_residential_parcels`, `property_median_assessed_value`,
+  `property_median_year_built`, `property_median_building_sqft` (assessments: never a price).
+
 Permit offices carry `bps_units_total`, `bps_units_single_family` and `bps_units_multifamily_5plus` (annual, flags
 `includes_imputation`, `permits_not_completions`).
 
@@ -89,7 +130,7 @@ calls do not reach the data that is now served:
 | ZCTA | `/geographies?geo_type=zcta`, `/geographies/zcta/{id}/profile`, `/geographies/zcta/{id}/series` | `/small-areas/geographies?geo_type=zcta&q=…`, `/small-areas/zcta/{id}`, `/small-areas/zcta/{id}/series?metric=…` |
 | Map (micro, ZCTA, tract, block group) | `/coverage?geo_type=…` | No polygons are built for small areas; `/small-areas/near` and the `lat`/`lon` in `/small-areas/geographies` support point maps; values from `/small-areas/rankings` |
 | Coverage | `/coverage` per metric (core, unchanged) | Add `/coverage/registry` (per source × product × metric × type × vintage) and `/coverage/sources` (category A–E, terms) |
-| Parcels, transactions | `/parcels/search`, `/parcels/status`, `/transactions/summary`, `/transactions` | Not served: no source is authorized (N2, N3). 404 is the truthful state; contracts in [parcels-transactions.md](parcels-transactions.md) |
+| Parcels, transactions | `/parcels/search`, `/parcels/status`, `/transactions/summary`, `/transactions` | `/parcels/status` and `/transactions/summary` served for the five jurisdictions (shapes above; `jurisdictions` is the array the page probes). `/parcels/search` and `/transactions` answer `403 records_not_served`: record rows stay local. The page's `property_type` select must stay disabled (422); `arms_length=true` is the only mode |
 | Rentals, listings | metrics `hud_fmr_2br`, `rdc_active_listing_count` | Not in the catalog: HUD (decision 24) and Realtor.com (decision 18) are gated |
 
 The tract and ZCTA banners cite owner decision 25 as pending; the backend now serves those levels (see
