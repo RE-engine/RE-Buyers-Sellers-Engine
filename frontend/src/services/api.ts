@@ -38,6 +38,17 @@ interface CacheBucket {
 
 const fetchBuckets = new WeakMap<typeof globalThis.fetch, CacheBucket>();
 const CACHE_TTL_MS = 30_000;
+const MAX_CACHE_ENTRIES = 120;
+
+function setBoundedCache(resolved: CacheBucket["resolved"], key: string, data: unknown, ttl: number) {
+  if (resolved.has(key)) resolved.delete(key);
+  resolved.set(key, { data, expiresAt: Date.now() + ttl });
+  while (resolved.size > MAX_CACHE_ENTRIES) {
+    const oldest = resolved.keys().next().value;
+    if (oldest !== undefined) resolved.delete(oldest);
+    else break;
+  }
+}
 
 function getBucket(fetchFn: typeof globalThis.fetch): CacheBucket {
   let b = fetchBuckets.get(fetchFn);
@@ -124,7 +135,7 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> 
     const ttl = url.includes("/boundaries/") || url.includes("/metrics") || url.includes("/indices") ? 120_000 : CACHE_TTL_MS;
     inflight = rawFetchJson<T>(url, signal)
       .then((data) => {
-        bucket.resolved.set(url, { data, expiresAt: Date.now() + ttl });
+        setBoundedCache(bucket.resolved, url, data, ttl);
         return data;
       })
       .finally(() => {

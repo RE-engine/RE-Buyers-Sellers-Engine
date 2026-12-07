@@ -8,6 +8,7 @@ import { geoKey, useSelection } from "@/lib/selection";
 import { GEO_TYPE_LABEL } from "@/lib/format";
 import { useWorkspace, WorkspaceProvider } from "@/lib/workspace";
 import { MetricsProvider } from "./Async";
+import { GeoSearch } from "./GeoSearch";
 import type { Envelope, GeographyDetail, Health } from "@/types/api";
 
 const NAV_GROUPS = [
@@ -56,6 +57,8 @@ function ShellInner({ children }: { children: ReactNode }) {
   const sel = useSelection();
   const ws = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [copiedCite, setCopiedCite] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const path = usePathname();
   const health = useApi<Health>(apiUrl("/health"));
@@ -69,6 +72,20 @@ function ShellInner({ children }: { children: ReactNode }) {
       ws.recordRecent(activeGeoKey, geoName);
     }
   }, [activeGeoKey, geoName]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable;
+      if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (!editing && e.key === "/")) {
+        e.preventDefault();
+        setQuickOpen((v) => !v);
+      } else if (e.key === "Escape" && quickOpen) {
+        setQuickOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [quickOpen]);
   const norm = (p: string) => (p.endsWith("/") ? p : `${p}/`);
   const activeSnap = sel.snapshot ?? health.data?.current_snapshot;
   const statusOk = health.data?.data_status === "ready";
@@ -198,6 +215,26 @@ function ShellInner({ children }: { children: ReactNode }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-terminal"
+                  onClick={() => setQuickOpen(true)}
+                  title="Global market search and route palette (Shortcut: / or Ctrl/Cmd+K)"
+                >
+                  Search (/)
+                </button>
+                <button
+                  type="button"
+                  className="btn-terminal"
+                  onClick={() => {
+                    const cite = `RE Buyers & Sellers Intelligence Engine · Snapshot ${activeSnap ?? "current"} · As-of ${sel.asOf ?? "latest"}${activeGeoKey ? ` · ${geoName ?? activeGeoKey} (${activeGeoKey})` : ""} · Path ${norm(path)}`;
+                    navigator.clipboard?.writeText(cite);
+                    setCopiedCite(true);
+                    setTimeout(() => setCopiedCite(false), 2000);
+                  }}
+                >
+                  {copiedCite ? "Copied" : "Copy Cite"}
+                </button>
                 <Link href={sel.href("/workspace/")} className="btn-terminal">
                   Watchlist ({ws.state.watchlist.length})
                 </Link>
@@ -236,6 +273,46 @@ function ShellInner({ children }: { children: ReactNode }) {
           <main id="main" className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-5 sm:px-6">
             {children}
           </main>
+
+          {quickOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Quick market jump and navigation"
+              className="fixed inset-0 z-50 flex items-start justify-center bg-page/80 p-4 pt-16 no-print"
+              onClick={() => setQuickOpen(false)}
+            >
+              <div className="panel w-full max-w-xl p-4 space-y-3 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between border-b border-line pb-2">
+                  <span className="panel-title">Global Market Search &amp; Navigation</span>
+                  <button type="button" className="btn-terminal py-0.5 text-xs" onClick={() => setQuickOpen(false)}>
+                    Esc
+                  </button>
+                </div>
+                <GeoSearch
+                  snapshot={sel.snapshot}
+                  label="Select active geography"
+                  onSelect={(h) => {
+                    sel.update({ geo: `${h.geo_type}:${h.geo_id}` });
+                    setQuickOpen(false);
+                  }}
+                />
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 text-xs pt-1">
+                  {NAV_GROUPS.flatMap((g): readonly (readonly [string, string])[] => g.links).map(([href, label]) => (
+                    <Link
+                      key={href}
+                      href={sel.href(href)}
+                      className="btn-terminal justify-between"
+                      onClick={() => setQuickOpen(false)}
+                    >
+                      <span>{label}</span>
+                      <span className="text-[10px] text-ink-2">→</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           <footer className="mx-auto w-full max-w-[90rem] border-t border-line px-4 py-4 sm:px-6 text-xs text-ink-2">
             Aggregate public statistics for institutional market research. Not for targeting individual sellers, lending eligibility, underwriting, or property appraisal.

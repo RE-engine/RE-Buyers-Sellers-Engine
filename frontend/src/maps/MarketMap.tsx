@@ -78,6 +78,7 @@ export function MarketMap({
   const [failed, setFailed] = useState<string | null>(null);
   const [painted, setPainted] = useState(false);
   const byId = useRef(new Map<string, MapValue>());
+  const lastViewKey = useRef<string>("");
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -156,12 +157,16 @@ export function MarketMap({
     setPainted(false);
     const m = map.current;
     (m.getSource("geo") as GeoJSONSource).setData({ type: "FeatureCollection", features });
-    if (focusPrefix) {
-      const subset = boundaries.features.filter((f) => f.properties.geo_id.startsWith(focusPrefix));
-      const b = boundsOfFeatures(subset);
-      if (b) m.fitBounds(b, { padding: 24, duration: 300 });
-    } else {
-      m.fitBounds(US_BOUNDS, { padding: 14, duration: 300 });
+    const viewKey = `${boundaries.features.length}:${focusPrefix ?? ""}`;
+    if (lastViewKey.current !== viewKey) {
+      lastViewKey.current = viewKey;
+      if (focusPrefix) {
+        const subset = boundaries.features.filter((f) => f.properties.geo_id.startsWith(focusPrefix));
+        const b = boundsOfFeatures(subset);
+        if (b) m.fitBounds(b, { padding: 24, duration: 300 });
+      } else {
+        m.fitBounds(US_BOUNDS, { padding: 14, duration: 300 });
+      }
     }
     const done = () => setPainted(true);
     m.once("idle", done);

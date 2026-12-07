@@ -36,6 +36,8 @@ export default function MapPage() {
   const [tableQuery, setTableQuery] = useState("");
   const [sortBy, setSortBy] = useState<"value_desc" | "value_asc" | "name">("value_desc");
   const [benchmark, setBenchmark] = useState<string | null>(null);
+  const [tableOpen, setTableOpen] = useState(false);
+  const [showAllRows, setShowAllRows] = useState(false);
 
   const geoType = (GEO_TYPES as string[]).includes(sel.get("map_geo") ?? "") ? (sel.get("map_geo") as MapGeoType) : "county";
   const stateFilter = geoType === "county" && /^\d{2}$/.test(sel.get("state") ?? "") ? sel.get("state") : null;
@@ -493,55 +495,66 @@ export default function MapPage() {
                 </aside>
               </div>
 
-              <details className="panel p-3">
+              <details className="panel p-3" open={tableOpen} onToggle={(e) => setTableOpen(e.currentTarget.open)}>
                 <summary className="cursor-pointer text-sm font-semibold text-ink">
                   Table view ({sortedRows.length.toLocaleString()} {stateFilter ? `in state ${stateFilter} / ${d.values.length.toLocaleString()} total` : "rows"})
                 </summary>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                  <input
-                    type="search"
-                    placeholder="Filter by geography name or FIPS/CBSA…"
-                    aria-label="Filter map table"
-                    className="control-input w-64"
-                    value={tableQuery}
-                    onChange={(e) => setTableQuery(e.target.value)}
-                  />
-                  <select aria-label="Sort map table" className="control-input" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
-                    <option value="value_desc">Highest value first</option>
-                    <option value="value_asc">Lowest value first</option>
-                    <option value="name">Alphabetical</option>
-                  </select>
-                </div>
-                <div tabIndex={0} aria-label="Map values table" className="mt-2 max-h-96 overflow-auto">
-                  <table className="data">
-                    <thead>
-                      <tr>
-                        <th scope="col">Geography</th>
-                        <th scope="col">GEOID</th>
-                        <th scope="col" className="num">Value</th>
-                        <th scope="col" className="num">MOE (90%)</th>
-                        <th scope="col">Reliability</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sortedRows.map((v) => (
-                        <tr key={v.geo_id}>
-                          <td>
-                            <button type="button" className="text-left text-accent underline" onClick={() => sel.update({ geo: `${geoType}:${v.geo_id}` })}>
-                              {names.get(v.geo_id) ?? v.geo_id}
-                            </button>
-                          </td>
-                          <td className="font-mono text-xs">{v.geo_id}</td>
-                          <td className="num">{v.value === null ? <span title={missingReasonText(v.missing_reason)}>Unavailable</span> : formatValue(v.value, v.unit)}</td>
-                          <td className="num">{formatMoe(v.moe, v.unit) ?? "—"}</td>
-                          <td>
-                            <ReliabilityBadge grade={v.reliability} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                {tableOpen && (
+                  <>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="search"
+                          placeholder="Filter by geography name or FIPS/CBSA…"
+                          aria-label="Filter map table"
+                          className="control-input w-64"
+                          value={tableQuery}
+                          onChange={(e) => setTableQuery(e.target.value)}
+                        />
+                        <select aria-label="Sort map table" className="control-input" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
+                          <option value="value_desc">Highest value first</option>
+                          <option value="value_asc">Lowest value first</option>
+                          <option value="name">Alphabetical</option>
+                        </select>
+                      </div>
+                      {sortedRows.length > 250 && (
+                        <button type="button" className="text-accent underline" onClick={() => setShowAllRows((v) => !v)}>
+                          {showAllRows ? "Cap at 250 rows" : `Render all ${sortedRows.length.toLocaleString()} rows`}
+                        </button>
+                      )}
+                    </div>
+                    <div tabIndex={0} aria-label="Map values table" className="mt-2 max-h-96 overflow-auto">
+                      <table className="data">
+                        <thead>
+                          <tr>
+                            <th scope="col">Geography</th>
+                            <th scope="col">GEOID</th>
+                            <th scope="col" className="num">Value</th>
+                            <th scope="col" className="num">MOE (90%)</th>
+                            <th scope="col">Reliability</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(showAllRows ? sortedRows : sortedRows.slice(0, 250)).map((v) => (
+                            <tr key={v.geo_id}>
+                              <td>
+                                <button type="button" className="text-left text-accent underline" onClick={() => sel.update({ geo: `${geoType}:${v.geo_id}` })}>
+                                  {names.get(v.geo_id) ?? v.geo_id}
+                                </button>
+                              </td>
+                              <td className="font-mono text-xs">{v.geo_id}</td>
+                              <td className="num">{v.value === null ? <span title={missingReasonText(v.missing_reason)}>Unavailable</span> : formatValue(v.value, v.unit)}</td>
+                              <td className="num">{formatMoe(v.moe, v.unit) ?? "—"}</td>
+                              <td>
+                                <ReliabilityBadge grade={v.reliability} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
               </details>
               <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
             </div>
