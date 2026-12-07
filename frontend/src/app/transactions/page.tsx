@@ -70,6 +70,14 @@ export default function PropertyTransactionsPage() {
     pick("uad_appraisal_count", "purchase"),
     pick("uad_contract_to_appraised_ratio", "purchase"),
     pick("uad_appraised_below_contract_share", "purchase"),
+    pick("fhfa_conforming_loan_limit"),
+    pick("fhfa_conforming_loan_limit_4unit"),
+    pick("nmdb_avg_origination_property_value", "all"),
+    pick("nmdb_avg_origination_amount", "all"),
+    pick("nmdb_avg_origination_rate", "purchase"),
+    pick("nmdb_first_time_buyer_share", "purchase"),
+    pick("nmdb_share_30_89_days_past_due"),
+    pick("nmdb_share_90_plus_days_past_due"),
     pick("acs_median_home_value"),
   ].filter((o): o is Observation => !!o);
 
@@ -90,7 +98,7 @@ export default function PropertyTransactionsPage() {
       </div>
 
       <Notice kind="warning" title="Strict Price & Transaction Semantics">
-        <strong>Assessed values, appraised values (UAD), asking prices, and ACS owner estimates are never treated as recorded sale prices.</strong>{" "}
+        <strong>Assessed values, UAD appraisals, NMDB 5%-sampled mortgage property values (<code>not_sale_price</code>), asking prices, and ACS owner estimates are never treated as recorded sale prices.</strong>{" "}
         Approved recorded sale statistics cover <strong>D.C., Florida (67 counties), Maryland, New Jersey, and New York City</strong> after cleaning
         duplicates, nominal transfers (&lt; $1,000), non-market deeds, and multi-parcel sales; individual transaction rows stay local (
         <code>/api/v1/transactions</code> answers <code>403 records_not_served</code>).

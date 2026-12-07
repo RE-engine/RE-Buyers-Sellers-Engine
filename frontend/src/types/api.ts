@@ -4,9 +4,11 @@
 export type GeoType =
   | "nation"
   | "region"
+  | "census_division"
   | "state"
   | "county"
   | "metro"
+  | "metro_division"
   | "school_district_unified"
   | "school_district_elementary"
   | "school_district_secondary";

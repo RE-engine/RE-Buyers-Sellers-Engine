@@ -12,7 +12,7 @@ import type { Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, GeoType, Rankings } from "@/types/api";
 
-const TYPES: GeoType[] = ["nation", "region", "state", "metro", "county", "school_district_unified", "school_district_elementary", "school_district_secondary"];
+const TYPES: GeoType[] = ["nation", "region", "census_division", "state", "metro", "metro_division", "county", "school_district_unified", "school_district_elementary", "school_district_secondary"];
 const STATE_SCOPED = new Set<GeoType>(["county", "school_district_unified", "school_district_elementary", "school_district_secondary"]);
 const PAGE = 50;
 

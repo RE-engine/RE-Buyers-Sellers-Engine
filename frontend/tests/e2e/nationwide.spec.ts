@@ -95,4 +95,31 @@ test.describe("Nationwide platform workflows across diverse U.S. regions", () =>
     await expect(page.getByTestId("screener-table")).toBeVisible();
     await expect(page.getByText(/server-paginated/i)).toBeVisible({ timeout: 15_000 });
   });
+
+  test("V10 FHFA NMDB, Conforming Loan Limits, LEHD LODES8 workplace jobs, and divisions render truthfully", async ({ page }) => {
+    await page.goto("/explore/?geo=county:48453&tab=housing");
+    await expect(page.getByRole("heading", { name: /FHFA Conforming Loan Limits/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("$855,400").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Census LEHD LODES8 Workplace Employment/i })).toBeVisible();
+
+    await page.goto("/explore/?geo=metro_division:35614&tab=housing");
+    await expect(page.getByRole("heading", { name: /FHFA National Mortgage Database \(NMDB\) — 5% Credit-Bureau Sample/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Metropolitan division: member counties listed/i)).toBeVisible();
+
+    await page.goto("/rankings/?rank_geo=census_division&metric=nmdb_avg_outstanding_rate");
+    await expect(page.getByRole("link", { name: /New England|Pacific/i }).first()).toBeVisible({ timeout: 15_000 });
+
+    await page.goto("/transactions/?geo=county:48453");
+    await expect(page.getByText(/NMDB 5%-sampled mortgage property values/i).first()).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("V10 overview and explore housing maintain zero 320px horizontal overflow", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const url of ["/", "/explore/?geo=county:48453&tab=housing", "/explore/?geo=metro_division:35614&tab=housing"]) {
+      await page.goto(url);
+      await expect(page.locator("#main")).toBeVisible({ timeout: 15_000 });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+  });
 });

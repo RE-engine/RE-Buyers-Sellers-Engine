@@ -256,6 +256,13 @@ export default function CoverageCommandCenterPage() {
       href: "/map/?map_geo=metro",
     },
     {
+      domain: "Census & Metro Divisions",
+      status: "available",
+      coverageText: "9 Census divisions · 37 Metro divisions",
+      detail: "FHFA HPI across 9 Census divisions & 37 metro divisions; FHFA NMDB across 9 Census divisions & 33 metro divisions.",
+      href: "/rankings/?rank_geo=census_division&metric=nmdb_outstanding_mortgages",
+    },
+    {
       domain: "Micropolitan Areas",
       status: smallAreaNotBuilt ? "unsupported_level" : microTypeInfo ? "available" : "missing",
       coverageText: smallAreaNotBuilt

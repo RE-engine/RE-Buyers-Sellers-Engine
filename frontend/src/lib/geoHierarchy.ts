@@ -31,6 +31,15 @@ export const GEO_HIERARCHY_LEVELS: GeoLevelMeta[] = [
     routeHref: "/explore/?geo=region:3",
   },
   {
+    type: "census_division",
+    label: "Census division",
+    shortLabel: "Division",
+    idFormat: "1–9 (New England to Pacific)",
+    nestingNote: "Nine Census divisions nesting inside the 4 regions; FHFA HPI & NMDB published cleanly.",
+    backendSupportedToday: true,
+    routeHref: "/explore/?geo=census_division:9",
+  },
+  {
     type: "state",
     label: "State & D.C. / PR",
     shortLabel: "State",
@@ -47,6 +56,15 @@ export const GEO_HIERARCHY_LEVELS: GeoLevelMeta[] = [
     nestingNote: "Crosses state lines in multi-state metros; kept distinct from 2020 vintage.",
     backendSupportedToday: true,
     routeHref: "/map/?map_geo=metro",
+  },
+  {
+    type: "metro_division",
+    label: "Metropolitan division",
+    shortLabel: "Metro Div",
+    idFormat: "5-digit OMB 2023 division code (37 divisions)",
+    nestingNote: "Sub-divisions of the largest divided CBSAs; FHFA HPI & 33 NMDB performance series published without summing into parent CBSAs.",
+    backendSupportedToday: true,
+    routeHref: "/explore/?geo=metro_division:35614",
   },
   {
     type: "micro",
@@ -299,7 +317,7 @@ export function buildGeoBreadcrumbs(
     });
   }
 
-  if (geoType === "county" && metros && metros.length > 0) {
+  if ((geoType === "county" || geoType === "metro_division") && metros && metros.length > 0) {
     const m = metros[0];
     nodes.push({
       label: `${m.cbsa_title} (CBSA ${m.cbsa})`,
@@ -308,6 +326,9 @@ export function buildGeoBreadcrumbs(
       geoType: "metro",
       geoId: m.cbsa,
     });
+  }
+  if (geoType === "metro_division") {
+    warnings.push("Metropolitan division: member counties listed; NMDB division series are not combined into parent metro totals.");
   }
 
   if (geoType === "zcta") {

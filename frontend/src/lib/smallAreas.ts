@@ -13,6 +13,8 @@ export function inferSmallAreaSource(metricCode: string): string {
   if (metricCode.startsWith("fhfa")) return "fhfa_hpi";
   if (metricCode.startsWith("uad_")) return "fhfa_uad";
   if (metricCode.startsWith("bps_")) return "building_permits";
+  if (metricCode.startsWith("lodes_")) return "lehd_lodes";
+  if (metricCode.startsWith("property_")) return "property_records";
   return "acs";
 }
 
@@ -120,6 +122,7 @@ export const TRACT_FHFA_UAD_METRICS = [
   "uad_appraisal_count",
   "uad_contract_to_appraised_ratio",
   "uad_appraised_below_contract_share",
+  "lodes_jobs",
 ];
 export const PERMIT_OFFICE_METRICS = ["bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus"];
 

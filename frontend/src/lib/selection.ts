@@ -16,9 +16,9 @@ export interface ExtendedGeoRef {
   id: string;
 }
 
-const GEO_RE = /^(nation|region|state|county|metro|school_district_unified|school_district_elementary|school_district_secondary):(\d{1,12})$/;
+const GEO_RE = /^(nation|region|census_division|state|county|metro|metro_division|school_district_unified|school_district_elementary|school_district_secondary):(\d{1,12})$/;
 const EXTENDED_GEO_RE =
-  /^(nation|region|state|county|metro|micro|county_subdivision|place|zcta|zip|zip3|tract|block_group|permit_office|school_district_unified|school_district_elementary|school_district_secondary|attendance_zone|parcel):([A-Za-z0-9._-]{1,40})$/;
+  /^(nation|region|census_division|state|county|metro|metro_division|micro|county_subdivision|place|zcta|zip|zip3|tract|block_group|permit_office|school_district_unified|school_district_elementary|school_district_secondary|attendance_zone|parcel):([A-Za-z0-9._-]{1,40})$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SNAP_RE = /^snap-[0-9a-f]{16}$/;
 const SHARED = ["geo", "as_of", "snapshot"] as const;

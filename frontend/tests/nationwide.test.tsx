@@ -12,12 +12,12 @@ import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { MetricCard } from "@/components/MetricCard";
 import { PropertyArchitecturePanel } from "@/components/PropertyArchitecturePanel";
 import { VirtualTable } from "@/components/VirtualTable";
-import { flagText, formatObservationValue, formatValue, missingReasonText, productName, sourceName } from "@/lib/format";
+import { flagText, formatObservationValue, formatValue, GEO_TYPE_LABEL, missingReasonText, productName, sourceName } from "@/lib/format";
 import { NATIONWIDE_SOURCE_REGISTRY } from "@/lib/nationwideCatalog";
 import { buildGeoBreadcrumbs, GEO_HIERARCHY_LEVELS, geoHrefForExtendedKey } from "@/lib/geoHierarchy";
 import { mergeLiveJurisdictions } from "@/lib/propertyAdapters";
 import { parseExtendedGeo, parseGeo } from "@/lib/selection";
-import { filterSmallAreaByAsOf, smallAreaLatestToObservation, smallAreaSeriesToSegments } from "@/lib/smallAreas";
+import { filterSmallAreaByAsOf, inferSmallAreaSource, smallAreaLatestToObservation, smallAreaSeriesToSegments } from "@/lib/smallAreas";
 import { bboxIntersects, bboxOfGeometry, REGION_BOUNDS, simplifyGeometry } from "@/maps/geometryScale";
 import type { Comparison, Envelope, Observation, SmallAreaLatestValue, SmallAreaSeriesRow } from "@/types/api";
 
@@ -180,7 +180,7 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
     u3();
 
     const { unmount: u4 } = render(<PropertyTransactionsPage />);
-    expect(screen.getByText(/Assessed values, appraised values \(UAD\), asking prices, and ACS owner estimates are never treated as recorded sale prices/i)).toBeInTheDocument();
+    expect(screen.getByText(/never treated as recorded sale prices/i)).toBeInTheDocument();
     u4();
 
     const { unmount: u5 } = render(<ParcelExplorerPage />);
@@ -377,6 +377,9 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
 
     const byId = new Map(NATIONWIDE_SOURCE_REGISTRY.map((s) => [s.sourceId, s]));
     expect(byId.get("property_records")?.accessClass).toBe("public_integrated");
+    expect(byId.get("fhfa_nmdb")?.accessClass).toBe("public_integrated");
+    expect(byId.get("fhfa_loan_limits")?.accessClass).toBe("public_integrated");
+    expect(byId.get("lehd_lodes")?.accessClass).toBe("public_integrated");
     for (const nextId of [
       "cook_county_sales",
       "allegheny_county_sales",
@@ -384,14 +387,39 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
       "philadelphia_opa",
       "king_county_sales",
       "metrogis_parcels",
-      "fhfa_nmdb",
-      "fhfa_loan_limits",
       "fhfa_hpi_archive",
     ]) {
       expect(byId.get(nextId)?.accessClass).toBe("public_deferred");
     }
     expect(missingReasonText("below_display_threshold")).toContain("< 30");
     expect(missingReasonText("outside_as_of_cutoff")).toContain("as_of");
+  });
+
+  it("supports V10 census_division, metro_division, LODES workplace stats, and NMDB unit/suppression semantics", () => {
+    expect(GEO_TYPE_LABEL.census_division).toBe("Census division");
+    expect(GEO_TYPE_LABEL.metro_division).toBe("Metropolitan division");
+    expect(sourceName("lehd_lodes")).toContain("LEHD LODES8");
+    expect(productName("lodes_wac")).toContain("LEHD LODES8");
+    expect(inferSmallAreaSource("lodes_jobs")).toBe("lehd_lodes");
+    expect(inferSmallAreaSource("lodes_jobs_by_earnings")).toBe("lehd_lodes");
+    expect(parseGeo("census_division:9")).toEqual({ type: "census_division", id: "9" });
+    expect(parseGeo("metro_division:35614")).toEqual({ type: "metro_division", id: "35614" });
+    expect(parseExtendedGeo("metro_division:35614")).toEqual({ type: "metro_division", id: "35614" });
+
+    const divCrumbs = buildGeoBreadcrumbs("metro_division", "35614", "New York-Jersey City-White Plains, NY-NJ", [
+      { cbsa: "35620", cbsa_title: "New York-Newark-Jersey City, NY-NJ" },
+    ]);
+    expect(divCrumbs.nodes.some((n) => n.geoType === "metro" && n.geoId === "35620")).toBe(true);
+    expect(divCrumbs.warnings[0]).toContain("not combined into parent metro");
+
+    expect(formatValue(12450.5, "billion USD")).toBe("$12,450.5B");
+    expect(formatValue(4520, "million USD")).toBe("$4,520M");
+    expect(formatValue(42.5, "years")).toBe("42.5 yrs");
+    expect(formatValue(756, "score")).toBe("756");
+    expect(formatValue(null, "percent")).toBe("Unavailable");
+    expect(flagText("nmdb_5pct_sample")).toContain("5% credit-bureau sample");
+    expect(flagText("not_sale_price")).toContain("not all-buyer recorded sale price");
+    expect(flagText("workplace_based")).toContain("not resident labor force");
   });
 
   it("scales dynamically across live, prepared V10, and newly added jurisdictions with 5-way price semantics", () => {

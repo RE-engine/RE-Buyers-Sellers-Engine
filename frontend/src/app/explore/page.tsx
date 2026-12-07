@@ -76,6 +76,39 @@ const CENSUS_NEW_HOME_METRICS = [
 ];
 const HPI = ["fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"];
 const COUNTY_HPI = ["fhfa_hpi_county_annual_change", "fhfa_hpi_county_2000_base"];
+const NMDB_STOCK_METRICS: [string, string][] = [
+  ["nmdb_outstanding_mortgages", ""],
+  ["nmdb_outstanding_balance", ""],
+  ["nmdb_avg_outstanding_rate", ""],
+  ["nmdb_avg_mark_to_market_ltv", ""],
+  ["nmdb_avg_credit_score", ""],
+  ["nmdb_avg_mortgage_payment", ""],
+  ["nmdb_share_rate_below_3", ""],
+  ["nmdb_share_rate_6_plus", ""],
+  ["nmdb_share_ltv_over_100", ""],
+  ["nmdb_share_30_89_days_past_due", ""],
+  ["nmdb_share_90_plus_days_past_due", ""],
+  ["nmdb_share_foreclosure_bankruptcy", ""],
+  ["nmdb_share_forbearance", ""],
+  ["nmdb_originations", "all"],
+  ["nmdb_avg_origination_amount", "all"],
+  ["nmdb_avg_origination_property_value", "all"],
+  ["nmdb_avg_origination_rate", "purchase"],
+  ["nmdb_first_time_buyer_share", "purchase"],
+  ["nmdb_refinance_share", "all"],
+];
+const LOAN_LIMIT_METRICS = [
+  "fhfa_conforming_loan_limit",
+  "fhfa_conforming_loan_limit_2unit",
+  "fhfa_conforming_loan_limit_3unit",
+  "fhfa_conforming_loan_limit_4unit",
+];
+const LODES_WORKPLACE_METRICS: [string, string][] = [
+  ["lodes_jobs", ""],
+  ["lodes_jobs_by_earnings", "earnings_le_1250"],
+  ["lodes_jobs_by_earnings", "earnings_1251_3333"],
+  ["lodes_jobs_by_earnings", "earnings_gt_3333"],
+];
 const LABOR: [string, string][] = [["bls_unemployment_rate", "monthly"], ["bls_unemployment_rate", ""], ["bls_labor_force", "monthly"], ["bls_employed", "monthly"]];
 const RDC_LISTING = [
   "rdc_active_listing_count",
@@ -560,6 +593,45 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
               </div>
             </section>
           )}
+          {NMDB_STOCK_METRICS.some(([c, cat]) => pick(c, cat)) && (
+            <section aria-label="FHFA NMDB sampled mortgage statistics" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                FHFA National Mortgage Database (NMDB) — 5% Credit-Bureau Sample (Not Recorded Sale Prices; Null Means Suppressed/Unpublished)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {NMDB_STOCK_METRICS.map(([c, cat]) => {
+                  const o = pick(c, cat);
+                  return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)}${cat ? ` (${cat})` : ""}`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {LOAN_LIMIT_METRICS.some((c) => pick(c)) && (
+            <section aria-label="FHFA conforming loan limits" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                FHFA Conforming Loan Limits (Statutory Caps by Acquisition Year)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {LOAN_LIMIT_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {LODES_WORKPLACE_METRICS.some(([c, cat]) => pick(c, cat)) && (
+            <section aria-label="Census LEHD LODES workplace jobs" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                Census LEHD LODES8 Workplace Employment (Jobs Located Here — Not Residents)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {LODES_WORKPLACE_METRICS.map(([c, cat]) => {
+                  const o = pick(c, cat);
+                  return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)}${cat ? ` (${cat.replaceAll("_", " ")})` : ""}`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
         </div>
       );
     case "migration":
@@ -790,8 +862,13 @@ function SignalsTab({ geo, names }: { geo: GeoRef; names: (c: string) => string 
 
 function TrendsTab({ geo, profile, names }: { geo: GeoRef; profile: Observation[]; names: (c: string) => string }) {
   const sel = useSelection();
-  const options = [...new Map(profile.filter((o) => o.category === "" || o.category === "quarterly" || o.category === "monthly" || o.category === "weekly").map((o) => [`${o.metric_code}|${o.category}`, o])).values()]
-    .sort((a, b) => names(a.metric_code).localeCompare(names(b.metric_code)));
+  const options = [
+    ...new Map(
+      profile
+        .filter((o) => !o.metric_code.endsWith("_distribution") && !o.category.startsWith("naics_"))
+        .map((o) => [`${o.metric_code}|${o.category}`, o]),
+    ).values(),
+  ].sort((a, b) => names(a.metric_code).localeCompare(names(b.metric_code)));
   const optionKeys = new Set(options.map((o) => `${o.metric_code}|${o.category}`));
   const chosen = sel.get("metric") ?? "pep_population";
   const opt = options.find((o) => `${o.metric_code}|${o.category}` === chosen || o.metric_code === chosen) ?? options[0];
@@ -802,10 +879,10 @@ function TrendsTab({ geo, profile, names }: { geo: GeoRef; profile: Observation[
     <div className="space-y-3">
       <div className="panel p-3 space-y-2.5">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+          <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Measure
             <select
-              className="control-input max-w-md"
+              className="control-input max-w-[min(28rem,100%)] min-w-0"
               value={opt ? `${opt.metric_code}|${opt.category}` : ""}
               onChange={(e) => sel.update({ metric: e.target.value })}
             >

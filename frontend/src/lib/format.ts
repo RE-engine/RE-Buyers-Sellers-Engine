@@ -39,6 +39,8 @@ export function formatValue(value: number | null | undefined, unit: string | nul
       return `${usd.format(value)}/mo`;
     case "year":
       return String(Math.round(value));
+    case "years":
+      return `${dec1.format(value)} yrs`;
     case "thousand":
       return count.format(value * 1000);
     case "months":
@@ -47,6 +49,13 @@ export function formatValue(value: number | null | undefined, unit: string | nul
       return `${usd.format(value)}/sq ft`;
     case "thousand USD":
       return usd.format(value * 1000);
+    case "million USD":
+      return `$${count.format(value)}M`;
+    case "billion USD":
+      return `$${dec1.format(value)}B`;
+    case "score":
+    case "jobs":
+      return count.format(value);
     case "ratio":
     case "persons per household":
       return dec2.format(value);
@@ -113,6 +122,7 @@ const PRODUCTS: Record<string, string> = {
   fhfa_hpi_archive: "FHFA Historical Archive Vintages",
   fhfa_loan_limits: "FHFA Conforming Loan Limits",
   loan_limits: "FHFA Conforming Loan Limits",
+  lodes_wac: "Census LEHD LODES8 Workplace Jobs",
   property_dc: "D.C. OTR Property Sales & CAMA",
   property_fl: "Florida DOR SDF Sales & Rolls",
   property_md: "Maryland SDAT Parcel Rolls",
@@ -153,6 +163,7 @@ const SOURCES: Record<string, string> = {
   census_hvs: "Census Housing Vacancies & Homeownership (CPS/HVS)",
   fhfa_nmdb: "FHFA National Mortgage Database (NMDB)",
   fhfa_loan_limits: "FHFA Conforming Loan Limits (CLL)",
+  lehd_lodes: "Census LEHD LODES8 Workplace Jobs",
   fhfa_hpi_archive: "FHFA HPI Historical Archive Vintages",
   wayback_fhfa: "Internet Archive FHFA Vintages (Unverified Dates)",
   cook_county_sales: "Cook County, IL Assessor Parcel Sales (Adapter Ready)",
@@ -170,9 +181,11 @@ export function sourceName(s: string): string {
 export const GEO_TYPE_LABEL: Record<string, string> = {
   nation: "Nation",
   region: "Census region",
+  census_division: "Census division",
   state: "State",
   county: "County",
   metro: "Metro area",
+  metro_division: "Metropolitan division",
   micro: "Micropolitan area",
   county_subdivision: "Town / township (county subdivision)",
   place: "City / place",
@@ -275,6 +288,13 @@ const FLAG_TEXT: Record<string, string> = {
   archive_crawl_unverified_pub_date: "Wayback archive capture timestamp only — publication date unverified for strict as_of",
   suppressed_by_source: "Suppressed by source for disclosure/sample protection",
   last_sale_only_no_full_deed_history: "Roll holds latest sale per parcel only (no multi-year deed history)",
+  nmdb_5pct_sample: "5% credit-bureau sample of closed-end first-lien mortgages (not a census)",
+  sample_estimate: "Sampled survey/credit-bureau estimate (subject to sampling variance)",
+  not_sale_price: "Purchase price or appraisal of mortgaged homes only — not all-buyer recorded sale price",
+  loan_count_weighted: "Loan-count weighted mean (NMDB VALUE1)",
+  workplace_based: "Workplace location (jobs located here — not resident labor force)",
+  lodes8_all_jobs: "LEHD LODES8 All Jobs (private + public WAC benchmark)",
+  calendar_year_of_acquisition: "Statutory limit applies to mortgages acquired in calendar year",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */
@@ -346,6 +366,23 @@ export const FREQUENCY_OPTIONS_BY_METRIC: Record<string, { value: string; label:
   ],
   uad_contract_to_appraised_ratio: [{ value: "purchase", label: "Purchase appraisals" }],
   uad_appraised_below_contract_share: [{ value: "purchase", label: "Purchase appraisals" }],
+  nmdb_originations: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_origination_volume: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_amount: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_property_value: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_ltv: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_dti: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_credit_score: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_rate: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_payment: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_borrower_age: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_first_time_buyer_share: [{ value: "purchase", label: "Purchase" }],
+  nmdb_refinance_share: [{ value: "all", label: "All mortgages" }],
+  lodes_jobs_by_earnings: [
+    { value: "earnings_le_1250", label: "<= $1,250/mo" },
+    { value: "earnings_1251_3333", label: "$1,251–$3,333/mo" },
+    { value: "earnings_gt_3333", label: "> $3,333/mo" },
+  ],
 };
 
 export function defaultCategoryForMetric(metric: string, requested?: string | null): string {
