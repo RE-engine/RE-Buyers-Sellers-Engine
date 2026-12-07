@@ -72,7 +72,20 @@ export default function ComparePage() {
       {!ready && <p className="text-sm text-ink-2">Add at least two markets (up to five) to compare them on one release.</p>}
       {ready && (
         <Async state={cmp} empty="No single release covers every selected market for this measure. Try ACS 5-year for small geographies, or remove a market.">
-          {(env) => <CompareResult env={env} metricName={metrics.name(metric)} unit={metrics.byCode[metric]?.unit ?? ""} />}
+          {(env) => (
+            <>
+              <a
+                className="inline-block rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
+                href={apiUrl("/compare/export.csv", {
+                  geo: geos, metric, product: env.data.product, as_of: env.available_as_of, snapshot_id: env.snapshot_id,
+                })}
+                download
+              >
+                Export comparison values (CSV)
+              </a>
+              <CompareResult env={env} metricName={metrics.name(metric)} unit={metrics.byCode[metric]?.unit ?? ""} />
+            </>
+          )}
         </Async>
       )}
     </div>

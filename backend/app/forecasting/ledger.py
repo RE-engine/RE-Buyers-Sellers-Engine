@@ -161,14 +161,29 @@ def score(entries: list[tuple], truth: dict[tuple[str, str, int], float]) -> lis
     return out
 
 
-def summary(data_dir: Path) -> dict:
-    """Ledger-wide facts for the API: files, the first snapshot by issue time, and integrity problems."""
+def summary(data_dir: Path, *, pending_snapshot: str | None = None) -> dict:
+    """Ledger-wide facts, with optional pending counts for the first forecast issuance."""
     ok, problems = verify(data_dir, adopt=False)
     first = None
+    pending: dict[str, list[dict]] = {}
     if ok:
         con = duckdb.connect()
+        paths = [str(f) for f in ok]
         first = con.execute("SELECT training_snapshot, min(issued_at) FROM read_parquet(?, union_by_name = true) "
-                            "GROUP BY 1 ORDER BY 2, 1 LIMIT 1", [[str(f) for f in ok]]).fetchone()
+                            "GROUP BY 1 ORDER BY 2, 1 LIMIT 1", [paths]).fetchone()
+        if pending_snapshot is not None and first and first[0] == pending_snapshot:
+            for target, horizon, count, next_period in con.execute("""
+                SELECT target, horizon, count(*), min(target_period) FROM (
+                    SELECT target, horizon, CAST(target_period AS DATE)::VARCHAR AS target_period
+                    FROM read_parquet(?, union_by_name = true)
+                    WHERE training_snapshot = ? AND role = 'published'
+                    QUALIFY row_number() OVER (PARTITION BY target, geo, origin_period, horizon ORDER BY issued_at) = 1
+                ) GROUP BY target, horizon ORDER BY target, horizon
+                """, [paths, pending_snapshot]).fetchall():
+                pending.setdefault(target, []).append({"horizon": horizon, "pending": count, "next_target_period": next_period,
+                                                     "matured": 0, "matured_origins": 0, "mae_log": None, "interval_coverage": None,
+                                                     "paired_with_naive": 0, "skill_vs_naive": None,
+                                                     "dm_stat_vs_naive": None, "dm_pvalue_vs_naive": None})
         con.close()
     return {"ledger_files": len(ok), "first_snapshot": first[0] if first else None, "first_issued_at": first[1] if first else None,
-            "integrity_problems": problems}
+            "integrity_problems": problems} | ({"targets": pending} if pending else {})

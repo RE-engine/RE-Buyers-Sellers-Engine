@@ -45,7 +45,7 @@ function MortgageCoverage({ snapshot }: { snapshot: string }) {
                       <tbody>
                         {releases.map((release) => (
                           <tr key={release}>
-                            <th scope="row">{release}</th>
+                            <th scope="row" className="wrap-anywhere">{release}</th>
                             <td className="num">{(countyCounts.get(release) ?? 0).toLocaleString()}</td>
                             <td className="num">{(metroCounts.get(release) ?? 0).toLocaleString()}</td>
                           </tr>
@@ -127,7 +127,7 @@ export default function OverviewPage() {
         <h2 id="coverage" className="mb-2 text-base font-semibold">
           Coverage to know about
         </h2>
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {(sel.snapshot || health.data?.data_status === "ready") && sid && <MortgageCoverage snapshot={sid} />}
           <Notice kind="info" title="ACS 1-year vs 5-year">
             ACS 1-year covers areas of 65,000+ people; smaller counties and districts use 5-year estimates. The two are never mixed in one
