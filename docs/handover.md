@@ -95,6 +95,21 @@ Verified on snapshot `snap-ad524afffd000e96`, transform version 5, forecast vers
 | Research | No new hypothesis was tested: the 2024+ holdout has already been used once, and reusing it would overfit it. The next honest evidence is the forecast ledger, which has no matured forecasts yet |
 | API contract | All additive; listed in [backend-api-changes-2026-12-06.md](intelligence/backend-api-changes-2026-12-06.md). Antigravity's new screener (client-side over `/map`) and data page (`/data/freshness`) keep working; `/screen` and `/data/quality` are optional server-side replacements |
 
+**Integration candidate v2.** `alex/integration-2026-12-06-v2` (local only, `dbfd1a8`) is `alex/development` at
+`193134c` (Antigravity's five new commits, committed, clean tree) merged with this branch. No conflicts; this branch
+changes no frontend file. `validate.sh --audit` on it, against this branch's v5 build: lockfile, 306 backend tests,
+typecheck, 42 frontend unit tests, build, route sweep and both dependency audits pass. The browser suite has 47 passed,
+1 skipped and **13 failed, all in frontend markup**:
+
+| Failing checks | Cause | Fix (frontend, Antigravity) |
+|---|---|---|
+| 10 axe scans (profile tabs, scenarios) | `label-content-name-mismatch` (WCAG 2.5.3): the watch button's `aria-label` "Add to watchlist" does not contain its visible text "☆ Watch" (`frontend/src/components/Shell.tsx:166-169`) | Drop the `aria-label`, or start it with the visible words ("Watch: add to watchlist") |
+| 1 axe scan (forecasts) | The same rule on an element styled `hover:text-ink` | Make its accessible name contain its visible text |
+| 2 reflow checks at 320 px (profile peers, indices) | Unchanged from the second pass: tables without a horizontal scroll wrapper; the "Min population" select | `overflow-x-auto` wrapper; let the select shrink |
+
+These are not backend regressions. They do not weaken any test, and none was skipped to pass. Until they are fixed,
+the candidate is not ready to fast-forward `alex/development`, and doing so needs the owner's approval in any case.
+
 ## Final corrective pass (Antigravity release audit)
 
 Each finding was reproduced by a regression test that failed on the old code. Commits: `2aba91d` expansion as-of views, `ddf00eb` CCD 052 ZIP member, `24a1d65` school district as-of flags, re-ranking and `change_metric` validation, `ac8c8fa` SQL path quoting, `de6774d` FHFA summary keys with frequency; the docs commit follows. Details in [progress.md](progress.md#final-corrective-pass-2026-12-06).
