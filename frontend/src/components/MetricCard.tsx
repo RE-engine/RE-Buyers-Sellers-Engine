@@ -40,10 +40,15 @@ export function MetricCard({ obs, name, caveat }: { obs: Observation; name: stri
         <p className="text-[11px] text-ink-2">
           {productName(obs.product)} · {obs.period_label} · {sourceName(obs.source_id)}
         </p>
-        <p className="text-[11px] text-ink-2">
+        <p className="text-[11px] text-ink-2" title={obs.availability_basis ? `Availability basis: ${obs.availability_basis}` : undefined}>
           Available from{" "}
           {obs.available_from ? (
-            formatDate(obs.available_from)
+            <>
+              {formatDate(obs.available_from)}
+              {obs.availability_basis && obs.availability_basis !== "publication_date" && (
+                <span className="ml-1 text-[10px] text-ink-2">({obs.availability_basis.replaceAll("_", " ")})</span>
+              )}
+            </>
           ) : (
             <span title="No verified publication date recorded; excluded when an as-of date filter is active.">
               Unknown (excluded by strict as-of cutoff)

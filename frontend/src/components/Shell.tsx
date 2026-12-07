@@ -164,9 +164,9 @@ function ShellInner({ children }: { children: ReactNode }) {
                         className={ws.isWatched(activeGeoKey) ? "text-warn" : "text-ink-2 hover:text-ink"}
                         onClick={() => ws.toggleWatchlist(activeGeoKey, geoName ?? sel.geo!.id)}
                         title={ws.isWatched(activeGeoKey) ? "Remove from watchlist" : "Add to watchlist"}
-                        aria-label={ws.isWatched(activeGeoKey) ? "Remove from watchlist" : "Add to watchlist"}
                       >
-                        {ws.isWatched(activeGeoKey) ? "★ Watched" : "☆ Watch"}
+                        <span aria-hidden="true">{ws.isWatched(activeGeoKey) ? "★" : "☆"}</span>{" "}
+                        {ws.isWatched(activeGeoKey) ? "Watched" : "Watch"}
                       </button>
                       <button
                         type="button"

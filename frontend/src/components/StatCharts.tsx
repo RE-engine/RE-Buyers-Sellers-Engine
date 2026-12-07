@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { formatValue } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
-import type { Envelope, GeoType, MapValue } from "@/types/api";
+import type { DistributionAnalyticsData, Envelope, GeoType, MapValue, RelationshipAnalyticsData } from "@/types/api";
 
 export interface ScatterPoint {
   geoId: string;
@@ -419,5 +419,203 @@ export function ForecastEvaluationPanel() {
         </table>
       </div>
     </section>
+  );
+}
+
+function tokenOf(metric: string, category: string) {
+  return category ? `${metric}@${category}` : metric;
+}
+
+export function ServerDistributionPanel({
+  metric,
+  category,
+  geoType,
+  state,
+  reliability,
+  unit,
+  label,
+  fallbackRows,
+  names,
+}: {
+  metric: string;
+  category: string;
+  geoType: "state" | "county" | "metro";
+  state: string | null;
+  reliability: "exclude_unreliable" | "include_all";
+  unit?: string | null;
+  label: string;
+  fallbackRows: MapValue[];
+  names: Map<string, string>;
+}) {
+  const sel = useSelection();
+  const res = useApi<Envelope<DistributionAnalyticsData>>(
+    apiUrl("/analytics/distribution", {
+      metric: tokenOf(metric, category),
+      geo_type: geoType,
+      state,
+      reliability,
+      bins: 12,
+      outliers: 12,
+      ...sel.apiParams,
+    }),
+  );
+
+  if (res.error && (res.error.status === 404 || res.error.code === "http_error")) {
+    return fallbackRows.length >= 30 ? (
+      <ValueHistogram rows={fallbackRows} label={label} unit={unit} geoType={geoType} names={names} />
+    ) : (
+      <p className="text-xs text-ink-2">Distribution summary withheld below 30 geographies (minimum sample safeguard).</p>
+    );
+  }
+  if (res.loading) return <p className="text-xs text-ink-2">Computing distribution statistics…</p>;
+  if (!res.data) return null;
+
+  const d = res.data.data;
+  if (d.withheld || !d.statistics) {
+    return (
+      <p className="text-xs text-ink-2">
+        Distribution withheld ({d.n} published geographies; minimum {d.minimum_n} required: {d.withheld ?? "sample too small"}).
+      </p>
+    );
+  }
+  const s = d.statistics;
+  const maxC = Math.max(...s.histogram.map((b) => b.count), 1);
+
+  return (
+    <div className="space-y-2.5 text-xs">
+      <div className="flex flex-wrap gap-3 text-ink-2 tabular">
+        <span>n = <strong className="text-ink">{s.n.toLocaleString()}</strong></span>
+        <span>CV&gt;30% excluded <strong className="text-ink">{d.excluded_unreliable}</strong></span>
+        <span>P25 <strong className="text-ink">{formatValue(s.percentiles.p25, unit)}</strong></span>
+        <span>Median <strong className="text-ink">{formatValue(s.percentiles.p50, unit)}</strong></span>
+        <span>P75 <strong className="text-ink">{formatValue(s.percentiles.p75, unit)}</strong></span>
+        <span>Skewness <strong className="text-ink">{s.skewness !== null ? s.skewness.toFixed(2) : "—"}</strong></span>
+      </div>
+
+      <svg viewBox="0 0 600 130" className="w-full max-w-2xl rounded border border-line bg-surface-2" role="img" aria-label={`${label} distribution histogram`}>
+        {s.histogram.map((b, i) => {
+          const bw = 540 / s.histogram.length;
+          const bh = (b.count / maxC) * 88;
+          return (
+            <rect key={i} x={30 + i * bw + 1} y={102 - bh} width={Math.max(4, bw - 2)} height={bh} fill="#58a6ff" rx={1}>
+              <title>{`${formatValue(b.from, unit)} – ${formatValue(b.to, unit)}: ${b.count} geographies`}</title>
+            </rect>
+          );
+        })}
+        <line x1={30} y1={102} x2={570} y2={102} stroke="#4d5c73" />
+        <text x={30} y={118} fill="#9aa8bc" fontSize="10">{formatValue(s.min, unit)}</text>
+        <text x={570} y={118} textAnchor="end" fill="#9aa8bc" fontSize="10">{formatValue(s.max, unit)}</text>
+      </svg>
+
+      {d.outliers.length > 0 && (
+        <div>
+          <p className="font-semibold text-ink-2 mb-1">
+            Robust Outliers ({d.outlier_rule ?? "|modified z| > 3.5"} · {d.outliers_total ?? d.outliers.length} total):
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {d.outliers.slice(0, 8).map((o) => (
+              <Link
+                key={o.geo_id}
+                href={sel.href("/explore/", { geo: `${geoType}:${o.geo_id}` })}
+                className="rounded border border-warn/40 bg-warn-soft px-2 py-0.5 text-[11px] text-warn hover:underline tabular"
+              >
+                {o.name ?? o.geo_id}: {formatValue(o.value, unit)} (z={o.modified_z.toFixed(1)})
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ServerRelationshipPanel({
+  xMetric,
+  xCat,
+  yMetric,
+  yCat,
+  xLabel,
+  yLabel,
+  xUnit,
+  yUnit,
+  geoType,
+  state,
+  reliability,
+  fallbackPoints,
+}: {
+  xMetric: string;
+  xCat: string;
+  yMetric: string;
+  yCat: string;
+  xLabel: string;
+  yLabel: string;
+  xUnit?: string | null;
+  yUnit?: string | null;
+  geoType: "state" | "county" | "metro";
+  state: string | null;
+  reliability: "exclude_unreliable" | "include_all";
+  fallbackPoints: ScatterPoint[];
+}) {
+  const sel = useSelection();
+  const tx = tokenOf(xMetric, xCat);
+  const ty = tokenOf(yMetric, yCat);
+  const res = useApi<Envelope<RelationshipAnalyticsData>>(
+    tx !== ty
+      ? apiUrl("/analytics/relationship", {
+          x: tx,
+          y: ty,
+          geo_type: geoType,
+          state,
+          reliability,
+          points: true,
+          ...sel.apiParams,
+        })
+      : null,
+  );
+
+  if (tx === ty) return <p className="text-xs text-ink-2">Choose two distinct indicators to compute cross-market correlation.</p>;
+  if (res.error && (res.error.status === 404 || res.error.code === "http_error")) {
+    return fallbackPoints.length >= 30 ? (
+      <CrossMarketScatter points={fallbackPoints} xLabel={xLabel} yLabel={yLabel} xUnit={xUnit} yUnit={yUnit} geoType={geoType} />
+    ) : (
+      <p className="text-xs text-ink-2">Cross-market correlation withheld below 30 geographies (minimum sample safeguard).</p>
+    );
+  }
+  if (res.loading) return <p className="text-xs text-ink-2">Computing Pearson/Spearman correlation…</p>;
+  if (!res.data) return null;
+
+  const d = res.data.data;
+  if (d.withheld || !d.association) {
+    return (
+      <p className="text-xs text-ink-2">
+        Correlation withheld ({d.n} overlapping geographies; minimum {d.minimum_n} required: {d.withheld ?? "sample too small"}).
+      </p>
+    );
+  }
+
+  const pts: ScatterPoint[] = d.points.map((p) => ({
+    geoId: p.geo_id,
+    name: p.name ?? p.geo_id,
+    x: p.x,
+    y: p.y,
+    active: sel.geo?.type === geoType && sel.geo.id === p.geo_id,
+  }));
+
+  return (
+    <div className="space-y-2">
+      {d.period_mismatch && (
+        <p className="text-[11px] text-warn">
+          <strong>Period mismatch:</strong> {d.period_mismatch}.
+        </p>
+      )}
+      {d.association.pearson_r !== null && d.association.pearson_ci95 && (
+        <p className="text-[11px] text-ink-2 tabular">
+          Server Pearson r = <strong className="text-ink">{d.association.pearson_r.toFixed(3)}</strong> (95% Fisher-z CI{" "}
+          {d.association.pearson_ci95[0].toFixed(3)} to {d.association.pearson_ci95[1].toFixed(3)}) · Spearman ρ ={" "}
+          <strong className="text-ink">{d.association.spearman_rho?.toFixed(3) ?? "—"}</strong>
+        </p>
+      )}
+      <CrossMarketScatter points={pts} xLabel={xLabel} yLabel={yLabel} xUnit={xUnit} yUnit={yUnit} geoType={geoType} />
+    </div>
   );
 }

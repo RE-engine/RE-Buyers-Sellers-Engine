@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMetrics } from "@/components/Async";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
-import { CrossMarketScatter, ValueHistogram } from "@/components/StatCharts";
+import { ServerDistributionPanel, ServerRelationshipPanel } from "@/components/StatCharts";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import {
   defaultCategoryForMetric,
@@ -30,7 +30,7 @@ import {
 } from "@/lib/workspace";
 import type { Boundaries } from "@/maps/MarketMap";
 import { apiUrl, getJson, useApi } from "@/services/api";
-import type { Envelope, MapData, MapValue } from "@/types/api";
+import type { Envelope, MapData, MapValue, ScreenData } from "@/types/api";
 
 const SCREEN_GEOS: ScreenGeoType[] = ["metro", "county", "state"];
 const DISTRIBUTIONS = /_distribution$/;
@@ -386,7 +386,47 @@ export default function ScreenerPage() {
     return [...s];
   }, [layers]);
 
-  const snapId = Object.values(layers).find((l) => l.snapshotId)?.snapshotId ?? sel.snapshot ?? "";
+  const serverScreenQuery = useMemo(() => {
+    if (config.watchlistOnly || config.reliabilityMode === "reliable_only") return null;
+    const filters: string[] = [];
+    if (config.minPop > 0) filters.push(`pep_population:gte:${config.minPop}`);
+    for (const r of config.rules) {
+      const cat = defaultCategoryForMetric(r.metric, r.category);
+      const tok = cat ? `${r.metric}@${cat}` : r.metric;
+      if (r.min.trim() !== "" && Number.isFinite(Number(r.min))) filters.push(`${tok}:gte:${Number(r.min)}`);
+      if (r.max.trim() !== "" && Number.isFinite(Number(r.max))) filters.push(`${tok}:lte:${Number(r.max)}`);
+    }
+    if (!filters.length || filters.length > 6) return null;
+    const cols = allColumns.map((c) => (c.category ? `${c.metric}@${c.category}` : c.metric));
+    const sortCol = allColumns.find((c) => c.key === config.sortBy || c.metric === config.sortBy);
+    const sortToken = sortCol
+      ? `${sortCol.category ? `${sortCol.metric}@${sortCol.category}` : sortCol.metric}:${config.sortDir}`
+      : config.minPop > 0
+        ? `pep_population:${config.sortDir}`
+        : null;
+    return {
+      geo_type: config.geoType,
+      state: config.geoType === "county" ? config.state : null,
+      filter: filters,
+      column: cols.slice(0, 8),
+      sort: sortToken ? [sortToken] : [],
+      reliability: config.reliabilityMode === "all" ? "include_all" : "exclude_unreliable",
+      limit: PAGE_SIZE,
+      offset: page * PAGE_SIZE,
+      ...sel.apiParams,
+    };
+  }, [config, allColumns, page, sel.apiParams]);
+
+  const serverScreen = useApi<Envelope<ScreenData>>(serverScreenQuery ? apiUrl("/screen", serverScreenQuery) : null);
+  const usingServerScreen = Boolean(serverScreen.data && !serverScreen.error);
+
+  const exportedCsvHref = useMemo(() => {
+    if (!usingServerScreen || !serverScreenQuery) return null;
+    const { limit: _l, offset: _o, ...rest } = serverScreenQuery;
+    return apiUrl("/screen.csv", rest);
+  }, [usingServerScreen, serverScreenQuery]);
+
+  const snapId = serverScreen.data?.snapshot_id ?? Object.values(layers).find((l) => l.snapshotId)?.snapshotId ?? sel.snapshot ?? "";
 
   return (
     <div className="space-y-4">
@@ -413,11 +453,16 @@ export default function ScreenerPage() {
           >
             Copy Shareable URL
           </button>
-          <button
-            type="button"
-            className="btn-terminal border-accent bg-accent-soft font-semibold"
-            disabled={screened.length === 0}
-            onClick={() => {
+          {exportedCsvHref ? (
+            <a href={exportedCsvHref} download className="btn-terminal border-accent bg-accent-soft font-semibold">
+              Export CSV ({serverScreen.data!.data.matched})
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="btn-terminal border-accent bg-accent-soft font-semibold"
+              disabled={screened.length === 0}
+              onClick={() => {
               const headers = [
                 "geo_type",
                 "geo_id",
@@ -451,6 +496,7 @@ export default function ScreenerPage() {
           >
             Export CSV ({screened.length})
           </button>
+          )}
         </div>
       </div>
 
@@ -819,11 +865,15 @@ export default function ScreenerPage() {
                   .map((r) => r.cells[col.key])
                   .filter((c): c is MapValue => !!c);
                 return (
-                  <ValueHistogram
-                    rows={matchedRows}
+                  <ServerDistributionPanel
+                    metric={col.metric}
+                    category={col.category}
+                    geoType={config.geoType}
+                    state={config.geoType === "county" ? config.state : null}
+                    reliability={config.reliabilityMode === "all" ? "include_all" : "exclude_unreliable"}
                     label={metrics.name(col.metric)}
                     unit={layers[col.key]?.data?.unit}
-                    geoType={config.geoType}
+                    fallbackRows={matchedRows}
                     names={geoNames}
                   />
                 );
@@ -856,7 +906,7 @@ export default function ScreenerPage() {
                         <span className="font-semibold text-ink">Cross-Market Scatter (X vs Y)</span>
                         <select
                           aria-label="Scatter Y indicator"
-                          className="control-input py-1"
+                          className="control-input py-1 max-w-[min(20rem,calc(100vw-4rem))] min-w-0"
                           value={Math.min(scatterYIdx, allColumns.length - 1)}
                           onChange={(e) => setScatterYIdx(Number(e.target.value))}
                         >
@@ -867,13 +917,19 @@ export default function ScreenerPage() {
                           ))}
                         </select>
                       </div>
-                      <CrossMarketScatter
-                        points={pts}
+                      <ServerRelationshipPanel
+                        xMetric={cx.metric}
+                        xCat={cx.category}
+                        yMetric={cy.metric}
+                        yCat={cy.category}
                         xLabel={metrics.name(cx.metric)}
                         yLabel={metrics.name(cy.metric)}
                         xUnit={layers[cx.key]?.data?.unit}
                         yUnit={layers[cy.key]?.data?.unit}
                         geoType={config.geoType}
+                        state={config.geoType === "county" ? config.state : null}
+                        reliability={config.reliabilityMode === "all" ? "include_all" : "exclude_unreliable"}
+                        fallbackPoints={pts}
                       />
                     </>
                   );
@@ -894,7 +950,17 @@ export default function ScreenerPage() {
               {loadingLayers ? "Evaluating screen across geographies…" : `${screened.length.toLocaleString()} matching ${GEO_TYPE_LABEL[config.geoType].toLowerCase()}s`}
             </span>
             <p className="text-[11px] text-ink-2">
-              Universe evaluated: {universeIds.length.toLocaleString()} geographies · Snapshot <code>{snapId || "latest"}</code>
+              {usingServerScreen ? (
+                <>
+                  Server screen: <strong>{serverScreen.data!.data.matched.toLocaleString()}</strong> / {serverScreen.data!.data.universe.toLocaleString()} matched
+                  {Object.keys(serverScreen.data!.data.excluded).length > 0 && (
+                    <> · excluded ({Object.entries(serverScreen.data!.data.excluded).map(([k, v]) => `${k}: ${v}`).join(", ")})</>
+                  )}
+                </>
+              ) : (
+                <>Universe evaluated: {universeIds.length.toLocaleString()} geographies</>
+              )}{" "}
+              · Snapshot <code>{snapId || "latest"}</code>
               {sel.asOf && <> · available as of <code>{sel.asOf}</code></>}
             </p>
           </div>
@@ -976,7 +1042,7 @@ export default function ScreenerPage() {
                           className={watched ? "text-warn" : "text-ink-2 hover:text-ink"}
                           onClick={() => ws.toggleWatchlist(row.geoKey, row.name)}
                         >
-                          {watched ? "★" : "☆"}
+                          <span aria-hidden="true">{watched ? "★" : "☆"}</span>
                         </button>
                       </td>
                       <td>

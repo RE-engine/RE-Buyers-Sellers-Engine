@@ -18,6 +18,13 @@ export interface Page {
   total: number;
 }
 
+export interface ExcludedUndatedRelease {
+  source_id: string;
+  release_id: string;
+  availability_basis: string;
+  observations: number;
+}
+
 export interface Envelope<T> {
   snapshot_id: string;
   available_as_of: string | null;
@@ -25,6 +32,7 @@ export interface Envelope<T> {
   data: T;
   page: Page | null;
   notes: string[];
+  excluded_undated_releases?: ExcludedUndatedRelease[] | null;
 }
 
 export interface ApiErrorBody {
@@ -79,6 +87,7 @@ export interface Observation {
   published_at: string | null;
   available_from: string | null;
   first_available_from: string | null;
+  availability_basis?: string;
 }
 
 export type Profile = Record<string, Observation[]>;
@@ -109,6 +118,7 @@ export interface SeriesPoint {
   release_id: string;
   available_from: string | null;
   observation_type: string;
+  availability_basis?: string;
 }
 
 export interface SeriesSegment {
@@ -577,4 +587,192 @@ export interface FreshnessData {
   checked_on: string;
   summary: Record<FreshnessStatus, number>;
   sources: SourceFreshness[];
+}
+
+export interface ScreenValueCell {
+  value: number;
+  moe: number | null;
+  reliability: Reliability | null;
+  flags: string[];
+}
+
+export interface ScreenReleaseMeta {
+  metric: string;
+  category: string;
+  release_id: string;
+  period_end: string;
+  period_label: string;
+  product: string;
+  source_id: string;
+  geographies_with_value: number;
+}
+
+export interface ScreenData {
+  config: {
+    geo_type: "state" | "county" | "metro";
+    geo_vintage: string;
+    state: string | null;
+    acs_product: string;
+    reliability: "exclude_unreliable" | "include_all";
+    filters: string[];
+    columns: string[];
+    sort: string[];
+    as_of: string | null;
+    snapshot_id: string;
+  };
+  releases: Record<string, ScreenReleaseMeta>;
+  universe: number;
+  matched: number;
+  excluded: Record<string, number>;
+  rows: { geo_id: string; name: string | null; values: Record<string, ScreenValueCell | null> }[];
+}
+
+export interface DistributionAnalyticsData {
+  metric: string;
+  geo_type: "state" | "county" | "metro";
+  state: string | null;
+  release: ScreenReleaseMeta;
+  excluded_unreliable: number;
+  n: number;
+  minimum_n: number;
+  withheld?: string;
+  statistics: {
+    n: number;
+    mean: number;
+    sd: number | null;
+    min: number;
+    max: number;
+    percentiles: Record<string, number>;
+    iqr: number;
+    skewness: number | null;
+    histogram: { from: number; to: number; count: number }[];
+  } | null;
+  outliers_total?: number;
+  outlier_rule?: string;
+  outliers: { geo_id: string; name: string | null; value: number; modified_z: number }[];
+}
+
+export interface RelationshipAnalyticsData {
+  x: string;
+  y: string;
+  geo_type: "state" | "county" | "metro";
+  state: string | null;
+  releases: { x: ScreenReleaseMeta; y: ScreenReleaseMeta };
+  excluded_unreliable: { x: number; y: number };
+  n: number;
+  minimum_n: number;
+  withheld?: string;
+  period_mismatch?: string;
+  association: {
+    n: number;
+    pearson_r: number | null;
+    pearson_ci95: [number, number] | null;
+    spearman_rho: number | null;
+    r_squared?: number;
+  } | null;
+  points: { geo_id: string; name: string | null; x: number; y: number }[];
+}
+
+export type QualityState = "ok" | "unavailable" | "undated" | "unreliable" | "incomplete" | "stale";
+
+export interface QualitySeriesRow {
+  metric_code: string;
+  geo_type: string;
+  category: string;
+  product: string;
+  release_id: string;
+  source_id: string;
+  period_label: string;
+  period_end: string;
+  published_rows: number;
+  with_value: number;
+  graded: number;
+  unreliable: number;
+  use_caution: number;
+  unreliable_share: number | null;
+  missing_by_reason: Record<string, number>;
+  availability_basis: string | null;
+  available_from: string | null;
+  states: QualityState[];
+  by_design: boolean;
+}
+
+export interface DataQualityResponse {
+  checked_on: string;
+  thresholds: { unreliable_share: number; published_null_share: number };
+  summary: Record<QualityState, number>;
+  series_total: number;
+  series: QualitySeriesRow[];
+  sources: SourceFreshness[];
+  undated_releases: ExcludedUndatedRelease[];
+  restricted: {
+    sources: { source_id: string; decision?: string | null; terms_url?: string | null }[];
+    metrics: { metric_code: string; reason?: string | null }[];
+  };
+}
+
+export interface PriceRiskData {
+  geo_type: "nation" | "state" | "county" | "metro";
+  geo_id: string;
+  metric_code: string;
+  release_id: string;
+  history: {
+    max_drawdown_pct: number;
+    peak_period: string;
+    trough_period: string;
+    decline_quarters: number;
+    recovered_period: string | null;
+    recovery_quarters: number | null;
+    current_from_high_pct: number;
+    four_quarter_change_sd_pct: number | null;
+    worst_four_quarter_change_pct: number | null;
+    first_period: string;
+    last_period: string;
+    quarters: number;
+  };
+  shock_context: {
+    shock_pct: number;
+    markets_with_a_decline_this_deep_pct: number | null;
+    markets: number;
+    withheld?: string;
+  }[];
+  flags: string[];
+}
+
+export interface RentVsBuyResponse {
+  kind: "calculator";
+  assumptions: Record<string, number>;
+  data: {
+    monthly_principal_interest: number;
+    loan_amount: number;
+    upfront_cash: number;
+    break_even_year: number | null;
+    years: {
+      year: number;
+      home_value: number;
+      loan_balance: number;
+      owner_cost: number;
+      rent: number;
+      owner_net_worth: number;
+      renter_net_worth: number;
+      buy_minus_rent: number;
+    }[];
+    final: { owner_net_worth: number; renter_net_worth: number; buy_minus_rent: number };
+    excluded: string[];
+  };
+  notes: string[];
+}
+
+export interface SellerProceedsResponse {
+  kind: "calculator";
+  assumptions: Record<string, number>;
+  data: {
+    sale_price: number;
+    deductions: Record<string, number>;
+    total_deductions: number;
+    net_proceeds: number;
+    net_share_of_price_pct: number;
+    excluded: string[];
+  };
+  notes: string[];
 }

@@ -108,7 +108,7 @@ export function CompareResult({ env, metricName, unit }: { env: Envelope<Compari
           so the significance test is not applied to them.
         </Notice>
       )}
-      <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
+      <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} excludedUndated={env.excluded_undated_releases} />
     </div>
   );
 }

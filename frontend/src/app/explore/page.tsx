@@ -161,13 +161,16 @@ function ProfileView({ geo }: { geo: GeoRef }) {
       {sel.asOf && (
         <Notice kind="info" title={`Showing data available on ${sel.asOf}`}>
           Later releases and releases without a known publication date are hidden.
+          {profile.data?.excluded_undated_releases && profile.data.excluded_undated_releases.length > 0 && (
+            <> Excluded undated releases: {profile.data.excluded_undated_releases.map((u) => u.release_id).join(", ")}.</>
+          )}
         </Notice>
       )}
       <Async state={profile} empty={`No observations for this geography${sel.asOf ? ` available by ${sel.asOf}` : ""}.`}>
         {(env) => (
           <Tabs tabs={TABS} active={tab} onChange={(t) => sel.update({ tab: t })}>
             <ProfileTab tab={tab} geo={geo} profile={env.data} names={metrics.name} caveat={(c) => metrics.byCode[c]?.caveat ?? null} />
-            <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
+            <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} excludedUndated={env.excluded_undated_releases} />
           </Tabs>
         )}
       </Async>

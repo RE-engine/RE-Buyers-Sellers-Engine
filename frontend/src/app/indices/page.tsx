@@ -92,10 +92,10 @@ export default function IndicesPage() {
               <div className="space-y-5">
                 {/* Controls */}
                 <form className="panel flex flex-wrap items-end gap-3 p-3 text-xs" onSubmit={(e) => e.preventDefault()}>
-                  <label className="flex flex-col gap-1">
+                  <label className="flex flex-col gap-1 min-w-0 max-w-full">
                     <span className="font-semibold uppercase tracking-wider text-ink-2">Index</span>
                     <select
-                      className="control-input"
+                      className="control-input max-w-[min(20rem,calc(100vw-3rem))] min-w-0"
                       value={index}
                       onChange={(e) => sel.update({ index: e.target.value, page: null })}
                     >
@@ -106,10 +106,10 @@ export default function IndicesPage() {
                       ))}
                     </select>
                   </label>
-                  <label className="flex flex-col gap-1">
+                  <label className="flex flex-col gap-1 min-w-0 max-w-full">
                     <span className="font-semibold uppercase tracking-wider text-ink-2">Geography</span>
                     <select
-                      className="control-input"
+                      className="control-input max-w-[min(20rem,calc(100vw-3rem))] min-w-0"
                       value={geoType}
                       onChange={(e) => sel.update({ idx_geo: e.target.value, state: null, min_pop: null, page: null })}
                     >
@@ -118,7 +118,7 @@ export default function IndicesPage() {
                     </select>
                   </label>
                   {geoType === "county" && (
-                    <label className="flex flex-col gap-1">
+                    <label className="flex flex-col gap-1 min-w-0">
                       <span className="font-semibold uppercase tracking-wider text-ink-2">State FIPS</span>
                       <input
                         className="control-input w-20 font-mono"
@@ -129,10 +129,10 @@ export default function IndicesPage() {
                       />
                     </label>
                   )}
-                  <label className="flex flex-col gap-1">
+                  <label className="flex flex-col gap-1 min-w-0 max-w-full">
                     <span className="font-semibold uppercase tracking-wider text-ink-2">Min population</span>
                     <select
-                      className="control-input"
+                      className="control-input max-w-[min(20rem,calc(100vw-3rem))] min-w-0"
                       value={String(minPop)}
                       onChange={(e) => sel.update({ min_pop: e.target.value, page: null })}
                     >

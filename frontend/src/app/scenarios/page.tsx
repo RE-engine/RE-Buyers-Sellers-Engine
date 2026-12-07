@@ -1,12 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { Async } from "@/components/Async";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatValue } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
-import type { Envelope, MortgageScenario } from "@/types/api";
+import type { Envelope, MortgageScenario, RentVsBuyResponse, SellerProceedsResponse } from "@/types/api";
 
 const FIELDS = [
   { key: "rate_pct", label: "Interest rate (%)", required: true, step: "0.01" },
@@ -24,71 +25,356 @@ const pct = (v: number | null | undefined) => formatValue(v ?? null, "percent");
 
 export default function ScenariosPage() {
   const sel = useSelection();
+  const mode = (sel.get("calc") === "rent-vs-buy" || sel.get("calc") === "seller-proceeds" ? sel.get("calc") : "mortgage") as
+    | "mortgage"
+    | "rent-vs-buy"
+    | "seller-proceeds";
   const params = Object.fromEntries(FIELDS.map((f) => [f.key, sel.get(f.key)]));
-  const ready = !!params.rate_pct && (!!sel.geo || !!params.price);
+  const ready = mode === "mortgage" && !!params.rate_pct && (!!sel.geo || !!params.price);
   const r = useApi<Envelope<MortgageScenario>>(
     ready ? apiUrl("/scenarios/mortgage", { ...params, geo_type: sel.geo?.type ?? null, geo_id: sel.geo?.id ?? null, ...sel.apiParams }) : null,
   );
+
+  // Rent vs Buy state (requires explicit user market assumptions; never auto-filled from data)
+  const [rvbInputs, setRvbInputs] = useState({
+    price: "",
+    monthly_rent: "",
+    rate_pct: "",
+    appreciation_pct: "",
+    rent_growth_pct: "",
+    investment_return_pct: "",
+    horizon_years: "7",
+    down_payment_pct: "20",
+    term_years: "30",
+    property_tax_rate_pct: "0",
+    insurance_annual: "0",
+    maintenance_pct: "0",
+    hoa_monthly: "0",
+    buy_closing_pct: "0",
+    sell_cost_pct: "0",
+  });
+  const [rvbSubmitted, setRvbSubmitted] = useState<Record<string, string> | null>(null);
+  const rvbRes = useApi<RentVsBuyResponse>(rvbSubmitted ? apiUrl("/calculators/rent-vs-buy", rvbSubmitted) : null);
+
+  // Seller Net Proceeds state
+  const [spInputs, setSpInputs] = useState({
+    sale_price: "",
+    loan_payoff: "0",
+    commission_pct: "0",
+    closing_costs: "0",
+    transfer_tax_pct: "0",
+    concessions: "0",
+    other_liens: "0",
+  });
+  const [spSubmitted, setSpSubmitted] = useState<Record<string, string> | null>(null);
+  const spRes = useApi<SellerProceedsResponse>(spSubmitted ? apiUrl("/calculators/seller-proceeds", spSubmitted) : null);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Mortgage Affordability Scenario</h1>
-          <p className="text-xs text-ink-2">Deterministic payment and income-burden stress testing anchored on ACS market medians or custom inputs.</p>
+          <h1 className="text-xl font-semibold tracking-tight">Mortgage &amp; Transaction Calculators</h1>
+          <p className="text-xs text-ink-2">Deterministic payment burden, rent-versus-buy horizon arithmetic, and seller net proceeds on stated inputs.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-ink-2">Quick rate:</span>
-          {["5.5", "6.0", "6.5", "7.0"].map((rt) => (
-            <button
-              key={rt}
-              type="button"
-              className={`rounded border px-2 py-0.5 tabular ${
-                params.rate_pct === rt ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface text-ink-2 hover:text-ink"
-              }`}
-              onClick={() => sel.update({ rate_pct: rt })}
-            >
-              {rt}%
-            </button>
-          ))}
-        </div>
+        {mode === "mortgage" && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-ink-2">Quick rate:</span>
+            {["5.5", "6.0", "6.5", "7.0"].map((rt) => (
+              <button
+                key={rt}
+                type="button"
+                className={`rounded border px-2 py-0.5 tabular ${
+                  params.rate_pct === rt ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface text-ink-2 hover:text-ink"
+                }`}
+                onClick={() => sel.update({ rate_pct: rt })}
+              >
+                {rt}%
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <Notice kind="experimental" title="Scenario, not a forecast">
-        Arithmetic on the inputs you give, not a forecast. No interest rate is assumed: enter one. Costs you leave blank are excluded, not estimated.
-      </Notice>
-
-      <form
-        aria-label="Scenario inputs"
-        className="panel grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const fd = new FormData(e.currentTarget);
-          sel.update(Object.fromEntries(FIELDS.map((f) => [f.key, String(fd.get(f.key) ?? "").trim() || null])));
-        }}
-      >
-        {FIELDS.map((f) => (
-          <label key={f.key} className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
-            {f.label}
-            <input
-              name={f.key}
-              type="number"
-              min="0"
-              step={f.step}
-              required={"required" in f}
-              defaultValue={params[f.key] ?? ("def" in f ? f.def : "")}
-              className="control-input tabular"
-            />
-          </label>
-        ))}
-        <div className="flex items-end gap-2">
-          <button type="submit" className="btn-terminal border-accent bg-accent-soft font-semibold">
-            Calculate
+      {/* Calculator Mode Selector */}
+      <div className="flex flex-wrap gap-1 border-b border-line" role="tablist" aria-label="Calculator modes">
+        {(
+          [
+            ["mortgage", "Mortgage Burden"],
+            ["rent-vs-buy", "Rent vs. Buy"],
+            ["seller-proceeds", "Seller Net Proceeds"],
+          ] as const
+        ).map(([id, lbl]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={mode === id}
+            onClick={() => sel.update({ calc: id === "mortgage" ? null : id })}
+            className={`-mb-px border-b-2 px-3 py-1.5 text-xs font-medium ${
+              mode === id ? "border-accent font-semibold text-accent" : "border-transparent text-ink-2 hover:text-ink"
+            }`}
+          >
+            {lbl}
           </button>
-        </div>
-      </form>
+        ))}
+      </div>
 
-      {!sel.geo && !params.price && <p className="text-sm text-ink-2">Select a market to start from its ACS medians, or enter a price.</p>}
+      {mode === "mortgage" && (
+        <>
+          <Notice kind="experimental" title="Scenario, not a forecast">
+            Arithmetic on the inputs you give, not a forecast. No interest rate is assumed: enter one. Costs you leave blank are excluded, not estimated.
+          </Notice>
+
+          <form
+            aria-label="Scenario inputs"
+            className="panel grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              sel.update(Object.fromEntries(FIELDS.map((f) => [f.key, String(fd.get(f.key) ?? "").trim() || null])));
+            }}
+          >
+            {FIELDS.map((f) => (
+              <label key={f.key} className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+                {f.label}
+                <input
+                  name={f.key}
+                  type="number"
+                  min="0"
+                  step={f.step}
+                  required={"required" in f}
+                  defaultValue={params[f.key] ?? ("def" in f ? f.def : "")}
+                  className="control-input tabular"
+                />
+              </label>
+            ))}
+            <div className="flex items-end gap-2">
+              <button type="submit" className="btn-terminal border-accent bg-accent-soft font-semibold">
+                Calculate
+              </button>
+            </div>
+          </form>
+
+          {!sel.geo && !params.price && <p className="text-sm text-ink-2">Select a market to start from its ACS medians, or enter a price.</p>}
+        </>
+      )}
+
+      {mode === "rent-vs-buy" && (
+        <div className="space-y-4">
+          <Notice kind="info" title="User assumptions only (no snapshot data read)">
+            Enter all required housing appreciation, rent growth, and opportunity-cost investment return assumptions explicitly. Optional carrying costs default visibly to 0.
+          </Notice>
+          <form
+            className="panel grid grid-cols-1 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setRvbSubmitted({ ...rvbInputs });
+            }}
+          >
+            {(
+              [
+                ["price", "Home Price ($) *", true, "1000", "1"],
+                ["monthly_rent", "Monthly Rent ($) *", true, "50", "0"],
+                ["rate_pct", "Mortgage Rate (%) *", true, "0.05", "0"],
+                ["appreciation_pct", "Appreciation (%/yr) *", true, "0.1", "-50"],
+                ["rent_growth_pct", "Rent Growth (%/yr) *", true, "0.1", "-50"],
+                ["investment_return_pct", "Investment Return (%/yr) *", true, "0.1", "-50"],
+                ["horizon_years", "Horizon (Years) *", true, "1", "1"],
+                ["down_payment_pct", "Down Payment (%)", false, "1", "0"],
+                ["term_years", "Loan Term (Years)", false, "1", "1"],
+                ["property_tax_rate_pct", "Property Tax (%/yr)", false, "0.05", "0"],
+                ["insurance_annual", "Insurance ($/yr)", false, "100", "0"],
+                ["maintenance_pct", "Maintenance (%/yr)", false, "0.1", "0"],
+                ["hoa_monthly", "HOA ($/mo)", false, "25", "0"],
+                ["buy_closing_pct", "Buy Closing (%)", false, "0.1", "0"],
+                ["sell_cost_pct", "Sell Cost (%)", false, "0.1", "0"],
+              ] as const
+            ).map(([k, lbl, req, st, minVal]) => (
+              <label key={k} className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+                {lbl}
+                <input
+                  type="number"
+                  step={st}
+                  min={minVal}
+                  required={req}
+                  className="control-input tabular"
+                  value={rvbInputs[k]}
+                  onChange={(e) => setRvbInputs((p) => ({ ...p, [k]: e.target.value }))}
+                />
+              </label>
+            ))}
+            <div className="flex items-end">
+              <button type="submit" className="btn-terminal border-accent bg-accent-soft font-semibold">
+                Run Rent vs. Buy
+              </button>
+            </div>
+          </form>
+
+          {rvbSubmitted && (
+            <Async state={rvbRes}>
+              {(res) => (
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Break-even Horizon</p>
+                      <p className="kpi-value">{res.data.break_even_year !== null ? `Year ${res.data.break_even_year}` : "None in horizon"}</p>
+                      <p className="text-[11px] text-ink-2">Upfront cash: {usd(res.data.upfront_cash)}</p>
+                    </div>
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Final Owner Net Worth</p>
+                      <p className="kpi-value">{usd(res.data.final.owner_net_worth)}</p>
+                    </div>
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Final Renter Net Worth</p>
+                      <p className="kpi-value">{usd(res.data.final.renter_net_worth)}</p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-ink-2">Excluded: {res.data.excluded.join(", ")}.</p>
+                  <div className="panel overflow-hidden">
+                    <div className="panel-header">
+                      <h2 className="panel-title">Year-by-Year Net Worth Comparison</h2>
+                      <button
+                        type="button"
+                        className="btn-terminal py-1"
+                        onClick={() =>
+                          downloadCsv(
+                            "rent-vs-buy.csv",
+                            buildCsv(
+                              ["year", "home_value", "loan_balance", "owner_cost", "rent", "owner_net_worth", "renter_net_worth", "buy_minus_rent"],
+                              res.data.years.map((y) => [y.year, y.home_value, y.loan_balance, y.owner_cost, y.rent, y.owner_net_worth, y.renter_net_worth, y.buy_minus_rent]),
+                              { disclaimer: "calculator_arithmetic_on_user_assumptions" },
+                            ),
+                          )
+                        }
+                      >
+                        Export CSV
+                      </button>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="data">
+                        <thead>
+                          <tr>
+                            <th scope="col" className="num">Year</th>
+                            <th scope="col" className="num">Home Value</th>
+                            <th scope="col" className="num">Owner Cost</th>
+                            <th scope="col" className="num">Annual Rent</th>
+                            <th scope="col" className="num">Owner Net Worth</th>
+                            <th scope="col" className="num">Renter Net Worth</th>
+                            <th scope="col" className="num">Buy − Rent</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {res.data.years.map((y) => (
+                            <tr key={y.year}>
+                              <td className="num font-mono">{y.year}</td>
+                              <td className="num">{usd(y.home_value)}</td>
+                              <td className="num">{usd(y.owner_cost)}</td>
+                              <td className="num">{usd(y.rent)}</td>
+                              <td className="num font-semibold">{usd(y.owner_net_worth)}</td>
+                              <td className="num font-semibold">{usd(y.renter_net_worth)}</td>
+                              <td className={`num font-semibold ${y.buy_minus_rent >= 0 ? "text-good" : "text-warn"}`}>{usd(y.buy_minus_rent)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <QualityNotice notes={res.notes} />
+                </div>
+              )}
+            </Async>
+          )}
+        </div>
+      )}
+
+      {mode === "seller-proceeds" && (
+        <div className="space-y-4">
+          <Notice kind="info" title="Seller net proceeds before income tax">
+            Arithmetic on entered sale price and selling costs only. Unspecified fees default visibly to 0.
+          </Notice>
+          <form
+            className="panel grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSpSubmitted({ ...spInputs });
+            }}
+          >
+            {(
+              [
+                ["sale_price", "Sale Price ($) *", true, "1000"],
+                ["loan_payoff", "Loan Payoff ($)", false, "1000"],
+                ["commission_pct", "Broker Commission (%)", false, "0.1"],
+                ["closing_costs", "Closing Costs ($)", false, "100"],
+                ["transfer_tax_pct", "Transfer Tax (%)", false, "0.05"],
+                ["concessions", "Seller Concessions ($)", false, "100"],
+                ["other_liens", "Other Liens ($)", false, "100"],
+              ] as const
+            ).map(([k, lbl, req, st]) => (
+              <label key={k} className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+                {lbl}
+                <input
+                  type="number"
+                  min="0"
+                  step={st}
+                  required={req}
+                  className="control-input tabular"
+                  value={spInputs[k]}
+                  onChange={(e) => setSpInputs((p) => ({ ...p, [k]: e.target.value }))}
+                />
+              </label>
+            ))}
+            <div className="flex items-end">
+              <button type="submit" className="btn-terminal border-accent bg-accent-soft font-semibold">
+                Compute Net Proceeds
+              </button>
+            </div>
+          </form>
+
+          {spSubmitted && (
+            <Async state={spRes}>
+              {(res) => (
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Gross Sale Price</p>
+                      <p className="kpi-value">{usd(res.data.sale_price)}</p>
+                    </div>
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Total Deductions</p>
+                      <p className="kpi-value text-warn">{usd(res.data.total_deductions)}</p>
+                    </div>
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Net Proceeds (Pre-Tax)</p>
+                      <p className="kpi-value text-good">{usd(res.data.net_proceeds)}</p>
+                      <p className="text-[11px] text-ink-2">{res.data.net_share_of_price_pct.toFixed(1)}% of sale price</p>
+                    </div>
+                  </div>
+                  <div className="panel overflow-hidden">
+                    <table className="data">
+                      <thead>
+                        <tr>
+                          <th scope="col">Deduction Item</th>
+                          <th scope="col" className="num">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(res.data.deductions).map(([k, v]) => (
+                          <tr key={k}>
+                            <td>{k.replaceAll("_", " ")}</td>
+                            <td className="num">{usd(v)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="text-xs text-ink-2">Excluded: {res.data.excluded.join(", ")}.</p>
+                  <QualityNotice notes={res.notes} />
+                </div>
+              )}
+            </Async>
+          )}
+        </div>
+      )}
 
       {ready && (
         <Async state={r} empty="No result.">

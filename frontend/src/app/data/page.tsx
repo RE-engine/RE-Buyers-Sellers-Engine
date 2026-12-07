@@ -8,7 +8,7 @@ import { formatDate, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/forma
 import { summarizeReleases } from "@/lib/releases";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
-import type { Coverage, Envelope, FreshnessData, Health, Release, SnapshotSummary } from "@/types/api";
+import type { Coverage, DataQualityResponse, Envelope, FreshnessData, Health, QualityState, Release, SnapshotSummary } from "@/types/api";
 
 function daysSince(iso: string | null): string {
   if (!iso) return "Unknown";
@@ -27,12 +27,21 @@ export default function DataPage() {
   const [sourceFilter, setSourceFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [releaseSearch, setReleaseSearch] = useState("");
+  const [qualityStateFilter, setQualityStateFilter] = useState<QualityState | "">("");
+  const [qualityGeoFilter, setQualityGeoFilter] = useState<string>("");
 
   const health = useApi<Health>(apiUrl("/health"));
   const snaps = useApi<{ data: SnapshotSummary[] }>(apiUrl("/snapshots"));
   const sid = sel.snapshot ?? health.data?.current_snapshot ?? null;
   const rels = useApi<{ snapshot_id: string; data: Release[]; attribution: string[] }>(sid ? apiUrl(`/snapshots/${sid}/releases`) : null);
   const freshness = useApi<Envelope<FreshnessData>>(apiUrl("/data/freshness", { snapshot_id: sel.snapshot }));
+  const quality = useApi<Envelope<DataQualityResponse>>(
+    apiUrl("/data/quality", {
+      snapshot_id: sel.snapshot,
+      state: qualityStateFilter || null,
+      geo_type: qualityGeoFilter || null,
+    }),
+  );
   const covMetric = sel.get("cov_metric") ?? "acs_median_home_value";
   const covGeo = sel.get("cov_geo") ?? "county";
   const cov = useApi<Envelope<Coverage>>(apiUrl("/coverage", { metric: covMetric, geo_type: covGeo, snapshot_id: sel.snapshot }));
@@ -203,6 +212,132 @@ export default function DataPage() {
                       </tbody>
                     </table>
                   </div>
+                  <QualityNotice notes={env.notes} />
+                </div>
+              )}
+            </Async>
+          )}
+        </div>
+      </section>
+
+      {/* Series-Level Data Quality Monitor (/api/v1/data/quality) */}
+      <section className="panel overflow-hidden" aria-label="Series-level data quality monitor">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Series Quality States &amp; Restricted Register (<code>/api/v1/data/quality</code>)</h2>
+            {quality.data && (
+              <p className="text-[11px] text-ink-2">
+                {quality.data.data.series_total} series evaluated · <strong className="text-good">{quality.data.data.summary.ok} ok</strong> ·{" "}
+                {quality.data.data.summary.unreliable} unreliable · {quality.data.data.summary.incomplete} incomplete ·{" "}
+                {quality.data.data.summary.undated} undated · {quality.data.data.summary.unavailable} unavailable · {quality.data.data.summary.stale} stale
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <select
+              aria-label="Filter quality state"
+              className="control-input py-1"
+              value={qualityStateFilter}
+              onChange={(e) => setQualityStateFilter(e.target.value as QualityState | "")}
+            >
+              <option value="">All states</option>
+              {(["ok", "unreliable", "incomplete", "undated", "unavailable", "stale"] as const).map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter quality geography"
+              className="control-input py-1"
+              value={qualityGeoFilter}
+              onChange={(e) => setQualityGeoFilter(e.target.value)}
+            >
+              <option value="">All geographies</option>
+              <option value="metro">Metro</option>
+              <option value="county">County</option>
+              <option value="state">State</option>
+              <option value="nation">Nation</option>
+            </select>
+          </div>
+        </div>
+        <div className="p-3">
+          {quality.error && (quality.error.status === 404 || quality.error.code === "http_error") ? (
+            <Notice kind="info" title="Series quality endpoint pending backend merge">
+              <code>GET /api/v1/data/quality</code> is documented in the third backend pass (`alex/integration-2026-12-06-v2`).
+            </Notice>
+          ) : (
+            <Async state={quality}>
+              {(env) => (
+                <div className="space-y-3">
+                  <div className="max-h-80 overflow-auto">
+                    <table className="data">
+                      <thead>
+                        <tr>
+                          <th scope="col">Series (Metric · Geo · Freq)</th>
+                          <th scope="col">States</th>
+                          <th scope="col">Release / Basis</th>
+                          <th scope="col" className="num">Published / With Value</th>
+                          <th scope="col" className="num">CV&gt;30% Share</th>
+                          <th scope="col">Missing Reasons</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {env.data.series.slice(0, 120).map((s) => (
+                          <tr key={`${s.metric_code}-${s.geo_type}-${s.category}-${s.product}`}>
+                            <td>
+                              <span className="font-medium">{metrics.name(s.metric_code)}</span>
+                              <span className="block text-[10px] font-mono text-ink-2">
+                                {s.geo_type} · {s.product} {s.category ? `· ${s.category}` : ""}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="flex flex-wrap gap-1">
+                                {s.states.map((st) => (
+                                  <span
+                                    key={st}
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                      st === "ok"
+                                        ? "bg-good-soft text-good"
+                                        : st === "unreliable" || st === "stale"
+                                          ? "bg-warn-soft text-warn"
+                                          : "bg-surface-2 text-ink-2"
+                                    }`}
+                                  >
+                                    {st}
+                                  </span>
+                                ))}
+                                {s.by_design && (
+                                  <span className="rounded border border-line bg-surface-2 px-1 py-0.5 text-[10px] text-ink-2">
+                                    by design
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="text-[11px]">
+                              <code>{s.release_id}</code>
+                              <span className="block text-ink-2">{s.availability_basis ?? "unknown"}</span>
+                            </td>
+                            <td className="num tabular">
+                              {s.with_value.toLocaleString()} / {s.published_rows.toLocaleString()}
+                            </td>
+                            <td className="num tabular">{s.unreliable_share !== null ? `${(s.unreliable_share * 100).toFixed(1)}%` : "—"}</td>
+                            <td className="text-[10px] text-ink-2">
+                              {Object.entries(s.missing_by_reason)
+                                .map(([k, v]) => `${k}: ${v}`)
+                                .join(", ") || "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {env.data.restricted.sources.length > 0 && (
+                    <p className="text-[11px] text-ink-2">
+                      <strong>Restricted sources:</strong>{" "}
+                      {env.data.restricted.sources.map((r) => `${sourceName(r.source_id)} (${r.decision ?? "pending owner decision"})`).join("; ")}.
+                    </p>
+                  )}
                   <QualityNotice notes={env.notes} />
                 </div>
               )}

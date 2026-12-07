@@ -11,7 +11,7 @@ import { buildCsv, downloadCsv } from "@/lib/export";
 import { defaultCategoryForMetric, flagText, formatDate, formatMoe, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL, missingReasonText, productName, reliabilityOf, sourceName } from "@/lib/format";
 import { geoKey, useSelection } from "@/lib/selection";
 import { apiUrl, getJson, useApi } from "@/services/api";
-import type { Envelope, GeographyDetail, Health, Observation, Profile, Release, Series } from "@/types/api";
+import type { Envelope, GeographyDetail, Health, Observation, PriceRiskData, Profile, Release, Series } from "@/types/api";
 
 const REPLAY_METRICS = [
   "acs_median_home_value",
@@ -64,6 +64,7 @@ export default function HistoricalIntelligencePage() {
   const [trajMetric, setTrajMetric] = useState<string>("pep_population");
   const [trajCat, setTrajCat] = useState<string>("");
   const [relFilter, setRelFilter] = useState<string>("");
+  const [shockPct, setShockPct] = useState<string>("-15");
 
   const health = useApi<Health>(apiUrl("/health"));
   const sid = sel.snapshot ?? health.data?.current_snapshot ?? null;
@@ -71,6 +72,12 @@ export default function HistoricalIntelligencePage() {
   const releases = useApi<{ snapshot_id: string; data: Release[]; attribution: string[] }>(sid ? apiUrl(`/snapshots/${sid}/releases`) : null);
   const series = useApi<Envelope<Series>>(
     apiUrl(`/geographies/${geo.type}/${geo.id}/series`, { metric: trajMetric, category: trajCat, ...sel.apiParams }),
+  );
+  const riskEligible = geo.type === "nation" || geo.type === "state" || geo.type === "metro";
+  const parsedShock = Number(shockPct);
+  const riskShocks = Number.isFinite(parsedShock) && parsedShock >= -90 && parsedShock < 0 ? [-10, -20, parsedShock] : [-10, -20];
+  const risk = useApi<Envelope<PriceRiskData>>(
+    riskEligible ? apiUrl(`/geographies/${geo.type}/${geo.id}/risk`, { shock_pct: riskShocks, ...sel.apiParams }) : null,
   );
 
   useEffect(() => {
@@ -350,10 +357,100 @@ export default function HistoricalIntelligencePage() {
                 unit={env.data.segments[0]?.unit ?? ""}
                 title={`${metrics.name(trajMetric)} historical series`}
               />
-              <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
+              <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} excludedUndated={env.excluded_undated_releases} />
             </div>
           )}
         </Async>
+      </section>
+
+      {/* Historical Geographic Price-Risk Drawdowns (/api/v1/geographies/{type}/{id}/risk) */}
+      <section className="panel p-4 space-y-3" aria-label="Historical price drawdown risk">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+          <div>
+            <h2 className="panel-title">Historical Price-Risk Drawdowns — {geoName}</h2>
+            <p className="text-[11px] text-ink-2">
+              FHFA quarterly index history (nation, state, metro only). Descriptive observed history — never a probability or price forecast.
+            </p>
+          </div>
+          {riskEligible && (
+            <label className="flex items-center gap-1.5 text-xs text-ink-2">
+              Custom shock (%)
+              <input
+                type="number"
+                min="-90"
+                max="-1"
+                step="1"
+                className="control-input w-20 py-1 tabular"
+                value={shockPct}
+                onChange={(e) => setShockPct(e.target.value)}
+              />
+            </label>
+          )}
+        </div>
+        {!riskEligible ? (
+          <p className="text-xs text-ink-2">Historical quarterly drawdown risk is published for nation, states, and metros (not counties).</p>
+        ) : risk.error && (risk.error.status === 404 || risk.error.code === "http_error") ? (
+          <Notice kind="info" title="Historical drawdown risk unavailable in this view">
+            {sel.asOf
+              ? `Withheld for as_of=${sel.asOf}: the FHFA master file has no verified availability date.`
+              : risk.error.message}
+          </Notice>
+        ) : (
+          <Async state={risk}>
+            {(env) => {
+              const h = env.data.history;
+              return (
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Deepest Peak-to-Trough</p>
+                      <p className="kpi-value text-critical">{h.max_drawdown_pct.toFixed(1)}%</p>
+                      <p className="text-[11px] text-ink-2">{h.peak_period} → {h.trough_period} ({h.decline_quarters}Q)</p>
+                    </div>
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Recovery Window</p>
+                      <p className="kpi-value">{h.recovery_quarters !== null ? `${h.recovery_quarters}Q` : "Unrecovered"}</p>
+                      <p className="text-[11px] text-ink-2">{h.recovered_period ? `Regained peak ${h.recovered_period}` : "Still below peak"}</p>
+                    </div>
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Distance from High</p>
+                      <p className="kpi-value">{h.current_from_high_pct.toFixed(1)}%</p>
+                      <p className="text-[11px] text-ink-2">Through {h.last_period} ({h.quarters} quarters)</p>
+                    </div>
+                    <div className="kpi-tile">
+                      <p className="kpi-label">Worst 4Q Change / Vol</p>
+                      <p className="kpi-value">{h.worst_four_quarter_change_pct !== null ? `${h.worst_four_quarter_change_pct.toFixed(1)}%` : "—"}</p>
+                      <p className="text-[11px] text-ink-2">4Q change SD: {h.four_quarter_change_sd_pct?.toFixed(1) ?? "—"}%</p>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="data">
+                      <thead>
+                        <tr>
+                          <th scope="col" className="num">Shock Scenario</th>
+                          <th scope="col" className="num">Peer Markets Experiencing ≥ Decline</th>
+                          <th scope="col" className="num">Peer Markets Compared</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {env.data.shock_context.map((sc) => (
+                          <tr key={sc.shock_pct}>
+                            <td className="num font-semibold">{sc.shock_pct}%</td>
+                            <td className="num">
+                              {sc.markets_with_a_decline_this_deep_pct !== null ? `${sc.markets_with_a_decline_this_deep_pct.toFixed(1)}%` : (sc.withheld ?? "Withheld (<10 peers)")}
+                            </td>
+                            <td className="num">{sc.markets}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
+                </div>
+              );
+            }}
+          </Async>
+        )}
       </section>
 
       {/* Source Release Availability Timeline */}

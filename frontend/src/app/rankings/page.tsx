@@ -232,7 +232,7 @@ export default function RankingsPage() {
                   Next
                 </button>
               </nav>
-              <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
+              <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} excludedUndated={env.excluded_undated_releases} />
             </div>
           );
         }}

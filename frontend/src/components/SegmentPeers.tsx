@@ -43,33 +43,35 @@ export function SegmentPeers({ geo }: { geo: GeoRef }) {
               </Notice>
             )}
             <div className="grid gap-3 lg:grid-cols-2">
-              <section aria-label="Feature profile" className="rounded-lg border border-line bg-surface p-3">
+              <section aria-label="Feature profile" className="min-w-0 rounded-lg border border-line bg-surface p-3">
                 <h2 className="mb-2 text-sm font-semibold">How this market compares</h2>
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th scope="col">Measure</th>
-                      <th scope="col">Position</th>
-                      <th scope="col" className="num">
-                        SD from mean
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Object.entries(d.profile).map(([code, z]) => (
-                      <tr key={code}>
-                        <th scope="row">{metrics.name(code)}</th>
-                        <td>{zText(z)}</td>
-                        <td className="num">{(z > 0 ? "+" : "") + z.toFixed(2)}</td>
+                <div className="overflow-x-auto">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th scope="col">Measure</th>
+                        <th scope="col">Position</th>
+                        <th scope="col" className="num">
+                          SD from mean
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {Object.entries(d.profile).map(([code, z]) => (
+                        <tr key={code}>
+                          <th scope="row">{metrics.name(code)}</th>
+                          <td>{zText(z)}</td>
+                          <td className="num">{(z > 0 ? "+" : "") + z.toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 <p className="mt-2 text-xs text-ink-2">
                   &ldquo;Average&rdquo; is the mean of the markets whose estimates were reliable enough to form the segments, which leaves out many small counties.
                 </p>
               </section>
-              <section aria-label="Similar markets" className="rounded-lg border border-line bg-surface p-3">
+              <section aria-label="Similar markets" className="min-w-0 rounded-lg border border-line bg-surface p-3">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold">Most similar {d.geo_type === "county" ? "counties" : "metros"}</h2>
                   {geo.type === "county" && (
@@ -79,39 +81,41 @@ export function SegmentPeers({ geo }: { geo: GeoRef }) {
                     </label>
                   )}
                 </div>
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th scope="col">Market</th>
-                      <th scope="col" className="num">
-                        Segment
-                      </th>
-                      <th scope="col" className="num">
-                        Distance
-                      </th>
-                      {d.peer_robustness && (
+                <div className="overflow-x-auto">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th scope="col">Market</th>
                         <th scope="col" className="num">
-                          <abbr title="Share of redraws within the ACS margins of error in which this market stays among the most similar">Robustness</abbr>
+                          Segment
                         </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.peers.map((p) => (
-                      <tr key={p.geo_id}>
-                        <td>
-                          <button type="button" className="text-left text-accent underline" onClick={() => sel.update({ geo: `${d.geo_type}:${p.geo_id}` })}>
-                            {p.name ?? p.geo_id}
-                          </button>
-                          {!p.fitted && <span className="ml-1 text-xs text-ink-2">(assigned)</span>}
-                        </td>
-                        <td className="num">{p.segment}</td>
-                        <td className="num">{p.distance.toFixed(2)}</td>
-                        {d.peer_robustness && <td className="num">{p.robustness == null ? "—" : `${Math.round(p.robustness * 100)}%`}</td>}
+                        <th scope="col" className="num">
+                          Distance
+                        </th>
+                        {d.peer_robustness && (
+                          <th scope="col" className="num">
+                            <abbr title="Share of redraws within the ACS margins of error in which this market stays among the most similar">Robustness</abbr>
+                          </th>
+                        )}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {d.peers.map((p) => (
+                        <tr key={p.geo_id}>
+                          <td>
+                            <button type="button" className="text-left text-accent underline" onClick={() => sel.update({ geo: `${d.geo_type}:${p.geo_id}` })}>
+                              {p.name ?? p.geo_id}
+                            </button>
+                            {!p.fitted && <span className="ml-1 text-xs text-ink-2">(assigned)</span>}
+                          </td>
+                          <td className="num">{p.segment}</td>
+                          <td className="num">{p.distance.toFixed(2)}</td>
+                          {d.peer_robustness && <td className="num">{p.robustness == null ? "—" : `${Math.round(p.robustness * 100)}%`}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 <p className="mt-2 text-xs text-ink-2">Distance is in standard deviations across the nine features; smaller is more similar.</p>
                 {d.peer_robustness && (
                   <p className={`mt-1 text-xs ${d.peer_robustness.mean < 0.5 ? "font-semibold text-ink" : "text-ink-2"}`} data-testid="peer-robustness">
