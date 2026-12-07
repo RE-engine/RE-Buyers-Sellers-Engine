@@ -1,0 +1,47 @@
+"""Citation corroboration and the descriptive jobs comparison for the expansion register (no network)."""
+import importlib.util
+from pathlib import Path
+
+import duckdb
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+vx = load("verify_expansion_sources")
+eo = load("expansion_outcomes")
+EVENT = {"event_id": "e1", "organization": "Toyota Motor North America", "jobs_announced": 4000, "municipality": "Plano, TX",
+         "state": "48", "county": "48085", "announced_on": "2014-04-28", "event_type": "headquarters_relocation", "status": "operational"}
+
+
+def test_page_text_strips_markup_and_scripts():
+    assert vx.page_text("<html><script>var toyota=1</script><p>Toyota&nbsp;moves  to <b>Plano</b></p></html>").strip() == "toyota moves to plano"
+
+
+def test_check_requires_name_and_figure_or_place():
+    assert vx.name_tokens("Toyota Motor North America") == ["toyota"]
+    ok = vx.check("toyota will move about 4,000 employees", EVENT)
+    assert ok == {"names_organization": True, "states_job_figure": True, "names_place": False, "corroborates": True}
+    assert vx.check("toyota opens an office in plano", EVENT)["corroborates"]
+    assert not vx.check("toyota reports earnings of 14,000,000", EVENT)["corroborates"]  # 4,000 inside a larger number
+    assert not vx.check("a carmaker moves 4,000 jobs to plano", EVENT)["corroborates"]
+    assert vx.check("toyota in texas", {**EVENT, "jobs_announced": None})["states_job_figure"] is None
+
+
+def test_jobs_comparison_uses_year_before_announcement():
+    con = duckdb.connect()
+    con.execute("""CREATE TABLE observations_by_metric AS SELECT * FROM (VALUES
+        ('qcew_employment', 'county', '48085', DATE '2013-12-31', 100000.0), ('qcew_employment', 'county', '48085', DATE '2025-12-31', 150000.0),
+        ('bps_units_total', 'county', '48085', DATE '2013-12-31', 2000.0), ('bps_units_total', 'county', '48085', DATE '2025-12-31', 3000.0))
+        t(metric_code, geo_type, geo_id, period_end, value)""")
+    rows = eo.outcomes(con, [EVENT, {**EVENT, "event_id": "e2", "county": None}, {**EVENT, "event_id": "e3", "announced_on": "2010-01-01"}])
+    r = rows[0]
+    assert (r["baseline_year"], r["latest_year"], r["county_job_change"], r["county_job_change_pct"]) == (2013, 2025, 50000.0, 50.0)
+    assert r["announced_jobs_share_of_baseline_pct"] == 4.0 and r["permits_latest"] == 3000.0
+    assert rows[1]["missing_reason"] == "no_county" and rows[2]["missing_reason"] == "baseline_year_not_in_qcew"
