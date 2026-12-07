@@ -40,12 +40,14 @@ from pipelines.realtor import inventory
 from pipelines import coverage, small_area, stages
 from pipelines.property import build as property_build
 
-TRANSFORM_VERSION = "10"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
+TRANSFORM_VERSION = "11"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
 # 5: CV reliability flags on derived ACS rates and ratios; 6: small-area store (pipelines/small_area.py), new ACS housing
 # tables, FHFA ZIP and tract indexes, Gazetteer and relationship files, coverage registry; 7: FHFA UAD, BPS permit
 # offices, coverage registry keyed by product (ACS 1-year and 5-year apart); 8: permit offices' county in geographies;
 # 9: property records (pipelines/property/build.py), stage cache (pipelines/stages.py); 10: FHFA NMDB (pipelines/fhfa/nmdb.py) and
 # conforming loan limits (pipelines/fhfa/loan_limits.py), LEHD LODES (pipelines/census/lodes.py)
+# 11: Cook, Allegheny, Massachusetts, King County, Twin Cities property records; FRED and HUD (keyed); FEMA NRI; CFPB MPT;
+# LODES commuting flows; coverage evidence levels and transaction_coverage.parquet
 ROOT = Path(__file__).resolve().parents[1]
 
 

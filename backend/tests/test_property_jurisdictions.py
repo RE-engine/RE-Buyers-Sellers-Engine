@@ -178,3 +178,9 @@ def test_twin_cities_land_use_keywords_and_future_dates(tmp_path):
     got = list(src.mn_parcels(p, date(2026, 12, 7)))
     assert [w for w, _ in got] == ["parcel", "sale", "parcel"]  # year-3010 sale dropped; county 27999 is not in the metro
     assert got[1][1]["history"] == "last_sale_per_parcel" and got[2][1]["building_area_sqft"] is None
+
+
+def test_every_build_group_has_a_display_name():
+    from backend.app.api.property import GROUP_NAMES
+    assert set(GROUP_NAMES) == set(pb.GROUPS)
+    assert all(GROUP_NAMES[g][0] == st for g, (_, st) in pb.GROUPS.items() if st)

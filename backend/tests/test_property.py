@@ -372,3 +372,18 @@ def test_lagging_roll_publishes_latest_covered_year(tmp_path, mk):
     got = con.execute("""SELECT period_label, value, quality_flags FROM observations
                          WHERE metric_code = 'property_recorded_sales' AND geo_type = 'county'""").fetchall()
     assert [(p, v) for p, v, _ in got] == [("2024", 60.0)] and "latest_covered_year" in got[0][2]
+    # coverage registry: transaction-level coverage is kept apart from aggregate coverage
+    from pipelines import coverage
+    assert c.get("/api/v1/coverage/transactions").status_code == 409
+    assert coverage.build_registry(out)["transaction_counties"] == 1
+    c = TestClient(create_app(tmp_path))
+    t = c.get("/api/v1/coverage/transactions").json()["data"]
+    assert t["summary"]["counties"] == 1 and t["summary"]["by_history"] == {"full": 1}
+    row = t["counties"][0]
+    assert row["county_fips"] == "11001" and row["jurisdiction_group"] == "dc" and row["history"] == "full"
+    assert row["last_year"] == 2024 and row["latest_year_sales"] == 40
+    assert c.get("/api/v1/coverage/transactions", params={"state": "48"}).json()["data"]["counties"] == []
+    levels = {(x["metric_code"], x["evidence_level"]) for x in c.get("/api/v1/coverage/registry", params={"source": "property_records"}).json()["data"]}
+    assert ("property_median_sale_price", "transaction_records") in levels and ("property_residential_parcels", "parcel_roll") in levels
+    agg = c.get("/api/v1/coverage/registry", params={"evidence_level": "published_aggregate"}).json()["data"]
+    assert agg and all(x["source_id"] != "property_records" for x in agg)

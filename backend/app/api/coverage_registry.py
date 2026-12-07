@@ -1,4 +1,4 @@
-"""Nationwide coverage registry (additive): GET /api/v1/coverage/registry and /api/v1/coverage/sources.
+"""Nationwide coverage registry (additive): GET /api/v1/coverage/registry, /coverage/sources and /coverage/transactions.
 
 The registry is measured at build time (pipelines/coverage.py); the source register (configs/source_registry.yaml)
 says what each source is, how it may be used and what blocks it. Four things are kept apart on purpose:
@@ -34,12 +34,14 @@ def sources(category: Annotated[str | None, Query(pattern=r"^[A-E]$")] = None, s
 
 
 @router.get("/registry")
-def registry(snap: Snap, source: Code = None, metric: Code = None, geo_type: Code = None, product: Code = None):
+def registry(snap: Snap, source: Code = None, metric: Code = None, geo_type: Code = None, product: Code = None,
+             evidence_level: Annotated[str | None, Query(pattern=r"^(transaction_records|parcel_roll|loan_records|published_aggregate)$")] = None):
     """Measured coverage per source, metric, geography type and vintage, with the source's usage terms."""
     if not snap.has("coverage_registry"):
         raise ApiError(409, "registry_not_built", "this snapshot was built before the coverage registry (transform version 6+)")
     where, params = ["1=1"], []
-    for col, v in (("source_id", source), ("metric_code", metric), ("geo_type", geo_type), ("product", product)):
+    for col, v in (("source_id", source), ("metric_code", metric), ("geo_type", geo_type), ("product", product),
+                   ("evidence_level", evidence_level)):
         if v:
             where.append(f"{col} = ?")
             params.append(v)
@@ -52,4 +54,26 @@ def registry(snap: Snap, source: Code = None, metric: Code = None, geo_type: Cod
     return Envelope(snapshot_id=snap.snapshot_id, data=data, notes=[
         "universe = areas of the type and vintage in the build's geography lists; coverage_share = latest_with_value / universe.",
         "latest_unreliable counts latest values with CV over 30%; availability is not reliability.",
-        "states_50_dc counts the 50 states and DC with at least one value; Puerto Rico is reported separately."])
+        "states_50_dc counts the 50 states and DC with at least one value; Puerto Rico is reported separately.",
+        "evidence_level: transaction_records (computed here from recorded sales), parcel_roll (assessment rolls, never "
+        "prices), loan_records (HMDA loans), published_aggregate (publisher statistics, estimates, indexes)."])
+
+
+@router.get("/transactions")
+def transactions(snap: Snap, state: Annotated[str | None, Query(pattern=r"^[0-9]{2}$")] = None):
+    """Counties with published recorded-sales statistics (transaction-level coverage), by jurisdiction group."""
+    if not snap.has("transaction_coverage"):
+        raise ApiError(409, "registry_not_built", "this snapshot was built before transaction coverage (transform version 11+)")
+    where, params = ("WHERE state_fips = ?", [state]) if state else ("", [])
+    data = rows(snap.cursor(), f"SELECT * FROM transaction_coverage {where} ORDER BY county_fips, jurisdiction_group", params)
+    cur = snap.cursor()
+    total = cur.execute("SELECT count(*) FROM geographies WHERE geo_type = 'county'").fetchone()[0]
+    counties = len({r["county_fips"] for r in data})
+    summary = {"counties": counties, "states": len({r["state_fips"] for r in data}), "county_universe": total,
+               "county_share": round(counties / total, 4) if total and not state else None,
+               "by_history": {h: sum(r["history"] == h for r in data) for h in sorted({r["history"] for r in data})}}
+    return Envelope(snapshot_id=snap.snapshot_id, data={"summary": summary, "counties": data}, notes=[
+        "Transaction-level: statistics computed here from individual recorded sales of approved jurisdictions; records are not served.",
+        "history: full (every recorded sale), last_sale_per_parcel (each parcel's latest sale; only the latest covered year "
+        "is published), roll_year_sales_file (one roll year's sales), rolling_window (complete years of a moving window).",
+        "Every other county figure (HMDA loans, FHFA indexes, ACS, NMDB, CFPB, HUD) is aggregate, not transaction coverage."])
