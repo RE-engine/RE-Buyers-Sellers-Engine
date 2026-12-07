@@ -34,16 +34,16 @@ def sources(category: Annotated[str | None, Query(pattern=r"^[A-E]$")] = None, s
 
 
 @router.get("/registry")
-def registry(snap: Snap, source: Code = None, metric: Code = None, geo_type: Code = None):
+def registry(snap: Snap, source: Code = None, metric: Code = None, geo_type: Code = None, product: Code = None):
     """Measured coverage per source, metric, geography type and vintage, with the source's usage terms."""
     if not snap.has("coverage_registry"):
         raise ApiError(409, "registry_not_built", "this snapshot was built before the coverage registry (transform version 6+)")
     where, params = ["1=1"], []
-    for col, v in (("source_id", source), ("metric_code", metric), ("geo_type", geo_type)):
+    for col, v in (("source_id", source), ("metric_code", metric), ("geo_type", geo_type), ("product", product)):
         if v:
             where.append(f"{col} = ?")
             params.append(v)
-    data = rows(snap.cursor(), f"SELECT * FROM coverage_registry WHERE {' AND '.join(where)} ORDER BY source_id, metric_code, geo_type, geo_vintage", params)
+    data = rows(snap.cursor(), f"SELECT * FROM coverage_registry WHERE {' AND '.join(where)} ORDER BY source_id, metric_code, geo_type, geo_vintage, product", params)
     reg = _sources()
     for r in data:
         s = reg.get(r["source_id"], {})

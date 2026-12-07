@@ -1,5 +1,6 @@
 """Processed observation rows: streamed to TSV by transforms, loaded and checked in DuckDB, written to Parquet."""
 import csv
+import gzip
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -86,7 +87,8 @@ class ObservationWriter:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
-        self._f = open(path, "w", newline="")
+        # A .gz path is written with fast gzip: the staging file is the largest temporary artifact of a build.
+        self._f = gzip.open(path, "wt", compresslevel=1, newline="") if path.suffix == ".gz" else open(path, "w", newline="")
         self._w = csv.writer(self._f, delimiter="\t", quoting=csv.QUOTE_NONE, escapechar=None, lineterminator="\n")
         self._w.writerow(COLUMNS)
         self.rows = 0

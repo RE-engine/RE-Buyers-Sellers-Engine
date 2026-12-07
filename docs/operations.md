@@ -5,7 +5,7 @@
 1. **Ingest.** `scripts/ingest.py` downloads the selected catalog releases and validates them (hash, header, archive members).
    - It promotes a new snapshot on top of `CURRENT` only when every selected release is valid.
    - Exit codes: 0 promoted; 1 a release failed (the current snapshot is unchanged); 2 another ingest is running or nothing was selected.
-2. **Build.** `python -m pipelines.build [--snapshot ID]` writes `data/processed/<snapshot>/v<T>/` atomically (T is `TRANSFORM_VERSION`, now 5: a transform change writes a new directory and never rewrites an earlier build). An interrupted build leaves no partial output.
+2. **Build.** `python -m pipelines.build [--snapshot ID]` writes `data/processed/<snapshot>/v<T>/` atomically (T is `TRANSFORM_VERSION`, now 7: a transform change writes a new directory and never rewrites an earlier build). An interrupted build leaves no partial output.
 3. **Forecast.** `python -m backend.app.forecasting.run` adds `forecasts.parquet` and `forecast_evaluations.parquet` to the processed snapshot. Every published forecast ends less than 12 months after its origin period and its data date (checked at run time). `--target population_growth` runs the research-only population evaluation into `research_*` files, which the API does not serve.
 4. **Serve.** The API reads `CURRENT` on every request.
    - A promoted but unbuilt snapshot is reported as `not_built` (HTTP 409) instead of serving stale data.
@@ -72,6 +72,26 @@ The nationwide HMDA file for a year is one pinned ZIP listed under `hmda.nationa
 - **Reconciliation.** `build.json` → `transforms.hmda.national.<year>.reconciliation` compares the national aggregates with that year's Data Browser county extracts, field by field. For 2024 the six Texas sample counties match exactly. Legacy Hartford County (09003) is absent from the national file because 2024 HMDA uses Connecticut planning regions.
 - **Adding a year.** Check the publisher's file listing for the pinned URL. Read the ZIP's central directory with a ranged request to get the member name. Compare its header with `READ_COLUMNS`: a renamed column needs an entry in `ALIASES` (`pipelines/hmda/national.py`), never a silent rename. Then confirm that the reconciliation matches on the sample counties before relying on it.
 - **Disk.** Keep the raw ZIP: raw artifacts are immutable and content-addressed. The cache can be deleted at any time and is rebuilt from the ZIP.
+
+## Nationwide small-area store
+
+- **Build.** After the core tables, the build writes `small_area/geo_type=<type>/data.parquet` (tracts, block groups,
+  ZCTAs, places, county subdivisions, micro areas, USPS ZIP/ZIP3, permit offices), `small_area_*.parquet` and
+  `coverage_registry.parquet` into the same versioned directory. `RE_SKIP_SMALL_AREA=1` skips it (the API then answers
+  `409 small_area_not_built`). Inputs are the held ACS 5-year files, FHFA developmental indexes, FHFA UAD, Gazetteer,
+  relationship files and BPS permit-office files; nothing is downloaded at build time.
+- **Temporary storage.** Staging files are gzip-compressed, DuckDB works from an on-disk database, sorts run one
+  chunk at a time, and every build connection's spill is capped at `SPILL_CAP` (`pipelines/common/sql.py`, 4 GB). A
+  build that would need more fails with `Out of Memory Error ... (x GiB/x GiB used)` and leaves nothing behind; raise
+  the cap only with the free-space floor in mind ([storage ledger](nationwide/storage.md)).
+- **Refresh.** FHFA's developmental ZIP and tract indexes are annual: `configs/refresh.yaml` gives the
+  `fhfa_hpi/hpi_zip` and `fhfa_hpi/hpi_tract` prefixes a 720-hour interval, so the quarterly FHFA refresh does not
+  re-check them each run. UAD (`fhfa_uad`, annual) and the BPS permit-office files (`building_permits.place`,
+  `annual_years`) are refreshed on demand: add the new year to the catalog, then
+  `uv run python scripts/ingest.py --source fhfa_uad` (permit offices: `--release ne2025a --release mw2025a
+  --release so2025a --release we2025a`) and build.
+- **Coverage.** `GET /api/v1/coverage/registry` is measured at build time; check `missing_states` and
+  `coverage_share` after each build before announcing a new type or metric.
 
 ## Backups and recovery
 

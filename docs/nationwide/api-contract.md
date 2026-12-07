@@ -18,6 +18,7 @@ answers `409 small_area_not_built` / `409 registry_not_built`; the UI should sho
 | `zip3` | 3 | nothing | `usps_zip3` | "3-digit ZIP (FHFA)" |
 | `tract` | 11 | county | `census2010`, `census2020` | "Census tract (2020)" / "(2010)" |
 | `block_group` | 12 | tract | `census2010`, `census2020` | "Block group" |
+| `permit_office` | 8 | state (county from the file; `county` filter allowed) | `bps` | "Permit-issuing jurisdiction (BPS)"; links to place / county subdivision are relationships, not identities |
 
 GEOIDs are strings with leading zeros; a wrong width answers `422 invalid_geography`. 2010 and 2020 tracts are
 different areas: never draw a line across vintages.
@@ -33,7 +34,7 @@ different areas: never draw a line across vintages.
 | `GET /api/v1/small-areas/{geo_type}/{geo_id}/series` | One metric's history with provenance | `metric` (req.), `category`, paging |
 | `GET /api/v1/small-areas/rankings` | One release, one metric, ranked | `geo_type`, `metric`, `state`, `county`, `release_id`, `vintage`, `include_unreliable` (default false), `order`, paging |
 | `GET /api/v1/small-areas/export.csv` | Research export with MOE, flags, lineage | as rankings; block groups need `state` or `county`; ≤ 100,000 rows |
-| `GET /api/v1/coverage/registry` | Measured coverage per source × metric × type × vintage | `source`, `metric`, `geo_type` |
+| `GET /api/v1/coverage/registry` | Measured coverage per source × product × metric × type × vintage | `source`, `product` (e.g. `acs1`, `acs5`), `metric`, `geo_type` |
 | `GET /api/v1/coverage/sources` | Source register (category A–E, status, terms) | `category`, `status` |
 
 ### Profile `latest` rows
@@ -55,13 +56,17 @@ counts next to the table and the note that neighbouring ranks are often within t
 
 ### Coverage registry rows
 
-`source_id, metric_code, geo_type, geo_vintage, observations, observations_with_value, geographies, with_value,
+`source_id, product, metric_code, geo_type, geo_vintage, observations, observations_with_value, geographies, with_value,
 first_period_end, last_period_end, latest_release, latest_with_value, latest_values, latest_unreliable, universe,
 coverage_share, states_50_dc, puerto_rico, missing_states[], complete, usage{category, credentials, commercial_use,
 redistribution, status}`. Display availability (coverage_share), reliability (latest_unreliable / latest_values) and
-usability (usage) as separate columns; never as one score.
+usability (usage) as separate columns; never as one score. ACS 1-year (`acs1`) rows cover only areas of 65,000+
+people; show the 5-year (`acs5`) row as the area's coverage.
 
 ## New core metrics (existing routes)
+
+Permit offices carry `bps_units_total`, `bps_units_single_family` and `bps_units_multifamily_5plus` (annual, flags
+`includes_imputation`, `permits_not_completions`).
 
 Available through `/metrics`, `/observations`, `/rankings`, `/map/{geo_type}` and profiles for nation, state,
 county and metro (ACS 1- and 5-year): `acs_median_year_built`, `acs_median_owner_costs` (+ `_with_mortgage`,

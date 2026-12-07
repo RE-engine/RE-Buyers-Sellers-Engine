@@ -120,3 +120,17 @@ def test_store_picks_up_forecasts_written_after_it_opened_the_snapshot(tmp_path)
     duckdb.execute(f"COPY (SELECT 1 AS x) TO '{f}' (FORMAT parquet)")
     second = store.get()
     assert second is not first and "forecasts" in views(second) and store.get() is second
+
+
+def test_release_prefix_interval_overrides_source(tmp_path, mk):
+    from datetime import datetime, timedelta, timezone
+
+    from pipelines.common.manifest import SourceSpec, manifest_path, write_atomic
+    from pipelines.refresh import due
+    specs = [SourceSpec(source_id="fhfa_hpi", release_id=r, url=f"https://example.test/{r}") for r in ("hpi_master", "hpi_tract_annual")]
+    for s in specs:  # both downloaded two days ago
+        m = mk("fhfa_hpi", s.release_id, "x" + s.release_id)
+        m = m.model_copy(update={"retrieved_at": datetime.now(timezone.utc) - timedelta(days=2)})
+        write_atomic(manifest_path(tmp_path, m), m.model_dump_json())
+    got = [s.release_id for s in due(specs, tmp_path, {"fhfa_hpi": 24, "fhfa_hpi/hpi_tract": 720})]
+    assert got == ["hpi_master"]  # the tract file waits 30 days; the master file is due daily

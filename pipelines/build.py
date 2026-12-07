@@ -23,7 +23,7 @@ from pipelines.bls import laus, qcew
 from pipelines.census import acs, bps, pep
 from pipelines.common.observations import ObservationWriter, load_observations
 from pipelines.common.snapshot import current_snapshot, snapshot_releases
-from pipelines.common.sql import path_literal
+from pipelines.common.sql import SPILL_CAP, copy_sorted, path_literal
 from pipelines.fhfa import county, divisions, hpi, uad
 from pipelines.freddie import pmms
 from pipelines.geography.boundaries import ATTRIBUTION, shapefile_zip_to_geojson
@@ -33,9 +33,10 @@ from pipelines.irs import migration
 from pipelines.realtor import inventory
 from pipelines import coverage, small_area
 
-TRANSFORM_VERSION = "6"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
+TRANSFORM_VERSION = "7"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
 # 5: CV reliability flags on derived ACS rates and ratios; 6: small-area store (pipelines/small_area.py), new ACS housing
-# tables, FHFA ZIP and tract indexes, Gazetteer and relationship files, coverage registry
+# tables, FHFA ZIP and tract indexes, Gazetteer and relationship files, coverage registry; 7: FHFA UAD, BPS permit
+# offices, coverage registry keyed by product (ACS 1-year and 5-year apart)
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -74,7 +75,7 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         parents = {c.code: {d: cs for d, (_, cs) in c.divisions.items()} for c in cbsas.values() if c.kind == "metro" and c.divisions}
         division_titles = {d: t for c in cbsas.values() if c.kind == "metro" for d, (t, _) in c.divisions.items()}
         fhfa_divisions: dict = {}
-        w = ObservationWriter(tmp / "observations.tsv")
+        w = ObservationWriter(tmp / "observations.tsv.gz")
         for name, fn in (
             ("acs", lambda: acs.transform(manifests, data_dir, w, names)),
             ("irs", lambda: migration.transform(manifests, data_dir, w, metros)),
@@ -96,17 +97,20 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         w.close()
 
         t = time.perf_counter()
-        con = duckdb.connect(config={"memory_limit": "1GB", "temp_directory": str(tmp / "spill")})
-        load_observations(con, tmp / "observations.tsv")
+        # An on-disk database keeps the loaded table compressed instead of spilling it whole; the spill cap makes a
+        # build fail loudly rather than outgrow the temporary-storage budget (docs/nationwide/storage.md).
+        con = duckdb.connect(str(tmp / "core.duckdb"), config={"memory_limit": "1GB", "temp_directory": str(tmp / "spill"),
+                                                               "max_temp_directory_size": SPILL_CAP})
+        load_observations(con, tmp / "observations.tsv.gz")
         if fhfa_divisions.get("series"):
-            w2 = ObservationWriter(tmp / "derived.tsv")
+            w2 = ObservationWriter(tmp / "derived.tsv.gz")
             summary["fhfa"]["division_parents"] = divisions.derive(
                 fhfa_divisions["series"], parents,
                 divisions.owner_unit_weights(con, parents), fhfa_divisions["periods"], fhfa_divisions["lag"],
                 fhfa_divisions["provenance"], w2, fhfa_divisions.get("published", set()))
             w2.close()
-            load_observations(con, tmp / "derived.tsv", append=True)
-            (tmp / "derived.tsv").unlink()
+            load_observations(con, tmp / "derived.tsv.gz", append=True)
+            (tmp / "derived.tsv.gz").unlink()
         con.execute("CREATE TABLE geographies (geo_type VARCHAR, geo_id VARCHAR, geo_vintage VARCHAR, name VARCHAR)")
         if names:
             con.executemany("INSERT INTO geographies VALUES (?, ?, ?, ?)", [(*k, v) for k, v in sorted(names.items())])
@@ -149,17 +153,19 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
                                                                 available_from=m.published_at)]
             summary["school_districts"] = sdi.export_school_district_artifacts(tmp, links, [], enrollment)
             timings["school_districts"] = time.perf_counter() - t
-        for table in ("observations", "geographies", "metro_members", "series_breaks"):
-            order = " ORDER BY geo_type, geo_id, metric_code, period_end" if table == "observations" else ""
-            con.execute(f"COPY (SELECT * FROM {table}{order}) TO {path_literal(tmp / (table + '.parquet'))} (FORMAT parquet, COMPRESSION zstd)")
+        for table in ("geographies", "metro_members", "series_breaks"):
+            con.execute(f"COPY {table} TO {path_literal(tmp / (table + '.parquet'))} (FORMAT parquet, COMPRESSION zstd)")
+        copy_sorted(con, "observations", ["geo_type", "left(geo_id, 2)"], "geo_type, geo_id, metric_code, period_end",
+                    tmp / "observations.parquet", "FORMAT parquet, COMPRESSION zstd")
         # The same rows ordered by metric, for cross-sectional reads (rankings, maps, peer percentiles). Row-group
         # statistics then skip every other metric; on the geography-ordered file each such read scans all rows.
-        con.execute(f"""COPY (SELECT * FROM observations ORDER BY metric_code, geo_type, release_id, period_end, geo_id)
-                        TO {path_literal(tmp / 'observations_by_metric.parquet')} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 32768)""")
+        copy_sorted(con, "observations", ["metric_code"], "metric_code, geo_type, release_id, period_end, geo_id",
+                    tmp / "observations_by_metric.parquet", "FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 32768")
         counts = dict(con.execute("SELECT source_id, count(*) FROM observations GROUP BY 1").fetchall())
         con.close()
-        (tmp / "observations.tsv").unlink()
+        (tmp / "observations.tsv.gz").unlink()
         shutil.rmtree(tmp / "spill", ignore_errors=True)
+        (tmp / "core.duckdb").unlink(missing_ok=True)
         timings["load"] = time.perf_counter() - t
         # Runs after the core connection closes, so the two DuckDB memory limits never overlap.
         # Small-area store: same ACS artifacts at tract, block group, ZCTA, place, county subdivision and micro level,

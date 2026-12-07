@@ -52,11 +52,14 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w) -> dict:
                 key=lambda m: (int(m.attributes["year"]), m.attributes["region"]))
     summary: dict = {"years": sorted({int(m.attributes["year"]) for m in ms}), "rows": 0, "offices": set(),
                      "identical_duplicates": 0, "names": {}, "links": set()}
+    by_year: dict[int, list] = {}
     for m in ms:
-        y = int(m.attributes["year"])
-        prov = Provenance.of([m], f"bps_place_{y}a", "bps_place_annual", ["includes_imputation", "permits_not_completions"])
+        by_year.setdefault(int(m.attributes["year"]), []).append(m)
+    for y, year_ms in by_year.items():
+        # One release per survey year: its four regional files share one provenance (lineage lists them all).
+        prov = Provenance.of(year_ms, f"bps_place_{y}a", "bps_place_annual", ["includes_imputation", "permits_not_completions"])
         seen: dict[str, dict] = {}
-        for r in _body(_lines(data_dir / m.artifact_path)):
+        for r in (r for m in year_ms for r in _body(_lines(data_dir / m.artifact_path))):
             st, office, county = r[1].strip().zfill(2), r[2].strip().zfill(6), r[3].strip().zfill(3)
             if not (st.isdigit() and office.isdigit() and county.isdigit() and len(st) == 2 and len(office) == 6):
                 continue
@@ -64,7 +67,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w) -> dict:
             vals = {code: sum(_int(r[i]) for i in cols) for code, cols in UNITS.items()}
             if gid in seen:
                 if seen[gid] != vals:
-                    raise ValueError(f"conflicting duplicate permit office {gid} in {m.release_id}")
+                    raise ValueError(f"conflicting duplicate permit office {gid} in survey year {y}")
                 summary["identical_duplicates"] += 1
                 continue
             seen[gid] = vals

@@ -14,3 +14,4 @@ sources:
   bls_qcew:             {cadence: annual,    max_period_age_days: 640,  max_retrieval_age_days: 400}   # annual averages ~September of the next year
   freddie_pmms:         {cadence: weekly,    max_period_age_days: 14,   max_retrieval_age_days: 10}
   realtor_inventory:    {cadence: monthly,   max_period_age_days: 60,   max_retrieval_age_days: 35}    # approval-gated (owner decision 18)
+  fhfa_uad:             {cadence: annual,    max_period_age_days: 640,  max_retrieval_age_days: 400}   # files 2024-12-18 cover through 2024Q3 (annual through 2023)

@@ -28,7 +28,7 @@ commercial authorization. Earlier passes: [source inventory](../research/source-
 | 17 | Educational outcomes | State departments, EDFacts | C | Gated (D3) |
 | 18 | Unrevised historical housing data | Own FHFA archive; ALFRED | A / B | Own archive accrues per release; ALFRED needs a free FRED key (owner action) |
 | 19 | Corporate expansions and closures | SEC EDGAR, state WARN notices, company releases | A (EDGAR needs a contact User-Agent) | Existing 87-event research register unchanged and research-only; collection architecture documented |
-| 20 | Construction and development | Census BPS | A | Integrated by county; place-level BPS files are the next acquisition |
+| 20 | Construction and development | Census BPS | A | **Integrated** by county (monthly and annual) and by permit-issuing jurisdiction (annual 2014–2025, `permit_office`, linked to places and county subdivisions) |
 
 ## New Category A sources integrated in this pass
 
@@ -40,6 +40,7 @@ commercial authorization. Earlier passes: [source inventory](../research/source-
 | FHFA UAD aggregate statistics | national, state, county, tract (Enterprise SF) | 256 MB | appraisal counts and appraised-value quartiles, contract-to-appraisal ratios |
 | Census Gazetteer 2024 | tracts, ZCTAs, county subdivisions, places, counties, CBSAs | 6 MB | land and water area, internal points (density, nearest-area search) |
 | Census 2020 relationship files | ZCTA–county, 2020–2010 tract | 26 MB | non-nesting ZCTAs, tract redraw overlaps |
+| Census BPS permit-office files | annual 2014–2025, four regions | 37 MB | units authorized by city, town, township or unincorporated county area |
 
 ## Blocked, with the owner action that unblocks each
 

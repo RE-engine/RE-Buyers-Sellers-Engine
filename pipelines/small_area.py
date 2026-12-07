@@ -25,7 +25,7 @@ from pipelines.census import acs, bps_place
 from pipelines.fhfa import small_area as fhfa_small_area
 from pipelines.fhfa import uad
 from pipelines.common.observations import Provenance
-from pipelines.common.sql import path_literal
+from pipelines.common.sql import SPILL_CAP, copy_sorted, path_literal
 from pipelines.geography.keys import SMALL_AREA_SUMLEVELS, SMALL_AREA_TYPES, parents
 from pipelines.geography.gazetteer import GAZETTEER, SQM_PER_SQMI, iter_gazetteer, iter_relationships
 from pipelines.geography.reference import load_acs_geos
@@ -120,8 +120,8 @@ class SmallAreaWriter:
                 raise ValueError(f"duplicate small-area keys ({geo_type}): {dup}")
             d = out / f"geo_type={geo_type}"
             d.mkdir(parents=True, exist_ok=True)
-            con.execute(f"""COPY (SELECT * FROM sa ORDER BY metric_code, geo_id, category, period_end, release_id)
-                            TO {path_literal(d / 'data.parquet')} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 16384)""")
+            copy_sorted(con, "sa", ["metric_code"], "metric_code, geo_id, category, period_end, release_id",
+                        d / "data.parquet", "FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 16384")
             counts[geo_type] = con.execute("SELECT count(*) FROM sa").fetchone()[0]
             con.execute("DROP TABLE sa")
             src.unlink()
@@ -154,7 +154,8 @@ def build(manifests, data_dir: Path, out: Path, cbsas: dict, scratch: Path) -> d
         permit_links = permits.pop("links")
     finally:
         w.close()
-    con = duckdb.connect(config={"memory_limit": "1GB", "temp_directory": str(scratch / "spill_small_area")})
+    con = duckdb.connect(str(scratch / "small_area.duckdb"), config={"memory_limit": "1GB", "temp_directory": str(scratch / "spill_small_area"),
+                                 "max_temp_directory_size": SPILL_CAP})
     try:
         counts = w.finalize(con, out / "small_area")
         if not counts:  # no ACS or FHFA small-area input in this snapshot: no store at all (the API reports 409)
@@ -206,6 +207,7 @@ def build(manifests, data_dir: Path, out: Path, cbsas: dict, scratch: Path) -> d
         con.close()
         shutil.rmtree(scratch / "small_area_tsv", ignore_errors=True)
         shutil.rmtree(scratch / "spill_small_area", ignore_errors=True)
+        (scratch / "small_area.duckdb").unlink(missing_ok=True)
     releases = {k: v for k, v in summary.items() if isinstance(v, dict)}
     return {"rows_by_type": counts, "geographies_by_type": geos, "micro_member_links": len(rows), "fhfa": fhfa,
             "gazetteer_rows": gazetteer, "relationship_rows": relationships, "permits": permits,

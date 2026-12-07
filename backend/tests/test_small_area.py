@@ -133,7 +133,7 @@ def test_small_area_api(tmp_path, mk):
     coverage.build_registry(out)
     c = TestClient(create_app(tmp_path))  # reopen: the snapshot's file set changed
     reg = c.get("/api/v1/coverage/registry", params={"metric": "acs_population", "geo_type": "tract"}).json()["data"]
-    assert len(reg) == 1 and reg[0]["universe"] == 2 and reg[0]["latest_with_value"] == 2 and reg[0]["complete"]
+    assert len(reg) == 1 and reg[0]["product"] == "acs5" and reg[0]["universe"] == 2 and reg[0]["latest_with_value"] == 2 and reg[0]["complete"]
     assert reg[0]["states_50_dc"] == 1 and "06" in reg[0]["missing_states"] and reg[0]["usage"]["category"] == "A"
     z = c.get("/api/v1/coverage/registry", params={"metric": "acs_population", "geo_type": "zcta"}).json()["data"][0]
     assert z["states_50_dc"] == 1 and not z["puerto_rico"]  # 78701 -> TX via the relationship file; 00601 has no link here
@@ -188,14 +188,18 @@ def _bps_row(st, office, county, place, mcd, name, u1, u2, u34, u5):
 
 def test_permit_offices(tmp_path, mk):
     from pipelines.census import bps_place
-    body = BPS_HEAD + _bps_row("48", "000123", "453", "05000", "00000", "Austin", 10, 2, 0, 100) + \
-        _bps_row("09", "000456", "003", "00000", "37070", "Hartford town", 3, 0, 0, 0)
-    m = mk("building_permits", "so2024a", body, {"kind": "bps_place_annual", "year": 2024, "region": "so"}, suffix=".txt")
-    assert bps_place.payload_errors(tmp_path / m.artifact_path, 2024) == []
-    assert bps_place.payload_errors(tmp_path / m.artifact_path, 2023) != []
+    so = mk("building_permits", "so2024a", BPS_HEAD + _bps_row("48", "000123", "453", "05000", "00000", "Austin", 10, 2, 0, 100),
+            {"kind": "bps_place_annual", "year": 2024, "region": "so"}, suffix=".txt")
+    ne = mk("building_permits", "ne2024a", BPS_HEAD + _bps_row("09", "000456", "003", "00000", "37070", "Hartford town", 3, 0, 0, 0),
+            {"kind": "bps_place_annual", "year": 2024, "region": "ne"}, suffix=".txt")
+    assert bps_place.payload_errors(tmp_path / so.artifact_path, 2024) == []
+    assert bps_place.payload_errors(tmp_path / so.artifact_path, 2023) != []
     out = tmp_path / "out"
-    small_area.build(_tables(mk) + [m], tmp_path, out, {}, tmp_path / "scratch")
+    small_area.build(_tables(mk) + [so, ne], tmp_path, out, {}, tmp_path / "scratch")
     con = duckdb.connect()
+    # The year's regional files are one release with one lineage naming both.
+    rel = con.execute(f"SELECT lineage FROM read_parquet('{out}/small_area_releases.parquet') WHERE release_id = 'bps_place_2024a'").fetchall()
+    assert len(rel) == 1 and "so2024a" in rel[0][0] and "ne2024a" in rel[0][0]
     obs = f"read_parquet('{out}/small_area/geo_type=permit_office/data.parquet')"
     got = dict(con.execute(f"SELECT metric_code, value FROM {obs} WHERE geo_id = '48000123'").fetchall())
     assert got == {"bps_units_total": 112.0, "bps_units_single_family": 10.0, "bps_units_multifamily_5plus": 100.0}
@@ -203,3 +207,21 @@ def test_permit_offices(tmp_path, mk):
     links = con.execute(f"SELECT from_id, to_type, to_id FROM read_parquet('{out}/small_area_relationships.parquet') WHERE from_type = 'permit_office' ORDER BY 1, 2").fetchall()
     assert ("48000123", "place", "4805000") in links and ("09000456", "county_subdivision", "0900337070") in links
     assert not any(t == "place" and f == "09000456" for f, t, _ in links)  # no place code: no place link
+
+
+def test_copy_sorted_chunks_keep_global_order(tmp_path):
+    """Chunked sort (bounded spill) writes exactly the rows of one ORDER BY, in the same order, NULL chunk keys included."""
+    import random
+    import duckdb
+    from pipelines.common.sql import copy_sorted
+    con = duckdb.connect(str(tmp_path / "t.duckdb"), config={"threads": 4})
+    rnd = random.Random(7)
+    rows = [(rnd.choice(["county", "metro", "state", None]), f"{rnd.randint(1, 56):02d}{rnd.randint(0, 999):03d}",
+             rnd.choice(["m1", "m2", "m3"]), rnd.random()) for _ in range(5000)]
+    con.execute("CREATE TABLE t (geo_type VARCHAR, geo_id VARCHAR, metric VARCHAR, v DOUBLE)")
+    con.executemany("INSERT INTO t VALUES (?, ?, ?, ?)", rows)
+    order = "geo_type, geo_id, metric, v"
+    copy_sorted(con, "t", ["geo_type", "left(geo_id, 2)"], order, tmp_path / "a.parquet", "FORMAT parquet")
+    got = con.execute(f"SELECT * FROM read_parquet('{tmp_path / 'a.parquet'}')").fetchall()
+    assert got == con.execute(f"SELECT * FROM t ORDER BY {order}").fetchall()
+    assert not con.execute("SELECT count(*) FROM duckdb_tables() WHERE table_name = '_sorted'").fetchone()[0]

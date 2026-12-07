@@ -42,12 +42,16 @@ def policy() -> dict[str, dict]:
 
 
 def due(specs: list[SourceSpec], data: Path, intervals: dict[str, float], now: datetime | None = None) -> list[SourceSpec]:
-    """Specs whose last download is older than their source's minimum interval (or that were never downloaded)."""
+    """Specs whose last download is older than their source's minimum interval (or that were never downloaded).
+    A key "source/release_prefix" overrides the source's interval for matching releases (longest prefix wins)."""
     now = now or datetime.now(timezone.utc)
     out = []
     for s in specs:
         prior = _latest_manifest(data, s)
         hours = intervals.get(s.source_id, 0)
+        prefixes = [k.split("/", 1)[1] for k in intervals if k.startswith(s.source_id + "/") and s.release_id.startswith(k.split("/", 1)[1])]
+        if prefixes:
+            hours = intervals[f"{s.source_id}/{max(prefixes, key=len)}"]
         if prior is None or now - prior.retrieved_at >= timedelta(hours=hours):
             out.append(s)
     return out
