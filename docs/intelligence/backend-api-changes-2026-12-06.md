@@ -74,6 +74,15 @@ owner decision 18.
 - Every published forecast now satisfies `months_ahead < 12` and target period − origin period < 11.5 months
   (asserted at build time and checked by `scripts/sweep.py` for every target).
 
+## HTTP behaviour (second pass; no body changes)
+
+- API JSON GET responses: `ETag` (weak) and `Cache-Control: no-cache` (was `no-store`). Browsers revalidate and may
+  get `304`; `fetch` handles this transparently. Errors, `/health` and operator routes stay `no-store`.
+- Every response has `X-Request-ID`. A 500 now has `error.details = {"request_id": …}` (was `null`); show it in a
+  support message if useful.
+- `429 rate_limited` with `Retry-After` is possible only when the operator sets `RE_RATE_LIMIT_PER_MINUTE` (off by
+  default).
+
 ## Operational note
 
 `TRANSFORM_VERSION` is now 4 (was 3 after the first pass). After this branch is merged, the current snapshot must be rebuilt

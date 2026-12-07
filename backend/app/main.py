@@ -1,16 +1,18 @@
 """FastAPI application. Run locally (loopback only): uv run python -m backend.app.main"""
 import os
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.app.api import admin, expansion, forecasts, freshness, indices, reports, scenarios, school_districts, segments
 from backend.app.api.v1 import ApiError, router
+from backend.app.services import http
 from backend.app.services.refresh import RefreshRunner
 from backend.app.services.store import Store
 
@@ -52,6 +54,9 @@ def create_app(data_dir: Path | None = None, ui_dir: Path | None = None) -> Fast
     app.include_router(indices.router)
     app.include_router(freshness.router)
     app.state.refresh = RefreshRunner(app.state.store.data_dir)
+    http.configure_logging()
+    # Per-client API request limit (requests per minute; 0 = off). Set it when the API is exposed beyond loopback.
+    limiter = http.RateLimiter(int(os.environ.get("RE_RATE_LIMIT_PER_MINUTE", "0")))
 
     @app.exception_handler(ApiError)
     async def api_error(_: Request, e: ApiError):
@@ -67,16 +72,41 @@ def create_app(data_dir: Path | None = None, ui_dir: Path | None = None) -> Fast
         return _error(e.status_code, "not_found" if e.status_code == 404 else "http_error", str(e.detail))
 
     @app.exception_handler(Exception)
-    async def internal_error(_: Request, e: Exception):  # never leak paths, SQL or tracebacks to clients
-        return _error(500, "internal_error", "the server could not complete the request")
+    async def internal_error(request: Request, e: Exception):  # never leak paths, SQL or tracebacks to clients
+        rid = getattr(request.state, "rid", None)
+        http.errors.error("unhandled error rid=%s path=%s", rid, request.url.path, exc_info=e)  # server log only
+        return _error(500, "internal_error", "the server could not complete the request", {"request_id": rid})
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
-        resp = await call_next(request)
-        resp.headers["X-Content-Type-Options"] = "nosniff"
+        started = time.perf_counter()
+        rid = request.state.rid = http.request_id(request.headers.get("x-request-id"))
         path = request.url.path
-        if path.startswith("/api/"):
+        api = path.startswith("/api/")
+        wait = limiter.take(request.client.host if request.client else "unknown") if api and limiter.enabled else 0.0
+        if wait:
+            resp = _error(429, "rate_limited", "too many requests; retry later", {"retry_after_seconds": round(wait, 1)})
+            resp.headers["Retry-After"] = str(max(1, round(wait)))
+        else:
+            resp = await call_next(request)
+        if api and request.method == "GET" and resp.status_code == 200 and resp.headers.get("content-type", "").startswith("application/json") \
+                and not path.startswith(http.NO_STORE):
+            # Data responses change only when the snapshot or code does: let clients revalidate with ETag.
+            body = b"".join([chunk async for chunk in resp.body_iterator])
+            tag = http.etag(body)
+            headers = {k: v for k, v in resp.headers.items() if k.lower() != "content-length"}
+            if http.matches(request.headers.get("if-none-match"), tag):
+                resp = Response(status_code=304, headers={k: v for k, v in headers.items() if k.lower() != "content-type"})
+            else:
+                resp = Response(content=body, status_code=200, headers=headers)
+            resp.headers["ETag"] = tag
+            resp.headers["Cache-Control"] = "no-cache"
+        elif api:
             resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["X-Request-ID"] = rid
+        if api:
+            http.access(rid, request.method, path, resp.status_code, started)
         else:
             resp.headers["Content-Security-Policy"] = UI_CSP
             resp.headers["X-Frame-Options"] = "DENY"

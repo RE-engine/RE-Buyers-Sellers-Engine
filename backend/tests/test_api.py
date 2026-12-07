@@ -153,6 +153,43 @@ def test_foreign_host_rejected_and_internal_errors_hidden(api, monkeypatch):
     c2 = TestClient(create_app(c.app.state.store.data_dir), raise_server_exceptions=False)
     r = c2.get(f"{API}/observations", params={"metric": "acs_homeownership_rate"})
     assert r.status_code == 500 and r.json()["error"]["code"] == "internal_error" and "ZeroDivision" not in r.text
+    assert r.json()["error"]["details"]["request_id"]  # the server log carries the traceback under this ID
+
+
+def test_request_id_etag_and_operator_routes(api):
+    c, _ = api
+    r = c.get(f"{API}/metrics", headers={"x-request-id": "abc-123"})
+    assert r.status_code == 200 and r.headers["x-request-id"] == "abc-123"
+    assert len(c.get(f"{API}/metrics", headers={"x-request-id": "bad id!"}).headers["x-request-id"]) == 32
+    tag = r.headers["etag"]
+    assert tag.startswith('W/"') and r.headers["cache-control"] == "no-cache"
+    again = c.get(f"{API}/metrics", headers={"if-none-match": tag})
+    assert again.status_code == 304 and again.content == b"" and again.headers["etag"] == tag
+    assert c.get(f"{API}/metrics", headers={"if-none-match": 'W/"other"'}).status_code == 200
+    assert c.get(f"{API}/does-not-exist").headers["cache-control"] == "no-store"  # errors are never cached
+    assert c.get(f"{API}/jobs/1").headers["cache-control"] == "no-store"
+
+
+def test_rate_limit(api, monkeypatch):
+    c, _ = api
+    monkeypatch.setenv("RE_RATE_LIMIT_PER_MINUTE", "2")
+    c2 = TestClient(create_app(c.app.state.store.data_dir))
+    assert [c2.get(f"{API}/health").status_code for _ in range(3)] == [200, 200, 429]
+    r = c2.get(f"{API}/health")
+    assert r.json()["error"]["code"] == "rate_limited" and int(r.headers["retry-after"]) >= 1
+    assert c2.get("/").status_code != 429  # only the API is limited
+
+
+def test_rate_limiter_refills_and_bounds_memory():
+    from backend.app.services.http import RateLimiter
+    lim = RateLimiter(60, max_clients=2)
+    assert lim.take("a", 0.0) == 0 and not RateLimiter(0).enabled
+    for _ in range(59):
+        lim.take("a", 0.0)
+    assert lim.take("a", 0.0) > 0 and lim.take("a", 2.0) == 0  # one token a second
+    lim.take("b", 100.0)
+    lim.take("c", 100.0)  # a and b are full again by then and are forgotten
+    assert set(lim.buckets) <= {"a", "b", "c"} and len(lim.buckets) <= 2
 
 
 def _series_fixture(w):
