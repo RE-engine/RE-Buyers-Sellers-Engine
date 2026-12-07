@@ -45,7 +45,15 @@ GROUPS = {  # jurisdiction group -> (kinds, whole-state FIPS or None)
     "ma": (("property_ma_parcels", "property_ma_towns"), "25"),
     "king": (("property_king_sales",), None),
     "mn": (("property_mn_parcels",), None),
+    "ct": (("property_ct_sales",), "09"),
 }
+# A source whose consistent coverage starts after FIRST_YEAR. Connecticut: list year 2001 starts in October 2001 and
+# list years 2001-2005 carry no property type, so residential sales are complete from calendar 2007.
+FIRST_YEARS = {"ct": 2007}
+# Groups whose towns report separately and may skip a year (Connecticut: a town is excused for the twelve months after
+# a revaluation). A county or state year missing a town that reports in other published years is flagged.
+TOWN_REPORTING = {"ct"}
+LIST_YEAR_FILES = {"ct"}
 HISTORY_FLAGS = {"full": [], "last_sale_per_parcel": ["last_sale_per_parcel"], "roll_year_sales_file": ["roll_year_sales_file"],
                  "rolling_window": ["rolling_window_sales_file"]}
 QUANTILES = {"property_p10_sale_price": 0.10, "property_p25_sale_price": 0.25, "property_median_sale_price": 0.5,
@@ -125,6 +133,10 @@ def _records(groups: dict, data_dir: Path, today: date):
             for m in by_kind.get("property_mn_parcels", []):
                 for what, row in src.mn_parcels(data_dir / m.artifact_path, today):
                     yield what, g, row
+        elif g == "ct":
+            for m in by_kind.get("property_ct_sales", []):
+                for s in src.ct_sales(data_dir / m.artifact_path):
+                    yield "sale", g, s
         elif g == "nyc":
             for m in by_kind.get("property_nyc_sales", []):
                 for s in src.nyc_sales(data_dir / m.artifact_path):
@@ -254,18 +266,23 @@ def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
         state = GROUPS[g][1]
         last_year = int(vintage[g][:4]) - 1  # the retrieval year is incomplete
         hist = con.execute("SELECT any_value(history) FROM s WHERE grp = ?", [g]).fetchone()[0]
-        flags = HISTORY_FLAGS[hist]
+        base_flags = flags = HISTORY_FLAGS[hist]
         if hist != "full":
             # A roll lags the recorder: its latest year can be nearly empty (New Jersey's 2026 composite holds deeds
             # through 2024). Publish the latest complete year with at least COVERAGE_RATIO of the prior year's sales.
             last_year = _covered_year(con, g, last_year)
-            flags = flags + ["latest_covered_year"]
+            base_flags = flags = flags + ["latest_covered_year"]
+        if g in LIST_YEAR_FILES:
+            # A file kept by list year (Connecticut: October-September) ends mid-year: complete calendar years only.
+            last = con.execute("SELECT max(sale_date) FROM s WHERE grp = ? AND status = 'usable'", [g]).fetchone()[0]
+            if last and last.month < 12:
+                last_year = min(last_year, last.year - 1)
         if hist == "rolling_window":
             # A rolling window (King County: the last three years) starts mid-year: publish its complete years only.
             first = con.execute("SELECT min(sale_date) FROM s WHERE grp = ? AND status = 'usable'", [g]).fetchone()[0]
             years = ((first.year if (first.month, first.day) == (1, 1) else first.year + 1) if first else last_year + 1, last_year)
         else:
-            years = (FIRST_YEAR, last_year) if hist == "full" else (last_year, last_year)
+            years = (FIRST_YEARS.get(g, FIRST_YEAR), last_year) if hist == "full" else (last_year, last_year)
         levels = [("county", "county_fips", "census")] + ([("state", f"'{state}'", "census")] if state else []) + \
                  [("tract", "tract", "census2020")]
         res_parcels = dict(con.execute(f"SELECT county_fips, count(*) FROM p WHERE grp = ? AND residential GROUP BY 1", [g]).fetchall())
@@ -279,7 +296,17 @@ def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
                        median(sale_price / building_area_sqft) FILTER (WHERE building_area_sqft > 0) AS ppsf
                 FROM s WHERE grp = ? AND status = 'usable' AND residential AND {expr} IS NOT NULL
                   AND year(sale_date) BETWEEN ? AND ? GROUP BY 1, 2""", [g, *years]).fetchall()
+            gaps = set()
+            if g in TOWN_REPORTING and geo_type != "tract":
+                towns = con.execute(f"""
+                    WITH t AS (SELECT {expr} AS geo_id, year(sale_date) AS y, count(DISTINCT jurisdiction) AS k FROM s
+                               WHERE grp = ? AND year(sale_date) BETWEEN ? AND ? GROUP BY 1, 2),
+                         a AS (SELECT {expr} AS geo_id, count(DISTINCT jurisdiction) AS k FROM s
+                               WHERE grp = ? AND year(sale_date) BETWEEN ? AND ? GROUP BY 1)
+                    SELECT t.geo_id, t.y FROM t JOIN a USING (geo_id) WHERE t.k < a.k""", [g, *years, g, *years]).fetchall()
+                gaps = set(towns)
             for geo_id, y, n, q, n_area, ppsf in data:
+                flags = base_flags + (["incomplete_town_reporting"] if (geo_id, y) in gaps else [])
                 base = {"grp": g, "geo_type": geo_type, "geo_id": geo_id, "geo_vintage": vint, "period_start": date(y, 1, 1),
                         "period_end": date(y, 12, 31), "period_label": str(y), "observation_type": "observed",
                         "category": "", "moe": None}

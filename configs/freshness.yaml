@@ -44,3 +44,4 @@ sources:
   massgis_towns:            *adapter
   king_county_sales:        *adapter
   metrogis_parcels:         *adapter
+  ct_opm_sales:             *adapter

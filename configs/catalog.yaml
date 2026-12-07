@@ -482,3 +482,11 @@ property_records:
       kind: property_mn_parcels
       fields: [PIN, CO_CODE, ZIP, USECLASS1, DWELL_TYPE, YEAR_BUILT, FIN_SQ_FT, NUM_UNITS, ACRES_POLY, EMV_LAND, EMV_BLDG,
                EMV_TOTAL, TAX_YEAR, SALE_DATE, SALE_VALUE]
+    ct_opm_sales:
+      # Connecticut Office of Policy and Management real estate sales of $2,000 or more, every town, grand-list years
+      # 2001-2024 (Socrata 5mzw-sjtu; about 1.19 million rows). Property addresses, remarks and assessed values are
+      # not requested.
+      fetcher: socrata
+      endpoint: https://data.ct.gov/resource/5mzw-sjtu.json
+      kind: property_ct_sales
+      fields: [serialnumber, listyear, daterecorded, town, saleamount, propertytype, residentialtype, nonusecode]

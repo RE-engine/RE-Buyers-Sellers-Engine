@@ -12,6 +12,9 @@ refused. Arms-length typing comes only from the source's own documented code:
   days) -> non_market; otherwise unknown. Multi-parcel from is_multisale / num_parcels_sale.
 - Allegheny County: SALECODE 0 (VALID SALE) -> arms_length; H (MULTI-PARCEL SALE) -> multi-parcel; codes whose own
   description marks the sale invalid (love and affection, quit claim, sheriff, government, ...) -> non_market.
+- Connecticut (OPM): a non-use code that describes the transfer (family, foreclosure, part interest, ...) ->
+  non_market; codes that describe only the assessment (CT_ASSESSMENT_ONLY) and a blank code -> unknown; 17 (two
+  towns) -> multi-parcel.
 - NYC, Maryland, New Jersey, Massachusetts, King County, Twin Cities: no documented arms-length code in the fields
   read -> unknown; the price rules (pipelines/property/transactions.py) then exclude missing, nominal and multi-parcel
   prices. The raw code is kept.
@@ -499,3 +502,59 @@ def mn_parcels(path: Path, today: date):
                            "sale_date": sale, "sale_price": _num(r["SALE_VALUE"]), "transfer_type": "unknown",
                            "source_code": use, "residential": res, "property_type": use or None, "building_area_sqft": area,
                            "tract": None, "zip": zip5, "history": "last_sale_per_parcel"}
+
+
+# Connecticut's 169 towns by planning region, the state's county-equivalents since 2022 (Census county subdivisions,
+# ACS 2024). Every year is reported under the current regions, so a series does not break at the 2022 change.
+CT_REGIONS = {
+    "09110": "Andover|Avon|Berlin|Bloomfield|Bolton|Canton|Columbia|Coventry|East Granby|East Hartford|East Windsor|Ellington|Enfield|Farmington|Glastonbury|Granby|Hartford|Hebron|Manchester|Mansfield|Marlborough|New Britain|Newington|Plainville|Rocky Hill|Simsbury|Somers|South Windsor|Southington|Stafford|Suffield|Tolland|Vernon|West Hartford|Wethersfield|Willington|Windsor|Windsor Locks",
+    "09120": "Bridgeport|Easton|Fairfield|Monroe|Stratford|Trumbull",
+    "09130": "Chester|Clinton|Cromwell|Deep River|Durham|East Haddam|East Hampton|Essex|Haddam|Killingworth|Lyme|Middlefield|Middletown|Old Lyme|Old Saybrook|Portland|Westbrook",
+    "09140": "Ansonia|Beacon Falls|Bethlehem|Bristol|Cheshire|Derby|Middlebury|Naugatuck|Oxford|Plymouth|Prospect|Seymour|Shelton|Southbury|Thomaston|Waterbury|Watertown|Wolcott|Woodbury",
+    "09150": "Ashford|Brooklyn|Canterbury|Chaplin|Eastford|Hampton|Killingly|Plainfield|Pomfret|Putnam|Scotland|Sterling|Thompson|Union|Voluntown|Woodstock",
+    "09160": "Barkhamsted|Burlington|Canaan|Colebrook|Cornwall|Goshen|Hartland|Harwinton|Kent|Litchfield|Morris|New Hartford|Norfolk|North Canaan|Roxbury|Salisbury|Sharon|Torrington|Warren|Washington|Winchester",
+    "09170": "Bethany|Branford|East Haven|Guilford|Hamden|Madison|Meriden|Milford|New Haven|North Branford|North Haven|Orange|Wallingford|West Haven|Woodbridge",
+    "09180": "Bozrah|Colchester|East Lyme|Franklin|Griswold|Groton|Lebanon|Ledyard|Lisbon|Montville|New London|North Stonington|Norwich|Preston|Salem|Sprague|Stonington|Waterford|Windham",
+    "09190": "Bethel|Bridgewater|Brookfield|Danbury|Darien|Greenwich|New Canaan|New Fairfield|New Milford|Newtown|Norwalk|Redding|Ridgefield|Sherman|Stamford|Weston|Westport|Wilton",
+}
+CT_TOWN_REGION = {t: fips for fips, towns in CT_REGIONS.items() for t in towns.split("|")}
+CT_HOMES = {"Single Family", "Condo", "Two Family", "Three Family", "Four Family"}
+# OPM non-use codes (the assessor's reason a sale is left out of the sales-ratio study). Most describe the transfer
+# (family, foreclosure, court order, part interest, ...): non_market. These four describe the assessment instead and
+# leave the price a market price: 07 change in property after the assessment date, 26 rehabilitation deferred,
+# 27 crumbling-foundation assessment reduction, 28 use (farm, forest) assessment. 17 is one sale across two towns.
+CT_ASSESSMENT_ONLY = {7, 26, 27, 28}
+CT_TWO_TOWNS = 17
+
+
+def ct_nonuse(code: str | None) -> int | None:
+    """'14 - Foreclosure' and '14' -> 14; blank -> None; an unreadable code -> -1 (typed non_market)."""
+    head = (code or "").strip().split(" ")[0]
+    if not head:
+        return None
+    return int(head) if head.isdigit() else -1
+
+
+def ct_sales(path: Path):
+    """Connecticut OPM real estate sales of $2,000 or more by grand-list year (October-September), every town.
+    There is no parcel id or instrument number: a sale is its town, list year and serial number, and one price on one
+    date in one town is excluded as multi-parcel (transactions.py). Addresses and remarks are not requested."""
+    for r in _rows(path):
+        town = (r["town"] or "").strip()
+        county = CT_TOWN_REGION.get(town)
+        if county is None:  # '***Unknown***'
+            continue
+        ly, serial = (r["listyear"] or "").strip(), (r["serialnumber"] or "").strip()
+        sale = _iso(r["daterecorded"])
+        if sale and sale.year < 1900:  # keyed years such as 0023
+            sale = None
+        code = ct_nonuse(r["nonusecode"])
+        transfer = "unknown" if code is None or code in CT_ASSESSMENT_ONLY or code == CT_TWO_TOWNS else "non_market"
+        rtype = (r["residentialtype"] or "").strip()
+        ptype = (r["propertytype"] or "").strip()
+        yield {"county_fips": county, "jurisdiction": "ct_town_" + town.lower().replace(" ", "_"),
+               "parcel_id": f"{ly}-{serial}", "transaction_id": f"{town}|{ly}|{serial}", "sale_date": sale,
+               "sale_price": _num(r["saleamount"]), "transfer_type": transfer,
+               "source_code": (r["nonusecode"] or "").strip() or None, "residential": rtype in CT_HOMES,
+               "property_type": rtype or ptype or None, "building_area_sqft": None, "tract": None, "zip": None,
+               "history": "full", "instrument": None, "multi_parcel": code == CT_TWO_TOWNS}

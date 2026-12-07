@@ -1,4 +1,5 @@
-"""County and state property sources added 2026-12-07: Cook, Allegheny, Massachusetts, King County, Twin Cities.
+"""County and state property sources added 2026-12-07: Cook, Allegheny, Massachusetts, King County, Twin Cities,
+Connecticut.
 
 Covers the CKAN fetcher, the personal-field filter, each source's sale typing and the publishing rule of its
 history kind (full, last sale per parcel, rolling window)."""
@@ -67,7 +68,7 @@ def test_new_jurisdictions_are_registered_gated_by_terms_and_built():
     cat = yaml.safe_load((adapters.ROOT / "configs" / "catalog.yaml").read_text())["property_records"]["sources"]
     kinds = {k for ks, _ in pb.GROUPS.values() for k in ks}
     for sid in ("cook_county_sales", "cook_county_parcels", "allegheny_county_sales", "allegheny_county_assessments",
-                "massgis_parcels", "massgis_towns", "king_county_sales", "metrogis_parcels"):
+                "massgis_parcels", "massgis_towns", "king_county_sales", "metrogis_parcels", "ct_opm_sales"):
         assert cfg[sid]["approved"] is True and cfg[sid]["serve_records"] is False and cfg[sid]["terms_quote"]
         assert cat[sid]["kind"] in kinds
         paged.check_fields(cat[sid]["fields"])  # no personal field is ever requested
@@ -184,3 +185,45 @@ def test_every_build_group_has_a_display_name():
     from backend.app.api.property import GROUP_NAMES
     assert set(GROUP_NAMES) == set(pb.GROUPS)
     assert all(GROUP_NAMES[g][0] == st for g, (_, st) in pb.GROUPS.items() if st)
+
+
+def test_connecticut_towns_map_to_the_nine_planning_regions():
+    assert len(src.CT_TOWN_REGION) == 169 and len(src.CT_REGIONS) == 9
+    assert src.CT_TOWN_REGION["Hartford"] == "09110" and src.CT_TOWN_REGION["Stamford"] == "09190"
+    assert [src.ct_nonuse(c) for c in ("14 - Foreclosure", "7", "", None, "X - ?")] == [14, 7, None, None, -1]
+
+
+def test_connecticut_list_years_nonuse_codes_and_town_gaps(tmp_path, mk):
+    def row(serial, ly, day, price, code="", town="Hartford", ptype="Residential", rtype="Single Family"):
+        return f"{serial},{ly},{day}T00:00:00.000,{town},{price},{ptype},{rtype},{code}"
+    rows = ["serialnumber,listyear,daterecorded,town,saleamount,propertytype,residentialtype,nonusecode"]
+    for y in (2022, 2023, 2024):  # calendar years; list year y-1 holds Jan-Sep, list year y Oct-Dec
+        rows += [row(f"{y}{i}", y - 1, f"{y}-0{1 + i % 9}-{1 + i % 28:02d}", 300000 + 1000 * i) for i in range(30)]
+        if y != 2023:  # Bridgeport skips 2023 (the year after a revaluation)
+            rows.append(row(f"B{y}", y - 1, f"{y}-03-03", 450000, town="Bridgeport", ptype="Single Family"))
+    rows += [row(9001, 2024, "2025-09-30", 500000),  # list year 2024 ends 2025-09-30
+             row(9002, 2023, "2023-11-01", 310000, "14 - Foreclosure"),
+             row(9003, 2023, "2023-11-02", 320000, "07 - Change in Property"),
+             row(9004, 2023, "2023-11-03", 330000, "17"),
+             row(9005, 2023, "0023-11-04", 340000),
+             row(9006, 2023, "2023-11-05", 350000, ptype="Commercial", rtype=""),
+             row(9007, 2023, "2023-11-06", 360000), row(9008, 2023, "2023-11-06", 360000),
+             row(9009, 2023, "2023-11-07", 370000),
+             row(9010, 2023, "2023-11-08", 380000, ptype="", rtype=""),
+             row(9011, 2023, "2023-12-01", 390000, town="***Unknown***")]
+    m = mk("ct_opm_sales", "ct_opm_sales_2026-12", _gz(rows), {**ATT, "kind": "property_ct_sales"}, suffix=".csv.gz")
+    out = tmp_path / "out"
+    j = pb.build([m], tmp_path, out, tmp_path / "scratch")["jurisdictions"]["ct"]
+    assert j["input_sales"] == len(rows) - 2  # the unknown town is dropped
+    assert j["excluded_non_market"] == 1  # foreclosure; 07 (change in property) stays a market price
+    assert j["excluded_multi_parcel"] == 3  # code 17, and one price on one date in one town twice
+    assert j["excluded_missing_date"] == 1  # year 0023
+    con = _obs(out)
+    got = dict(con.execute("""SELECT period_label, value FROM observations WHERE metric_code = 'property_recorded_sales'
+                              AND geo_type = 'county' AND geo_id = '09110'""").fetchall())
+    assert got == {"2022": 30.0, "2023": 32.0, "2024": 30.0}  # 2025 ends with list year 2024 in September: not published
+    flags = dict(con.execute("""SELECT period_label, quality_flags FROM observations WHERE metric_code = 'property_recorded_sales'
+                                AND geo_type = 'state' AND geo_id = '09'""").fetchall())
+    assert "incomplete_town_reporting" in flags["2023"] and "incomplete_town_reporting" not in flags["2022"]
+    assert con.execute("""SELECT count(*) FROM observations WHERE geo_id = '09120' AND period_label = '2023'
+                          AND metric_code = 'property_recorded_sales'""").fetchone()[0] == 0

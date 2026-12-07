@@ -142,6 +142,17 @@ sources:
     attribution: "Metropolitan Council and the seven metro counties (MetroGIS), Regional Parcel Dataset."
     serve_records: false
     open_issue: "Land use (USECLASS1) is free text that differs by county; homes are recognised by keyword (pipelines/property/sources.py MN_HOME). No sale validity code."
+  ct_opm_sales:
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "09 Connecticut, 169 towns (Office of Policy and Management, via data.ct.gov)"
+    decision: "N3, owner brief 2026-12-07 (additional high-population jurisdictions); terms review 2026-12-07"
+    terms_url: "https://data.ct.gov/Housing-and-Development/Real-Estate-Sales-2001-2024-GL/5mzw-sjtu"
+    terms_quote: "License: Public Domain (Socrata view metadata, read 2026-12-07); attribution: Office of Policy and Management."
+    attribution: "Connecticut Office of Policy and Management, Real Estate Sales 2001-2024 GL (data.ct.gov, public domain)."
+    serve_records: false
+    open_issue: "List years 2001-2005 carry no property type (published from 2007). A town may skip the year after a revaluation (flagged incomplete_town_reporting). No parcel id or instrument: one price on one date in one town is excluded as multi-parcel."
   philadelphia_opa:
     kind: parcels_and_last_sale
     approved: false
