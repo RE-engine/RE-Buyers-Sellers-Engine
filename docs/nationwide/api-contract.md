@@ -61,7 +61,8 @@ first/last sale, history type, parcels), `releases[]`, and `records_served: fals
 published) and `arms_length=false` (non-market transfers are never published). Metros and nation: not served (422).
 
 Quality flags to show: `last_sale_per_parcel` (Maryland, New Jersey: the roll keeps each parcel's last sale, so only
-the latest complete year is published), `roll_year_sales_file` (Florida: the roll year's sales, month precision),
+the latest complete year is published), `roll_year_sales_file` (Florida: the roll year's sales, month precision), `latest_covered_year` (a roll source
+publishes the latest complete year holding at least half the prior year's sales; New Jersey's 2026 roll: 2024),
 `below_display_threshold` (a missing reason: under 30 sales), `parcel_count_current_roll` (turnover denominator is
 today's roll), `records_not_redistributed`.
 

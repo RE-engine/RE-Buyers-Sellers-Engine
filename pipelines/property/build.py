@@ -193,6 +193,18 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
     return {"jurisdictions": summary, "releases": release, "core_rows": core.rows, "tract_rows": len(small)}
 
 
+COVERAGE_RATIO = 0.5
+
+
+def _covered_year(con, g: str, last_year: int) -> int:
+    counts = dict(con.execute("""SELECT year(sale_date), count(*) FROM s WHERE grp = ? AND status = 'usable' AND residential
+                                 GROUP BY 1""", [g]).fetchall())
+    y = last_year
+    while y > FIRST_YEAR and counts.get(y - 1) and counts.get(y, 0) < COVERAGE_RATIO * counts[y - 1]:
+        y -= 1
+    return y
+
+
 def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
     """State, county and tract statistics for each published (group, year)."""
     rows = []
@@ -201,8 +213,13 @@ def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
         state = GROUPS[g][1]
         last_year = int(vintage[g][:4]) - 1  # the retrieval year is incomplete
         hist = con.execute("SELECT any_value(history) FROM s WHERE grp = ?", [g]).fetchone()[0]
-        years = (FIRST_YEAR, last_year) if hist == "full" else (last_year, last_year)
         flags = HISTORY_FLAGS[hist]
+        if hist != "full":
+            # A roll lags the recorder: its latest year can be nearly empty (New Jersey's 2026 composite holds deeds
+            # through 2024). Publish the latest complete year with at least COVERAGE_RATIO of the prior year's sales.
+            last_year = _covered_year(con, g, last_year)
+            flags = flags + ["latest_covered_year"]
+        years = (FIRST_YEAR, last_year) if hist == "full" else (last_year, last_year)
         levels = [("county", "county_fips", "census")] + ([("state", f"'{state}'", "census")] if state else []) + \
                  [("tract", "tract", "census2020")]
         res_parcels = dict(con.execute(f"SELECT county_fips, count(*) FROM p WHERE grp = ? AND residential GROUP BY 1", [g]).fetchall())

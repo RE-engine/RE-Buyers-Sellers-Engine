@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/v1", tags=["property"])
 NOTES = [
     "Actual recorded sale prices from approved open-data jurisdictions (DC, Florida, Maryland, New Jersey, New York City); not MLS data.",
     "Cleaning: duplicates, undated, missing, nominal (< $1,000), non-market (DC qualified flag, Florida DOR qualification code) and multi-parcel sales are excluded and counted.",
-    "Maryland and New Jersey rolls keep each parcel's last sale only (flag last_sale_per_parcel); Florida's Sale Data File holds the roll year's sales (flag roll_year_sales_file): both publish the latest complete year only.",
+    "Maryland and New Jersey rolls keep each parcel's last sale only (flag last_sale_per_parcel); Florida's Sale Data File holds the roll year's sales (flag roll_year_sales_file): both publish one year, the latest complete year the roll covers (flag latest_covered_year; New Jersey's 2026 roll reaches 2024).",
     "Medians, percentiles and price per square foot are null below 30 qualifying sales (below_display_threshold).",
     "Assessed values are not sale prices and never substitute for them.",
 ]

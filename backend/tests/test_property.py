@@ -353,3 +353,22 @@ def test_nyc_pluto_parcels_tracts_and_no_turnover(tmp_path, mk):
 def _write_gz(path, lines):
     path.write_bytes(_gz("\n".join(lines) + "\n"))
     return path
+
+
+def test_lagging_roll_publishes_latest_covered_year(tmp_path, mk):
+    import duckdb
+    from pipelines.common.observations import load_observations
+    from pipelines.property import build as pb
+    hdr = "JURSCODE,ACCTID,CT2020,PREMZIP,RESITYP,LU,YEARBLT,SQFTSTRC,LANDAREA,LUOM,TRADATE,CONSIDR1,CONVEY1,NFMLNDVL,NFMIMPVL,NFMTTLVL,LASTASSD,SDATDATE"
+    row = "MONT,{acct:010d},24031700100,20850,SF,R,1990,2000,0.25,A,{d},{p},1,1,1,1,202501,2026AUG"
+    rows = [hdr] + [row.format(acct=i, d=f"2024{1 + i % 12:02d}15", p=400000 + i) for i in range(60)]
+    rows += [row.format(acct=100 + i, d="20250310", p=500000 + i) for i in range(3)]  # the roll barely reaches 2025
+    m = mk("md_sdat_parcels", "md_sdat_parcels_2026-12", _gz("\n".join(rows) + "\n"),
+           {"vintage": "2026-12", "kind": "property_md_parcels"}, suffix=".csv.gz")
+    out = tmp_path / "out"
+    pb.build([m], tmp_path, out, tmp_path / "scratch")
+    con = duckdb.connect()
+    load_observations(con, out / "core_rows.tsv.gz")
+    got = con.execute("""SELECT period_label, value, quality_flags FROM observations
+                         WHERE metric_code = 'property_recorded_sales' AND geo_type = 'county'""").fetchall()
+    assert [(p, v) for p, v, _ in got] == [("2024", 60.0)] and "latest_covered_year" in got[0][2]
