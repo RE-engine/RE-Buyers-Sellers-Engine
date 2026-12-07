@@ -1,32 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
-import { QualityNotice } from "@/components/QualityNotice";
 import { ReliabilityBadge } from "@/components/MetricCard";
-import { formatMoe, formatValue, missingReasonText, productName, GEO_TYPE_LABEL } from "@/lib/format";
-import { useSelection } from "@/lib/selection";
+import { QualityNotice } from "@/components/QualityNotice";
+import { buildCsv, downloadCsv } from "@/lib/export";
+import { formatMoe, formatValue, GEO_TYPE_LABEL, missingReasonText, productName } from "@/lib/format";
+import { geoKey, useSelection } from "@/lib/selection";
 import { CLASS_COLORS, MarketMap, NA_COLOR, type Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
-import type { Coverage, Envelope, MapData, MapGeoType } from "@/types/api";
+import type { Coverage, Envelope, GeographyDetail, MapData, MapGeoType, Observation, Profile } from "@/types/api";
 
 const GEO_TYPES: MapGeoType[] = ["state", "metro", "county"];
-// Metrics with one value per geography (no category breakdown) can be mapped; FHFA is mapped on its quarterly series.
 const CATEGORY: Record<string, string> = { fhfa_hpi_po_sa: "quarterly", fhfa_hpi_at_nsa: "quarterly" };
 const DISTRIBUTIONS = /_distribution$/;
 
 export default function MapPage() {
   const sel = useSelection();
   const metrics = useMetrics();
+  const [tableQuery, setTableQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"value_desc" | "value_asc" | "name">("value_desc");
+  const [benchmark, setBenchmark] = useState<string | null>(null);
+
   const geoType = (GEO_TYPES as string[]).includes(sel.get("map_geo") ?? "") ? (sel.get("map_geo") as MapGeoType) : "county";
+  const stateFilter = geoType === "county" && /^\d{2}$/.test(sel.get("state") ?? "") ? sel.get("state") : null;
   const metric = sel.get("metric") ?? "acs_median_home_value";
   const category = CATEGORY[metric] ?? "";
   const options = metrics.list.filter((m) => m.observations > 0 && !DISTRIBUTIONS.test(m.metric_code) && m.status !== "blocked_pending_owner_decision");
 
   const cov = useApi<Envelope<Coverage>>(apiUrl("/coverage", { metric, geo_type: geoType, snapshot_id: sel.snapshot }));
   const products = [...new Set((cov.data?.data.releases ?? []).map((r) => r.product))];
-  // Default product: the one whose best release covers the most geographies (ACS 5-year for counties).
   const best = (cov.data?.data.releases ?? []).reduce<{ product: string; available: number } | null>(
     (a, r) => (!a || r.available > a.available ? { product: r.product, available: r.available } : a),
     null,
@@ -37,45 +41,148 @@ export default function MapPage() {
     product ? apiUrl(`/map/${geoType}`, { metric, product, category, ...sel.apiParams }) : null,
   );
   const bounds = useApi<Boundaries>(apiUrl(`/boundaries/${geoType}`, { snapshot_id: sel.snapshot }));
+  const stateBounds = useApi<Boundaries>(apiUrl("/boundaries/state", { snapshot_id: sel.snapshot }));
+
   const names = useMemo(() => new Map((bounds.data?.features ?? []).map((f) => [f.properties.geo_id, f.properties.name])), [bounds.data]);
+  const stateOptions = useMemo(
+    () =>
+      [...(stateBounds.data?.features ?? [])]
+        .map((f) => ({ id: f.properties.geo_id, name: f.properties.name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [stateBounds.data],
+  );
+
   const selectedId = sel.geo?.type === geoType ? sel.geo.id : null;
+  const selectedGeoDetail = useApi<Envelope<GeographyDetail>>(
+    sel.geo ? apiUrl(`/geographies/${sel.geo.type}/${sel.geo.id}`, { snapshot_id: sel.snapshot }) : null,
+  );
+  const selectedProfile = useApi<Envelope<Profile>>(
+    sel.geo ? apiUrl(`/geographies/${sel.geo.type}/${sel.geo.id}/profile`, sel.apiParams) : null,
+  );
+
+  const selectedObs = (code: string): Observation | undefined => {
+    if (!selectedProfile.data) return undefined;
+    const all = Object.values(selectedProfile.data.data).flat();
+    return all.find((o) => o.metric_code === code && o.category === "" && o.product === "acs1")
+      ?? all.find((o) => o.metric_code === code && o.category === "");
+  };
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Map</h1>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-xs text-ink-2">
-          Geography
-          <select className="rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={geoType} onChange={(e) => sel.update({ map_geo: e.target.value, product: null })}>
-            {GEO_TYPES.map((g) => (
-              <option key={g} value={g}>
-                {GEO_TYPE_LABEL[g]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-ink-2">
-          Measure
-          <select className="max-w-[min(24rem,calc(100vw-2rem))] rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={metric} onChange={(e) => sel.update({ metric: e.target.value, product: null })}>
-            {options.map((m) => (
-              <option key={m.metric_code} value={m.metric_code}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-ink-2">
-          Product
-          <select className="rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={product ?? ""} onChange={(e) => sel.update({ product: e.target.value })} disabled={!products.length}>
-            {products.map((p) => (
-              <option key={p} value={p}>
-                {productName(p)}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Geographic Intelligence &amp; Spatial Heatmaps</h1>
+          <p className="text-xs text-ink-2">
+            Choropleth across U.S. states, metropolitan CBSAs, and counties. ZIP-code (ZCTA) geometries are unavailable in this snapshot.
+          </p>
+        </div>
       </div>
-      {cov.data && !products.length && <p className="text-sm text-ink-2">No {metrics.name(metric)} values for {GEO_TYPE_LABEL[geoType].toLowerCase()} geographies in this snapshot.</p>}
+
+      {/* Filter & Spatial Drill-Down Controls */}
+      <div className="panel p-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Geography Level
+            <select
+              className="control-input"
+              value={geoType}
+              onChange={(e) => sel.update({ map_geo: e.target.value, product: null, state: null })}
+            >
+              {GEO_TYPES.map((g) => (
+                <option key={g} value={g}>
+                  {GEO_TYPE_LABEL[g]}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {geoType === "county" && (
+            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+              Focus State (Drill-down)
+              <select
+                className="control-input"
+                value={stateFilter ?? ""}
+                onChange={(e) => sel.update({ state: e.target.value || null })}
+              >
+                <option value="">All U.S. states</option>
+                {stateOptions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.id})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Measure
+            <select
+              className="control-input max-w-[min(24rem,calc(100vw-2rem))]"
+              value={metric}
+              onChange={(e) => sel.update({ metric: e.target.value, product: null })}
+            >
+              {options.map((m) => (
+                <option key={m.metric_code} value={m.metric_code}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Product
+            <select
+              className="control-input"
+              value={product ?? ""}
+              onChange={(e) => sel.update({ product: e.target.value })}
+              disabled={!products.length}
+            >
+              {products.map((p) => (
+                <option key={p} value={p}>
+                  {productName(p)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {values.data && (
+            <button
+              type="button"
+              className="btn-terminal"
+              onClick={() => {
+                const env = values.data!;
+                const d = env.data;
+                const filtered = stateFilter ? d.values.filter((v) => v.geo_id.startsWith(stateFilter)) : d.values;
+                const csv = buildCsv(
+                  ["geo_type", "geo_id", "name", "period", "value", "moe", "unit", "reliability", "missing_reason"],
+                  filtered.map((v) => [
+                    geoType,
+                    v.geo_id,
+                    names.get(v.geo_id) ?? v.geo_id,
+                    v.period_label,
+                    v.value,
+                    v.moe,
+                    v.unit,
+                    v.reliability,
+                    v.missing_reason,
+                  ]),
+                  { snapshotId: env.snapshot_id, asOf: env.available_as_of, releaseId: d.release_id, attribution: env.attribution },
+                );
+                downloadCsv(`map-${geoType}-${d.metric}-${d.release_id}.csv`, csv);
+              }}
+            >
+              Export Map CSV
+            </button>
+          )}
+        </div>
+      </div>
+
+      {cov.data && !products.length && (
+        <p className="text-sm text-ink-2">
+          No {metrics.name(metric)} values for {GEO_TYPE_LABEL[geoType].toLowerCase()} geographies in this snapshot.
+        </p>
+      )}
+
       <Async state={values} empty="No values for this measure, geography and date.">
         {(env) => {
           const d = env.data;
@@ -85,31 +192,55 @@ export default function MapPage() {
             to: i < d.breaks.length ? d.breaks[i] : null,
           }));
           const missing = (names.size || 0) - d.values.filter((v) => v.value !== null).length;
+
+          const scopedRows = d.values.filter((v) => {
+            if (stateFilter && !v.geo_id.startsWith(stateFilter)) return false;
+            if (!tableQuery.trim()) return true;
+            const q = tableQuery.trim().toLowerCase();
+            const nm = (names.get(v.geo_id) ?? "").toLowerCase();
+            return nm.includes(q) || v.geo_id.toLowerCase().includes(q);
+          });
+          const sortedRows = [...scopedRows].sort((a, b) => {
+            if (sortBy === "name") return (names.get(a.geo_id) ?? a.geo_id).localeCompare(names.get(b.geo_id) ?? b.geo_id);
+            if (sortBy === "value_asc") return (a.value ?? Infinity) - (b.value ?? Infinity);
+            return (b.value ?? -Infinity) - (a.value ?? -Infinity);
+          });
+
           return (
             <div className="space-y-3">
-              <p className="text-sm">
-                <strong>{metrics.name(d.metric)}</strong> · {productName(d.product)} · {d.period_label} · release <code>{d.release_id}</code> ·{" "}
-                {d.published.toLocaleString()} {GEO_TYPE_LABEL[geoType].toLowerCase()} values
-              </p>
-              <div className="grid gap-3 lg:grid-cols-[1fr_16rem]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
+                <p>
+                  <strong className="text-ink">{metrics.name(d.metric)}</strong> · {productName(d.product)} · {d.period_label} · release{" "}
+                  <code>{d.release_id}</code> · {d.published.toLocaleString()} published values
+                </p>
+                {stateFilter && (
+                  <button type="button" className="text-accent underline" onClick={() => sel.update({ state: null })}>
+                    Reset state zoom ({stateFilter})
+                  </button>
+                )}
+              </div>
+
+              <div className="grid gap-3 lg:grid-cols-[1fr_20rem]">
                 <Async state={bounds} empty="No boundaries in this snapshot.">
                   {(b) => (
                     <MarketMap
                       boundaries={b}
                       data={d}
                       selectedId={selectedId}
+                      focusPrefix={stateFilter}
                       label={`${metrics.name(d.metric)} by ${GEO_TYPE_LABEL[geoType].toLowerCase()}`}
                       onSelect={(id) => sel.update({ geo: `${geoType}:${id}` })}
                     />
                   )}
                 </Async>
+
                 <aside className="space-y-3">
-                  <section aria-label="Legend" className="rounded-lg border border-line bg-surface p-3 text-xs">
-                    <h2 className="mb-2 font-semibold">Quintiles of published values</h2>
-                    <ul className="space-y-1">
+                  <section aria-label="Legend" className="panel p-3 text-xs">
+                    <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-2">Quintiles of published values</h2>
+                    <ul className="space-y-1.5">
                       {(d.breaks.length ? ranges : [ranges[2]]).map((r) => (
-                        <li key={r.color} className="flex items-center gap-2">
-                          <span className="swatch inline-block h-3 w-5 rounded-sm" style={{ background: r.color }} aria-hidden="true" />
+                        <li key={r.color} className="flex items-center gap-2 tabular">
+                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-line" style={{ background: r.color }} aria-hidden="true" />
                           {d.breaks.length
                             ? r.from === null
                               ? `≤ ${formatValue(r.to, d.unit)}`
@@ -120,34 +251,157 @@ export default function MapPage() {
                         </li>
                       ))}
                       <li className="flex items-center gap-2">
-                        <span className="swatch inline-block h-3 w-5 rounded-sm border border-axis" style={{ background: NA_COLOR }} aria-hidden="true" />
+                        <span className="swatch inline-block h-3 w-5 rounded-xs border border-axis" style={{ background: NA_COLOR }} aria-hidden="true" />
                         Unavailable ({Math.max(0, missing).toLocaleString()}): not published or not in release
                       </li>
                     </ul>
                   </section>
+
                   {sel.geo && sel.geo.type !== geoType && (
-                    <p className="rounded-lg border border-line bg-surface p-3 text-xs text-ink-2">
-                      The selected market is a {GEO_TYPE_LABEL[sel.geo.type].toLowerCase()}; switch Geography to highlight it, or pick an area on the map.
+                    <p className="panel p-3 text-xs text-ink-2">
+                      Active market is a {GEO_TYPE_LABEL[sel.geo.type].toLowerCase()}. Switch Geography to highlight it on the map, or click an area.
                     </p>
                   )}
-                  {sel.geo && sel.geo.type === geoType && (
-                    <section className="rounded-lg border border-line bg-surface p-3 text-sm">
-                      <h2 className="text-xs font-semibold text-ink-2">Selected</h2>
-                      <p className="font-medium">{names.get(sel.geo.id) ?? sel.geo.id}</p>
+
+                  {sel.geo && (
+                    <section className="panel p-3 text-xs space-y-2.5" aria-label="Selected market inspector">
+                      <div className="flex items-start justify-between gap-2 border-b border-line pb-2">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-accent">
+                            {GEO_TYPE_LABEL[sel.geo.type]} · {sel.geo.id}
+                          </span>
+                          <h2 className="text-sm font-semibold text-ink">
+                            {selectedGeoDetail.data?.data.vintages[0]?.name ?? names.get(sel.geo.id) ?? sel.geo.id}
+                          </h2>
+                        </div>
+                      </div>
+
                       {selectedId && (() => {
                         const v = d.values.find((x) => x.geo_id === selectedId);
-                        return <p>{v ? `${formatValue(v.value, v.unit)} ${formatMoe(v.moe, v.unit) ?? ""}` : "Unavailable: not in this release"}</p>;
+                        return (
+                          <div className="rounded border border-line bg-surface-2 p-2">
+                            <span className="text-[10px] uppercase tracking-wider text-ink-2">Mapped indicator</span>
+                            <p className="text-base font-semibold tabular text-ink">
+                              {v ? `${formatValue(v.value, v.unit)} ${formatMoe(v.moe, v.unit) ?? ""}` : "Unavailable: not in this release"}
+                            </p>
+                          </div>
+                        );
                       })()}
-                      <Link href={sel.href("/explore/")} className="text-accent underline">
-                        Open market profile
-                      </Link>
+
+                      {selectedProfile.data && (
+                        <dl className="space-y-1 text-[11px]">
+                          {[
+                            ["Median home value", "acs_median_home_value"],
+                            ["Median income", "acs_median_household_income"],
+                            ["Price-to-income", "acs_price_to_income"],
+                            ["Vacancy rate", "acs_vacancy_rate"],
+                            ["Demand pressure", "demand_pressure"],
+                          ].map(([lbl, code]) => {
+                            const o = selectedObs(code);
+                            return (
+                              <div key={code} className="flex justify-between gap-2 border-b border-line/50 py-0.5">
+                                <dt className="text-ink-2">{lbl}</dt>
+                                <dd className="font-medium tabular text-ink">{o ? formatValue(o.value, o.unit) : "—"}</dd>
+                              </div>
+                            );
+                          })}
+                        </dl>
+                      )}
+
+                      {/* Geographic Drill-Down Links */}
+                      {sel.geo.type === "state" && (
+                        <button
+                          type="button"
+                          className="btn-terminal w-full justify-center"
+                          onClick={() => sel.update({ map_geo: "county", state: sel.geo!.id, product: null })}
+                        >
+                          Drill down to counties in this state →
+                        </button>
+                      )}
+                      {selectedGeoDetail.data?.data.metros && selectedGeoDetail.data.data.metros.length > 0 && (
+                        <div className="border-t border-line pt-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-2">Parent Metro (CBSA)</span>
+                          <ul className="mt-1 space-y-1">
+                            {selectedGeoDetail.data.data.metros.slice(0, 2).map((m) => (
+                              <li key={`${m.cbsa}-${m.geo_vintage}`}>
+                                <button
+                                  type="button"
+                                  className="text-left text-accent underline"
+                                  onClick={() => sel.update({ map_geo: "metro", geo: `metro:${m.cbsa}`, state: null, product: null })}
+                                >
+                                  {m.cbsa_title}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {selectedGeoDetail.data?.data.members && selectedGeoDetail.data.data.members.length > 0 && (
+                        <div className="border-t border-line pt-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-2">
+                            Member Counties ({selectedGeoDetail.data.data.members.length})
+                          </span>
+                          <div className="mt-1 flex max-h-24 flex-wrap gap-1 overflow-auto">
+                            {selectedGeoDetail.data.data.members.slice(0, 10).map((c) => (
+                              <button
+                                key={`${c.county}-${c.geo_vintage}`}
+                                type="button"
+                                className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-accent hover:border-accent"
+                                onClick={() => sel.update({ map_geo: "county", geo: `county:${c.county}`, state: c.county.slice(0, 2), product: null })}
+                              >
+                                {c.county}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-2 border-t border-line pt-2">
+                        <Link href={sel.href("/explore/")} className="btn-terminal flex-1 justify-center">
+                          Open profile
+                        </Link>
+                        {!benchmark || benchmark === geoKey(sel.geo) ? (
+                          <button
+                            type="button"
+                            className="btn-terminal"
+                            onClick={() => setBenchmark(geoKey(sel.geo!))}
+                          >
+                            Pin to compare
+                          </button>
+                        ) : (
+                          <Link
+                            href={sel.href("/compare/", { geos: `${benchmark},${geoKey(sel.geo)}` })}
+                            className="btn-terminal text-accent"
+                          >
+                            Compare vs pinned
+                          </Link>
+                        )}
+                      </div>
                     </section>
                   )}
                 </aside>
               </div>
-              <details className="rounded-lg border border-line bg-surface p-3">
-                <summary className="cursor-pointer text-sm font-medium">Table view ({d.values.length.toLocaleString()} rows)</summary>
-                <div className="mt-2 max-h-96 overflow-auto">
+
+              <details className="panel p-3">
+                <summary className="cursor-pointer text-sm font-semibold text-ink">
+                  Table view ({sortedRows.length.toLocaleString()} {stateFilter ? `in state ${stateFilter} / ${d.values.length.toLocaleString()} total` : "rows"})
+                </summary>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <input
+                    type="search"
+                    placeholder="Filter by geography name or FIPS/CBSA…"
+                    aria-label="Filter map table"
+                    className="control-input w-64"
+                    value={tableQuery}
+                    onChange={(e) => setTableQuery(e.target.value)}
+                  />
+                  <select aria-label="Sort map table" className="control-input" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
+                    <option value="value_desc">Highest value first</option>
+                    <option value="value_asc">Lowest value first</option>
+                    <option value="name">Alphabetical</option>
+                  </select>
+                </div>
+                <div tabIndex={0} aria-label="Map values table" className="mt-2 max-h-96 overflow-auto">
                   <table className="data">
                     <thead>
                       <tr>
@@ -159,23 +413,21 @@ export default function MapPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {[...d.values]
-                        .sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity))
-                        .map((v) => (
-                          <tr key={v.geo_id}>
-                            <td>
-                              <button type="button" className="text-left text-accent underline" onClick={() => sel.update({ geo: `${geoType}:${v.geo_id}` })}>
-                                {names.get(v.geo_id) ?? v.geo_id}
-                              </button>
-                            </td>
-                            <td>{v.geo_id}</td>
-                            <td className="num">{v.value === null ? <span title={missingReasonText(v.missing_reason)}>Unavailable</span> : formatValue(v.value, v.unit)}</td>
-                            <td className="num">{formatMoe(v.moe, v.unit) ?? "—"}</td>
-                            <td>
-                              <ReliabilityBadge grade={v.reliability} />
-                            </td>
-                          </tr>
-                        ))}
+                      {sortedRows.map((v) => (
+                        <tr key={v.geo_id}>
+                          <td>
+                            <button type="button" className="text-left text-accent underline" onClick={() => sel.update({ geo: `${geoType}:${v.geo_id}` })}>
+                              {names.get(v.geo_id) ?? v.geo_id}
+                            </button>
+                          </td>
+                          <td className="font-mono text-xs">{v.geo_id}</td>
+                          <td className="num">{v.value === null ? <span title={missingReasonText(v.missing_reason)}>Unavailable</span> : formatValue(v.value, v.unit)}</td>
+                          <td className="num">{formatMoe(v.moe, v.unit) ?? "—"}</td>
+                          <td>
+                            <ReliabilityBadge grade={v.reliability} />
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>

@@ -1,16 +1,33 @@
 "use client";
 
+import { useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { QualityNotice } from "@/components/QualityNotice";
+import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatDate, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
+import { summarizeReleases } from "@/lib/releases";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
-import { summarizeReleases } from "@/lib/releases";
 import type { Coverage, Envelope, Health, Release, SnapshotSummary } from "@/types/api";
+
+function daysSince(iso: string | null): string {
+  if (!iso) return "Unknown";
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const diff = Math.round((Date.now() - d.getTime()) / 86_400_000);
+  if (diff < 0) return `Scheduled (${iso.slice(0, 10)})`;
+  if (diff === 0) return "Today";
+  return `${diff.toLocaleString()} d ago`;
+}
 
 export default function DataPage() {
   const sel = useSelection();
   const metrics = useMetrics();
+  const [metricSearch, setMetricSearch] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [releaseSearch, setReleaseSearch] = useState("");
+
   const health = useApi<Health>(apiUrl("/health"));
   const snaps = useApi<{ data: SnapshotSummary[] }>(apiUrl("/snapshots"));
   const sid = sel.snapshot ?? health.data?.current_snapshot ?? null;
@@ -19,136 +36,271 @@ export default function DataPage() {
   const covGeo = sel.get("cov_geo") ?? "county";
   const cov = useApi<Envelope<Coverage>>(apiUrl("/coverage", { metric: covMetric, geo_type: covGeo, snapshot_id: sel.snapshot }));
 
+  const metricSources = [...new Set(metrics.list.map((m) => m.source).filter((x): x is string => !!x))].sort();
+  const metricStatuses = [...new Set(metrics.list.map((m) => m.status))].sort();
+  const filteredMetrics = metrics.list.filter((m) => {
+    if (sourceFilter && m.source !== sourceFilter) return false;
+    if (statusFilter && m.status !== statusFilter) return false;
+    if (!metricSearch.trim()) return true;
+    const q = metricSearch.trim().toLowerCase();
+    return m.name.toLowerCase().includes(q) || m.metric_code.toLowerCase().includes(q) || (m.caveat ?? "").toLowerCase().includes(q);
+  });
+
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Data &amp; methods</h1>
-      <section>
-        <h2 className="mb-2 text-base font-semibold">Snapshots</h2>
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight">Data Transparency, Provenance &amp; Methodology</h1>
+        <p className="text-xs text-ink-2">
+          Immutable snapshot registry, source release hashes and dates, geographic coverage, missing-data taxonomy, and full metric definitions.
+        </p>
+      </div>
+
+      {/* Snapshots */}
+      <section className="panel overflow-hidden">
+        <div className="panel-header">
+          <h2 className="panel-title">Immutable Snapshots</h2>
+        </div>
         <Async state={snaps}>
           {(d) => (
-            <table className="data bg-surface">
-              <thead>
-                <tr>
-                  <th scope="col">Snapshot</th>
-                  <th scope="col">Status</th>
-                  <th scope="col" className="num">Releases</th>
-                  <th scope="col">Sources</th>
-                  <th scope="col">View</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.data.map((s) => (
-                  <tr key={s.snapshot_id}>
-                    <td><code>{s.snapshot_id}</code></td>
-                    <td>{s.current ? "Current" : "Earlier"} · {s.built ? "built" : "not built"}</td>
-                    <td className="num">{s.releases}</td>
-                    <td>{s.sources.map(sourceName).join(", ")}</td>
-                    <td>
-                      {s.built && (
-                        <button type="button" className="text-accent underline" onClick={() => sel.update({ snapshot: s.current ? null : s.snapshot_id })}>
-                          {(sel.snapshot ?? health.data?.current_snapshot) === s.snapshot_id ? "Viewing" : "View this snapshot"}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Async>
-      </section>
-      <section>
-        <h2 className="mb-2 text-base font-semibold">Source releases in {sid ? <code>{sid}</code> : "the snapshot"}</h2>
-        <Async state={rels}>
-          {(d) => (
-            <>
-              <table className="data bg-surface" data-testid="source-dates">
+            <div className="overflow-x-auto">
+              <table className="data">
                 <thead>
                   <tr>
-                    <th scope="col">Source</th>
+                    <th scope="col">Snapshot</th>
+                    <th scope="col">Status</th>
                     <th scope="col" className="num">Releases</th>
-                    <th scope="col">Latest publication</th>
-                    <th scope="col">Latest available from</th>
-                    <th scope="col">Last retrieved</th>
-                    <th scope="col" className="num">Unknown publication date</th>
+                    <th scope="col">Sources</th>
+                    <th scope="col">View</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {summarizeReleases(d.data).map((s) => (
-                    <tr key={s.source}>
-                      <td>{sourceName(s.source)}</td>
+                  {d.data.map((s) => (
+                    <tr key={s.snapshot_id}>
+                      <td><code>{s.snapshot_id}</code></td>
+                      <td>{s.current ? "Current" : "Earlier"} · {s.built ? "built" : "not built"}</td>
                       <td className="num">{s.releases}</td>
-                      <td>{formatDate(s.latestPublished)}</td>
-                      <td>{formatDate(s.latestAvailable)}</td>
-                      <td>{formatDate(s.latestRetrieved)}</td>
-                      <td className="num">{s.unknownDates}</td>
+                      <td>{s.sources.map(sourceName).join(", ")}</td>
+                      <td>
+                        {s.built && (
+                          <button type="button" className="text-accent underline" onClick={() => sel.update({ snapshot: s.current ? null : s.snapshot_id })}>
+                            {(sel.snapshot ?? health.data?.current_snapshot) === s.snapshot_id ? "Viewing" : "View this snapshot"}
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <p className="mt-1 text-xs text-ink-2">Releases with an unknown publication date are excluded from any “available as of” view.</p>
-              <QualityNotice attribution={d.attribution} />
-            </>
+            </div>
           )}
         </Async>
       </section>
-      <section>
-        <h2 className="mb-2 text-base font-semibold">Coverage</h2>
-        <div className="mb-2 flex flex-wrap gap-3">
-          <label className="flex flex-col gap-1 text-xs text-ink-2">
-            Measure
-            <select className="max-w-[min(24rem,calc(100vw-2rem))] rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={covMetric} onChange={(e) => sel.update({ cov_metric: e.target.value })}>
-              {metrics.list.filter((m) => m.observations > 0).map((m) => (
-                <option key={m.metric_code} value={m.metric_code}>{m.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-ink-2">
-            Geography
-            <select className="rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={covGeo} onChange={(e) => sel.update({ cov_geo: e.target.value })}>
-              {Object.entries(GEO_TYPE_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </select>
-          </label>
+
+      {/* Source Release Registry & Freshness */}
+      <section className="panel overflow-hidden">
+        <div className="panel-header">
+          <h2 className="panel-title">Source Releases &amp; Freshness in {sid ? <code>{sid}</code> : "the snapshot"}</h2>
         </div>
-        <Async state={cov}>
-          {(env) => (
-            <>
-              <table className="data bg-surface">
-                <thead>
-                  <tr>
-                    <th scope="col">Release</th>
-                    <th scope="col">Product</th>
-                    <th scope="col" className="num">Geographies in release</th>
-                    <th scope="col" className="num">With a value</th>
-                    <th scope="col" className="num">Of known geographies</th>
-                    <th scope="col">Missing reasons</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {env.data.releases.map((r) => (
-                    <tr key={`${r.release_id}-${r.product}`}>
-                      <td><code>{r.release_id}</code></td>
-                      <td>{productName(r.product)}</td>
-                      <td className="num">{r.geographies.toLocaleString()}</td>
-                      <td className="num">{r.available.toLocaleString()}</td>
-                      <td className="num">{env.data.known_geographies ? `${((100 * r.available) / env.data.known_geographies).toFixed(1)}%` : "—"}</td>
-                      <td>{(r.missing_reasons ?? []).join(", ") || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <QualityNotice notes={env.notes} />
-            </>
-          )}
+        <Async state={rels}>
+          {(d) => {
+            const summaryRows = summarizeReleases(d.data);
+            const q = releaseSearch.trim().toLowerCase();
+            const individual = q
+              ? d.data.filter((r) => r.release_id.toLowerCase().includes(q) || r.source_id.toLowerCase().includes(q))
+              : d.data;
+            return (
+              <div className="space-y-3 p-3">
+                <div className="overflow-x-auto">
+                  <table className="data" data-testid="source-dates">
+                    <thead>
+                      <tr>
+                        <th scope="col">Source</th>
+                        <th scope="col" className="num">Releases</th>
+                        <th scope="col">Latest publication</th>
+                        <th scope="col">Latest available from</th>
+                        <th scope="col">Freshness</th>
+                        <th scope="col">Last retrieved</th>
+                        <th scope="col" className="num">Unknown publication date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summaryRows.map((s) => (
+                        <tr key={s.source}>
+                          <td className="font-medium">{sourceName(s.source)}</td>
+                          <td className="num">{s.releases}</td>
+                          <td className="tabular">{formatDate(s.latestPublished)}</td>
+                          <td className="tabular">{formatDate(s.latestAvailable)}</td>
+                          <td className="tabular text-xs text-ink-2">{daysSince(s.latestAvailable)}</td>
+                          <td className="tabular">{formatDate(s.latestRetrieved)}</td>
+                          <td className="num">{s.unknownDates}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <details className="rounded border border-line bg-surface-2 p-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-ink">
+                    Full Release Registry &amp; SHA-256 Citations ({d.data.length} releases)
+                  </summary>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <input
+                      type="search"
+                      placeholder="Filter release ID or source…"
+                      aria-label="Filter release registry"
+                      className="control-input w-64 py-1 text-xs"
+                      value={releaseSearch}
+                      onChange={(e) => setReleaseSearch(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn-terminal"
+                      onClick={() => {
+                        downloadCsv(
+                          `releases-${d.snapshot_id}.csv`,
+                          buildCsv(
+                            ["source_id", "release_id", "published_at", "available_from", "availability_status", "retrieved_at", "sha256", "source_url"],
+                            individual.map((r) => [r.source_id, r.release_id, r.published_at, r.available_from, r.availability_status, r.retrieved_at, r.sha256, r.source_url]),
+                            { snapshotId: d.snapshot_id, attribution: d.attribution },
+                          ),
+                        );
+                      }}
+                    >
+                      Export Releases CSV
+                    </button>
+                  </div>
+                  <div tabIndex={0} aria-label="Full release registry table" className="mt-2 max-h-80 overflow-auto">
+                    <table className="data">
+                      <thead>
+                        <tr>
+                          <th scope="col">Release ID</th>
+                          <th scope="col">Source</th>
+                          <th scope="col">Available from</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">SHA-256</th>
+                          <th scope="col">Citation URL</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {individual.map((r) => (
+                          <tr key={`${r.source_id}-${r.release_id}`}>
+                            <td><code>{r.release_id}</code></td>
+                            <td>{sourceName(r.source_id)}</td>
+                            <td className="tabular">{formatDate(r.available_from)}</td>
+                            <td className="text-xs">{r.availability_status.replaceAll("_", " ")}</td>
+                            <td className="font-mono text-[11px] text-ink-2">{r.sha256.slice(0, 12)}…</td>
+                            <td className="text-xs">
+                              <a href={r.source_url} target="_blank" rel="noreferrer" className="text-accent underline">
+                                Source file
+                              </a>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+
+                <p className="text-xs text-ink-2">Releases with an unknown publication date are excluded from any “available as of” view.</p>
+                <QualityNotice attribution={d.attribution} />
+              </div>
+            );
+          }}
         </Async>
       </section>
-      <section>
-        <h2 className="mb-2 text-base font-semibold">Metric definitions</h2>
-        <p className="mb-2 text-sm text-ink-2">All definitions are proposed until the owner approves them (decision 0001).</p>
-        <div className="overflow-x-auto">
-          <table className="data bg-surface">
+
+      {/* Geographic Coverage */}
+      <section className="panel overflow-hidden">
+        <div className="panel-header">
+          <h2 className="panel-title">Geographic Coverage &amp; Missing-Data Audit</h2>
+        </div>
+        <div className="p-3 space-y-3">
+          <div className="flex flex-wrap gap-3">
+            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+              Measure
+              <select className="control-input max-w-[min(24rem,calc(100vw-2rem))]" value={covMetric} onChange={(e) => sel.update({ cov_metric: e.target.value })}>
+                {metrics.list.filter((m) => m.observations > 0).map((m) => (
+                  <option key={m.metric_code} value={m.metric_code}>{m.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+              Geography
+              <select className="control-input" value={covGeo} onChange={(e) => sel.update({ cov_geo: e.target.value })}>
+                {Object.entries(GEO_TYPE_LABEL).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <Async state={cov}>
+            {(env) => (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th scope="col">Release</th>
+                        <th scope="col">Product</th>
+                        <th scope="col" className="num">Geographies in release</th>
+                        <th scope="col" className="num">With a value</th>
+                        <th scope="col" className="num">Of known geographies</th>
+                        <th scope="col">Missing reasons</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {env.data.releases.map((r) => (
+                        <tr key={`${r.release_id}-${r.product}`}>
+                          <td><code>{r.release_id}</code></td>
+                          <td>{productName(r.product)}</td>
+                          <td className="num">{r.geographies.toLocaleString()}</td>
+                          <td className="num">{r.available.toLocaleString()}</td>
+                          <td className="num">{env.data.known_geographies ? `${((100 * r.available) / env.data.known_geographies).toFixed(1)}%` : "—"}</td>
+                          <td>{(r.missing_reasons ?? []).join(", ") || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <QualityNotice notes={env.notes} />
+              </>
+            )}
+          </Async>
+        </div>
+      </section>
+
+      {/* Searchable Metric Definitions Registry */}
+      <section className="panel overflow-hidden">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Metric Definitions ({filteredMetrics.length} / {metrics.list.length})</h2>
+            <p className="text-[11px] text-ink-2">All definitions are proposed until the owner approves them (decision 0001).</p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <input
+              type="search"
+              placeholder="Search metric or code…"
+              aria-label="Search metric definitions"
+              className="control-input py-1"
+              value={metricSearch}
+              onChange={(e) => setMetricSearch(e.target.value)}
+            />
+            <select aria-label="Filter by source" className="control-input py-1" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
+              <option value="">All sources</option>
+              {metricSources.map((s) => (
+                <option key={s} value={s}>{sourceName(s)}</option>
+              ))}
+            </select>
+            <select aria-label="Filter by status" className="control-input py-1" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">All statuses</option>
+              {metricStatuses.map((s) => (
+                <option key={s} value={s}>{s.replaceAll("_", " ")}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div tabIndex={0} aria-label="Metric definitions table" className="overflow-x-auto max-h-[34rem]">
+          <table className="data">
             <thead>
               <tr>
                 <th scope="col">Measure</th>
@@ -161,10 +313,10 @@ export default function DataPage() {
               </tr>
             </thead>
             <tbody>
-              {metrics.list.map((m) => (
+              {filteredMetrics.map((m) => (
                 <tr key={m.metric_code}>
                   <td>
-                    {m.name}
+                    <span className="font-medium text-ink">{m.name}</span>
                     <span className="block text-[11px] text-ink-2"><code>{m.metric_code}</code></span>
                   </td>
                   <td>{m.source ? sourceName(m.source) : "—"}</td>
@@ -172,22 +324,24 @@ export default function DataPage() {
                   <td>{m.universe ?? "—"}</td>
                   <td>{m.observation_type ?? "—"}{m.label === "inferred_proxy" ? " (proxy)" : ""}</td>
                   <td>{m.status.replaceAll("_", " ")}</td>
-                  <td className="text-xs">{m.caveat ?? ""}</td>
+                  <td className="text-xs text-ink-2">{m.caveat ?? ""}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
-      <section className="space-y-2 text-sm">
-        <h2 className="text-base font-semibold">Methods in brief</h2>
-        <ul className="list-disc space-y-1 pl-5">
-          <li>Missing values are null with a reason (not published, suppressed, unaggregatable, zero denominator), never zero.</li>
-          <li>ACS estimates carry 90% margins of error. Reliability uses the coefficient of variation: ≤15% reliable, 15–30% use with caution, &gt;30% unreliable (proposed policy).</li>
-          <li>Comparisons use one common release for all markets and test differences at 90% confidence.</li>
-          <li>Time series never join different products, geography vintages or Population Estimates vintages.</li>
-          <li>The “available as of” date replays what was published by then; releases with unknown publication dates are excluded.</li>
-          <li>Forecasts are walk-forward backtested against naive baselines; all are experimental.</li>
+
+      {/* Methodology & Missing-Data Reference */}
+      <section className="panel p-4 space-y-2 text-xs">
+        <h2 className="panel-title">Methodology &amp; Missing-Data Taxonomy</h2>
+        <ul className="list-disc space-y-1.5 pl-5 text-ink-2">
+          <li><strong className="text-ink">Missing-data semantics:</strong> Missing values are stored as <code>null</code> with an explicit reason (<code>not_published</code>, <code>suppressed_by_source</code>, <code>unaggregatable</code>, <code>incomplete_members</code>, <code>zero_denominator</code>), never coerced to zero.</li>
+          <li><strong className="text-ink">ACS uncertainty:</strong> ACS estimates carry 90% margins of error. Reliability uses the coefficient of variation: ≤15% reliable, 15–30% use with caution, &gt;30% unreliable (proposed policy).</li>
+          <li><strong className="text-ink">Statistical comparisons:</strong> Pairwise tests use one common release across all selected markets at 90% confidence, excluding overlapping territories.</li>
+          <li><strong className="text-ink">Series continuity:</strong> Time series never splice different products, geography vintages, or Population Estimates vintages.</li>
+          <li><strong className="text-ink">Point-in-time replay:</strong> The “Data available as of” date replays releases published by that date; releases with unknown publication dates are excluded.</li>
+          <li><strong className="text-ink">Forecasting constraints:</strong> Walk-forward backtested against naive baselines; property-value horizons stop under 12 months (1–3 quarters); all forecasts are experimental.</li>
         </ul>
       </section>
     </div>

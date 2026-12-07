@@ -11,9 +11,10 @@ const NO_DATA_CODES = new Set(["no_data", "no_common_release", "no_forecasts", "
 export function Async<T>({ state, children, empty }: { state: Loadable<T>; children: (data: T) => ReactNode; empty?: ReactNode }) {
   if (state.loading) {
     return (
-      <p role="status" className="py-6 text-sm text-ink-2">
-        Loading…
-      </p>
+      <div role="status" className="loading-state flex items-center gap-2 text-xs text-ink-2">
+        <span className="inline-block h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+        <span>Loading market data…</span>
+      </div>
     );
   }
   if (state.error) return <ErrorNotice error={state.error} empty={empty} />;
@@ -26,6 +27,13 @@ export function ErrorNotice({ error, empty }: { error: ApiError; empty?: ReactNo
     return (
       <Notice kind="info" title="Unavailable">
         {empty ?? error.message}
+      </Notice>
+    );
+  }
+  if (error.status === 403) {
+    return (
+      <Notice kind="warning" title={`Restricted (${error.code})`}>
+        {error.message}
       </Notice>
     );
   }

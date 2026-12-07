@@ -26,7 +26,9 @@ export function CompareResult({ env, metricName, unit }: { env: Envelope<Compari
       <p className="text-sm">
         <strong>{metricName}</strong> · {productName(d.product)} · release <code data-testid="comparison-release">{d.release_id}</code> · every market uses this one release
       </p>
-      <table className="data rounded-lg bg-surface">
+      <div className="panel overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="data" data-testid="comparison-table">
         <thead>
           <tr>
             <th scope="col">Market</th>
@@ -68,8 +70,12 @@ export function CompareResult({ env, metricName, unit }: { env: Envelope<Compari
           ))}
         </tbody>
       </table>
+      </div>
+      </div>
       {d.differences.length > 0 && (
-        <table className="data">
+        <div className="panel overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="data">
           <caption className="mb-1 text-left text-sm font-semibold">Pairwise differences</caption>
           <thead>
             <tr>
@@ -90,6 +96,8 @@ export function CompareResult({ env, metricName, unit }: { env: Envelope<Compari
             ))}
           </tbody>
         </table>
+        </div>
+        </div>
       )}
       {d.differences.some((p) => p.significant_90 === null && !p.overlap) && (
         <Notice kind="info">Values without a margin of error (administrative counts or derived values) cannot be tested for significance.</Notice>

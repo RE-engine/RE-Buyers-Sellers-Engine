@@ -51,7 +51,7 @@ export default function SegmentsPage() {
                 {d.n_assigned_low_reliability.toLocaleString()} with less reliable estimates were assigned to the nearest group, and{" "}
                 {d.n_without_segment.toLocaleString()} lack a feature and have no segment.
               </Notice>
-              <div className="overflow-x-auto">
+              <div className="panel overflow-x-auto">
                 <table className="data" aria-label="Segment medians">
                   <caption className="text-left text-sm font-semibold">{fittedOnly ? "Median of the markets that formed each group" : "Median of member markets"}</caption>
                   <thead>
@@ -89,7 +89,7 @@ export default function SegmentsPage() {
                   </tbody>
                 </table>
               </div>
-              <details className="rounded-lg border border-line bg-surface p-3">
+              <details className="panel p-3">
                 <summary className="cursor-pointer text-sm font-medium">How the number of segments was chosen</summary>
                 <p className="mt-2 text-xs text-ink-2">
                   Among k with mean stability at least 0.75, the highest silhouette wins. Silhouette above 0.5 means reasonably separated groups; 0.25 or less means no

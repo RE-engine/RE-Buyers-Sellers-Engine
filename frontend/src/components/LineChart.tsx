@@ -120,7 +120,7 @@ export function LineChart({
           ))}
           {fc.length > 0 && (
             <li className="flex items-center gap-1">
-              <span className="swatch inline-block h-2 w-4 bg-[#cce3fd] outline outline-1 outline-[#1b64be] outline-dashed" aria-hidden="true" />
+              <span className="swatch inline-block h-2 w-4 border border-dashed border-warn bg-warn/25" aria-hidden="true" />
               {forecastLabel}
             </li>
           )}
@@ -197,14 +197,14 @@ export function LineChart({
                     [...fc].reverse().map((f) => `L${sx(t(f.date))},${sy(f.lower ?? f.point!)}`).join(" ") +
                     " Z"
                   }
-                  fill="#cce3fd"
-                  opacity="0.7"
+                  fill="var(--color-warn)"
+                  fillOpacity="0.22"
                 />
                 <path
                   d={`M${sx(t(lastHist.period_end))},${sy(lastHist.value!)} ` + fc.map((f) => `L${sx(t(f.date))},${sy(f.point!)}`).join(" ")}
                   fill="none"
-                  stroke="#1b64be"
-                  strokeWidth="2"
+                  stroke="var(--color-warn)"
+                  strokeWidth="2.2"
                   strokeDasharray="5 4"
                 />
               </g>
@@ -219,8 +219,9 @@ export function LineChart({
                   y={sy(f.upper ?? f.point!)}
                   height={Math.max(1, sy(f.lower ?? f.point!) - sy(f.upper ?? f.point!))}
                   rx="3"
-                  fill="#cce3fd"
-                  stroke="#1b64be"
+                  fill="var(--color-warn)"
+                  fillOpacity="0.22"
+                  stroke="var(--color-warn)"
                   strokeDasharray="3 2"
                 />
               ))}
@@ -293,7 +294,7 @@ export function LineChart({
                   onBlur={() => setHover(null)}
                 >
                   <circle cx={cx} cy={cy} r="12" fill="transparent" />
-                  <circle cx={cx} cy={cy} r="4" fill="var(--color-surface)" stroke="#1b64be" strokeWidth="2" />
+                  <circle cx={cx} cy={cy} r="4" fill="var(--color-surface)" stroke="var(--color-warn)" strokeWidth="2" />
                 </g>
               );
             })}

@@ -11,7 +11,7 @@ export function GeoSearch({
   label = "Find a market",
   geoTypes,
   snapshot,
-  placeholder = "Metro, county, state or school district",
+  placeholder = "Metro, county, state, or school district…",
 }: {
   onSelect: (g: GeographyHit) => void;
   label?: string;
@@ -24,13 +24,17 @@ export function GeoSearch({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const term = q.trim();
+    setHits([]);
+    setActive(-1);
+    setError(null);
+    setLoading(term.length >= 2);
     if (term.length < 2) {
-      setHits([]);
       return;
     }
     const ctl = new AbortController();
@@ -42,7 +46,6 @@ export function GeoSearch({
             getJson<Envelope<GeographyHit[]>>(apiUrl("/geographies", { q: term, geo_type: gt, limit: 12, snapshot_id: snapshot }), ctl.signal),
           ),
         );
-        // One entry per geography: the current vintage is listed first by the API.
         const seen = new Set<string>();
         const list = results
           .flatMap((r) => r.data)
@@ -54,10 +57,10 @@ export function GeoSearch({
           });
         setHits(list);
         setActive(list.length ? 0 : -1);
-        setOpen(true);
-        setError(null);
       } catch (e) {
         if ((e as Error).name !== "AbortError") setError((e as Error).message);
+      } finally {
+        if (!ctl.signal.aborted) setLoading(false);
       }
     }, 200);
     return () => {
@@ -75,7 +78,7 @@ export function GeoSearch({
 
   return (
     <div className="relative w-full max-w-md">
-      <label htmlFor={`${id}-input`} className="mb-1 block text-xs font-medium text-ink-2">
+      <label htmlFor={`${id}-input`} className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-ink-2">
         {label}
       </label>
       <input
@@ -83,13 +86,16 @@ export function GeoSearch({
         id={`${id}-input`}
         role="combobox"
         aria-expanded={open && hits.length > 0}
-        aria-controls={`${id}-list`}
+        aria-controls={open && hits.length ? `${id}-list` : undefined}
         aria-autocomplete="list"
-        aria-activedescendant={active >= 0 ? `${id}-opt-${active}` : undefined}
-        className="w-full rounded-md border border-axis bg-surface px-3 py-1.5 text-sm"
+        aria-activedescendant={open && active >= 0 ? `${id}-opt-${active}` : undefined}
+        className="w-full rounded border border-axis bg-surface px-3 py-1.5 text-sm text-ink"
         placeholder={placeholder}
         value={q}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+        }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
@@ -106,27 +112,35 @@ export function GeoSearch({
           }
         }}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onFocus={() => hits.length && setOpen(true)}
+        onFocus={() => setOpen(true)}
       />
-      {error && <p className="mt-1 text-xs text-critical">Search failed: {error}</p>}
-      {open && q.trim().length >= 2 && (
-        <ul id={`${id}-list`} role="listbox" aria-label="Matching geographies" className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-md border border-axis bg-surface shadow-lg">
-          {hits.length === 0 && <li className="px-3 py-2 text-sm text-ink-2">No matching geography in this snapshot</li>}
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-critical">
+          Search failed: {error}
+        </p>
+      )}
+      {open && q.trim().length >= 2 && !error && !hits.length && (
+        <p role="status" className="mt-1 text-xs text-ink-2">
+          {loading ? "Searching markets…" : "No matching geography in this snapshot"}
+        </p>
+      )}
+      {open && hits.length > 0 && (
+        <ul id={`${id}-list`} role="listbox" aria-label="Matching geographies" className="absolute z-30 mt-1 max-h-80 w-full overflow-auto rounded border border-axis bg-surface shadow-xl">
           {hits.map((h, i) => (
             <li
               key={`${h.geo_type}:${h.geo_id}`}
               id={`${id}-opt-${i}`}
               role="option"
               aria-selected={i === active}
-              className={`cursor-pointer px-3 py-1.5 text-sm ${i === active ? "bg-accent-soft" : ""}`}
+              className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-xs ${i === active ? "bg-accent-soft text-ink" : "text-ink"}`}
               onMouseDown={(e) => {
                 e.preventDefault();
                 choose(h);
               }}
               onMouseEnter={() => setActive(i)}
             >
-              <span className="font-medium">{h.name ?? h.geo_id}</span>
-              <span className="ml-2 text-xs text-ink-2">
+              <span className="font-medium text-sm">{h.name ?? h.geo_id}</span>
+              <span className="shrink-0 font-mono text-[11px] text-ink-2">
                 {GEO_TYPE_LABEL[h.geo_type]} · {h.geo_id}
               </span>
             </li>

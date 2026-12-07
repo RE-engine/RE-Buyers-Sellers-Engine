@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { FeatureCollection, Geometry } from "geojson";
+import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { GeoJSONSource, Map as MlMap, MapLayerMouseEvent } from "maplibre-gl";
 import { formatMoe, formatValue, missingReasonText, RELIABILITY_TEXT } from "@/lib/format";
 import type { MapData, MapValue } from "@/types/api";
 
-// Sequential one-hue ramp (light -> dark) from the reference palette; gray is "unavailable", never a data class.
-export const CLASS_COLORS = ["#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"];
-export const NA_COLOR = "#dcdcdc";
+// Sequential institutional navy-to-ice-cyan ramp; dark slate is "unavailable", never a data class.
+export const CLASS_COLORS = ["#16324f", "#1e5185", "#2974bd", "#4ca1e6", "#9ad0ff"];
+export const NA_COLOR = "#1a202c";
 
 /** Quintile class of a value: the number of breaks it exceeds (0-4); -1 when unavailable. */
 export function classOf(value: number | null | undefined, breaks: number[]): number {
@@ -29,6 +29,29 @@ interface Hover {
 
 const US_BOUNDS: [number, number, number, number] = [-125, 24, -66.5, 49.5];
 
+function boundsOfFeatures(features: Feature<Geometry, Props>[]): [number, number, number, number] | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const walk = (coords: unknown) => {
+    if (!Array.isArray(coords)) return;
+    if (typeof coords[0] === "number" && typeof coords[1] === "number") {
+      if (coords[0] < minX) minX = coords[0];
+      if (coords[0] > maxX) maxX = coords[0];
+      if (coords[1] < minY) minY = coords[1];
+      if (coords[1] > maxY) maxY = coords[1];
+      return;
+    }
+    for (const c of coords) walk(c);
+  };
+  for (const f of features) {
+    if (f.geometry && "coordinates" in f.geometry) walk(f.geometry.coordinates);
+  }
+  if (!Number.isFinite(minX)) return null;
+  return [minX, minY, maxX, maxY];
+}
+
 /**
  * Choropleth over local GeoJSON. No basemap tiles, fonts or sprites are fetched: the style is a background plus our own
  * boundaries, so the map works offline. Values are joined by GEOID; a geography absent from the release is "Unavailable".
@@ -37,12 +60,14 @@ export function MarketMap({
   boundaries,
   data,
   selectedId,
+  focusPrefix,
   onSelect,
   label,
 }: {
   boundaries: Boundaries;
   data: MapData;
   selectedId: string | null;
+  focusPrefix?: string | null;
   onSelect: (geoId: string, name: string) => void;
   label: string;
 }) {
@@ -69,21 +94,22 @@ export function MarketMap({
             version: 8,
             sources: { geo: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
             layers: [
-              { id: "bg", type: "background", paint: { "background-color": "#f2f4f7" } },
+              { id: "bg", type: "background", paint: { "background-color": "#090c10" } },
               {
                 id: "fill",
                 type: "fill",
                 source: "geo",
                 paint: {
                   "fill-color": ["match", ["get", "cls"], 0, CLASS_COLORS[0], 1, CLASS_COLORS[1], 2, CLASS_COLORS[2], 3, CLASS_COLORS[3], 4, CLASS_COLORS[4], NA_COLOR],
+                  "fill-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.25, 0.95],
                 },
               },
-              { id: "outline", type: "line", source: "geo", paint: { "line-color": "#ffffff", "line-width": 0.4 } },
-              { id: "selected", type: "line", source: "geo", filter: ["==", ["get", "geo_id"], ""], paint: { "line-color": "#191919", "line-width": 2.5 } },
+              { id: "outline", type: "line", source: "geo", paint: { "line-color": "#0e131b", "line-width": 0.55 } },
+              { id: "selected", type: "line", source: "geo", filter: ["==", ["get", "geo_id"], ""], paint: { "line-color": "#f0883e", "line-width": 2.5 } },
             ],
           },
           bounds: US_BOUNDS,
-          fitBoundsOptions: { padding: 10 },
+          fitBoundsOptions: { padding: 14 },
           attributionControl: { compact: true, customAttribution: "U.S. Census Bureau cartographic boundaries" },
           dragRotate: false,
           pitchWithRotate: false,
@@ -124,38 +150,53 @@ export function MarketMap({
     if (!ready || !map.current) return;
     const features = boundaries.features.map((f) => {
       const v = byId.current.get(f.properties.geo_id);
-      return { ...f, properties: { ...f.properties, cls: classOf(v?.value, data.breaks) } };
+      const dimmed = focusPrefix ? (f.properties.geo_id.startsWith(focusPrefix) ? 0 : 1) : 0;
+      return { ...f, properties: { ...f.properties, cls: classOf(v?.value, data.breaks), dimmed } };
     });
     setPainted(false);
     const m = map.current;
     (m.getSource("geo") as GeoJSONSource).setData({ type: "FeatureCollection", features });
-    const done = () => setPainted(true); // idle = data processed by the worker and drawn
+    if (focusPrefix) {
+      const subset = boundaries.features.filter((f) => f.properties.geo_id.startsWith(focusPrefix));
+      const b = boundsOfFeatures(subset);
+      if (b) m.fitBounds(b, { padding: 24, duration: 300 });
+    } else {
+      m.fitBounds(US_BOUNDS, { padding: 14, duration: 300 });
+    }
+    const done = () => setPainted(true);
     m.once("idle", done);
     return () => {
       m.off("idle", done);
     };
-  }, [ready, boundaries, data]);
+  }, [ready, boundaries, data, focusPrefix]);
 
   useEffect(() => {
     if (ready && map.current) map.current.setFilter("selected", ["==", ["get", "geo_id"], selectedId ?? ""]);
   }, [ready, selectedId]);
 
   if (failed) {
-    return <p className="rounded-md border border-line bg-surface p-4 text-sm">The map could not start ({failed}). Use the table view below.</p>;
+    return <p className="rounded border border-line bg-surface p-4 text-sm">The map could not start ({failed}). Use the table view below.</p>;
   }
   return (
     <div className="relative">
-      <div ref={el} className="h-[480px] w-full overflow-hidden rounded-lg border border-line" role="region" aria-label={`${label}. Map; the table view below lists every value.`} data-testid="market-map" data-state={painted ? "painted" : "loading"} />
+      <div
+        ref={el}
+        className="h-[clamp(18rem,56svh,36rem)] w-full overflow-hidden rounded border border-line"
+        role="region"
+        aria-label={`${label}. Map; the table view below lists every value.`}
+        data-testid="market-map"
+        data-state={painted ? "painted" : "loading"}
+      />
       {hover && (
         <div
           role="tooltip"
-          className="pointer-events-none absolute z-10 max-w-xs rounded-md border border-line bg-surface px-2 py-1 text-xs shadow"
+          className="pointer-events-none absolute z-10 max-w-xs rounded border border-axis bg-surface px-2.5 py-1.5 text-xs shadow-xl"
           style={{ left: hover.x + 12, top: hover.y + 12 }}
         >
-          <div className="font-semibold">{hover.name}</div>
+          <div className="font-semibold text-ink">{hover.name}</div>
           {hover.v ? (
             <>
-              <div>
+              <div className="tabular font-medium text-accent">
                 {formatValue(hover.v.value, hover.v.unit)} {formatMoe(hover.v.moe, hover.v.unit) ?? ""}
               </div>
               {hover.v.value === null && <div className="text-ink-2">{missingReasonText(hover.v.missing_reason)}</div>}

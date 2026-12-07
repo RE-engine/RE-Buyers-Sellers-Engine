@@ -9,6 +9,7 @@ import { MetricCard } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { SegmentPeers } from "@/components/SegmentPeers";
 import { Tabs } from "@/components/Tabs";
+import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatGrowth, formatMoe, formatValue, missingReasonText, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
 import { geoKey, useSelection, type GeoRef } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
@@ -35,8 +36,16 @@ const HOUSING = ["acs_housing_units", "acs_vacancy_rate", "acs_households", "hou
   "pep_population_growth_rate"];
 const HPI = ["fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"];
 const COUNTY_HPI = ["fhfa_hpi_county_annual_change", "fhfa_hpi_county_2000_base"];
-// BLS LAUS: latest month (often preliminary) next to the last full-year average.
 const LABOR: [string, string][] = [["bls_unemployment_rate", "monthly"], ["bls_unemployment_rate", ""], ["bls_labor_force", "monthly"], ["bls_employed", "monthly"]];
+
+const TREND_PRESETS: [string, string][] = [
+  ["fhfa_hpi_po_sa|quarterly", "FHFA HPI (PO SA)"],
+  ["fhfa_hpi_at_nsa|quarterly", "FHFA HPI (All-Tx)"],
+  ["pep_population|", "Population (PEP)"],
+  ["acs_median_home_value|", "Median Home Value"],
+  ["irs_net_migration_rate_filer|", "IRS Net Migration"],
+  ["bls_unemployment_rate|monthly", "Unemployment (Monthly)"],
+];
 
 export default function ExplorePage() {
   const sel = useSelection();
@@ -44,15 +53,19 @@ export default function ExplorePage() {
     return (
       <div className="space-y-4">
         <h1 className="text-xl font-semibold">Market profile</h1>
-        <GeoSearch snapshot={sel.snapshot} onSelect={(h) => sel.update({ geo: `${h.geo_type}:${h.geo_id}` })} />
-        <p className="text-sm text-ink-2">Choose a nation, state, metro, county or school district to see its buyers, homeowners, housing and migration.</p>
+        <div className="panel p-4 space-y-3">
+          <GeoSearch snapshot={sel.snapshot} onSelect={(h) => sel.update({ geo: `${h.geo_type}:${h.geo_id}` })} />
+          <p className="text-xs text-ink-2">
+            Choose a nation, state, metro, county, or school district to inspect buyers, homeowners, housing liquidity, migration, peers, and trends.
+          </p>
+        </div>
       </div>
     );
   }
-  return <Profile geo={sel.geo} key={geoKey(sel.geo)} />;
+  return <ProfileView geo={sel.geo} key={geoKey(sel.geo)} />;
 }
 
-function Profile({ geo }: { geo: GeoRef }) {
+function ProfileView({ geo }: { geo: GeoRef }) {
   const sel = useSelection();
   const metrics = useMetrics();
   const base = `/geographies/${geo.type}/${geo.id}`;
@@ -63,32 +76,59 @@ function Profile({ geo }: { geo: GeoRef }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs text-ink-2">
-            {GEO_TYPE_LABEL[geo.type]} · {geo.id}
-          </p>
-          <h1 className="text-xl font-semibold" data-testid="profile-title">
-            {name}
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <GeoSearch snapshot={sel.snapshot} label="Switch market" onSelect={(h) => sel.update({ geo: `${h.geo_type}:${h.geo_id}` })} />
-          <Link className="rounded-md border border-axis bg-surface px-3 py-1.5 text-sm" href={sel.href("/compare/", { geos: geoKey(geo) })}>
-            Compare…
-          </Link>
-          <a className="rounded-md border border-axis bg-surface px-3 py-1.5 text-sm" href={apiUrl(`/reports/market/${geo.type}/${geo.id}`, sel.apiParams)} target="_blank" rel="noopener">
-            Report
-          </a>
-          <a
-            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
-            href={apiUrl("/export.csv", { geo_type: geo.type, geo_id: geo.id, ...sel.apiParams, limit: 100000 })}
-            download
-          >
-            Export CSV
-          </a>
+      <div className="panel p-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1">
+            <p className="font-mono text-xs uppercase tracking-wider text-accent">
+              {GEO_TYPE_LABEL[geo.type]} · {geo.id}
+            </p>
+            <h1 className="text-xl font-semibold tracking-tight text-ink" data-testid="profile-title">
+              {name}
+            </h1>
+            {detail.data?.data.metros && detail.data.data.metros.length > 0 && (
+              <p className="text-xs text-ink-2">
+                Parent metro:{" "}
+                {detail.data.data.metros.slice(0, 2).map((m, idx) => (
+                  <span key={`${m.cbsa}-${m.geo_vintage}`}>
+                    {idx > 0 && ", "}
+                    <Link className="text-accent underline" href={sel.href("/explore/", { geo: `metro:${m.cbsa}` })}>
+                      {m.cbsa_title}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+            {detail.data?.data.members && detail.data.data.members.length > 0 && (
+              <p className="text-xs text-ink-2">
+                {detail.data.data.members.length} constituent counties ·{" "}
+                <Link className="text-accent underline" href={sel.href("/map/", { map_geo: "metro" })}>
+                  View on spatial map
+                </Link>
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <GeoSearch snapshot={sel.snapshot} label="Switch market" onSelect={(h) => sel.update({ geo: `${h.geo_type}:${h.geo_id}` })} />
+            <Link className="btn-terminal" href={sel.href("/compare/", { geos: geoKey(geo) })}>
+              Compare…
+            </Link>
+            <Link className="btn-terminal" href={sel.href("/forecasts/", { geo: geoKey(geo) })}>
+              Forecasts
+            </Link>
+            <a className="btn-terminal" href={apiUrl(`/reports/market/${geo.type}/${geo.id}`, sel.apiParams)} target="_blank" rel="noopener">
+              Report
+            </a>
+            <a
+              className="btn-terminal"
+              href={apiUrl("/export.csv", { geo_type: geo.type, geo_id: geo.id, ...sel.apiParams, limit: 100000 })}
+              download
+            >
+              Export CSV
+            </a>
+          </div>
         </div>
       </div>
+
       <SeriesBreaks breaks={detail.data?.data.series_breaks ?? []} />
       {sel.asOf && (
         <Notice kind="info" title={`Showing data available on ${sel.asOf}`}>
@@ -159,24 +199,44 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
   };
   const hasHmda = all.some((o) => o.source_id === "hmda");
   const productToggle = (
-    <fieldset className="mb-3 flex items-center gap-3 text-sm">
+    <fieldset className="mb-3 flex flex-wrap items-center gap-3 text-xs">
       <legend className="sr-only">ACS product</legend>
-      <span className="text-xs text-ink-2">ACS estimates:</span>
+      <span className="font-semibold uppercase tracking-wider text-ink-2">ACS product:</span>
       {(["acs1", "acs5"] as const).map((p) => (
-        <label key={p} className="flex items-center gap-1">
+        <label key={p} className="flex items-center gap-1.5 text-ink">
           <input type="radio" name="acs-product" checked={acs === p} onChange={() => sel.update({ acs: p })} disabled={p === "acs1" && !hasAcs1} />
           {productName(p)}
-          {p === "acs1" && !hasAcs1 && <span className="text-xs text-ink-2">(not published below 65,000 population)</span>}
+          {p === "acs1" && !hasAcs1 && <span className="text-ink-2">(not published below 65,000 population)</span>}
         </label>
       ))}
     </fieldset>
   );
   const hmdaNotice = !hasHmda && (
     <Notice kind="info" title="Mortgage (HMDA) data not available for this geography">
-      HMDA purchase-loan aggregates were extracted for the sample counties and their metros only; national extraction awaits an owner decision.
-      Blank here means not extracted, not zero lending.
+      HMDA purchase-loan aggregates are not present for this geography in the active snapshot/date. Blank here means not published or not extracted, not zero lending.
     </Notice>
   );
+
+  // Derived descriptive shares strictly from published distribution bins
+  const yearMovedRows = all.filter((o) => o.metric_code === "acs_year_moved_in_distribution" && o.product === acs && o.value !== null);
+  const totalMoved = yearMovedRows.reduce((s, r) => s + (r.value ?? 0), 0);
+  const longTenure = yearMovedRows
+    .filter((r) => /2009|2000|1999|1989|before|earlier/i.test(r.category))
+    .reduce((s, r) => s + (r.value ?? 0), 0);
+  const recentMovers = yearMovedRows
+    .filter((r) => /2021|2022|2023|2024|later/i.test(r.category))
+    .reduce((s, r) => s + (r.value ?? 0), 0);
+
+  const ownerAgeRows = all.filter((o) => o.metric_code === "acs_owner_age_distribution" && o.product === acs && o.value !== null);
+  const totalOwnerAge = ownerAgeRows.reduce((s, r) => s + (r.value ?? 0), 0);
+  const seniorOwners = ownerAgeRows
+    .filter((r) => /65|75|85/i.test(r.category))
+    .reduce((s, r) => s + (r.value ?? 0), 0);
+
+  const medIncome = pick("acs_median_household_income");
+  const medHome = pick("acs_median_home_value");
+  const hmdaIncome = pick("hmda_median_applicant_income");
+  const hmdaLoan = pick("hmda_median_loan_amount");
 
   switch (tab) {
     case "overview":
@@ -189,9 +249,37 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
       );
     case "buyers":
       return (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {productToggle}
           {hmdaNotice}
+          <section className="panel p-3" aria-label="Purchasing power summary">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+              <h2 className="panel-title">Purchasing Power &amp; Leverage Context</h2>
+              <Link href={sel.href("/scenarios/", { geo: geoKey(geo) })} className="text-xs text-accent underline">
+                Run mortgage payment stress test →
+              </Link>
+            </div>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+              <div className="rounded border border-line bg-surface-2 p-2.5">
+                <span className="text-ink-2">ACS Median Household Income</span>
+                <p className="mt-1 text-base font-semibold tabular">{formatValue(medIncome?.value, medIncome?.unit)}</p>
+              </div>
+              <div className="rounded border border-line bg-surface-2 p-2.5">
+                <span className="text-ink-2">HMDA Median Applicant Income</span>
+                <p className="mt-1 text-base font-semibold tabular">{formatValue(hmdaIncome?.value, hmdaIncome?.unit)}</p>
+              </div>
+              <div className="rounded border border-line bg-surface-2 p-2.5">
+                <span className="text-ink-2">Median Purchase Loan</span>
+                <p className="mt-1 text-base font-semibold tabular">{formatValue(hmdaLoan?.value, hmdaLoan?.unit)}</p>
+              </div>
+              <div className="rounded border border-line bg-surface-2 p-2.5">
+                <span className="text-ink-2">Loan-to-Median-Value Ratio</span>
+                <p className="mt-1 text-base font-semibold tabular">
+                  {hmdaLoan?.value && medHome?.value ? `${((100 * hmdaLoan.value) / medHome.value).toFixed(1)}%` : "Unavailable"}
+                </p>
+              </div>
+            </div>
+          </section>
           {cards(BUYERS)}
           <div className="grid gap-3 lg:grid-cols-2">
             {dist("hmda_applicant_age_distribution", "Applicants on originated home-purchase loans, by age. Aggregate counts only; no individual records.")}
@@ -201,8 +289,33 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
       );
     case "homeowners":
       return (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {productToggle}
+          {(totalMoved > 0 || totalOwnerAge > 0) && (
+            <section className="panel p-3" aria-label="Seller tenure and age indicators">
+              <h2 className="panel-title border-b border-line pb-2">Owner Tenure &amp; Demographic Turnover Signals</h2>
+              <div className="mt-2 grid gap-3 sm:grid-cols-3 text-xs">
+                <div className="rounded border border-line bg-surface-2 p-2.5">
+                  <span className="text-ink-2">Recent movers (moved 2021 or later)</span>
+                  <p className="mt-1 text-base font-semibold tabular">
+                    {totalMoved > 0 ? `${((100 * recentMovers) / totalMoved).toFixed(1)}%` : "Unavailable"}
+                  </p>
+                </div>
+                <div className="rounded border border-line bg-surface-2 p-2.5">
+                  <span className="text-ink-2">Long-tenure owners (pre-2010 move-in)</span>
+                  <p className="mt-1 text-base font-semibold tabular">
+                    {totalMoved > 0 ? `${((100 * longTenure) / totalMoved).toFixed(1)}%` : "Unavailable"}
+                  </p>
+                </div>
+                <div className="rounded border border-line bg-surface-2 p-2.5">
+                  <span className="text-ink-2">Senior householders (age 65+)</span>
+                  <p className="mt-1 text-base font-semibold tabular">
+                    {totalOwnerAge > 0 ? `${((100 * seniorOwners) / totalOwnerAge).toFixed(1)}%` : "Unavailable"}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
           {cards(OWNERS)}
           <div className="grid gap-3 lg:grid-cols-2">
             {dist("acs_owner_age_distribution")}
@@ -212,7 +325,7 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
       );
     case "housing":
       return (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {productToggle}
           {cards(HOUSING)}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -227,7 +340,7 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
           </div>
           {LABOR.some(([c, cat]) => pick(c, cat)) && (
             <section aria-label="Labor market" className="space-y-2">
-              <h2 className="text-sm font-semibold">Labor market (BLS, not seasonally adjusted)</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">Labor market (BLS LAUS, not seasonally adjusted)</h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {LABOR.map(([c, cat]) => {
                   const o = pick(c, cat);
@@ -265,65 +378,97 @@ function MigrationTab({ geo }: { geo: GeoRef }) {
     if (!rows.length) return <p className="text-sm text-ink-2">{caption}: no published values.</p>;
     const mixed = new Set(rows.map((r) => r.release_id)).size > 1;
     return (
-      <div className="overflow-x-auto">
-        <table className="data">
-          <caption className="mb-1 text-left text-sm font-semibold">{caption}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Period</th>
-              {cols.map((c) => (
-                <th key={c} scope="col" className="num">
-                  {metrics.name(c)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {t.periods.map((p) => (
-              <tr key={p}>
-                <th scope="row" className="!font-normal !text-ink">
-                  {p}
-                  {mixed && <span className="block text-[11px] text-ink-2">{rows.find((r) => r.period_label === p)?.release_id}</span>}
-                </th>
-                {cols.map((c) => {
-                  const o = t.get(p, c);
-                  return (
-                    <td key={c} className="num" title={o?.value === null ? missingReasonText(o?.missing_reason) : undefined}>
-                      {o ? formatValue(o.value, o.unit) : "—"}
-                      {o?.moe != null && <span className="block text-[11px] text-ink-2">{formatMoe(o.moe, o.unit)}</span>}
-                    </td>
-                  );
-                })}
+      <div className="panel overflow-hidden">
+        <div className="panel-header">
+          <h3 className="panel-title">{caption}</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="data">
+            <thead>
+              <tr>
+                <th scope="col">Period</th>
+                {cols.map((c) => (
+                  <th key={c} scope="col" className="num">
+                    {metrics.name(c)}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {t.periods.map((p) => (
+                <tr key={p}>
+                  <th scope="row" className="!font-normal !normal-case !tracking-normal !text-ink">
+                    {p}
+                    {mixed && <span className="block text-[11px] text-ink-2">{rows.find((r) => r.period_label === p)?.release_id}</span>}
+                  </th>
+                  {cols.map((c) => {
+                    const o = t.get(p, c);
+                    return (
+                      <td key={c} className="num" title={o?.value === null ? missingReasonText(o?.missing_reason) : undefined}>
+                        {o ? formatValue(o.value, o.unit) : "—"}
+                        {o?.moe != null && <span className="block text-[11px] text-ink-2">{formatMoe(o.moe, o.unit)}</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     );
   };
   return (
     <Async state={m} empty="No migration data for this geography.">
-      {(env) => (
-        <div className="space-y-5">
-          <Notice kind="info" title="Three different universes">
-            IRS counts people on matched tax returns, PEP counts residents, and ACS asks where people lived a year earlier. They are shown separately and never summed.
-          </Notice>
-          {s.data && s.data.data.segments.length > 0 && (
-            <div className="rounded-lg border border-line bg-surface p-3">
-              <LineChart segments={s.data.data.segments} unit="percent" title="IRS net migration rate (filers), by filing-year pair" />
-            </div>
-          )}
-          {table(env.data.irs_filer_migration, "IRS filer migration", [
-            "irs_inflow_individuals", "irs_outflow_individuals", "irs_net_migration_individuals", "irs_net_domestic_migration_individuals",
-            "irs_net_international_migration_individuals", "irs_net_migration_rate_filer"])}
-          {table(env.data.pep_components_latest_vintage, "Population Estimates components of change (most recent vintage for each period; release shown per row)")}
-          {(["acs1", "acs5"] as const).map((p) => {
-            const rows = env.data.acs_mobility.filter((o) => o.product === p);
-            return rows.length ? <div key={p}>{table(rows, `ACS mobility, ${productName(p)} (percent of population 1 year and over)`)}</div> : null;
-          })}
-          <QualityNotice notes={env.notes} attribution={env.attribution} />
-        </div>
-      )}
+      {(env) => {
+        const latestInAgi = env.data.irs_filer_migration.find((r) => r.metric_code === "irs_inflow_agi" && r.value !== null);
+        const latestOutAgi = env.data.irs_filer_migration.find((r) => r.metric_code === "irs_outflow_agi" && r.value !== null);
+        const latestInRet = env.data.irs_filer_migration.find((r) => r.metric_code === "irs_inflow_returns" && r.value !== null);
+        const latestOutRet = env.data.irs_filer_migration.find((r) => r.metric_code === "irs_outflow_returns" && r.value !== null);
+        return (
+          <div className="space-y-4">
+            <Notice kind="info" title="Three different universes">
+              IRS counts people on matched tax returns, PEP counts residents, and ACS asks where people lived a year earlier. They are shown separately and never summed.
+            </Notice>
+            {(latestInAgi || latestOutAgi) && (
+              <section className="panel p-3" aria-label="IRS migration AGI flows">
+                <h3 className="panel-title border-b border-line pb-2">Filer Income Flows (IRS SOI Adjusted Gross Income)</h3>
+                <div className="mt-2 grid gap-3 sm:grid-cols-3 text-xs">
+                  <div className="rounded border border-line bg-surface-2 p-2.5">
+                    <span className="text-ink-2">Inflow AGI ({latestInAgi?.period_label})</span>
+                    <p className="mt-1 text-base font-semibold tabular">{formatValue(latestInAgi?.value, latestInAgi?.unit)}</p>
+                  </div>
+                  <div className="rounded border border-line bg-surface-2 p-2.5">
+                    <span className="text-ink-2">Outflow AGI ({latestOutAgi?.period_label})</span>
+                    <p className="mt-1 text-base font-semibold tabular">{formatValue(latestOutAgi?.value, latestOutAgi?.unit)}</p>
+                  </div>
+                  <div className="rounded border border-line bg-surface-2 p-2.5">
+                    <span className="text-ink-2">Mean AGI per Inflow / Outflow Return</span>
+                    <p className="mt-1 text-sm font-semibold tabular">
+                      {latestInAgi?.value && latestInRet?.value ? formatValue(latestInAgi.value / latestInRet.value, "thousand USD") : "—"} vs{" "}
+                      {latestOutAgi?.value && latestOutRet?.value ? formatValue(latestOutAgi.value / latestOutRet.value, "thousand USD") : "—"}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+            {s.data && s.data.data.segments.length > 0 && (
+              <div className="panel p-3">
+                <LineChart segments={s.data.data.segments} unit="percent" title="IRS net migration rate (filers), by filing-year pair" />
+              </div>
+            )}
+            {table(env.data.irs_filer_migration, "IRS filer migration", [
+              "irs_inflow_individuals", "irs_outflow_individuals", "irs_net_migration_individuals", "irs_net_domestic_migration_individuals",
+              "irs_net_international_migration_individuals", "irs_net_migration_rate_filer"])}
+            {table(env.data.pep_components_latest_vintage, "Population Estimates components of change (most recent vintage for each period; release shown per row)")}
+            {(["acs1", "acs5"] as const).map((p) => {
+              const rows = env.data.acs_mobility.filter((o) => o.product === p);
+              return rows.length ? <div key={p}>{table(rows, `ACS mobility, ${productName(p)} (percent of population 1 year and over)`)}</div> : null;
+            })}
+            <QualityNotice notes={env.notes} attribution={env.attribution} />
+          </div>
+        );
+      }}
     </Async>
   );
 }
@@ -345,76 +490,84 @@ function SignalsTab({ geo, names }: { geo: GeoRef; names: (c: string) => string 
       {(env) => {
         const d = env.data;
         return (
-          <div className="space-y-5">
-            <div className="overflow-x-auto">
-              <table className="data">
-                <caption className="mb-1 text-left text-sm font-semibold">Recent change and peer percentile</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Measure</th>
-                    <th scope="col">Latest</th>
-                    <th scope="col" className="num">Value</th>
-                    <th scope="col" className="num">Previous</th>
-                    <th scope="col" className="num">Change</th>
-                    <th scope="col" className="num">Percentile</th>
-                    <th scope="col">Peer group</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.trends.map((t) => (
-                    <tr key={t.signal}>
-                      <th scope="row" className="!font-normal !text-ink">{names(t.metric_code)}</th>
-                      <td>{t.latest?.period_label ?? "—"}</td>
-                      <td className="num">{formatValue(t.latest?.value, metrics.byCode[t.metric_code]?.unit)}</td>
-                      <td className="num">{formatValue(t.previous?.value, metrics.byCode[t.metric_code]?.unit)}</td>
-                      <td className="num">{t.change === null ? "—" : formatValue(t.change, "percentage points")}</td>
-                      <td className="num">{t.percentile ?? (t.percentile_withheld ? "withheld" : "—")}</td>
-                      <td className="text-xs text-ink-2">{t.peer_group}</td>
-                    </tr>
-                  ))}
-                  {d.home_price_momentum && (
+          <div className="space-y-4">
+            <div className="panel overflow-hidden">
+              <div className="panel-header">
+                <h2 className="panel-title">Recent change and peer percentile</h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="data">
+                  <thead>
                     <tr>
-                      <th scope="row" className="!font-normal !text-ink">{names(d.home_price_momentum.metric_code)}: 4-quarter change</th>
-                      <td>{d.home_price_momentum.period_end}</td>
-                      <td className="num">{formatGrowth(d.home_price_momentum.four_quarter_change)}</td>
-                      <td className="num">{d.home_price_momentum.compared_with}</td>
-                      <td className="num">—</td>
-                      <td className="num">{d.home_price_momentum.percentile ?? "—"}</td>
-                      <td className="text-xs text-ink-2">{d.home_price_momentum.peer_group}</td>
+                      <th scope="col">Measure</th>
+                      <th scope="col">Latest</th>
+                      <th scope="col" className="num">Value</th>
+                      <th scope="col" className="num">Previous</th>
+                      <th scope="col" className="num">Change</th>
+                      <th scope="col" className="num">Percentile</th>
+                      <th scope="col">Peer group</th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="data">
-                <caption className="mb-1 text-left text-sm font-semibold">ACS estimate changes, tested at 90% confidence</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Measure</th>
-                    <th scope="col">Product</th>
-                    <th scope="col">Compared</th>
-                    <th scope="col" className="num">Latest</th>
-                    <th scope="col" className="num">Change</th>
-                    <th scope="col">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.acs_changes.map((c) => {
-                    const unit = metrics.byCode[c.metric_code]?.unit;
-                    return (
-                      <tr key={`${c.metric_code}-${c.product}`}>
-                        <th scope="row" className="!font-normal !text-ink">{names(c.metric_code)}</th>
-                        <td>{productName(c.product)}</td>
-                        <td>{c.previous?.period_label ?? "—"} → {c.latest?.period_label ?? "—"}</td>
-                        <td className="num">{formatValue(c.latest?.value, unit)}</td>
-                        <td className="num">{c.percent_change === null ? "—" : `${c.percent_change > 0 ? "+" : ""}${c.percent_change}%`}</td>
-                        <td>{DIRECTION[c.direction]}{c.significant_90 ? " (significant)" : ""}</td>
+                  </thead>
+                  <tbody>
+                    {d.trends.map((t) => (
+                      <tr key={t.signal}>
+                        <th scope="row" className="!font-normal !normal-case !tracking-normal !text-ink">{names(t.metric_code)}</th>
+                        <td>{t.latest?.period_label ?? "—"}</td>
+                        <td className="num">{formatValue(t.latest?.value, metrics.byCode[t.metric_code]?.unit)}</td>
+                        <td className="num">{formatValue(t.previous?.value, metrics.byCode[t.metric_code]?.unit)}</td>
+                        <td className="num">{t.change === null ? "—" : formatValue(t.change, "percentage points")}</td>
+                        <td className="num">{t.percentile ?? (t.percentile_withheld ? "withheld" : "—")}</td>
+                        <td className="text-xs text-ink-2">{t.peer_group}</td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    ))}
+                    {d.home_price_momentum && (
+                      <tr>
+                        <th scope="row" className="!font-normal !normal-case !tracking-normal !text-ink">{names(d.home_price_momentum.metric_code)}: 4-quarter change</th>
+                        <td>{d.home_price_momentum.period_end}</td>
+                        <td className="num">{formatGrowth(d.home_price_momentum.four_quarter_change)}</td>
+                        <td className="num">{d.home_price_momentum.compared_with}</td>
+                        <td className="num">—</td>
+                        <td className="num">{d.home_price_momentum.percentile ?? "—"}</td>
+                        <td className="text-xs text-ink-2">{d.home_price_momentum.peer_group}</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div className="panel overflow-hidden">
+              <div className="panel-header">
+                <h2 className="panel-title">ACS estimate changes, tested at 90% confidence</h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th scope="col">Measure</th>
+                      <th scope="col">Product</th>
+                      <th scope="col">Compared</th>
+                      <th scope="col" className="num">Latest</th>
+                      <th scope="col" className="num">Change</th>
+                      <th scope="col">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.acs_changes.map((c) => {
+                      const unit = metrics.byCode[c.metric_code]?.unit;
+                      return (
+                        <tr key={`${c.metric_code}-${c.product}`}>
+                          <th scope="row" className="!font-normal !normal-case !tracking-normal !text-ink">{names(c.metric_code)}</th>
+                          <td>{productName(c.product)}</td>
+                          <td>{c.previous?.period_label ?? "—"} → {c.latest?.period_label ?? "—"}</td>
+                          <td className="num">{formatValue(c.latest?.value, unit)}</td>
+                          <td className="num">{c.percent_change === null ? "—" : `${c.percent_change > 0 ? "+" : ""}${c.percent_change}%`}</td>
+                          <td>{DIRECTION[c.direction]}{c.significant_90 ? " (significant)" : ""}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
             <QualityNotice notes={env.notes} attribution={env.attribution} />
           </div>
@@ -428,6 +581,7 @@ function TrendsTab({ geo, profile, names }: { geo: GeoRef; profile: Observation[
   const sel = useSelection();
   const options = [...new Map(profile.filter((o) => o.category === "" || o.category === "quarterly" || o.category === "monthly").map((o) => [`${o.metric_code}|${o.category}`, o])).values()]
     .sort((a, b) => names(a.metric_code).localeCompare(names(b.metric_code)));
+  const optionKeys = new Set(options.map((o) => `${o.metric_code}|${o.category}`));
   const chosen = sel.get("metric") ?? "pep_population";
   const opt = options.find((o) => `${o.metric_code}|${o.category}` === chosen || o.metric_code === chosen) ?? options[0];
   const s = useApi<Envelope<Series>>(
@@ -435,24 +589,67 @@ function TrendsTab({ geo, profile, names }: { geo: GeoRef; profile: Observation[
   );
   return (
     <div className="space-y-3">
-      <label className="flex flex-col gap-1 text-xs text-ink-2">
-        Measure
-        <select
-          className="max-w-md rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink"
-          value={opt ? `${opt.metric_code}|${opt.category}` : ""}
-          onChange={(e) => sel.update({ metric: e.target.value })}
-        >
-          {options.map((o) => (
-            <option key={`${o.metric_code}|${o.category}`} value={`${o.metric_code}|${o.category}`}>
-              {names(o.metric_code)}
-              {o.category ? ` (${o.category})` : ""} · {sourceName(o.source_id)}
-            </option>
+      <div className="panel p-3 space-y-2.5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Measure
+            <select
+              className="control-input max-w-md"
+              value={opt ? `${opt.metric_code}|${opt.category}` : ""}
+              onChange={(e) => sel.update({ metric: e.target.value })}
+            >
+              {options.map((o) => (
+                <option key={`${o.metric_code}|${o.category}`} value={`${o.metric_code}|${o.category}`}>
+                  {names(o.metric_code)}
+                  {o.category ? ` (${o.category})` : ""} · {sourceName(o.source_id)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {s.data && (
+            <button
+              type="button"
+              className="btn-terminal"
+              onClick={() => {
+                const env = s.data!;
+                const rows = env.data.segments.flatMap((sg) =>
+                  sg.points.map((p) => [p.period_label, p.period_end, sg.product, sg.geo_vintage, p.value, p.moe, sg.unit, p.release_id, p.available_from, p.missing_reason]),
+                );
+                downloadCsv(
+                  `series-${geo.type}-${geo.id}-${env.data.metric}.csv`,
+                  buildCsv(["period", "period_end", "product", "geo_vintage", "value", "moe", "unit", "release_id", "available_from", "missing_reason"], rows, {
+                    snapshotId: env.snapshot_id,
+                    asOf: env.available_as_of,
+                    attribution: env.attribution,
+                  }),
+                );
+              }}
+            >
+              Export Series CSV
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-ink-2">Quick presets:</span>
+          {TREND_PRESETS.filter(([k]) => optionKeys.has(k)).map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => sel.update({ metric: k })}
+              className={`rounded border px-2 py-0.5 text-xs ${
+                opt && `${opt.metric_code}|${opt.category}` === k
+                  ? "border-accent bg-accent-soft text-ink"
+                  : "border-axis bg-surface-2 text-ink-2 hover:text-ink"
+              }`}
+            >
+              {lbl}
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+      </div>
       <Async state={s}>
         {(env) => (
-          <div className="rounded-lg border border-line bg-surface p-3">
+          <div className="panel p-3">
             <LineChart segments={env.data.segments} unit={env.data.segments[0]?.unit ?? ""} title={names(env.data.metric)} />
             <QualityNotice notes={env.notes} attribution={env.attribution} />
           </div>

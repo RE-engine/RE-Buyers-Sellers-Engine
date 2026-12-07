@@ -1,18 +1,115 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { GeoSearch } from "@/components/GeoSearch";
 import { CompareResult, MAX, parseGeoList } from "@/components/CompareResult";
-import { GEO_TYPE_LABEL } from "@/lib/format";
+import { buildCsv, downloadCsv } from "@/lib/export";
+import { formatValue, GEO_TYPE_LABEL } from "@/lib/format";
 import { geoKey, parseGeo, useSelection } from "@/lib/selection";
-import { apiUrl, useApi } from "@/services/api";
-import type { Comparison, Envelope, GeographyDetail } from "@/types/api";
+import { apiUrl, getJson, useApi } from "@/services/api";
+import type { Comparison, Envelope, GeographyDetail, Observation, Profile } from "@/types/api";
 
+const MATRIX_METRICS = [
+  "acs_median_home_value",
+  "acs_median_household_income",
+  "acs_price_to_income",
+  "acs_homeownership_rate",
+  "acs_vacancy_rate",
+  "demand_pressure",
+  "irs_net_migration_rate_filer",
+  "hmda_purchase_originations",
+  "acs_owner_cost_burden_share",
+  "acs_unemployment_rate",
+] as const;
 
 function GeoName({ g, snapshot }: { g: string; snapshot: string | null }) {
   const p = parseGeo(g)!;
   const d = useApi<Envelope<GeographyDetail>>(apiUrl(`/geographies/${p.type}/${p.id}`, { snapshot_id: snapshot }));
   return <>{d.data?.data.vintages[0]?.name ?? g}</>;
+}
+
+function MultiMetricMatrix({ geos }: { geos: string[] }) {
+  const sel = useSelection();
+  const metrics = useMetrics();
+  const [profiles, setProfiles] = useState<Record<string, Observation[]>>({});
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    setProfiles({});
+    Promise.all(
+      geos.map(async (g) => {
+        const p = parseGeo(g);
+        if (!p) return [g, []] as const;
+        try {
+          const res = await getJson<Envelope<Profile>>(apiUrl(`/geographies/${p.type}/${p.id}/profile`, sel.apiParams), ctl.signal);
+          return [g, Object.values(res.data).flat()] as const;
+        } catch {
+          return [g, []] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (!ctl.signal.aborted) setProfiles(Object.fromEntries(entries));
+    });
+    return () => ctl.abort();
+  }, [geos.join(","), sel.snapshot, sel.asOf]);
+
+  const pickObs = (list: Observation[] | undefined, code: string) =>
+    list?.find((o) => o.metric_code === code && o.category === "" && o.product === "acs1")
+    ?? list?.find((o) => o.metric_code === code && o.category === "");
+
+  if (Object.keys(profiles).length < geos.length) return null;
+
+  return (
+    <section className="panel overflow-hidden" aria-label="Multi-indicator benchmark matrix">
+      <div className="panel-header">
+        <div>
+          <h2 className="panel-title">Multi-Indicator Side-by-Side Matrix</h2>
+          <p className="text-[11px] text-ink-2">
+            Descriptive overview from each market&apos;s latest available release (ACS 1-year preferred where published; use the primary table above for single-release significance tests).
+          </p>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="data">
+          <thead>
+            <tr>
+              <th scope="col">Indicator</th>
+              {geos.map((g) => (
+                <th key={g} scope="col" className="num">
+                  <GeoName g={g} snapshot={sel.snapshot} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {MATRIX_METRICS.map((code) => (
+              <tr key={code}>
+                <th scope="row" className="!font-normal !normal-case !tracking-normal !text-ink">
+                  {metrics.name(code)}
+                </th>
+                {geos.map((g) => {
+                  const o = pickObs(profiles[g], code);
+                  return (
+                    <td key={g} className="num">
+                      {o ? (
+                        <>
+                          <span>{formatValue(o.value, o.unit)}</span>
+                          <span className="block text-[10px] text-ink-2">{o.period_label}</span>
+                        </>
+                      ) : (
+                        <span className="text-ink-2">—</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 export default function ComparePage() {
@@ -30,52 +127,85 @@ export default function ComparePage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Compare markets</h1>
-      <div className="flex flex-wrap items-end gap-3">
-        {geos.length < MAX && (
-          <GeoSearch
-            snapshot={sel.snapshot}
-            label={`Add a market (${geos.length}/${MAX})`}
-            onSelect={(h) => setGeos([...geos, `${h.geo_type}:${h.geo_id}`].filter((g, i, a) => a.indexOf(g) === i))}
-          />
-        )}
-        <label className="flex flex-col gap-1 text-xs text-ink-2">
-          Measure
-          <select className="max-w-[min(24rem,calc(100vw-2rem))] rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={metric} onChange={(e) => sel.update({ metric: e.target.value })}>
-            {options.map((m) => (
-              <option key={m.metric_code} value={m.metric_code}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-ink-2">
-          Product
-          <select className="rounded-md border border-axis bg-surface px-2 py-1.5 text-sm text-ink" value={product ?? ""} onChange={(e) => sel.update({ product: e.target.value || null })}>
-            <option value="">Latest common release</option>
-            <option value="acs1">ACS 1-year</option>
-            <option value="acs5">ACS 5-year</option>
-          </select>
-        </label>
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight">Side-by-Side Market Comparison</h1>
+        <p className="text-xs text-ink-2">Compare 2 to 5 geographies on a single common release with 90% MOE significance testing and territorial-overlap guards.</p>
       </div>
-      <ul className="flex flex-wrap gap-2" aria-label="Selected markets">
-        {geos.map((g) => (
-          <li key={g} className="flex items-center gap-2 rounded-full border border-axis bg-surface px-3 py-1 text-sm">
-            <GeoName g={g} snapshot={sel.snapshot} />
-            <span className="text-xs text-ink-2">{GEO_TYPE_LABEL[parseGeo(g)!.type]}</span>
-            <button type="button" aria-label={`Remove ${g}`} className="text-ink-2 hover:text-critical" onClick={() => setGeos(geos.filter((x) => x !== g))}>
-              ✕
+
+      <div className="panel p-3">
+        <div className="flex flex-wrap items-end gap-3">
+          {geos.length < MAX && (
+            <GeoSearch
+              snapshot={sel.snapshot}
+              label={`Add a market (${geos.length}/${MAX})`}
+              onSelect={(h) => setGeos([...geos, `${h.geo_type}:${h.geo_id}`].filter((g, i, a) => a.indexOf(g) === i))}
+            />
+          )}
+          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Measure
+            <select
+              className="control-input max-w-[min(24rem,calc(100vw-2rem))]"
+              value={metric}
+              onChange={(e) => sel.update({ metric: e.target.value })}
+            >
+              {options.map((m) => (
+                <option key={m.metric_code} value={m.metric_code}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Product
+            <select className="control-input" value={product ?? ""} onChange={(e) => sel.update({ product: e.target.value || null })}>
+              <option value="">Latest common release</option>
+              <option value="acs1">ACS 1-year</option>
+              <option value="acs5">ACS 5-year</option>
+            </select>
+          </label>
+          {cmp.data && (
+            <button
+              type="button"
+              className="btn-terminal"
+              onClick={() => {
+                const env = cmp.data!;
+                const csv = buildCsv(
+                  ["geo_type", "geo_id", "name", "period", "value", "moe", "unit", "missing_reason", "release_id"],
+                  env.data.values.map((v) => [v.geo_type, v.geo_id, v.geo_name, v.period_label, v.value, v.moe, v.unit, v.missing_reason, v.release_id]),
+                  { snapshotId: env.snapshot_id, asOf: env.available_as_of, releaseId: env.data.release_id, attribution: env.attribution },
+                );
+                downloadCsv(`compare-${metric}-${env.data.release_id}.csv`, csv);
+              }}
+            >
+              Export Comparison CSV
             </button>
-          </li>
-        ))}
-      </ul>
+          )}
+        </div>
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Selected markets">
+          {geos.map((g) => (
+            <li key={g} className="flex items-center gap-2 rounded border border-axis bg-surface-2 px-2.5 py-1 text-xs">
+              <GeoName g={g} snapshot={sel.snapshot} />
+              <span className="font-mono text-[10px] text-ink-2">{GEO_TYPE_LABEL[parseGeo(g)!.type]}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${g}`}
+                className="text-ink-2 hover:text-critical"
+                onClick={() => setGeos(geos.filter((x) => x !== g))}
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       {!ready && <p className="text-sm text-ink-2">Add at least two markets (up to five) to compare them on one release.</p>}
       {ready && (
         <Async state={cmp} empty="No single release covers every selected market for this measure. Try ACS 5-year for small geographies, or remove a market.">
           {(env) => <CompareResult env={env} metricName={metrics.name(metric)} unit={metrics.byCode[metric]?.unit ?? ""} />}
         </Async>
       )}
+      {ready && <MultiMetricMatrix geos={geos} />}
     </div>
   );
 }
-

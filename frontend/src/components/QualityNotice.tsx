@@ -2,19 +2,19 @@ import type { ReactNode } from "react";
 
 type Kind = "info" | "warning" | "error" | "experimental";
 
-const STYLE: Record<Kind, { box: string; label: string; icon: string }> = {
-  info: { box: "border-line bg-surface", label: "Note", icon: "ⓘ" },
-  warning: { box: "border-[#e8c46a] bg-warn-soft", label: "Caution", icon: "⚠" },
-  experimental: { box: "border-[#e8c46a] bg-warn-soft", label: "Experimental", icon: "⚗" },
-  error: { box: "border-[#e3a3a3] bg-critical-soft", label: "Error", icon: "✕" },
+const STYLE: Record<Kind, { box: string; titleCls: string; label: string; icon: string }> = {
+  info: { box: "border-line bg-surface", titleCls: "text-accent", label: "Note", icon: "ⓘ" },
+  warning: { box: "border-warn/50 bg-warn-soft", titleCls: "text-warn", label: "Caution", icon: "⚠" },
+  experimental: { box: "border-warn/60 bg-warn-soft", titleCls: "text-warn", label: "Experimental", icon: "⚗" },
+  error: { box: "border-critical/60 bg-critical-soft", titleCls: "text-critical", label: "Error", icon: "✕" },
 };
 
 /** A notice whose meaning is carried by its label and icon as well as its color. */
 export function Notice({ kind = "info", title, children }: { kind?: Kind; title?: string; children?: ReactNode }) {
   const s = STYLE[kind];
   return (
-    <div role={kind === "error" ? "alert" : "note"} className={`rounded-md border px-3 py-2 text-sm ${s.box}`}>
-      <p className="font-semibold">
+    <div role={kind === "error" ? "alert" : "note"} className={`rounded border px-3 py-2 text-xs leading-relaxed ${s.box}`}>
+      <p className={`font-semibold ${s.titleCls}`}>
         <span aria-hidden="true" className="mr-1.5">
           {s.icon}
         </span>
@@ -30,7 +30,7 @@ export function Notice({ kind = "info", title, children }: { kind?: Kind; title?
 export function QualityNotice({ notes = [], attribution = [], snapshotId }: { notes?: string[]; attribution?: string[]; snapshotId?: string }) {
   if (!notes.length && !attribution.length && !snapshotId) return null;
   return (
-    <section aria-label="Data notes and sources" className="mt-4 rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink-2">
+    <section aria-label="Data notes and sources" className="mt-3 rounded border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2">
       {notes.length > 0 && (
         <ul className="list-disc space-y-0.5 pl-4">
           {notes.map((n) => (

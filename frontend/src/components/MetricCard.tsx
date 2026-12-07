@@ -4,10 +4,14 @@ import type { Observation } from "@/types/api";
 export function ReliabilityBadge({ grade }: { grade: string | null }) {
   if (!grade) return null;
   const cls =
-    grade === "reliable" ? "border-[#9fd3a8] text-good" : grade === "use_caution" ? "border-[#e8c46a] text-warn" : "border-[#e3a3a3] text-critical";
+    grade === "reliable"
+      ? "border-good/50 bg-good-soft text-good"
+      : grade === "use_caution"
+        ? "border-warn/50 bg-warn-soft text-warn"
+        : "border-critical/50 bg-critical-soft text-critical";
   const icon = grade === "reliable" ? "●" : grade === "use_caution" ? "◐" : "○";
   return (
-    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] ${cls}`} title={RELIABILITY_TEXT[grade]}>
+    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium ${cls}`} title={RELIABILITY_TEXT[grade]}>
       <span aria-hidden="true">{icon}</span>
       {RELIABILITY_TEXT[grade] ?? grade}
     </span>
@@ -20,29 +24,33 @@ export function MetricCard({ obs, name, caveat }: { obs: Observation; name: stri
   const moe = formatMoe(obs.moe, obs.unit);
   const flags = obs.quality_flags.map(flagText).filter((f): f is string => !!f);
   return (
-    <article className="flex flex-col rounded-lg border border-line bg-surface p-3" aria-label={name}>
-      <h3 className="text-sm font-medium text-ink-2">{name}</h3>
-      <p className={`mt-1 text-2xl font-semibold ${missing ? "text-na" : ""}`} data-testid="metric-value">
-        {formatValue(obs.value, obs.unit)}
-      </p>
-      {missing ? (
-        <p className="text-xs text-ink-2">{missingReasonText(obs.missing_reason)}</p>
-      ) : (
-        moe && <p className="text-xs text-ink-2">{moe} (90% margin of error)</p>
-      )}
-      <p className="mt-2 text-xs text-ink-2">
-        {productName(obs.product)} · {obs.period_label} · {sourceName(obs.source_id)}
-      </p>
-      <p className="text-xs text-ink-2">Available from {formatDate(obs.available_from)}</p>
-      <div className="mt-2 flex flex-wrap gap-1">
-        <ReliabilityBadge grade={reliabilityOf(obs.quality_flags)} />
-        {flags.map((f) => (
-          <span key={f} className="rounded bg-page px-1.5 py-0.5 text-[11px] text-ink-2">
-            {f}
-          </span>
-        ))}
+    <article className="flex flex-col justify-between rounded border border-line bg-surface p-3" aria-label={name}>
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">{name}</h3>
+        <p className={`mt-1.5 text-2xl font-semibold tabular tracking-tight ${missing ? "text-na" : "text-ink"}`} data-testid="metric-value">
+          {formatValue(obs.value, obs.unit)}
+        </p>
+        {missing ? (
+          <p className="mt-0.5 text-xs text-ink-2">{missingReasonText(obs.missing_reason)}</p>
+        ) : (
+          moe && <p className="mt-0.5 text-xs text-ink-2 tabular">{moe} (90% MOE)</p>
+        )}
       </div>
-      {caveat && <p className="mt-2 text-xs italic text-ink-2">{caveat}</p>}
+      <div className="mt-2.5 border-t border-line pt-2">
+        <p className="text-[11px] text-ink-2">
+          {productName(obs.product)} · {obs.period_label} · {sourceName(obs.source_id)}
+        </p>
+        <p className="text-[11px] text-ink-2">Available from {formatDate(obs.available_from)}</p>
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          <ReliabilityBadge grade={reliabilityOf(obs.quality_flags)} />
+          {flags.map((f) => (
+            <span key={f} className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] text-ink-2">
+              {f}
+            </span>
+          ))}
+        </div>
+        {caveat && <p className="mt-1.5 text-[11px] italic text-ink-2">{caveat}</p>}
+      </div>
     </article>
   );
 }

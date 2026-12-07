@@ -1,0 +1,77 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("overview displays 6-pillar institutional telemetry and emerging market screener", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("article", { name: "Buyer demand" })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Seller pressure" })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Market liquidity" })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Housing affordability" })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Market risk" })).toBeVisible();
+
+  const screener = page.getByRole("group", { name: "Screener indicator" });
+  await expect(screener).toBeVisible();
+  await screener.getByRole("button", { name: "Lowest price-to-income" }).click();
+  await expect(page.getByRole("table").first()).toContainText("2025");
+});
+
+test("map supports state-to-county drill-down and market profile inspector", async ({ page }) => {
+  await page.goto("/map/?map_geo=state&metric=acs_median_home_value");
+  await expect(page.locator("[data-state=painted]")).toBeVisible();
+  await page.getByText(/Table view/).click();
+  await page.getByRole("button", { name: "Texas" }).click();
+  const inspector = page.getByRole("region", { name: "Selected market inspector" });
+  await expect(inspector).toContainText("Texas");
+  await inspector.getByRole("button", { name: /Drill down to counties/ }).click();
+  await expect(page).toHaveURL(/map_geo=county/);
+  await expect(page).toHaveURL(/state=48/);
+});
+
+test("compare page renders multi-indicator side-by-side matrix", async ({ page }) => {
+  await page.goto("/compare/?geos=metro:12420,metro:19100&metric=acs_homeownership_rate");
+  const matrix = page.getByRole("region", { name: "Multi-indicator benchmark matrix" });
+  await expect(matrix).toBeVisible();
+  await expect(matrix).toContainText("Median home value");
+  await expect(matrix).toContainText("Home value to income ratio");
+});
+
+test("corporate expansion renders state event distribution and local housing signals", async ({ page }) => {
+  await page.goto("/expansion/");
+  const geo = page.getByRole("region", { name: "Geographic event distribution" });
+  await expect(geo).toBeVisible();
+  await expect(geo.getByRole("group", { name: /U\.S\. state map/ })).toBeVisible();
+  await geo.getByRole("button", { name: "Show table" }).click();
+  await expect(geo.getByRole("table")).toBeVisible();
+
+  const details = page.getByRole("complementary", { name: "Selected event details" });
+  await expect(details).toContainText("Local Market Context");
+});
+
+test("school district detail shows household mobility and methodological limitations", async ({ page }) => {
+  await page.goto("/school-districts/");
+  const rankings = page.getByRole("region", { name: "District rankings" });
+  await rankings.getByRole("row").nth(1).getByRole("button").click();
+  const detail = page.getByRole("region", { name: "District detail" });
+  await expect(detail).toContainText("ACS Household Mobility");
+  await expect(detail).toContainText("403 out_of_approved_scope");
+  await expect(detail).toContainText("Methodological Limitations");
+});
+
+test("data registry filters metric definitions and exposes release hashes", async ({ page }) => {
+  await page.goto("/data/");
+  await page.getByLabel("Search metric definitions").fill("demand_pressure");
+  await expect(page.getByText("demand_pressure")).toBeVisible();
+  await page.getByText(/Full Release Registry/).click();
+  await expect(page.getByRole("link", { name: "Source file" }).first()).toBeVisible();
+});
+
+test("a11y and 320px reflow on enriched county drill-down map", async ({ page }) => {
+  await page.goto("/map/?map_geo=county&state=48&metric=acs_median_home_value");
+  await page.locator("[data-state=painted]").waitFor();
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations).toEqual([]);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
