@@ -158,6 +158,7 @@ export default function HistoricalIntelligencePage() {
               <div className="flex items-center gap-2">
                 <input
                   type="date"
+                  aria-label="Comparison Date B (as of)"
                   className="control-input tabular"
                   value={dateB}
                   disabled={useLatestB}
@@ -469,7 +470,7 @@ export default function HistoricalIntelligencePage() {
             ))}
           </select>
         </div>
-        <div className="max-h-96 overflow-auto">
+        <div tabIndex={0} aria-label="Source release timeline table" className="max-h-96 overflow-auto">
           <table className="data">
             <thead>
               <tr>

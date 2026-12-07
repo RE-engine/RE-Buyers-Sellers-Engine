@@ -270,7 +270,7 @@ export default function DataPage() {
             <Async state={quality}>
               {(env) => (
                 <div className="space-y-3">
-                  <div className="max-h-80 overflow-auto">
+                  <div tabIndex={0} aria-label="Series quality states table" className="max-h-80 overflow-auto">
                     <table className="data">
                       <thead>
                         <tr>
