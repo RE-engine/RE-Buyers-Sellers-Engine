@@ -45,6 +45,9 @@ def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict
            ("/intelligence/school-districts/premium-analysis", {}), ("/indices", {}), ("/data/freshness", {}),
            ("/screen", SCREEN), ("/screen.csv", SCREEN), ("/data/quality", {}), ("/data/quality", {"state": "unreliable"}),
            ("/analytics/distribution", {"metric": "acs_median_home_value"}),
+           ("/calculators/seller-proceeds", {"sale_price": 400000, "commission_pct": 5}),
+           ("/calculators/rent-vs-buy", {"price": 300000, "monthly_rent": 2000, "rate_pct": 6.5, "appreciation_pct": 3,
+                                         "rent_growth_pct": 3, "investment_return_pct": 5, "horizon_years": 10}),
            ("/analytics/relationship", {"x": "acs_median_home_value", "y": "acs_median_household_income", "points": "false"}),
            ("/screen", {"geo_type": "metro", "filter": ["bls_unemployment_rate:lt:5", "fhfa_hpi_po_sa@quarterly:gt:0"],
                         "sort": "bls_unemployment_rate:asc", "limit": 20})]
@@ -57,6 +60,8 @@ def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict
         if t in ("county", "metro"):
             out += [(f"/geographies/{t}/{g}/segment", {}), (f"/geographies/{t}/{g}/indices", {}),
                     ("/intelligence/school-districts/in-market", {"geo_type": t, "geo_id": g})]
+        if not t.startswith("school_district"):
+            out.append((f"/geographies/{t}/{g}/risk", {}))
         if t.startswith("school_district"):
             out.append((f"/intelligence/school-districts/{t}/{g}/detail", {}))
     return out

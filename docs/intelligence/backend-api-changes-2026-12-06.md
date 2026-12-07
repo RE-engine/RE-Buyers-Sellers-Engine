@@ -99,6 +99,12 @@ owner decision 18.
   `unreliable`, `unreliable_share`, `availability_basis`, `states` (`ok`, `unavailable`, `undated`, `unreliable`,
   `incomplete`, `stale`) and `by_design` (null by the engine's own rule, e.g. IRS gross flows for metros). Also
   `summary`, `thresholds`, `sources` (the freshness rows), `undated_releases` and `restricted: {sources, metrics}`.
+- **New: `GET /api/v1/calculators/rent-vs-buy` and `/calculators/seller-proceeds`.** Arithmetic on user inputs only;
+  `{kind: "calculator", assumptions, data, notes}`, no snapshot envelope. Market assumptions (appreciation, rent growth,
+  investment return) are required; a missing one is 422. Contract: [specs/calculators.md](../specs/calculators.md).
+- **New: `GET /api/v1/geographies/{geo_type}/{geo_id}/risk?shock_pct=`.** FHFA drawdown history and stated declines in
+  context, for nation, state and metro. 404 under `as_of` (the FHFA master file is undated). Contract:
+  [specs/risk.md](../specs/risk.md). Present it as history, never as a probability.
 
 - **`availability_basis`** on every observation row (`/observations`, profiles, compare, migration, series rows,
   exports that use the observation columns): `publication_date` (documented release date), `file_last_modified`,
