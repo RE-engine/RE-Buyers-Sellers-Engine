@@ -18,6 +18,10 @@ const PAGES: [string, string, (p: Page) => Promise<void>][] = [
   ["data", "/data/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
   ["expansion (research preview)", "/expansion/", (p) => p.getByRole("region", { name: "Event study" }).getByRole("img").first().waitFor()],
   ["school districts", "/school-districts/", (p) => p.getByRole("region", { name: "District rankings" }).getByRole("row").nth(1).waitFor()],
+  ["screener", "/screener/", (p) => p.getByTestId("screener-table").waitFor()],
+  ["workspace", "/workspace/", (p) => p.getByRole("heading", { level: 1 }).waitFor()],
+  ["reports", "/reports/?geos=metro:12420,county:48453", (p) => p.getByRole("article", { name: "Generated research report" }).waitFor()],
+  ["historical replay", "/history/?geo=metro:12420", (p) => p.getByTestId("historical-diff-table").waitFor()],
 ];
 
 for (const [name, url, ready] of PAGES) {
