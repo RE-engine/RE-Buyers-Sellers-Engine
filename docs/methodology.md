@@ -68,6 +68,29 @@ IRS SOI counts people on matched tax returns, PEP counts residents, and ACS coun
 
 Walk-forward evaluation against naive baselines, residual-based intervals, and the status rules are described in [research/model-evaluation.md](research/model-evaluation.md).
 
+**Horizon policy (forecast version 6).** A published forecast must end less than 12 months after both clocks:
+
+- the origin period: target period minus origin period, under 11.5 months;
+- the date its data became available (`months_ahead`).
+
+`forecasting.run` asserts both, and `scripts/sweep.py` checks every target served.
+
+- **Published targets:**
+
+  | Target | Data | Horizons |
+  |---|---|---|
+  | Purchase-only index | Quarterly | 1–3 quarters |
+  | All-transactions index | Quarterly | 1–3 quarters |
+  | National purchase-only index | Monthly | 1, 3, 6 and 9 months |
+
+  The monthly 1-month horizon is a nowcast: its target month has ended before FHFA publishes it (`months_ahead` about
+  −1).
+- **Population is research-only.** The earlier population target (1–5 years ahead) broke the policy. Even its
+  1-year horizon ends 12 months after the origin year, although only about 3 months after the vintage's release. It
+  is evaluated on request (`--target population_growth`, written to `research_*` files) and never published. The
+  coverage figures below are kept as research results.
+- **Covariates:** tested and not adopted. See [research/forecast-covariates.md](research/forecast-covariates.md).
+
 **Interval calibration (forecast version 2).**
 - Three interval methods are computed for every model:
   - the empirical quantiles of past scaled residuals;

@@ -34,6 +34,51 @@ requests and 49 browser tests on real data. `pip-audit` is clean.
 **After merging, rebuild:** `TRANSFORM_VERSION` 3 reads `processed/<snap>/v3/`, so ingest the new sources and run the
 build, forecasts and segments. The steps are in the API-changes note.
 
+## Second backend pass (2026-12-06, branch `alex/backend-intelligence`)
+
+Verified on snapshot `snap-ad524afffd000e96`, transform version 4, forecast version 6. On this branch,
+`bash scripts/validate.sh --audit` passed:
+
+- 270 backend tests;
+- typecheck, 24 frontend unit tests and the build;
+- a sweep of 262 requests with no failures;
+- 49 browser tests;
+- `pip-audit` and `npm audit` clean.
+
+| Area | Result |
+|---|---|
+| Data | Monthly BPS county permits 2000-01 to 2026-10 (2015-04 refused by the server; about 800 counties a month before 2022, about 3,000 since). Quarterly QCEW employment 2014Q1–2026Q2. First-availability dates from measured lags. `backup.py verify`: 650 artifacts, 0 problems |
+| Forecast policy | The 1–5 year population forecasts broke the under-12-month rule; population is now research-only. A national monthly target was added. Both clocks are asserted at run time and in the sweep ([methodology](methodology.md#forecasts)) |
+| Forecast skill (test window 2015+) | Skill against naive (MAE reduction), Diebold–Mariano p < 0.01 for all: purchase-only 0.40 / 0.47 / 0.47 (h = 1–3 quarters), all-transactions 0.24 / 0.36 / 0.40, national monthly 0.60–0.62. 80% intervals cover 0.74–0.80 |
+| Covariates | Permits, rates, jobs, migration and expansion did not beat momentum in a pre-registered test. The holdout gains are post hoc; not adopted ([research](research/forecast-covariates.md)) |
+| Indices | API now gives each index's kind (descriptive), validation evidence, limitations and coverage. Equal weights kept after comparison with PCA and validated weights; international migration flagged ([validation](research/index-validation.md)) |
+| Expansion | Citations fixed for Kubota, Tokyo Electron, Hyundai and AstraZeneca. Point-in-time figure errors fixed in 5 more events. 82 confirmed, 5 news-only, 0 unverified ([report](research/expansion-verification.md)) |
+| Schools | Attendance-zone and enrollment options documented; nothing ingested (D1 and D3) ([investigation](research/school-attendance-boundaries.md)) |
+| Production | Request IDs, JSON access and error logs, optional rate limit, ETag/304, backup and verify script, licensing audit ([operations](operations.md), [licensing](licensing.md)) |
+| API contract | All changes are additive except that population forecasts are removed. Listed for Antigravity in [backend-api-changes-2026-12-06.md](intelligence/backend-api-changes-2026-12-06.md) |
+
+**Integration status.** `alex/integration-2026-12-06` is `alex/development` (Antigravity's three frontend
+commits) merged with this branch. The merge had no conflicts, and this branch changes no frontend file.
+`alex/development` itself is not updated. On the candidate, `validate.sh --audit` passes every step except two
+320 px reflow checks in Antigravity's new pages:
+
+| Page | Overflow | Cause |
+|---|---|---|
+| `/explore/?geo=metro:12420&tab=peers` | 95 px | The "How this market compares" and "Most similar metros" tables are not inside a horizontally scrolling wrapper |
+| `/indices/` | 1 px | The "Min population" select |
+
+The same checks pass on `alex/development` against its older snapshot, where those pages render less data. The fix
+belongs in the frontend (wrap the tables in `overflow-x-auto`; let the select shrink). It was left to Antigravity,
+which was active on that branch.
+
+**To finish:**
+
+1. Antigravity fixes the two reflow issues.
+2. Rerun `validate.sh` on the candidate.
+3. With the owner's approval, fast-forward `alex/development` to it.
+4. Ingest BPS and QCEW (`scripts/ingest.py --source building_permits --source bls_qcew`), then run the build,
+   forecasts and segments.
+
 ## Final corrective pass (Antigravity release audit)
 
 Each finding was reproduced by a regression test that failed on the old code. Commits: `2aba91d` expansion as-of views, `ddf00eb` CCD 052 ZIP member, `24a1d65` school district as-of flags, re-ranking and `change_metric` validation, `ac8c8fa` SQL path quoting, `de6774d` FHFA summary keys with frequency; the docs commit follows. Details in [progress.md](progress.md#final-corrective-pass-2026-12-06).

@@ -27,6 +27,10 @@ Updated 2026-12-06 after the core audit, the merge of Antigravity's final audit 
 | 17 | **Derived FHFA metro indexes.** FHFA publishes no index for 13 large metros split into divisions (New York, Los Angeles, Chicago, Dallas and others), only one per division | Accept the derived index as built: all divisions, fixed ACS owner-occupied-unit weights, on FHFA's base, labeled `derived` ([methodology](methodology.md#comparability)) | Without it these metros drop out of rankings, momentum signals, forecasts and the event study. Rejecting it leaves them out, as before; showing the division series instead would need division geographies, which the application does not have |
 | 18 | **Realtor.com listing data** (active, new and pending listings; days on market; price cuts) | The publisher asks for attribution but states no license for redistribution or commercial use. Confirm the terms with Realtor.com, or approve local, non-redistributed research use with attribution, then set `approved: true` under `realtor_inventory` in `configs/catalog.yaml` | Built and tested, not fetched. Liquidity and seller pressure use slower proxies; four index components stay unavailable |
 | 19 | **Freshness thresholds** (`configs/freshness.yaml`) | Approve as the monitoring default | `/api/v1/data/freshness` applies them, labeled proposed |
+| 20 | **Forecast horizon policy** | Approve: every published forecast ends less than 12 months after its origin period and its data date. Population forecasts (1–5 years) are research-only; a national monthly target (1, 3, 6, 9 months) is added | Forecast version 6. Population no longer appears in `/forecasts/*` ([methodology](methodology.md#forecasts)) |
+| 21 | **Migration momentum definition.** International migration ranks are negatively associated with later price change (−0.10, CI −0.16 to −0.05); domestic migration alone does better (0.25) | Keep the descriptive definition (it answers "where are people moving?") and show the limitation, which the API now does. Change it only if the index is meant to anticipate prices | Unchanged ([validation](research/index-validation.md)) |
+| 22 | **Covariate forecasts.** Permits, rates, jobs, migration and expansion did not beat momentum in the pre-registered tests; a covariate ensemble beat it in the 2024+ holdout (post hoc) | Do not publish. Optionally record the ensemble as an unpublished shadow model in the ledger, to build a prospective record | No change ([research](research/forecast-covariates.md)) |
+| 23 | **School attendance boundaries.** The only public national zones are the experimental 2015–16 survey | Do not ingest while D3 and item 16 stand | None ([investigation](research/school-attendance-boundaries.md)) |
 
 ## Research modules
 
@@ -40,4 +44,4 @@ Updated 2026-12-06 after the core audit, the merge of Antigravity's final audit 
 
 - Register the BLS key (item 7), if approved. The application never registers credentials itself.
 - Name the analyst who verifies the expansion register (item 14).
-- Approve merging `alex/development` into `main`. Nothing has been pushed or merged.
+- Approve merging `alex/backend-intelligence` into `alex/development` (candidate: `alex/integration-2026-12-06`), then `alex/development` into `main`. Nothing has been pushed or merged.

@@ -24,6 +24,33 @@ Updated 2026-12-06 on `alex/development` after an independent audit of the core 
 
 M1–M3 now have a working UI over the real backend and a passing release validation, so their exit evidence is complete except owner approval.
 
+## Second backend pass (2026-12-06, `alex/backend-intelligence`)
+
+Summary and integration status: [handover](handover.md#second-backend-pass-2026-12-06-branch-alexbackend-intelligence).
+
+Benchmarks (warm, in process, 20 runs, snapshot `snap-ad524afffd000e96`):
+
+| Route | p95 ms |
+|---|---|
+| Index rankings | 5.5 |
+| Opportunity for counties as of 2024-06-30 | 9.1 |
+| One geography's indices | 5.4 |
+| Freshness | 77 |
+
+- The first index request per snapshot builds the table, in about 0.7 s.
+- Other routes are unchanged; the slowest is the expansion event study, at 726 ms.
+- Peak RSS is 195 MB.
+
+Other results:
+
+- **Covariate research:** about 8 s for four covariate sets.
+- **Backup verify:** 2.3 s over 2.4 GB.
+- **Leakage checks:**
+  - Walk-forward truths are observed by the origin.
+  - Covariates enter only by their first-availability date.
+  - Expansion revisions count from their revision date (enforced by a register test).
+  - Forecasts stay under 12 months on both clocks (asserted at run time and in the sweep).
+
 ## Backend intelligence pass (2026-12-06, `alex/backend-intelligence`)
 
 | Commit | Area | Result |
