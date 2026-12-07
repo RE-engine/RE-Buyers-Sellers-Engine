@@ -1,0 +1,76 @@
+# Independent Public-Data Audit, Acquisition Readiness & Integration Contracts
+
+**Branch:** `alex/nationwide-frontend` · **Date:** 2026-12-07 · **Verified UI Baseline:** Commit `7ef1166` (89/89 Playwright E2E + Axe WCAG 2.1 AA, 55/55 Vitest unit tests, `next build` 26/26 static routes on `snap-5d94e2836bf3e0e7` v8)
+
+This document synthesizes the independent public-data discovery sweep across all 50 states + D.C., licensing & zero-credential audits, empirical data-quality checks on build v8 (`73.19M` rows across `/api/v1/coverage/registry` and `/api/v1/small-areas/*`), remaining nationwide workflow defects, and exact frontend data contracts for transform version 9 (`region`, Census NRS/SOC/HVS metrics, `/api/v1/parcels/status`, and `/api/v1/transactions/summary`).
+
+---
+
+## 1. Recorded Property Sales & Parcel Registry Summary (50 States + D.C.)
+
+All 51 jurisdictions in [nationwide_acquisition_registry.json](file:///Users/alexpark/Projects/RE-Nationwide-Frontend/docs/research/nationwide_acquisition_registry.json) have been audited against empirical HTTP/API probes:
+
+- **Tier 1 — Verified Recorded Sale Prices & Characteristics (Zero Credentials, Column-Selective Streaming):**
+  1. **Already integrated in `alex/nationwide-backend` (v9 `configs/property_sources.yaml`, Decision N3):** District of Columbia (`DC_OTR_SALES` + CAMA CC BY 4.0), Florida (`FL DOR` 67 counties SDF Ch. 119 public records), Maryland (`MD SDAT` via MD iMAP), New Jersey (`NJ MOD-IV composite` NJOGIS), New York City (`DOF Annualized + Rolling Sales` & `DCP PLUTO`).
+  2. **Next Highest-Value Recorded-Sale Candidates Ready for Terms Review & Staged Ingestion:**
+     - **Cook County, IL (`wvhk-k5uv`):** Socrata JSON/CSV API verified HTTP 200 with **`2,716,366` recorded sales (`1971-09-15` to `2026-10-30`)**. Built-in quality flags (`is_multisale`, `num_parcels_sale`, `sale_filter_less_than_10k`, `sale_filter_deed_type`, `sale_filter_same_sale_within_365`). **PII Guardrail:** `$select` must omit `seller_name` and `buyer_name` before network transfer.
+     - **Allegheny County / Pittsburgh, PA (WPRDC `5bbe6c55-bce6-4edb-9d04-68edeb6bf7b1`):** CKAN Datastore API verified HTTP 200 under **`Creative Commons CCZero (CC0)`** with **`509,114` recorded property sales** (`SALEDATE`, `PRICE`, `DEEDBOOK`, `DEEDPAGE`, `SALECODE`, `SALEDESC` for arm's-length vs. non-market classification). Zero PII columns in sale table; zero commercial licensing barriers.
+     - **Philadelphia, PA (`phl.carto.com`, `opa_properties_public`):** CARTO SQL API verified HTTP 200 with **`583,739` rows through `2026-10-26`** (`sale_date`, `sale_price`, `market_value`, `total_livable_area`, `year_built`, `census_tract`). **Cleaning Guardrail:** omit `owner_1`/`owner_2`/mailing fields in SQL `SELECT` and filter malformed historical `sale_date` outliers (`206-...`).
+     - **Massachusetts Statewide (`services1.arcgis.com/hGdibHYSPO59RG1h/.../Massachusetts_Property_Tax_Parcels/FeatureServer/0`):** ArcGIS REST FeatureServer verified HTTP 200 (`maxRecordCount=2000`) with **`2,560,119` parcels across 351 towns** — bypassing the `403 WAF` on `mass.gov`! Carries `LS_DATE`, `LS_PRICE`, `TOTAL_VAL`, `BLDG_VAL`, `LAND_VAL`, `YEAR_BUILT`, `BLD_AREA`, `RES_AREA`, `USE_CODE`. **PII Guardrail:** strip `OWNER1`, `OWN_ADDR`, `OWN_CITY`, `OWN_STATE`, `OWN_ZIP`, `OWN_CO` via `outFields`.
+     - **King County / Seattle, WA (`gismaps.kingcounty.gov/.../KingCo_PropertyInfo/MapServer/3` & `/2`):** Verified HTTP 200 zero-key with **`110,789` recent 3-year property sales** (`ExciseTaxNum`, `SaleDate`, `SalePrice`, `RecNumber`) plus parcels (`LOTSQFT`, `APPRLNDVAL`, `APPR_IMPR`). **PII Guardrail:** exclude `Sellername`, `selleradd1` via `outFields`. Terms verified HTTP 200 at `kingcounty.gov/en/shared-topics/about-king-county/website/terms-of-use`.
+     - **Minnesota Twin Cities (`Open_Data_Parcels` FeatureServer + MnGeo Commons):** Verified HTTP 200 (`SALE_DATE`, `SALE_VALUE`, `EMV_TOTAL`, `FIN_SQ_FT`, `YEAR_BUILT`). Exclude 11 `OWNER_*`/`TAX_*` PII columns via `outFields`.
+- **Assessment / Geometry-Only Statewide Layers (Never Substitute Assessed Value for Sale Price):** San Francisco Assessor Roll (`wv5m-vpq2`, `3,934,467` rows, assessments + characteristics, no recorded sale price), Indiana IGIO (`Parcel_Boundaries_of_Indiana_Current`), Virginia VGIN (`VA_Parcels`), Vermont VCGI (`VTPARCELS`), Utah UGRC (`Parcels_Utah_LIR`, non-disclosure), NC OneMap, TX TxGIO (`CC0`), WV, DE, HI, AR, CT (`CTECO`).
+- **Non-Disclosure States (12 States):** AK, ID, KS, LA, MS, MO, MT, NM, ND, TX, UT, WY do not mandate public deed sale-price disclosure. Only assessments (TX, UT, MT) or parcels exist; sales prices are genuinely unavailable without commercial MLS/closing-statement feeds.
+
+---
+
+## 2. Public Housing Listings, Days-on-Market & Historical Vintages Findings
+
+- **Authorized Public Housing Listings / DOM / Price Cuts (Task 5):** **None exist nationwide or at state/municipal scale.** State GIS and county assessor/recorder portals publish assessments, characteristics, and post-closing deed transfers—never active/pending MLS asking prices, days on market, or listing price cuts. Public-domain Census **HVS** (`vacant-for-rent` asking rent, `vacant-for-sale` asking sale price), Census **NRS** (`months' supply` / new homes for sale), and Census **SOMA** (`multifamily absorption`) are the sole zero-key non-MLS benchmarks; **Realtor.com** (Decision 18), **Redfin** (non-commercial only, Decision N1), and **Zillow Research** (`zillow.com/corp/Terms.htm` HTTP 403, Category C pending human review) remain gated.
+- **Recoverable Unrevised FHFA Vintages Without `FRED_API_KEY` (Task 6):** Direct `fhfa.gov/data/hpi/datasets` exposes only the latest revised release. However, **Internet Archive Wayback Machine CDX** (`web.archive.org/cdx/search/cdx?url=...&collapse=digest&filter=statuscode:200&output=json`) was empirically verified to hold **16+ distinct historical FHFA `hpi_master.csv` snapshots** spanning **2014–2016** (`DataTools/Downloads/.../HPI_master.csv`, ~760 KB–807 KB compressed) and **2024–2025** (`hpi/download/monthly/hpi_master.csv`, ~977 KB–1.12 MB compressed), allowing point-in-time historical reconstruction without ALFRED credentials.
+- **FHFA National Mortgage Database (NMDB) & Federal Non-MLS Sources (Task 7):**
+  - **FHFA NMDB Aggregate Statistics (`fhfa.gov/document/d/nmdb/`):** 15 public-domain zero-key ZIP/CSV bundles verified live, including:
+    - `nmdb-outstanding-mortgage-statistics-all-quarterly.zip` (`3.73 MB`, quarterly from `2013Q1`)
+    - `nmdb-new-mortgage-statistics-all-annual.zip` (`21.12 MB`)
+    - `nmdb-mortgage-performance-statistics-all-quarterly.zip` (`1.35 MB`, quarterly 30/60/90+ day delinquency from `2002Q1` across Nation, 50 States + D.C., and Metros—an authoritative, WAF-free alternative to CFPB Mortgage Performance downloads which returned `HTTP 403`).
+  - Verified CSV column schema: `["SOURCE", "FREQUENCY", "GEOLEVEL", "GEOID", "GEONAME", "MARKET", "PERIOD", "YEAR", "QUARTER", "MONTH", "SUPPRESSED", "SERIESID", "VALUE1", "VALUE2"]`. Note that `SUPPRESSED` must map to `missing_reason = "suppressed_by_source"` rather than `0`.
+  - **Census EITS API vs. Bulk Files:** Empirically confirmed `api.census.gov/data/timeseries/eits/hv` returns `"Missing Key"` without credentials, whereas Census HVS (`histtab*.xlsx`), NRS (`sold_cust.xls`), and CHARS (`microdata.html`) bulk files require zero credentials (`2183763` integrates NRS/SOC/HVS into v9!).
+
+---
+
+## 3. Empirical Audit of Build v8 (`snap-5d94e2836bf3e0e7`) & Remaining Workflow Defects
+
+Read-only DuckDB queries across v8 `coverage_registry.parquet`, `small_area_geographies.parquet`, and `small_area_releases.parquet` identified four high-impact empirical findings not caught by the prior 89 browser tests:
+
+1. **Statistical Unreliability Rates Across Small Areas (`CV > 30%`):**
+   - `block_group (census2020)`: **`45.1%`** of `latest_values` (`9,803,075 / 21,756,527`) carry `cv:unreliable`!
+   - `tract (census2020)`: **`43.2%`** (`4,138,729 / 9,580,241`)
+   - `place (acs2024)`: **`41.6%`** (`1,427,258 / 3,428,809`)
+   - `county_subdivision (acs2024)`: **`39.6%`** (`1,509,478 / 3,815,221`)
+   - `zcta (census2020)`: **`37.5%`** (`1,331,754 / 3,546,791`)
+   - **Action:** Default `include_unreliable = false` and separated availability vs. reliability columns are mandatory across all small-area explorers.
+2. **Connecticut Dual County Codes Inside `census2020` Tracts (`09001–09015` vs `09110–09190`):**
+   - Because Connecticut switched from 8 legacy counties to 9 planning regions in 2022–2024 ACS releases while retaining `census2020` tract GEOID prefixes in earlier releases, `small_area_geographies` holds **both** `09001–09015` and `09110–09190` tracts under `geo_vintage = 'census2020'`. Filtering `/tracts/` by the latest `/rankings?geo_type=county&state=09` list returns only `09110–09190`. Analysts inspecting `2020–2021` legacy CT tracts must leave county blank or select all counties in CT.
+3. **`fhfa_hpi_tract` & `fhfa_hpi_zip3` Have `available_from = NULL`:**
+   - In `small_area_releases.parquet`, both `fhfa_hpi_tract` and `fhfa_hpi_zip3` carry `available_from = NULL` (`1` release each), and `/api/v1/small-areas/*` routes do not filter by `as_of`. If an analyst sets a top-bar `Data available as of` date in `Shell.tsx` and visits `/zcta/` (`zip3`) or `/tracts/`, small-area views must surface an explicit banner disclosing that `/api/v1/small-areas/*` ignores `as_of` cutoffs.
+4. **Pending v9 Alignment Gaps (Tracked for Integration Once v9 Snapshot Finishes Building):**
+   - `GeoType` / `parseGeo` / `GEO_TYPE_LABEL` must add `"region"` (Census Regions `1`–`4`) so Census NRS/SOC regional indicators render cleanly.
+   - `transactions/page.tsx` and `parcels/page.tsx` must remove calls to `403 records_not_served` (`/transactions`, `/parcels/search` unless displaying intentional aggregate-only explanation), lock `property_type` disabled and `arms_length=true` in `/transactions/summary` (only accepts `state | county | tract`), and render `/parcels/status` `jurisdictions[]`, exclusion funnel counts (`duplicates`, `excluded_missing_price`, `excluded_nominal_price`, `excluded_non_market`, `excluded_multi_parcel`), and `property_*` KPIs cleanly.
+   - Top-bar `Shell.tsx` `parseGeo` ignores active `zcta:` / `tract:` / `permit_office:` selections in `?geo=`, displaying `"Market: none selected"` when returning from `/zcta/` or `/tracts/`.
+
+---
+
+## 4. Exact Frontend Contracts for Transform Version 9
+
+When `snap-4a1c6cb43a025437` (or newer v9 snapshot) completes its build, frontend integration requires:
+
+1. **`GET /api/v1/parcels/status` Response Contract:**
+   - `data.records_served: boolean` (`false` in aggregate-only mode)
+   - `data.jurisdictions[]`: `{ group, fips, name, parcel_count, effective_date, parcels?, input_sales?, usable?, usable_residential?, duplicates?, excluded_missing_date?, excluded_missing_price?, excluded_nominal_price?, excluded_non_market?, excluded_multi_parcel? }`
+   - `data.sources[]`: `{ source_id, kind, jurisdiction, category, terms_url, terms_quote, terms_note?, attribution, open_issue?, decision, serve_records }`
+   - `data.counties[]`: `{ county_fips, name, sales_read, sales_usable, residential_sales_usable, first_sale, last_sale, history, parcels, residential_parcels }`
+2. **`GET /api/v1/transactions/summary` Request & Validation Guardrails:**
+   - Allowed `geo_type`: `"state" | "county" | "tract"` ONLY (guard against sending `"nation"`, `"metro"`, or `"region"`, which answer `422`).
+   - Do **not** pass `property_type` or `arms_length=false` (server raises `422 unsupported_filter`).
+   - Render `small_sample_warning` and null medians/quartiles/price-per-sqft whenever `missing_reason === "below_display_threshold"` (`< 30` qualifying sales).
+   - Surface quality flags `last_sale_per_parcel` (MD/NJ latest complete year only), `roll_year_sales_file` (FL month-precision roll year), `parcel_count_current_roll` (turnover denominator uses current roll; omitted in NYC condos), `records_not_redistributed`, and `new_construction_only` (Census NRS/SOC).
