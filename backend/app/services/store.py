@@ -26,6 +26,11 @@ ATTRIBUTION = {
     "bls_laus": "U.S. Bureau of Labor Statistics, Local Area Unemployment Statistics (not seasonally adjusted). "
                 "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.",
     "geography": "U.S. Census Bureau cartographic boundaries; OMB metropolitan delineation (July 2023).",
+    "building_permits": "U.S. Census Bureau, Building Permits Survey.",
+    "bls_qcew": "U.S. Bureau of Labor Statistics, Quarterly Census of Employment and Wages. "
+                "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.",
+    "freddie_pmms": "Freddie Mac, Primary Mortgage Market Survey (PMMS). Used with attribution; values unaltered.",
+    "realtor_inventory": "Realtor.com Economic Research.",
 }
 
 VIEWS = ("observations", "observations_by_metric", "geographies", "metro_members", "series_breaks", "forecasts",

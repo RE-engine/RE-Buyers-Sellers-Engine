@@ -38,13 +38,15 @@ def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict
            ("/segments", {}), ("/intelligence/expansion/events", {"limit": 5}), ("/intelligence/expansion/summary", {}),
            ("/intelligence/expansion/event-study", {}), ("/intelligence/expansion/power", {"trials": 5}),
            ("/intelligence/school-districts/status", {}), ("/intelligence/school-districts/rankings", {"state": "48"}),
-           ("/intelligence/school-districts/premium-analysis", {})]
+           ("/intelligence/school-districts/premium-analysis", {}), ("/indices", {})]
+    out += [(f"/indices/{i}", {"geo_type": gt, "limit": 20}) for i in ("buyer_demand", "seller_pressure", "market_liquidity",
+            "migration_momentum", "affordability", "supply_demand_imbalance", "market_risk", "opportunity") for gt in ("county", "metro")]
     for t, g in geos:
         out += [(f"/geographies/{t}/{g}", {}), (f"/geographies/{t}/{g}/profile", {}), (f"/geographies/{t}/{g}/migration", {}),
                 (f"/geographies/{t}/{g}/signals", {}), (f"/geographies/{t}/{g}/series", {"metric": METRIC}),
                 (f"/geographies/{t}/{g}/forecasts", {}), (f"/reports/market/{t}/{g}", {"format": "json"})]
         if t in ("county", "metro"):
-            out += [(f"/geographies/{t}/{g}/segment", {}),
+            out += [(f"/geographies/{t}/{g}/segment", {}), (f"/geographies/{t}/{g}/indices", {}),
                     ("/intelligence/school-districts/in-market", {"geo_type": t, "geo_id": g})]
         if t.startswith("school_district"):
             out.append((f"/intelligence/school-districts/{t}/{g}/detail", {}))
