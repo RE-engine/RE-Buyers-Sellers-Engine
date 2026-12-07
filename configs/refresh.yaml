@@ -14,3 +14,7 @@ sources:
   fhfa_hpi/hpi_zip: {min_interval_hours: 720}
   fhfa_hpi/hpi_tract: {min_interval_hours: 720}
   freddie_pmms: {min_interval_hours: 24}
+  # CFPB Mortgage Performance Trends: quarterly files; checked every 30 days.
+  cfpb_mpt: {min_interval_hours: 720}
+  # FRED: monthly series; fetched only when FRED_API_KEY is set (no key, no request).
+  fred: {min_interval_hours: 24}
