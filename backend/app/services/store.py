@@ -68,7 +68,8 @@ VIEWS = ("observations", "observations_by_metric", "geographies", "metro_members
          "forecast_evaluations", "segments")
 # Small-area store (pipelines/small_area.py, transform version 6+): one hive-partitioned observation set plus tables.
 SMALL_AREA_TABLES = ("small_area_releases", "small_area_geographies", "small_area_members", "small_area_relationships",
-                     "coverage_registry", "property_releases", "property_sales", "property_parcels", "lodes_releases", "transaction_coverage")
+                     "coverage_registry", "property_releases", "property_sales", "property_parcels", "lodes_releases", "transaction_coverage",
+                     "coverage_denominators")
 # Build stages that add tract rows to the small-area partitions also write their releases (version 9+ property, 10+ LODES).
 STAGE_RELEASES = ("property_releases", "lodes_releases")
 

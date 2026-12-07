@@ -35,7 +35,7 @@ def sources(category: Annotated[str | None, Query(pattern=r"^[A-E]$")] = None, s
 
 @router.get("/registry")
 def registry(snap: Snap, source: Code = None, metric: Code = None, geo_type: Code = None, product: Code = None,
-             evidence_level: Annotated[str | None, Query(pattern=r"^(transaction_records|parcel_roll|loan_records|published_aggregate)$")] = None):
+             evidence_level: Annotated[str | None, Query(pattern=r"^(transaction_records|latest_sale_records|parcel_roll|loan_records|modeled_estimate|published_aggregate)$")] = None):
     """Measured coverage per source, metric, geography type and vintage, with the source's usage terms."""
     if not snap.has("coverage_registry"):
         raise ApiError(409, "registry_not_built", "this snapshot was built before the coverage registry (transform version 6+)")
@@ -55,8 +55,23 @@ def registry(snap: Snap, source: Code = None, metric: Code = None, geo_type: Cod
         "universe = areas of the type and vintage in the build's geography lists; coverage_share = latest_with_value / universe.",
         "latest_unreliable counts latest values with CV over 30%; availability is not reliability.",
         "states_50_dc counts the 50 states and DC with at least one value; Puerto Rico is reported separately.",
-        "evidence_level: transaction_records (computed here from recorded sales), parcel_roll (assessment rolls, never "
-        "prices), loan_records (HMDA loans), published_aggregate (publisher statistics, estimates, indexes)."])
+        "evidence_level: transaction_records (every recorded sale), latest_sale_records (each parcel's latest sale only), "
+        "parcel_roll (assessment rolls, never prices), loan_records (HMDA loans), modeled_estimate (publisher model "
+        "outputs: population estimates, risk index), published_aggregate (publisher statistics and indexes)."])
+
+
+def _shares(data: list[dict], den: dict) -> dict:
+    """Covered share of each national denominator, overall and by evidence level. `unmatched` counts covered counties
+    without a denominator value (a misaligned county code would show here instead of silently lowering the share)."""
+    out = {}
+    for m, d in den.items():
+        def share(rs):
+            v = sum(r[m] for r in rs if r.get(m) is not None)
+            return {"covered": v, "share": round(v / d["total"], 4) if d["total"] else None,
+                    "unmatched": sum(r.get(m) is None for r in rs)}
+        out[m] = {"all": share(data), **{lvl: share([r for r in data if r["evidence_level"] == lvl])
+                                         for lvl in sorted({r["evidence_level"] for r in data})}}
+    return out
 
 
 @router.get("/transactions")
@@ -67,13 +82,24 @@ def transactions(snap: Snap, state: Annotated[str | None, Query(pattern=r"^[0-9]
     where, params = ("WHERE state_fips = ?", [state]) if state else ("", [])
     data = rows(snap.cursor(), f"SELECT * FROM transaction_coverage {where} ORDER BY county_fips, jurisdiction_group", params)
     cur = snap.cursor()
-    total = cur.execute("SELECT count(*) FROM geographies WHERE geo_type = 'county'").fetchone()[0]
     counties = len({r["county_fips"] for r in data})
-    summary = {"counties": counties, "states": len({r["state_fips"] for r in data}), "county_universe": total,
-               "county_share": round(counties / total, 4) if total and not state else None,
+    summary = {"counties": counties, "states": len({r["state_fips"] for r in data}),
                "by_history": {h: sum(r["history"] == h for r in data) for h in sorted({r["history"] for r in data})}}
+    if snap.has("coverage_denominators"):
+        den = {r["measure"]: r for r in rows(cur, "SELECT * FROM coverage_denominators", [])}
+        summary["county_universe"] = (den.get("population") or {}).get("counties")
+        summary["county_share"] = round(counties / summary["county_universe"], 4) if summary["county_universe"] and not state else None
+        summary["denominators"] = {m: {"period_end": d["period_end"], "counties": d["counties"], "total": d["total"]} for m, d in den.items()}
+        summary["coverage"] = None if state else _shares(data, den)
+    else:  # built before v12: the geography list (all vintages) is the only universe
+        total = cur.execute("SELECT count(*) FROM geographies WHERE geo_type = 'county'").fetchone()[0]
+        summary["county_universe"] = total
+        summary["county_share"] = round(counties / total, 4) if total and not state else None
     return Envelope(snapshot_id=snap.snapshot_id, data={"summary": summary, "counties": data}, notes=[
         "Transaction-level: statistics computed here from individual recorded sales of approved jurisdictions; records are not served.",
         "history: full (every recorded sale), last_sale_per_parcel (each parcel's latest sale; only the latest covered year "
         "is published), roll_year_sales_file (one roll year's sales), rolling_window (complete years of a moving window).",
-        "Every other county figure (HMDA loans, FHFA indexes, ACS, NMDB, CFPB, HUD) is aggregate, not transaction coverage."])
+        "Every other county figure (HMDA loans, FHFA indexes, ACS, NMDB, CFPB, HUD) is aggregate, not transaction coverage.",
+        "coverage: shares of national denominators for the 50 states and DC at current county-equivalents: population (Census "
+        "PEP), housing units (ACS 5-year) and home-purchase loan originations (HMDA; a proxy for transaction volume that "
+        "leaves out cash sales). latest_sale_records counties cover only each parcel's latest sale."])

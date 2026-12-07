@@ -12,14 +12,23 @@ people, the 5-year every area), so a series is source x product x metric x type 
 States are derived from GEOIDs (nested types), from the ZCTA-county relationship file (ZCTAs) or not at all (ZIPs).
 
 Each series also carries `evidence_level`, so transaction-level coverage is never confused with aggregate coverage:
-- transaction_records: statistics this engine computed from individual recorded sales of approved jurisdictions;
+- transaction_records: statistics this engine computed from every recorded sale of approved jurisdictions (full
+  history, a roll year's sales file or a rolling window);
+- latest_sale_records: the same from rolls that keep only each parcel's most recent sale (survivorship-biased);
 - parcel_roll: assessment-roll characteristics and assessed values of those jurisdictions (never prices);
 - loan_records: statistics computed here from loan-level HMDA records (loans, not sales);
-- published_aggregate: statistics, estimates and indexes as the publisher released them (surveys, administrative
-  totals, price indexes, risk scores, benchmarks).
+- modeled_estimate: values a publisher's model produces rather than counts (Census population estimates, FEMA risk
+  index); this engine's forecasts are modeled too and are served apart (/forecasts);
+- published_aggregate: statistics and indexes as the publisher released them (surveys, administrative totals,
+  sample statistics, price indexes, benchmarks).
 transaction_coverage.parquet lists, per county, the recorded-sales statistics actually published: jurisdiction
-group, history kind (full, last sale per parcel, roll-year file, rolling window), first and last year, the latest
-year's sales count, and whether tract statistics exist.
+group, history kind (full, last sale per parcel, roll-year file, rolling window), evidence level, first and last
+year, the latest year's sales count, whether tract statistics exist, and the county's denominators.
+coverage_denominators.parquet holds the aligned national denominators (50 states and DC, current county-equivalents,
+so Connecticut's planning regions): population (PEP), housing units (ACS 5-year) and home-purchase loan
+originations (HMDA, a proxy for transaction volume that leaves out cash sales). Each is taken at its latest period
+that covers at least NATIONWIDE_SHARE of the counties the metric ever covers (HMDA files of single research
+counties do not count as a nationwide year).
 """
 from pathlib import Path
 
@@ -29,11 +38,20 @@ from pipelines.common.sql import SPILL_CAP, path_literal
 from pipelines.geography.keys import STATES_AND_DC
 
 SALE_METRICS = ("property_recorded_sales", "property_median_price_per_sqft", "property_turnover_rate")
+MODELED_SOURCES = ("population_estimates", "fema_nri")
+EVIDENCE_LEVELS = ("transaction_records", "latest_sale_records", "parcel_roll", "loan_records", "modeled_estimate",
+                   "published_aggregate")
 EVIDENCE_EXPR = f"""CASE WHEN r.source_id = 'property_records' AND (r.metric_code IN {SALE_METRICS} OR r.metric_code LIKE 'property_%sale_price')
-                         THEN 'transaction_records'
+                         THEN CASE WHEN list_contains(ls.products, r.product) THEN 'latest_sale_records' ELSE 'transaction_records' END
                          WHEN r.source_id = 'property_records' THEN 'parcel_roll'
                          WHEN r.source_id = 'hmda' THEN 'loan_records'
+                         WHEN r.source_id IN {MODELED_SOURCES} THEN 'modeled_estimate'
                          ELSE 'published_aggregate' END"""
+# measure -> (source_id, metric_code, product or None)
+DENOMINATORS = {"population": ("population_estimates", "pep_population", None),
+                "housing_units": ("acs", "acs_housing_units", "acs5"),
+                "hmda_purchase_originations": ("hmda", "hmda_purchase_originations", None)}
+NATIONWIDE_SHARE = 0.9
 HISTORY_FLAGS = (("last_sale_per_parcel", "last_sale_per_parcel"), ("roll_year_sales_file", "roll_year_sales_file"),
                  ("rolling_window_sales_file", "rolling_window"))
 STATE_EXPR = """CASE WHEN geo_type = 'state' THEN geo_id
@@ -89,6 +107,9 @@ def build_registry(out: Path) -> dict:
                    list(DISTINCT b.st) FILTER (WHERE b.value IS NOT NULL AND b.st IS NOT NULL) AS states
             FROM base b LEFT JOIN latest l USING (source_id, product, metric_code, geo_type, geo_vintage)
             GROUP BY 1, 2, 3, 4, 5""", [gt])
+        con.execute("""CREATE TEMP TABLE ls AS SELECT coalesce(list(DISTINCT product), []) AS products FROM obs
+                       WHERE source_id = 'property_records' AND list_contains(quality_flags, 'last_sale_per_parcel')""")
+        _denominators(con, out)
         con.execute(f"""
             COPY (SELECT r.* EXCLUDE (states), {EVIDENCE_EXPR} AS evidence_level, u.n AS universe,
                          CASE WHEN u.n > 0 THEN round(r.latest_with_value / u.n, 4) END AS coverage_share,
@@ -96,7 +117,7 @@ def build_registry(out: Path) -> dict:
                          list_contains(r.states, '72') AS puerto_rico,
                          CASE WHEN r.geo_type IN ('zip', 'zip3', 'nation', 'region', 'census_division', 'metro', 'metro_division', 'micro') THEN NULL
                               ELSE list_sort(list_filter({sorted(STATES_AND_DC)}, lambda s: NOT list_contains(r.states, s))) END AS missing_states
-                  FROM reg r LEFT JOIN uni u USING (geo_type, geo_vintage)
+                  FROM reg r LEFT JOIN uni u USING (geo_type, geo_vintage) CROSS JOIN ls
                   ORDER BY source_id, metric_code, geo_type, geo_vintage, product)
             TO {path_literal(out / 'coverage_registry.parquet')} (FORMAT parquet, COMPRESSION zstd)""")
         n = con.execute(f"SELECT count(*) FROM read_parquet({path_literal(out / 'coverage_registry.parquet')})").fetchone()[0]
@@ -108,13 +129,17 @@ def build_registry(out: Path) -> dict:
         con.execute(f"""
             COPY (WITH s AS (SELECT geo_id, product, period_end, value, quality_flags FROM obs o
                              WHERE source_id = 'property_records' AND metric_code = 'property_recorded_sales' AND geo_type = 'county'),
-                       t AS ({tract})
-                  SELECT o.geo_id AS county_fips, left(o.geo_id, 2) AS state_fips, replace(o.product, 'property_', '') AS jurisdiction_group,
+                       t AS ({tract}),
+                  c AS (SELECT o.geo_id AS county_fips, left(o.geo_id, 2) AS state_fips, replace(o.product, 'property_', '') AS jurisdiction_group,
                          {history} AS history,
                          min(year(o.period_end)) AS first_year, max(year(o.period_end)) AS last_year, count(*) AS years_published,
                          arg_max(o.value, o.period_end) AS latest_year_sales, bool_or(t.county_fips IS NOT NULL) AS tract_statistics
                   FROM s o LEFT JOIN t ON t.county_fips = o.geo_id
-                  GROUP BY o.geo_id, o.product ORDER BY 1)
+                  GROUP BY o.geo_id, o.product),
+                  d AS (PIVOT (SELECT measure, county_fips, value FROM den) ON measure IN {tuple(DENOMINATORS)} USING any_value(value))
+                  SELECT c.*, CASE WHEN c.history = 'last_sale_per_parcel' THEN 'latest_sale_records' ELSE 'transaction_records' END
+                             AS evidence_level, {', '.join(f'd.{m}' for m in DENOMINATORS)}
+                  FROM c LEFT JOIN d USING (county_fips) ORDER BY 1)
             TO {path_literal(out / 'transaction_coverage.parquet')} (FORMAT parquet, COMPRESSION zstd)""")
         tc = con.execute(f"SELECT count(*) FROM read_parquet({path_literal(out / 'transaction_coverage.parquet')})").fetchone()[0]
     finally:
@@ -122,3 +147,24 @@ def build_registry(out: Path) -> dict:
         import shutil
         shutil.rmtree(out / "spill_coverage", ignore_errors=True)
     return {"series": n, "transaction_counties": tc}
+
+
+def _denominators(con, out: Path) -> None:
+    """Per-county denominators (temp table `den`) and their national totals (coverage_denominators.parquet)."""
+    spec = ", ".join(f"('{m}', '{src}', '{metric}', {repr(prod) if prod else 'NULL'})" for m, (src, metric, prod) in DENOMINATORS.items())
+    con.execute(f"""
+        CREATE TEMP TABLE den AS
+        WITH c AS (SELECT d.measure, o.geo_id, o.period_end, o.release_id, o.value
+                   FROM obs o JOIN (VALUES {spec}) d(measure, source_id, metric_code, product)
+                     ON o.source_id = d.source_id AND o.metric_code = d.metric_code AND (d.product IS NULL OR o.product = d.product)
+                   WHERE o.geo_type = 'county' AND o.value IS NOT NULL AND coalesce(o.category, '') = ''
+                     AND left(o.geo_id, 2) IN {tuple(sorted(STATES_AND_DC))}),
+             n AS (SELECT measure, period_end, count(DISTINCT geo_id) AS k FROM c GROUP BY 1, 2),
+             pick AS (SELECT measure, max(period_end) AS period_end FROM n
+                      WHERE k >= {NATIONWIDE_SHARE} * (SELECT max(k) FROM n m WHERE m.measure = n.measure) GROUP BY 1)
+        SELECT measure, geo_id AS county_fips, period_end, arg_max(value, release_id) AS value, max(release_id) AS release_id
+        FROM c JOIN pick USING (measure, period_end) GROUP BY 1, 2, 3""")
+    con.execute(f"""
+        COPY (SELECT measure, any_value(period_end) AS period_end, list(DISTINCT release_id ORDER BY release_id) AS releases,
+                     count(*) AS counties, sum(value) AS total FROM den GROUP BY 1 ORDER BY 1)
+        TO {path_literal(out / 'coverage_denominators.parquet')} (FORMAT parquet, COMPRESSION zstd)""")
