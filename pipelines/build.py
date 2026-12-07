@@ -32,7 +32,8 @@ from pipelines.hmda import lar
 from pipelines.irs import migration
 from pipelines.realtor import inventory
 
-TRANSFORM_VERSION = "4"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW
+TRANSFORM_VERSION = "5"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
+# 5: CV reliability flags on derived ACS rates and ratios
 ROOT = Path(__file__).resolve().parents[1]
 
 

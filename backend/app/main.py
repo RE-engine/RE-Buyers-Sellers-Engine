@@ -1,4 +1,5 @@
 """FastAPI application. Run locally (loopback only): uv run python -m backend.app.main"""
+import json
 import os
 import time
 from pathlib import Path
@@ -14,7 +15,7 @@ from backend.app.api import admin, expansion, forecasts, freshness, indices, rep
 from backend.app.api.v1 import ApiError, router
 from backend.app.services import http
 from backend.app.services.refresh import RefreshRunner
-from backend.app.services.store import Store
+from backend.app.services.store import SnapshotNotBuilt, SnapshotNotFound, Store
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -30,6 +31,21 @@ UI_DIR = ROOT / "frontend" / "out"
 # Next.js static export inlines its bootstrap scripts, hence 'unsafe-inline'; MapLibre runs its workers from blob: URLs.
 UI_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
           "worker-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
+
+
+def _disclose_undated(store: Store, body: bytes) -> bytes:
+    """An as-of envelope names the snapshot's releases that it had to exclude for want of an availability date."""
+    try:
+        doc = json.loads(body)
+    except ValueError:
+        return body
+    if not isinstance(doc, dict) or "available_as_of" not in doc or not doc.get("snapshot_id"):
+        return body
+    try:
+        doc["excluded_undated_releases"] = store.get(doc["snapshot_id"]).undated_releases()
+    except (SnapshotNotFound, SnapshotNotBuilt):
+        return body
+    return json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(",", ":"), default=str).encode()
 
 
 def create_app(data_dir: Path | None = None, ui_dir: Path | None = None) -> FastAPI:
@@ -93,6 +109,8 @@ def create_app(data_dir: Path | None = None, ui_dir: Path | None = None) -> Fast
                 and not path.startswith(http.NO_STORE):
             # Data responses change only when the snapshot or code does: let clients revalidate with ETag.
             body = b"".join([chunk async for chunk in resp.body_iterator])
+            if request.query_params.get("as_of"):
+                body = _disclose_undated(app.state.store, body)
             tag = http.etag(body)
             headers = {k: v for k, v in resp.headers.items() if k.lower() != "content-length"}
             if http.matches(request.headers.get("if-none-match"), tag):

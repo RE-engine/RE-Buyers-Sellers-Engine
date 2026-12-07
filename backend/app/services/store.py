@@ -33,6 +33,20 @@ ATTRIBUTION = {
     "realtor_inventory": "Realtor.com Economic Research.",
 }
 
+# Explicit product precedence, applied after period and availability and before release_id, wherever one query can
+# see two products of one metric (only ACS 1- and 5-year overlap): the 5-year estimate wins a tie because every
+# geography has it and its sample is larger. Lower rank wins. Without it the tie fell to how release ids sort.
+PRODUCT_PRECEDENCE = ("acs5", "acs1")
+
+
+def product_rank_sql(column: str = "product") -> str:
+    whens = " ".join(f"WHEN '{p}' THEN {i}" for i, p in enumerate(PRODUCT_PRECEDENCE))
+    return f"CASE {column} {whens} ELSE {len(PRODUCT_PRECEDENCE)} END"
+
+
+PRODUCT_RANK = product_rank_sql()
+PRODUCT_RANK_O = product_rank_sql("o.product")
+
 VIEWS = ("observations", "observations_by_metric", "geographies", "metro_members", "series_breaks", "forecasts",
          "forecast_evaluations", "segments")
 
@@ -51,6 +65,22 @@ class Snapshot:
     path: Path
     con: duckdb.DuckDBPyConnection
     build: dict
+    _undated: list[dict] | None = None
+
+    def undated_releases(self) -> list[dict]:
+        """Releases in this snapshot with no known availability date. Every as-of view excludes them, so as-of
+        responses list them (`excluded_undated_releases`) instead of dropping them silently. Computed once."""
+        if self._undated is None:
+            q = ("SELECT source_id, release_id, any_value(availability_basis) AS basis, count(*) AS observations FROM observations"
+                 " WHERE available_from IS NULL GROUP BY 1, 2 ORDER BY 1, 2") if self._has_column("availability_basis") else \
+                ("SELECT source_id, release_id, 'unknown' AS basis, count(*) AS observations FROM observations"
+                 " WHERE available_from IS NULL GROUP BY 1, 2 ORDER BY 1, 2")
+            cur = self.cursor()
+            self._undated = [dict(zip(("source_id", "release_id", "availability_basis", "observations"), r)) for r in cur.execute(q).fetchall()]
+        return self._undated
+
+    def _has_column(self, name: str) -> bool:
+        return any(r[0] == name for r in self.cursor().execute("DESCRIBE observations").fetchall())
 
     def cursor(self) -> duckdb.DuckDBPyConnection:
         return self.con.cursor()  # one cursor per request; DuckDB cursors are safe to use from one thread each

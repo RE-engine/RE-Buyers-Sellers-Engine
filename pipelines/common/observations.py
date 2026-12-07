@@ -7,13 +7,32 @@ from pathlib import Path
 from backend.app.schemas.data import ReleaseManifest
 from pipelines.common.snapshot import available_from
 
+# What an observation's `available_from` rests on, weakest last. A release combining several files takes its weakest
+# file's basis, as its availability is their latest. Nothing here is estimated: a date without evidence is null.
+#   publication_date      the documented publication date (catalog `published_at` with its publication_evidence page)
+#   file_last_modified    the file's HTTP Last-Modified; the source documents no publication date
+#   republished_file      a publication date exists, but the file was re-posted later and the later date governs
+#   row_release_date      a per-row release date the source publishes with each row (PMMS weekly rates)
+#   source_stated_date    an update date stated inside the file itself (FHFA county workbook), no other date known
+#   retrieval_date        the day the engine downloaded it: an upper bound, never earlier than the truth (BLS LAUS API)
+#   unknown               no date at all: excluded from every as-of view
+BASIS_ORDER = ("publication_date", "row_release_date", "source_stated_date", "republished_file", "file_last_modified",
+               "retrieval_date", "unknown")
+
+
+def availability_basis(m: ReleaseManifest) -> str:
+    lm = m.last_modified.date() if m.last_modified else None
+    if m.published_at:
+        return "publication_date" if lm is None or lm <= m.published_at else "republished_file"
+    return "file_last_modified" if lm else "unknown"
+
 COLUMNS: dict[str, str] = {
     "geo_type": "VARCHAR", "geo_id": "VARCHAR", "geo_vintage": "VARCHAR", "metric_code": "VARCHAR",
     "category": "VARCHAR", "period_start": "DATE", "period_end": "DATE", "period_label": "VARCHAR",
     "value": "DOUBLE", "moe": "DOUBLE", "unit": "VARCHAR", "source_id": "VARCHAR", "release_id": "VARCHAR",
     "product": "VARCHAR", "published_at": "DATE", "available_from": "DATE", "first_available_from": "DATE",
     "retrieved_at": "TIMESTAMP", "observation_type": "VARCHAR", "quality_flags": "VARCHAR",
-    "missing_reason": "VARCHAR", "lineage": "VARCHAR",
+    "missing_reason": "VARCHAR", "lineage": "VARCHAR", "availability_basis": "VARCHAR",
 }
 KEY = ["geo_type", "geo_id", "geo_vintage", "metric_code", "category", "period_start", "period_end", "source_id", "release_id"]
 NULL = r"\N"
@@ -30,6 +49,7 @@ class Provenance:
     retrieved_at: datetime
     lineage: str
     flags: list[str] = field(default_factory=list)
+    availability_basis: str = "unknown"
 
     @classmethod
     def of(cls, manifests: list[ReleaseManifest], release_id: str, product: str, flags: list[str] | None = None) -> "Provenance":
@@ -45,6 +65,7 @@ class Provenance:
             retrieved_at=max(m.retrieved_at for m in manifests),
             lineage=";".join(sorted(f"{m.release_id}@{m.sha256[:12]}" for m in manifests)),
             flags=list(flags or []),
+            availability_basis=max((availability_basis(m) for m in manifests), key=BASIS_ORDER.index),
         )
 
 
@@ -87,6 +108,7 @@ class ObservationWriter:
             None if value is None else float(value), None if moe is None else float(moe), unit, prov.source_id,
             prov.release_id, prov.product, prov.published_at, available_from or prov.available_from,
             first_available_from, prov.retrieved_at, observation_type, ";".join(all_flags), missing_reason, prov.lineage,
+            "row_release_date" if available_from else prov.availability_basis,
         )])
         self.rows += 1
 

@@ -59,6 +59,7 @@ def test_transform_values_suppression_and_stated_date(tmp_path, mk):
                                     "WHERE geo_id='48453' AND metric_code='fhfa_hpi_county_annual_change'")
     assert (v, rel, avail) == (-1.7, "fhfa_county_20260331", date(2026, 3, 31))
     assert "developmental_index" in flags and "available_from_source_stated" in flags
+    assert one(con, "SELECT DISTINCT availability_basis FROM observations")[0] == "source_stated_date"
     assert one(con, "SELECT value FROM observations WHERE geo_id='48453' AND metric_code='fhfa_hpi_county_2000_base'")[0] == 356.32
     assert one(con, "SELECT count(*) FROM observations WHERE period_label='1999'")[0] == 0  # no change, no 2000 base
     assert {r[0] for r in con.execute("SELECT missing_reason FROM observations WHERE geo_id='48301'").fetchall()} == {"suppressed_by_source"}

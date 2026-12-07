@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from backend.app.analytics.scenarios import monthly_payment
+from backend.app.services.store import PRODUCT_RANK
 
 INDEX_VERSION = "1"
 GEO_VINTAGE = {"county": "census", "metro": "cbsa2023"}
@@ -141,7 +142,7 @@ def _section(cur, metric, geo_type, as_of, product=None, category="", period_end
         base.append(period_end)
     pick = cur.execute(f"""SELECT release_id, period_end, any_value(period_label), max(available_from), any_value(source_id), any_value(unit)
                            FROM observations_by_metric WHERE {where}{extra} GROUP BY 1, 2 HAVING count(*) >= ?
-                           ORDER BY period_end DESC, max(available_from) DESC NULLS LAST, release_id DESC LIMIT 1""",
+                           ORDER BY period_end DESC, max(available_from) DESC NULLS LAST, min({PRODUCT_RANK}), release_id DESC LIMIT 1""",
                        base + params + [MIN_GEOS if min_geos is None else min_geos]).fetchone()
     if pick is None:
         return None, {}

@@ -56,6 +56,10 @@ def test_rates_moe_special_values_and_types(tmp_path, mk):
     assert v == pytest.approx(60.0) and moe == pytest.approx(100 * (40**2 - 0.36 * 50**2) ** 0.5 / 1000)
     v, moe = one(con, "SELECT value, moe FROM observations WHERE metric_code='acs_price_to_income' AND geo_id='48453'")
     assert v == pytest.approx(4.0) and moe == pytest.approx((5000**2 + 16 * 1000**2) ** 0.5 / 75000)
+    # derived rates and ratios are graded from their propagated MOE, like survey estimates (CV about 2.7% and 1.3%)
+    for metric in ("acs_homeownership_rate", "acs_price_to_income"):
+        flags = one(con, f"SELECT quality_flags FROM observations WHERE metric_code='{metric}' AND geo_id='48453'")[0]
+        assert "cv:reliable" in flags, (metric, flags)
     # special estimate codes become null with the source reason, never zero
     assert one(con, "SELECT value, missing_reason FROM observations WHERE metric_code='acs_median_household_income' AND geo_type='state'") == (None, "not_computable")
     # top-coded median is flagged and blocks the ratio of medians

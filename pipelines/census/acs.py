@@ -259,7 +259,9 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
             if value is None and reason is None:
                 reason = "not_computable"
             q = list(flags)
-            if value is not None and moe is not None and otype == "survey":
+            # Derived rates and ratios carry propagated MOEs (flagged moe_approximate), so they are graded too: the band
+            # is as approximate as the MOE it comes from. Without a MOE there is no band, never a default one.
+            if value is not None and moe is not None and otype in ("survey", "derived"):
                 band = stats.reliability(value, moe)
                 if band:
                     q.append(f"cv:{band}")

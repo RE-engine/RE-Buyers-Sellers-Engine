@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
 from backend.app.schemas.api import Envelope, HealthOut, Page
-from backend.app.services.store import ATTRIBUTION, Snapshot, SnapshotNotBuilt, SnapshotNotFound, Store
+from backend.app.services.store import ATTRIBUTION, PRODUCT_RANK_O, Snapshot, SnapshotNotBuilt, SnapshotNotFound, Store
 from pipelines.build import output_dir
 from pipelines.geography.keys import WIDTHS
 
@@ -20,7 +20,7 @@ GEO_TYPES = Literal["nation", "state", "county", "metro", "school_district_unifi
 METRIC_RE = re.compile(r"[a-z0-9_]{1,64}")
 OBS_COLS = ("o.geo_type, o.geo_id, o.geo_vintage, g.name AS geo_name, o.metric_code, o.category, o.period_label, o.period_start, "
             "o.period_end, o.value, o.moe, o.unit, o.observation_type, o.missing_reason, o.quality_flags, o.source_id, "
-            "o.release_id, o.product, o.published_at, o.available_from, o.first_available_from")
+            "o.release_id, o.product, o.published_at, o.available_from, o.first_available_from, o.availability_basis")
 JOIN_NAMES = "LEFT JOIN geographies g ON g.geo_type = o.geo_type AND g.geo_id = o.geo_id AND g.geo_vintage = o.geo_vintage"
 MAX_LIMIT = 1000
 
@@ -185,7 +185,7 @@ def profile(snap: Snap, geo_type: GEO_TYPES, geo_id: str, as_of: AsOf = None,
     data = rows(cur, f"""SELECT {OBS_COLS} FROM observations o {JOIN_NAMES}
                          WHERE o.geo_type = ? AND o.geo_id = ? {extra}
                          QUALIFY row_number() OVER (PARTITION BY o.metric_code, o.category, o.product
-                                 ORDER BY o.period_end DESC, o.available_from DESC NULLS LAST, o.release_id DESC) = 1
+                                 ORDER BY o.period_end DESC, o.available_from DESC NULLS LAST, {PRODUCT_RANK_O}, o.release_id DESC) = 1
                          ORDER BY o.metric_code, o.product, o.category""", [geo_type, geo_id] + params)
     if not data:
         raise ApiError(404, "no_data", f"no observations for {geo_type} {geo_id}" + (f" available by {as_of}" if as_of else ""))
@@ -285,7 +285,7 @@ def compare(store: Annotated[Store, Depends(store)], snap: Snap, geo: Annotated[
     gparams = [x for g in geos for x in g]
     cands = rows(cur, f"""SELECT o.release_id, o.product, max(o.period_end) AS period_end, count(DISTINCT (o.geo_type, o.geo_id)) AS n
                           FROM observations o WHERE o.metric_code = ? AND o.category = ? AND ({cond}) {extra}
-                          GROUP BY 1, 2 HAVING n = ? ORDER BY period_end DESC, release_id DESC""",
+                          GROUP BY 1, 2 HAVING n = ? ORDER BY period_end DESC, max(o.available_from) DESC NULLS LAST, {PRODUCT_RANK_O}, release_id DESC""",
                  [metric, category] + gparams + params + [len(geos)])
     if not cands:
         raise ApiError(404, "no_common_release",
@@ -418,7 +418,7 @@ def export_csv(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: GE
     numeric = {"value", "moe"}
     cols = ["geo_type", "geo_id", "geo_name", "geo_vintage", "metric_code", "category", "period_label", "period_start", "period_end",
             "value", "moe", "unit", "observation_type", "missing_reason", "quality_flags", "source_id", "release_id", "product",
-            "published_at", "available_from", "first_available_from"]
+            "published_at", "available_from", "first_available_from", "availability_basis"]
     buf = io.StringIO()
     wr = csv.writer(buf)
     wr.writerow(cols + ["snapshot_id", "attribution"])
@@ -478,13 +478,14 @@ def _release_filters(as_of, product, state) -> tuple[str, list]:
 
 def _latest_release(cur, metric, geo_type, category, extra, params, release_id=None):
     """One release and one period: a multi-year release (PEP vintage) is used at its latest period. Precedence is a
-    total order: latest period, then latest availability, then release_id. ACS 1- and 5-year releases share a period
-    end but not a release date (September and December), so without `product` the latest available one is used, at
-    its own coverage; the UI always passes `product`. On equal dates release_id decides, so acs5 wins over acs1."""
+    total order: latest period, then latest availability, then product precedence (store.PRODUCT_PRECEDENCE: acs5
+    before acs1), then release_id. ACS 1- and 5-year releases share a period end but not a release date (September and
+    December), so without `product` the latest available one is used, at its own coverage; the UI always passes
+    `product`. On equal dates the 5-year estimate wins."""
     pick = " AND o.release_id = ?" if release_id else ""
     return cur.execute(f"""SELECT o.release_id, o.period_end, o.product FROM observations_by_metric o WHERE o.metric_code = ? AND o.geo_type = ?
                            AND o.category = ? AND o.value IS NOT NULL {extra}{pick} ORDER BY o.period_end DESC,
-                           o.available_from DESC NULLS LAST, o.release_id DESC LIMIT 1""",
+                           o.available_from DESC NULLS LAST, {PRODUCT_RANK_O}, o.release_id DESC LIMIT 1""",
                        [metric, geo_type, category] + params + ([release_id] if release_id else [])).fetchone()
 
 

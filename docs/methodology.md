@@ -16,7 +16,7 @@ These rules hold across the API, the UI and exports. Definitions live in `config
 
 ## Uncertainty and reliability
 
-- **Margins of error.** ACS estimates carry published 90% margins of error. Derived ratios and shares use Census approximation formulas and are flagged `moe_approximate`.
+- **Margins of error.** ACS estimates carry published 90% margins of error. Derived ratios and shares use Census approximation formulas; those built from summed components are flagged `moe_approximate`, and a ratio that falls back to the ratio formula is flagged `moe_ratio_fallback`. From transform version 5 derived values are graded like survey estimates (a `cv:` flag), so a grade is as approximate as the margin it comes from; without a margin there is no grade.
 - **Reliability grades (proposed policy).** The grade uses CV = MOE / 1.645 / |estimate|:
   - CV ≤ 15%: reliable;
   - 15–30%: use with caution;
@@ -37,7 +37,9 @@ These rules hold across the API, the UI and exports. Definitions live in `config
 
 ## Point in time
 
-- **As-of cutoff.** `as_of` (the UI's "Data available as of") keeps only releases whose `available_from` is on or before the date. Releases with no known date are excluded. The availability rules are in decision 0002.
+- **As-of cutoff.** `as_of` (the UI's "Data available as of") keeps only releases whose `available_from` is on or before the date. Releases with no known date are excluded, and every as-of response names them (`excluded_undated_releases`). The availability rules are in decision 0002.
+- **Availability basis.** Each row says what its `available_from` rests on (`availability_basis`): a documented publication date (catalog `published_at` with its evidence page), the file's Last-Modified date when no publication date is documented, a later Last-Modified date when the file was re-posted after publication (`republished_file`; the later date governs), a per-row release date (PMMS), an update date stated inside the file (FHFA county, `source_stated_date`), the retrieval date as an upper bound (BLS LAUS, whose API sends no date: `retrieval_date`) or nothing (`unknown`). A release built from several files takes its weakest file's basis. No date is estimated.
+- **Product precedence.** When one query can see two products of a metric with the same period and availability (ACS 1- and 5-year), the 5-year estimate is used (`store.PRODUCT_PRECEDENCE`). An explicit `product` always wins.
 - **Revision look-ahead.** FHFA history is the latest revision. Backtests on it are flagged `revised_vintage_values` because they flatter accuracy. Historical views never show it: signals, peers and the expansion event study use the strict `available_from` cutoff, not first-publication dates (`first_available_from`), which would show today's revision of an old quarter as if known then.
 
 ## Supply, employment and mortgage rates

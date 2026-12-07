@@ -5,6 +5,7 @@ Signals describe measured change and peer rank only: they do not score a market,
 from datetime import date
 
 from backend.app.analytics.stats import significant_difference
+from backend.app.services.store import PRODUCT_RANK
 
 # ACS estimates compared across years. Consecutive ACS 1-year releases, or non-overlapping 5-year windows
 # (Census advises against comparing overlapping 5-year windows).
@@ -100,7 +101,7 @@ def trends(cur, geo_type, geo_id, as_of=None) -> list[dict]:
     out = []
     every = _rows(cur, f"""SELECT metric_code, geo_vintage, category, product, period_label, period_end, value, moe, release_id, available_from,
                            quality_flags FROM observations WHERE geo_type = ? AND geo_id = ? AND metric_code IN ({', '.join('?' * len(TRENDS))})
-                           AND value IS NOT NULL {extra} ORDER BY period_end DESC, available_from DESC NULLS LAST, release_id DESC""",
+                           AND value IS NOT NULL {extra} ORDER BY period_end DESC, available_from DESC NULLS LAST, {PRODUCT_RANK}, release_id DESC""",
                   [geo_type, geo_id, *TRENDS, *params])  # one read for every trend metric; each keeps this order
     for metric, name in TRENDS.items():
         # Latest period of the latest release, then the previous period, preferring the same release (one vintage).
@@ -148,16 +149,28 @@ def price_momentum(cur, geo_type, geo_id, as_of=None) -> dict | None:
     other route); first-publication timing (`first_available_from`) would show revised values as if known earlier."""
     extra, params = _avail(as_of)
     for metric in ("fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"):
+        # One release per geography, subject and peers alike: each FHFA release re-states the whole history, so two
+        # releases' quarters never mix. Each geography uses its latest available release, as everywhere else.
+        rel = cur.execute(f"""SELECT release_id FROM observations WHERE geo_type = ? AND geo_id = ? AND metric_code = ? AND category = 'quarterly'
+                              AND value IS NOT NULL {extra} ORDER BY available_from DESC NULLS LAST, period_end DESC, release_id DESC LIMIT 1""",
+                          [geo_type, geo_id, metric, *params]).fetchone()
+        if rel is None:
+            continue
+        extra_r, params_r = extra + " AND release_id = ?", [*params, rel[0]]
         rows = _rows(cur, f"""SELECT period_end, value, observation_type FROM observations WHERE geo_type = ? AND geo_id = ? AND metric_code = ?
-                              AND category = 'quarterly' AND value IS NOT NULL {extra} ORDER BY period_end DESC LIMIT 5""",
-                     [geo_type, geo_id, metric, *params])
+                              AND category = 'quarterly' AND value IS NOT NULL {extra_r} ORDER BY period_end DESC LIMIT 5""",
+                     [geo_type, geo_id, metric, *params_r])
         if len(rows) == 5 and (rows[0]["period_end"] - rows[4]["period_end"]).days < 380:
             change = rows[0]["value"] / rows[4]["value"] - 1
-            peer = cur.execute(f"""WITH x AS (SELECT geo_id, period_end, value FROM observations_by_metric WHERE metric_code = ? AND geo_type = ?
-                                   AND category = 'quarterly' AND period_end IN (?, ?) AND value > 0 {extra})
+            peer = cur.execute(f"""WITH v AS (SELECT geo_id, release_id, period_end, value, available_from FROM observations_by_metric
+                                   WHERE metric_code = ? AND geo_type = ? AND category = 'quarterly' AND value IS NOT NULL {extra}),
+                                   r AS (SELECT geo_id, release_id FROM v QUALIFY row_number() OVER (PARTITION BY geo_id
+                                         ORDER BY available_from DESC NULLS LAST, period_end DESC, release_id DESC) = 1),
+                                   x AS (SELECT v.geo_id, v.period_end, v.value FROM v JOIN r USING (geo_id, release_id)
+                                         WHERE v.period_end IN (?, ?) AND v.value > 0)
                                    SELECT pr, n FROM (SELECT a.geo_id, percent_rank() OVER (ORDER BY a.value / b.value) AS pr, count(*) OVER () AS n
                                    FROM x a JOIN x b ON a.geo_id = b.geo_id AND a.period_end = ? AND b.period_end = ?) WHERE geo_id = ?""",
-                               [metric, geo_type, rows[0]["period_end"], rows[4]["period_end"], *params, rows[0]["period_end"],
+                               [metric, geo_type, *params, rows[0]["period_end"], rows[4]["period_end"], rows[0]["period_end"],
                                 rows[4]["period_end"], geo_id]).fetchone()
             return {"signal": "home_price_momentum", "metric_code": metric, "period_end": rows[0]["period_end"],
                     "compared_with": rows[4]["period_end"], "four_quarter_change": change,
