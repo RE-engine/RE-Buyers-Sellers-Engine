@@ -114,8 +114,8 @@ sources:
     category: C
     status: gated
     credentials: none
-    commercial_use: "no licence stated for redistribution or commercial use"
-    gate: "owner decision 18 (catalog realtor_inventory.approved: false); adapter built and tested"
+    commercial_use: "not permitted without written permission: terms of service 'solely for your personal and non-commercial uses' and no automated ingestion 'Except with the express written permission of Move' (read 2026-12-07); the data library asks for attribution only (docs/nationwide/realtor-redfin-licensing.md)"
+    gate: "owner decision 18 (catalog realtor_inventory.approved: false); adapter built and tested; needs written permission from Move, Inc."
     geography: "nation, state, metro, county, ZIP (monthly, 2016+)"
   redfin_data_center:
     publisher: Redfin Data Center
