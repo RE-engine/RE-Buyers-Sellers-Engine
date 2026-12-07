@@ -33,3 +33,30 @@ def test_freshness_route(tmp_path):
     assert rows["acs"]["latest_period_end"] == "2024-12-31" and rows["acs"]["status"] == "stale_period"
     assert rows["freddie_pmms"]["status"] == "missing"
     assert sum(body["data"]["summary"].values()) == len(rows)
+
+
+def test_renamed_source_is_superseded_not_unpolicied():
+    import yaml
+
+    from backend.app.api.freshness import POLICY as POLICY_FILE
+    got = {r["source_id"]: r for r in assess({**POLICY, "old": {"superseded_by": "a"}}, {},
+                                              {"old": datetime(2026, 12, 5, tzinfo=timezone.utc)}, date(2026, 12, 6))}
+    assert got["old"]["status"] == "superseded" and got["old"]["superseded_by"] == "a" and got["old"]["problems"] == []
+    real = yaml.safe_load(POLICY_FILE.read_text())["sources"]
+    assert real["fhfa_conforming_loan_limits"]["superseded_by"] == "fhfa_loan_limits" in real
+
+
+def test_property_adapters_are_judged_on_download_age_only():
+    import yaml
+
+    from backend.app.api.freshness import POLICY as POLICY_FILE
+    rule = {"cadence": "annual", "part_of": "p", "max_retrieval_age_days": 400}
+    got = {r["source_id"]: r for r in assess({"ad": rule, "old": rule}, {"ad": date(2001, 1, 1)},
+                                              {"ad": datetime(2026, 12, 5, tzinfo=timezone.utc),
+                                               "old": datetime(2024, 1, 1, tzinfo=timezone.utc)}, date(2026, 12, 6))}
+    assert got["ad"]["status"] == "fresh" and got["ad"]["part_of"] == "p"
+    assert got["old"]["status"] == "refresh_overdue"
+    policy = yaml.safe_load(POLICY_FILE.read_text())["sources"]
+    adapters = yaml.safe_load((POLICY_FILE.parent / "property_sources.yaml").read_text())["sources"]
+    approved = {k for k, v in adapters.items() if v.get("approved")}
+    assert approved and all(policy[a]["part_of"] == "property_records" for a in approved)  # every approved adapter has a policy

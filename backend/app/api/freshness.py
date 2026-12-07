@@ -23,10 +23,13 @@ def assess(policy: dict, periods: dict[str, date], retrieved: dict[str, datetime
         problems = []
         if rule is None:
             status = "no_policy"
+        elif rule.get("superseded_by"):  # renamed source: its releases stay in snapshots as provenance, never judged
+            status = "superseded"
         elif last_period is None and last_retrieved is None:
             status = "missing"
         else:
-            if last_period is not None and (today - last_period).days > rule["max_period_age_days"]:
+            if last_period is not None and rule.get("max_period_age_days") is not None \
+                    and (today - last_period).days > rule["max_period_age_days"]:
                 problems.append("stale_period")
             if last_retrieved is not None and (today - last_retrieved.date()).days > rule["max_retrieval_age_days"]:
                 problems.append("refresh_overdue")
@@ -36,7 +39,8 @@ def assess(policy: dict, periods: dict[str, date], retrieved: dict[str, datetime
                     "last_retrieved_at": last_retrieved,
                     "retrieval_age_days": None if last_retrieved is None else (today - last_retrieved.date()).days,
                     "max_period_age_days": (rule or {}).get("max_period_age_days"),
-                    "max_retrieval_age_days": (rule or {}).get("max_retrieval_age_days")})
+                    "max_retrieval_age_days": (rule or {}).get("max_retrieval_age_days"),
+                    "superseded_by": (rule or {}).get("superseded_by"), "part_of": (rule or {}).get("part_of")})
     return out
 
 
@@ -54,8 +58,11 @@ def freshness(st: Annotated[Store, Depends(store)], snap: Snap,
             continue
         retrieved[m.source_id] = max(retrieved.get(m.source_id, m.retrieved_at), m.retrieved_at)
     rows = assess(policy, periods, retrieved, today)
-    summary = {s: sum(r["status"] == s for r in rows) for s in ("fresh", "stale_period", "refresh_overdue", "missing", "no_policy")}
+    summary = {s: sum(r["status"] == s for r in rows) for s in ("fresh", "stale_period", "refresh_overdue", "missing", "no_policy", "superseded")}
     return Envelope(snapshot_id=snap.snapshot_id, data={"checked_on": today, "summary": summary, "sources": rows},
                     notes=["Thresholds are proposed (configs/freshness.yaml). stale_period: the publisher has most likely released a "
                            "newer period; refresh_overdue: the source has not been downloaded within its interval.",
-                           "missing: no data for a source with a policy, for example an approval-gated source that is not ingested."])
+                           "missing: no data for a source with a policy, for example an approval-gated source that is not ingested.",
+                           "superseded: a source id replaced by `superseded_by`; its earlier downloads stay listed as provenance.",
+                           "part_of: a raw download (for example a county property adapter) whose periods are judged under that "
+                           "source; only its download age is checked here."])

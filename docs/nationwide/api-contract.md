@@ -186,3 +186,11 @@ overview" fails on a v9 snapshot (the only failing check of `validate.sh --audit
 
 The tract and ZCTA banners cite owner decision 25 as pending; the backend now serves those levels (see
 `docs/owner-decisions.md`, row 25). Changing the frontend is Antigravity's work; this backend does not edit it.
+
+## Freshness statuses (`GET /api/v1/data/freshness`, additive)
+
+`summary` gains `superseded`; each source row gains `superseded_by` and `part_of` (both nullable).
+- `superseded`: a renamed source id. `fhfa_conforming_loan_limits` is superseded by `fhfa_loan_limits`; its earlier
+  downloads stay in the snapshot as provenance and are not judged. Show it muted, not as a problem.
+- `part_of: property_records`: an approved county or state property adapter (for example `fl_dor_sdf`). Its periods are
+  judged under `property_records`; the adapter row checks download age only, so it is `fresh` or `refresh_overdue`.
