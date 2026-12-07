@@ -32,9 +32,14 @@ export function formatValue(value: number | null | undefined, unit: string | nul
     case "USD":
     case "usd_nominal":
       return usd.format(value);
+    case "USD per month":
+      return `${usd.format(value)}/mo`;
+    case "year":
+      return String(Math.round(value));
     case "thousand USD":
       return usd.format(value * 1000);
     case "ratio":
+    case "persons per household":
       return dec2.format(value);
     case "index":
       return dec1.format(value);
@@ -76,7 +81,11 @@ const PRODUCTS: Record<string, string> = {
   bls_laus: "BLS LAUS",
   fhfa_hpi_county: "FHFA county HPI (annual)",
   fhfa_hpi_zip5: "FHFA ZIP5 HPI (annual)",
+  fhfa_hpi_zip3: "FHFA ZIP3 HPI (quarterly)",
+  fhfa_hpi_tract: "FHFA tract HPI (annual)",
+  fhfa_uad: "FHFA UAD appraisals",
   bps: "Census BPS",
+  bps_place: "Census BPS (permit office)",
   qcew: "BLS QCEW",
   pmms: "Freddie Mac PMMS",
   realtor: "Realtor.com",
@@ -97,6 +106,7 @@ const SOURCES: Record<string, string> = {
   irs_soi_migration: "IRS SOI migration",
   hmda: "HMDA (FFIEC/CFPB)",
   fhfa_hpi: "FHFA House Price Index",
+  fhfa_uad: "FHFA Uniform Appraisal Dataset (UAD)",
   geography: "Census geography / OMB delineations",
   bls_laus: "BLS Local Area Unemployment Statistics",
   building_permits: "Census Building Permits Survey (BPS)",
@@ -123,10 +133,15 @@ export const GEO_TYPE_LABEL: Record<string, string> = {
   state: "State",
   county: "County",
   metro: "Metro area",
-  micropolitan: "Micropolitan area",
-  zcta: "ZCTA (approximates ZIP)",
+  micro: "Micropolitan area",
+  county_subdivision: "Town / township (county subdivision)",
+  place: "City / place",
+  zcta: "ZCTA (approximates ZIP code)",
+  zip: "ZIP code (USPS, FHFA index only)",
+  zip3: "3-digit ZIP (FHFA)",
   tract: "Census tract",
-  block_group: "Census block group",
+  block_group: "Block group",
+  permit_office: "Permit-issuing jurisdiction (BPS)",
   school_district_unified: "Unified school district",
   school_district_elementary: "Elementary school district",
   school_district_secondary: "Secondary school district",
@@ -201,6 +216,11 @@ const FLAG_TEXT: Record<string, string> = {
   available_from_retrieval: "Available-from date is our retrieval date",
   available_from_source_stated: "Available-from date as stated by the source",
   developmental_index: "Developmental index (FHFA)",
+  index_not_price: "House price index — not a median sale price",
+  substituted_area_index: "Substituted metro/state index for this 3-digit ZIP",
+  appraised_value_not_sale_price: "Appraised value (UAD) — not a recorded sale price",
+  permits_not_completions: "Building permits authorized — not housing completions or starts",
+  includes_imputation: "Includes Census imputation for non-reporting offices",
   derived_from_metropolitan_divisions: "Derived from FHFA's metropolitan division indexes (FHFA publishes none for this metro)",
   small_population: "Small population (<10,000): rates may be noisy",
   current_rate_on_latest_acs_values: "Latest PMMS mortgage rate applied to latest ACS values",
@@ -257,6 +277,24 @@ export const FREQUENCY_OPTIONS_BY_METRIC: Record<string, { value: string; label:
     { value: "", label: "Annual average" },
     { value: "quarterly", label: "Quarterly (NSA)" },
   ],
+  uad_appraisal_count: [
+    { value: "purchase", label: "Purchase appraisals" },
+    { value: "all_purposes", label: "All purposes" },
+  ],
+  uad_median_appraised_value: [
+    { value: "purchase", label: "Purchase appraisals" },
+    { value: "all_purposes", label: "All purposes" },
+  ],
+  uad_p25_appraised_value: [
+    { value: "purchase", label: "Purchase appraisals" },
+    { value: "all_purposes", label: "All purposes" },
+  ],
+  uad_p75_appraised_value: [
+    { value: "purchase", label: "Purchase appraisals" },
+    { value: "all_purposes", label: "All purposes" },
+  ],
+  uad_contract_to_appraised_ratio: [{ value: "purchase", label: "Purchase appraisals" }],
+  uad_appraised_below_contract_share: [{ value: "purchase", label: "Purchase appraisals" }],
 };
 
 export function defaultCategoryForMetric(metric: string, requested?: string | null): string {

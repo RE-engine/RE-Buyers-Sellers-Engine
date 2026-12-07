@@ -14,6 +14,8 @@ import { MarketMap, type Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
 import type {
   Coverage,
+  CoverageRegistryRow,
+  CoverageSourceEntry,
   DataQualityResponse,
   Envelope,
   FreshnessData,
@@ -23,6 +25,7 @@ import type {
   MapData,
   QualitySeriesRow,
   QualityState,
+  SmallAreaTypeInfo,
 } from "@/types/api";
 
 type CoverageStatusBadge =
@@ -72,10 +75,17 @@ export default function CoverageCommandCenterPage() {
   const [freshnessFilter, setFreshnessFilter] = useState<FreshnessStatus | "">("");
   const [reliabilityFilter, setReliabilityFilter] = useState<QualityState | "">("");
   const [accessFilter, setAccessFilter] = useState<AccessClassification | "">("");
+  const [regGeoFilter, setRegGeoFilter] = useState("");
+  const [regProductFilter, setRegProductFilter] = useState("");
+  const [regSourceFilter, setRegSourceFilter] = useState("");
+  const [regQuery, setRegQuery] = useState("");
 
   const health = useApi<Health>(apiUrl("/health"));
   const freshness = useApi<Envelope<FreshnessData>>(apiUrl("/data/freshness", { snapshot_id: sel.snapshot }));
   const quality = useApi<Envelope<DataQualityResponse>>(apiUrl("/data/quality", { snapshot_id: sel.snapshot }));
+  const coverageRegistry = useApi<Envelope<CoverageRegistryRow[]>>(apiUrl("/coverage/registry", { snapshot_id: sel.snapshot }));
+  const coverageSources = useApi<{ data: CoverageSourceEntry[]; notes: string[] }>(apiUrl("/coverage/sources"));
+  const smallAreaTypes = useApi<Envelope<SmallAreaTypeInfo[]>>(apiUrl("/small-areas/types", { snapshot_id: sel.snapshot }));
   const stateBounds = useApi<Boundaries>(apiUrl("/boundaries/state", { snapshot_id: sel.snapshot }));
   const stateMap = useApi<Envelope<MapData>>(
     apiUrl("/map/state", {
@@ -130,6 +140,42 @@ export default function CoverageCommandCenterPage() {
   }, [stateBounds.data, stateMetricVal, stateSearch]);
 
   const allSeries = quality.data?.data.series ?? [];
+  const allRegistry = coverageRegistry.data?.data ?? [];
+  const smallTypeMap = useMemo(() => {
+    const m = new Map<string, SmallAreaTypeInfo>();
+    for (const t of smallAreaTypes.data?.data ?? []) m.set(t.geo_type, t);
+    return m;
+  }, [smallAreaTypes.data]);
+
+  const regBest = (geoType: string, preferredMetric = "acs_median_home_value", preferredVintage?: string): CoverageRegistryRow | undefined => {
+    const matches = allRegistry.filter(
+      (r) => r.geo_type === geoType && (!preferredVintage || r.geo_vintage === preferredVintage),
+    );
+    return (
+      matches.find((r) => r.metric_code === preferredMetric && r.product === "acs5") ??
+      matches.find((r) => r.metric_code === preferredMetric) ??
+      matches.find((r) => r.product === "acs5") ??
+      matches[0]
+    );
+  };
+
+  const filteredRegistry = useMemo(() => {
+    const rq = regQuery.trim().toLowerCase();
+    return allRegistry.filter((r) => {
+      if (regGeoFilter && r.geo_type !== regGeoFilter) return false;
+      if (regProductFilter && r.product !== regProductFilter) return false;
+      if (regSourceFilter && r.source_id !== regSourceFilter) return false;
+      if (rq) {
+        const mName = metrics.name(r.metric_code).toLowerCase();
+        if (!r.metric_code.toLowerCase().includes(rq) && !mName.includes(rq) && !r.geo_vintage.toLowerCase().includes(rq)) return false;
+      }
+      return true;
+    });
+  }, [allRegistry, regGeoFilter, regProductFilter, regSourceFilter, regQuery, metrics]);
+
+  const regGeoOptions = useMemo(() => [...new Set(allRegistry.map((r) => r.geo_type))].sort(), [allRegistry]);
+  const regProductOptions = useMemo(() => [...new Set(allRegistry.map((r) => r.product))].sort(), [allRegistry]);
+  const regSourceOptions = useMemo(() => [...new Set(allRegistry.map((r) => r.source_id))].sort(), [allRegistry]);
   const filteredSeries = useMemo(() => {
     const iq = indicatorQuery.trim().toLowerCase();
     return allSeries.filter((row) => {
@@ -155,6 +201,27 @@ export default function CoverageCommandCenterPage() {
   const listingMetricsCount = metrics.list.filter((m) => m.metric_code.startsWith("rdc_") && m.observations > 0).length;
   const statesWithVal = stateRows.filter((r) => r.fips !== "72" && r.status === "available").length;
 
+  const zctaTypeInfo = smallTypeMap.get("zcta");
+  const zctaReg = regBest("zcta", "acs_median_home_value", "census2020");
+  const zipReg = regBest("zip", "fhfa_hpi_zip5_index");
+  const zip3Reg = regBest("zip3", "fhfa_hpi_zip3_index");
+  const tractTypeInfo = smallTypeMap.get("tract");
+  const tract2020Reg = regBest("tract", "acs_median_home_value", "census2020");
+  const tract2010Reg = regBest("tract", "acs_median_home_value", "census2010");
+  const bgTypeInfo = smallTypeMap.get("block_group");
+  const bg2020Reg = regBest("block_group", "acs_median_home_value", "census2020");
+  const microTypeInfo = smallTypeMap.get("micro");
+  const microReg = regBest("micro", "acs_median_home_value");
+  const placeTypeInfo = smallTypeMap.get("place");
+  const placeReg = regBest("place", "acs_median_home_value");
+  const cousubTypeInfo = smallTypeMap.get("county_subdivision");
+  const cousubReg = regBest("county_subdivision", "acs_median_home_value");
+  const permitTypeInfo = smallTypeMap.get("permit_office");
+  const permitReg = regBest("permit_office", "bps_units_total");
+  const uadCountyReg = regBest("county", "uad_median_appraised_value");
+
+  const smallAreaNotBuilt = smallAreaTypes.error?.status === 409;
+
   const domainCards: {
     domain: string;
     status: CoverageStatusBadge;
@@ -173,7 +240,7 @@ export default function CoverageCommandCenterPage() {
       domain: "Counties",
       status: countyLatest && countyLatest.available > 0 ? "available" : "missing",
       coverageText: countyCov.data ? `${(countyLatest?.available ?? 0).toLocaleString()} / ${countyCov.data.data.known_geographies.toLocaleString()} known` : "Loading…",
-      detail: lausLatest ? `BLS LAUS sample: ${lausLatest.available} counties (awaiting BLS_API_KEY).` : "ACS/PEP/IRS/BPS nationwide.",
+      detail: lausLatest ? `ACS/PEP/IRS/BPS nationwide; UAD ${uadCountyReg ? `${uadCountyReg.latest_with_value.toLocaleString()} counties` : "n/a"}; LAUS sample ${lausLatest.available}.` : "ACS/PEP/IRS/BPS nationwide.",
       href: "/map/?map_geo=county",
     },
     {
@@ -184,45 +251,102 @@ export default function CoverageCommandCenterPage() {
       href: "/map/?map_geo=metro",
     },
     {
+      domain: "Micropolitan Areas",
+      status: smallAreaNotBuilt ? "unsupported_level" : microTypeInfo ? "available" : "missing",
+      coverageText: smallAreaNotBuilt
+        ? "Not built in this snapshot"
+        : microReg
+          ? `${microReg.latest_with_value.toLocaleString()} / ${microReg.universe.toLocaleString()} (${microReg.geo_vintage})`
+          : microTypeInfo
+            ? `${(microTypeInfo.vintages.find((v) => v.geo_vintage === "cbsa2023")?.geographies ?? 0).toLocaleString()} areas`
+            : "Loading…",
+      detail: microTypeInfo
+        ? `${microTypeInfo.metrics.length} indicators · universe vs latest ACS5 with value shown separately.`
+        : "Served via /api/v1/small-areas (transform v6+).",
+      href: "/tracts/?small_type=micro",
+    },
+    {
       domain: "ZCTAs (ZIP Approx.)",
-      status: "unsupported_level",
-      coverageText: "0 / ~33,772 ZCTAs ingested",
-      detail: "Pending Owner Decision 25. Adapter & ZCTA dashboard ready.",
+      status: smallAreaNotBuilt ? "unsupported_level" : zctaTypeInfo ? "available" : "missing",
+      coverageText: smallAreaNotBuilt
+        ? "Not built in this snapshot"
+        : zctaReg
+          ? `${zctaReg.latest_with_value.toLocaleString()} / ${zctaReg.universe.toLocaleString()} (2020 ZCTAs)`
+          : zctaTypeInfo
+            ? `${(zctaTypeInfo.vintages.find((v) => v.geo_vintage === "census2020")?.geographies ?? 0).toLocaleString()} ZCTAs (census2020)`
+            : "Loading…",
+      detail: zctaTypeInfo
+        ? `${zctaTypeInfo.metrics.length} ACS 5-yr metrics across 2020 & 2010 vintages; distinct from USPS ZIP5.`
+        : "Pending snapshot rebuild.",
       href: "/zcta/",
     },
     {
-      domain: "Census Tracts",
-      status: "unsupported_level",
-      coverageText: "0 / ~85,396 tracts ingested",
-      detail: "Pending Owner Decision 25. Reliability-gated UI ready.",
+      domain: "USPS ZIP5 & ZIP3 (FHFA)",
+      status: smallAreaNotBuilt ? "unsupported_level" : zipReg || zip3Reg ? "available" : "missing",
+      coverageText: smallAreaNotBuilt
+        ? "Not built in this snapshot"
+        : zipReg
+          ? `${zipReg.latest_with_value.toLocaleString()} ZIP5 · ${zip3Reg?.latest_with_value.toLocaleString() ?? "0"} ZIP3`
+          : "Loading…",
+      detail: "FHFA House Price Index only (index_not_price); never joined with Census ZCTAs.",
+      href: "/zcta/?small_type=zip",
+    },
+    {
+      domain: "2020 & 2010 Census Tracts",
+      status: smallAreaNotBuilt ? "unsupported_level" : tractTypeInfo ? "available" : "missing",
+      coverageText: smallAreaNotBuilt
+        ? "Not built in this snapshot"
+        : tract2020Reg
+          ? `2020: ${tract2020Reg.latest_with_value.toLocaleString()}/${tract2020Reg.universe.toLocaleString()} · 2010: ${(tract2010Reg?.geographies ?? 0).toLocaleString()}`
+          : "Loading…",
+      detail: tractTypeInfo
+        ? `${tractTypeInfo.metrics.length} indicators (ACS5, FHFA HPI, FHFA UAD); 2010 vs 2020 never spliced.`
+        : "Scoped tract lookup via /api/v1/small-areas.",
       href: "/tracts/",
     },
     {
-      domain: "Parcels",
-      status: "restricted",
-      coverageText: "0 parcels ingested",
-      detail: "Nationwide bulk (50–300+ GiB) exceeds 20 GiB disk budget & $0 tier.",
-      href: "/parcels/",
+      domain: "Census Block Groups",
+      status: smallAreaNotBuilt ? "unsupported_level" : bgTypeInfo ? "available" : "missing",
+      coverageText: smallAreaNotBuilt
+        ? "Not built in this snapshot"
+        : bg2020Reg
+          ? `2020: ${bg2020Reg.latest_with_value.toLocaleString()}/${bg2020Reg.universe.toLocaleString()} (${bg2020Reg.latest_unreliable.toLocaleString()} CV>30%)`
+          : "Loading…",
+      detail: "ACS 5-year only; high sampling variance flagged separately from availability.",
+      href: "/tracts/?small_type=block_group",
     },
     {
-      domain: "Property Transactions",
-      status: hmdaLatest && hmdaLatest.available > 0 ? "available" : "missing",
-      coverageText: hmdaCountyCov.data ? `${(hmdaLatest?.available ?? 0).toLocaleString()} counties (HMDA 2024)` : "Loading…",
-      detail: "Purchase loans + FHFA HPI available; recorded deed prices unavailable.",
+      domain: "Places & Towns (MCDs)",
+      status: smallAreaNotBuilt ? "unsupported_level" : placeTypeInfo || cousubTypeInfo ? "available" : "missing",
+      coverageText: smallAreaNotBuilt
+        ? "Not built in this snapshot"
+        : `${placeReg ? `${placeReg.latest_with_value.toLocaleString()} places` : "0 places"} · ${cousubReg ? `${cousubReg.latest_with_value.toLocaleString()} MCDs` : "0 MCDs"}`,
+      detail: "Incorporated places & CDPs (state-nested) + County subdivisions (ACS5).",
+      href: "/tracts/?small_type=place",
+    },
+    {
+      domain: "Permit Offices (BPS)",
+      status: smallAreaNotBuilt ? "unsupported_level" : permitTypeInfo ? "available" : "missing",
+      coverageText: smallAreaNotBuilt
+        ? "Not built in this snapshot"
+        : permitReg
+          ? `${permitReg.geographies.toLocaleString()} / ${permitReg.universe.toLocaleString()} offices`
+          : "Loading…",
+      detail: "Annual units authorized (single-family, 5+ units); permits_not_completions + includes_imputation.",
+      href: "/tracts/?small_type=permit_office",
+    },
+    {
+      domain: "Parcels & Deed Transactions",
+      status: "restricted",
+      coverageText: hmdaCountyCov.data ? `0 parcels/deeds · ${(hmdaLatest?.available ?? 0).toLocaleString()} HMDA counties` : "0 parcels/deeds",
+      detail: "Parcels/deeds gated (N2/N3, 404 by design). HMDA purchase loans, FHFA HPI & UAD appraisals are live.",
       href: "/transactions/",
     },
     {
-      domain: "Housing Inventory & Listings",
-      status: listingMetricsCount > 0 ? "available" : "restricted",
-      coverageText: listingMetricsCount > 0 ? `${listingMetricsCount} listing series live` : "0 / 7 listing metrics active",
-      detail: "Realtor.com blocked (Decision 18); Redfin non-commercial; Zillow needs Bridge.",
-      href: "/listings/",
-    },
-    {
-      domain: "Rental Market",
-      status: rentLatest && rentLatest.available > 0 ? "available" : "missing",
-      coverageText: rentCountyCov.data ? `${(rentLatest?.available ?? 0).toLocaleString()} counties (ACS B25064)` : "Loading…",
-      detail: "Tenant gross rent live; HUD FMR/SAFMR awaiting Decision 24 / HUD_API_TOKEN.",
+      domain: "Rental Market & Listings",
+      status: listingMetricsCount > 0 ? "available" : rentLatest && rentLatest.available > 0 ? "available" : "restricted",
+      coverageText: rentCountyCov.data ? `${(rentLatest?.available ?? 0).toLocaleString()} counties (ACS gross/contract rent)` : "Loading…",
+      detail: "ACS rent & vacancy live nationwide; HUD FMR (D24) & Realtor.com (D18) stay gated.",
       href: "/rentals/",
     },
     {
@@ -309,14 +433,14 @@ export default function CoverageCommandCenterPage() {
         </div>
       </div>
 
-      <Notice kind="info" title="No fabricated completion percentages">
-        Every count below comes directly from live snapshot endpoints (<code>/data/quality</code>, <code>/data/freshness</code>,{" "}
-        <code>/coverage</code>, <code>/map/state</code>, and <code>/metrics</code>). Unsupported levels and credential-gated sources are explicitly
-        labeled rather than hidden or estimated.
+      <Notice kind="info" title="Separated coverage dimensions (never combined into one score)">
+        Live counts below come directly from <code>/api/v1/coverage/registry</code>, <code>/api/v1/coverage/sources</code>,{" "}
+        <code>/api/v1/small-areas/types</code>, and <code>/api/v1/data/quality</code>. Geographic universe counts, indicator availability,
+        statistical reliability (CV &gt; 30%), and usage/licensing tier (Category A–E) are kept strictly separate.
       </Notice>
 
-      {/* 12-Domain Nationwide Coverage Grid */}
-      <section aria-label="Domain coverage matrix" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {/* Domain Nationwide Coverage Grid */}
+      <section aria-label="Domain coverage matrix" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {domainCards.map((c) => (
           <Link key={c.domain} href={sel.href(c.href)} className="kpi-tile block hover:border-accent transition-colors">
             <div className="flex items-start justify-between gap-2">
@@ -466,6 +590,187 @@ export default function CoverageCommandCenterPage() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      {/* Live Measured Coverage Registry (/api/v1/coverage/registry) */}
+      <section className="panel overflow-hidden" aria-label="Live measured coverage registry">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Measured Nationwide Coverage Registry (<code>/api/v1/coverage/registry</code>)</h2>
+            <p className="text-[11px] text-ink-2">
+              {filteredRegistry.length.toLocaleString()} of {allRegistry.length.toLocaleString()} source × product × metric × geography × vintage series
+              (ACS 1-year covers 65,000+ areas; ACS 5-year reflects full small-area universe).
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-terminal py-1 text-xs"
+            disabled={filteredRegistry.length === 0}
+            onClick={() => {
+              const csv = buildCsv(
+                [
+                  "source_id",
+                  "product",
+                  "metric_code",
+                  "geo_type",
+                  "geo_vintage",
+                  "universe",
+                  "geographies",
+                  "latest_with_value",
+                  "coverage_share",
+                  "latest_values",
+                  "latest_unreliable",
+                  "states_50_dc",
+                  "puerto_rico",
+                  "complete",
+                  "usage_category",
+                  "usage_status",
+                ],
+                filteredRegistry.map((r) => [
+                  r.source_id,
+                  r.product,
+                  r.metric_code,
+                  r.geo_type,
+                  r.geo_vintage,
+                  r.universe,
+                  r.geographies,
+                  r.latest_with_value,
+                  r.coverage_share,
+                  r.latest_values,
+                  r.latest_unreliable,
+                  r.states_50_dc,
+                  r.puerto_rico,
+                  r.complete,
+                  r.usage?.category ?? "",
+                  r.usage?.status ?? "",
+                ]),
+                { snapshotId: coverageRegistry.data?.snapshot_id ?? sel.snapshot, disclaimer: "live_coverage_registry" },
+              );
+              downloadCsv(`coverage-registry-${filteredRegistry.length}.csv`, csv);
+            }}
+          >
+            Export Registry CSV ({filteredRegistry.length})
+          </button>
+        </div>
+
+        <div className="grid gap-2 border-b border-line bg-surface-2 p-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+          <input
+            type="search"
+            className="control-input py-1"
+            placeholder="Filter metric or vintage…"
+            aria-label="Filter registry indicator"
+            value={regQuery}
+            onChange={(e) => setRegQuery(e.target.value)}
+          />
+          <select className="control-input py-1" aria-label="Filter registry geography type" value={regGeoFilter} onChange={(e) => setRegGeoFilter(e.target.value)}>
+            <option value="">All geography types ({regGeoOptions.length})</option>
+            {regGeoOptions.map((g) => (
+              <option key={g} value={g}>
+                {GEO_TYPE_LABEL[g] ?? g} ({g})
+              </option>
+            ))}
+          </select>
+          <select className="control-input py-1" aria-label="Filter registry product" value={regProductFilter} onChange={(e) => setRegProductFilter(e.target.value)}>
+            <option value="">All products</option>
+            {regProductOptions.map((p) => (
+              <option key={p} value={p}>
+                {productName(p)}
+              </option>
+            ))}
+          </select>
+          <select className="control-input py-1" aria-label="Filter registry source" value={regSourceFilter} onChange={(e) => setRegSourceFilter(e.target.value)}>
+            <option value="">All sources</option>
+            {regSourceOptions.map((s) => (
+              <option key={s} value={s}>
+                {sourceName(s)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <Async state={coverageRegistry} empty="Coverage registry not built in this snapshot (requires transform v6+).">
+          {(env) => (
+            <div className="space-y-2">
+              <VirtualTable
+                rows={filteredRegistry}
+                rowKey={(r) => `${r.source_id}-${r.product}-${r.metric_code}-${r.geo_type}-${r.geo_vintage}`}
+                maxHeight={460}
+                virtualizeThreshold={60}
+                caption="Measured coverage registry separating universe, availability, reliability, and usability"
+                columns={[
+                  {
+                    key: "series",
+                    header: "Metric / Product / Type",
+                    render: (r) => (
+                      <div>
+                        <span className="font-medium text-xs">{metrics.name(r.metric_code)}</span>
+                        <span className="block font-mono text-[10px] text-ink-2">
+                          {GEO_TYPE_LABEL[r.geo_type] ?? r.geo_type} · {r.geo_vintage} · {productName(r.product)}
+                        </span>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "universe",
+                    header: "Universe & States",
+                    className: "num",
+                    render: (r) => (
+                      <span className="tabular text-xs">
+                        {r.universe.toLocaleString()} areas
+                        <span className="block text-[10px] text-ink-2">
+                          {r.states_50_dc}/51 (50+DC) · PR: {r.puerto_rico}
+                        </span>
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "availability",
+                    header: "Availability (Latest)",
+                    className: "num",
+                    render: (r) => (
+                      <span className="tabular text-xs">
+                        {r.latest_with_value.toLocaleString()} ({r.coverage_share !== null ? `${(r.coverage_share * 100).toFixed(1)}%` : "—"})
+                        <span className="block text-[10px] text-ink-2">
+                          {r.observations_with_value.toLocaleString()} obs ({r.first_period_end ?? "—"} – {r.last_period_end ?? "—"})
+                        </span>
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "reliability",
+                    header: "Reliability (CV>30%)",
+                    className: "num",
+                    render: (r) => (
+                      <span className="tabular text-xs">
+                        {r.latest_unreliable.toLocaleString()} / {r.latest_values.toLocaleString()}
+                        <span className={`block text-[10px] ${r.complete ? "text-good" : "text-ink-2"}`}>
+                          {r.complete ? "Complete release" : "Partial universe"}
+                        </span>
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "usability",
+                    header: "Usability (Tier)",
+                    render: (r) => (
+                      <span className="text-xs">
+                        <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold">
+                          Cat {r.usage?.category ?? "?"} · {r.usage?.status ?? "unknown"}
+                        </span>
+                        <span className="block text-[10px] text-ink-2">
+                          Cred: {r.usage?.credentials ?? "—"} · Comm: {r.usage?.commercial_use ?? "—"}
+                        </span>
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+              <div className="px-3 pb-3">
+                <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
+              </div>
+            </div>
+          )}
+        </Async>
       </section>
 
       {/* Searchable, Multi-Filter Series Coverage Explorer */}
@@ -629,6 +934,48 @@ export default function CoverageCommandCenterPage() {
           )}
         </Async>
       </section>
+
+      {/* Backend Live Source Register (/api/v1/coverage/sources) */}
+      {coverageSources.data && (
+        <section className="panel overflow-hidden" aria-label="Backend live source classification register">
+          <div className="panel-header">
+            <h2 className="panel-title">Live Backend Source Register (<code>/api/v1/coverage/sources</code>)</h2>
+            <span className="text-xs text-ink-2">{coverageSources.data.data.length} registered backend sources (Cat A–E)</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th scope="col">Source ID</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Credentials</th>
+                  <th scope="col">Commercial / Redist.</th>
+                  <th scope="col">Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {coverageSources.data.data.map((s) => (
+                  <tr key={s.source_id}>
+                    <td className="font-mono text-xs">{s.source_id}</td>
+                    <td>
+                      <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold">
+                        {String(s.category ?? "—")}
+                      </span>
+                    </td>
+                    <td className="text-xs">{String(s.status ?? "—")}</td>
+                    <td className="text-xs text-ink-2">{String(s.credentials ?? "—")}</td>
+                    <td className="text-xs text-ink-2">
+                      {String(s.commercial_use ?? "—")} / {String(s.redistribution ?? "—")}
+                    </td>
+                    <td className="text-xs text-ink-2">{typeof s.notes === "string" ? s.notes : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* Source & Credential Readiness Registry */}
       <section className="panel overflow-hidden" aria-label="Nationwide source registry and restrictions">

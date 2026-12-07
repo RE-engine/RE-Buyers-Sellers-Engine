@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { parseGeo } from "@/lib/selection";
+import { parseExtendedGeo, parseGeo } from "@/lib/selection";
 
 export const WORKSPACE_STORAGE_KEY = "re_analyst_workspace_v1";
 const LEGACY_COMPARES_KEY = "re_saved_comparisons_v1";
@@ -190,7 +190,7 @@ export function parseWorkspaceJson(jsonText: string): { ok: true; state: Workspa
       if (!item || typeof item !== "object") continue;
       const it = item as Record<string, unknown>;
       const g = sanitizeString(it.geo, 64);
-      if (!parseGeo(g) || watchlist.some((w) => w.geo === g)) continue;
+      if (!parseExtendedGeo(g) || watchlist.some((w) => w.geo === g)) continue;
       watchlist.push({
         geo: g,
         label: sanitizeString(it.label, 120) || g,
@@ -204,7 +204,7 @@ export function parseWorkspaceJson(jsonText: string): { ok: true; state: Workspa
       if (!item || typeof item !== "object") continue;
       const it = item as Record<string, unknown>;
       const g = sanitizeString(it.geo, 64);
-      if (!parseGeo(g) || recentMarkets.some((r) => r.geo === g)) continue;
+      if (!parseExtendedGeo(g) || recentMarkets.some((r) => r.geo === g)) continue;
       recentMarkets.push({
         geo: g,
         label: sanitizeString(it.label, 120) || g,
@@ -371,7 +371,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const toggleWatchlist = useCallback(
     (geo: string, label: string) => {
-      if (!parseGeo(geo)) return;
+      if (!parseExtendedGeo(geo)) return;
       persist((prev) => {
         const exists = prev.watchlist.some((w) => w.geo === geo);
         return {
@@ -387,7 +387,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const recordRecent = useCallback(
     (geo: string, label: string) => {
-      if (!parseGeo(geo)) return;
+      if (!parseExtendedGeo(geo)) return;
       persist((prev) => {
         const filtered = prev.recentMarkets.filter((r) => r.geo !== geo);
         return {

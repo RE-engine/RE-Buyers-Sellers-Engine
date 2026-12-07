@@ -10,11 +10,12 @@ import ZctaIntelligencePage from "@/app/zcta/page";
 import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { MetricCard } from "@/components/MetricCard";
 import { VirtualTable } from "@/components/VirtualTable";
-import { formatObservationValue } from "@/lib/format";
-import { buildGeoBreadcrumbs, GEO_HIERARCHY_LEVELS } from "@/lib/geoHierarchy";
+import { flagText, formatObservationValue, formatValue } from "@/lib/format";
+import { buildGeoBreadcrumbs, GEO_HIERARCHY_LEVELS, geoHrefForExtendedKey } from "@/lib/geoHierarchy";
 import { parseExtendedGeo } from "@/lib/selection";
+import { smallAreaLatestToObservation, smallAreaSeriesToSegments } from "@/lib/smallAreas";
 import { bboxIntersects, bboxOfGeometry, REGION_BOUNDS, simplifyGeometry } from "@/maps/geometryScale";
-import type { Observation } from "@/types/api";
+import type { Observation, SmallAreaLatestValue, SmallAreaSeriesRow } from "@/types/api";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -163,19 +164,19 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
 
     const { unmount: u1 } = render(<CoverageCommandCenterPage />);
     expect(screen.getByText(/Nationwide Data Coverage Command Center/i)).toBeInTheDocument();
-    expect(screen.getByText(/No fabricated completion percentages/i)).toBeInTheDocument();
+    expect(screen.getByText(/Separated coverage dimensions/i)).toBeInTheDocument();
     u1();
 
     const { unmount: u2 } = render(<ZctaIntelligencePage />);
-    expect(screen.getByText(/USPS Postal ZIP Codes vs\. Census ZCTAs/i)).toBeInTheDocument();
+    expect(screen.getByText(/ZCTA vs\. USPS ZIP Code Separation/i)).toBeInTheDocument();
     u2();
 
     const { unmount: u3 } = render(<CensusTractsPage />);
-    expect(screen.getByText(/Small-Area Statistical Reliability & Fair-Housing Safeguards/i)).toBeInTheDocument();
+    expect(screen.getByText(/Vintage Separation, Statistical Reliability & Fair-Housing Safeguards/i)).toBeInTheDocument();
     u3();
 
     const { unmount: u4 } = render(<PropertyTransactionsPage />);
-    expect(screen.getByText(/Assessed values, asking prices, and ACS owner estimates are never treated as recorded sale prices/i)).toBeInTheDocument();
+    expect(screen.getByText(/Assessed values, appraised values \(UAD\), asking prices, and ACS owner estimates are never treated as recorded sale prices/i)).toBeInTheDocument();
     u4();
 
     const { unmount: u5 } = render(<ParcelExplorerPage />);
@@ -191,5 +192,80 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
     u7();
 
     vi.unstubAllGlobals();
+  });
+
+  it("formats UAD/BPS/small-area flags and units, routes small-area keys, and separates 2010 vs 2020 series", () => {
+    expect(formatValue(1988, "year")).toBe("1988");
+    expect(formatValue(2450, "USD per month")).toBe("$2,450/mo");
+    expect(formatValue(2.54, "persons per household")).toBe("2.54");
+    expect(flagText("appraised_value_not_sale_price")).toMatch(/not a recorded sale price/i);
+    expect(flagText("permits_not_completions")).toMatch(/not housing completions/i);
+    expect(geoHrefForExtendedKey("zcta:99501")).toBe("/zcta/?small_type=zcta&geo=zcta:99501");
+    expect(geoHrefForExtendedKey("permit_office:48453001")).toBe("/tracts/?small_type=permit_office&geo=permit_office:48453001");
+    expect(parseExtendedGeo("permit_office:48453001")?.type).toBe("permit_office");
+
+    const latest: SmallAreaLatestValue = {
+      metric_code: "acs_median_home_value",
+      category: "",
+      geo_vintage: "census2020",
+      period_label: "2020–2024",
+      period_end: "2024-12-31",
+      value: 412000,
+      moe: 18500,
+      unit: "USD",
+      observation_type: "survey_estimate",
+      missing_reason: null,
+      quality_flags: ["cv:reliable"],
+      release_id: "acs5_2024",
+      product: "acs5",
+      available_from: "2026-01-29",
+    };
+    const obs = smallAreaLatestToObservation("zcta", "99501", "ZCTA5 99501", latest);
+    expect(obs.source_id).toBe("acs");
+    expect(obs.value).toBe(412000);
+
+    const rows: SmallAreaSeriesRow[] = [
+      {
+        geo_type: "tract",
+        geo_id: "48453001100",
+        geo_vintage: "census2010",
+        metric_code: "acs_median_home_value",
+        category: "",
+        period_label: "2015–2019",
+        period_end: "2019-12-31",
+        value: 350000,
+        moe: 15000,
+        unit: "USD",
+        observation_type: "survey_estimate",
+        missing_reason: null,
+        quality_flags: ["cv:reliable"],
+        release_id: "acs5_2019",
+        product: "acs5",
+        published_at: null,
+        available_from: null,
+      },
+      {
+        geo_type: "tract",
+        geo_id: "48453001100",
+        geo_vintage: "census2020",
+        metric_code: "acs_median_home_value",
+        category: "",
+        period_label: "2020–2024",
+        period_end: "2024-12-31",
+        value: 495000,
+        moe: 22000,
+        unit: "USD",
+        observation_type: "survey_estimate",
+        missing_reason: null,
+        quality_flags: ["cv:reliable"],
+        release_id: "acs5_2024",
+        product: "acs5",
+        published_at: "2026-01-29",
+        available_from: "2026-01-29",
+      },
+    ];
+    const segs = smallAreaSeriesToSegments(rows);
+    expect(segs).toHaveLength(2);
+    expect(segs.map((s) => s.geo_vintage)).toEqual(["census2010", "census2020"]);
   });
 });

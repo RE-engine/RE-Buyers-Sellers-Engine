@@ -22,19 +22,27 @@ const ALL_MAP_GEO_OPTIONS: { type: MapGeoType; supported: boolean; href?: string
   { type: "state", supported: true },
   { type: "metro", supported: true },
   { type: "county", supported: true },
-  { type: "micropolitan", supported: false, href: "/coverage/" },
+  { type: "micro", supported: false, href: "/tracts/?small_type=micro" },
+  { type: "county_subdivision", supported: false, href: "/tracts/?small_type=county_subdivision" },
+  { type: "place", supported: false, href: "/tracts/?small_type=place" },
   { type: "zcta", supported: false, href: "/zcta/" },
-  { type: "tract", supported: false, href: "/tracts/" },
-  { type: "block_group", supported: false, href: "/tracts/" },
+  { type: "zip", supported: false, href: "/zcta/?small_type=zip" },
+  { type: "zip3", supported: false, href: "/zcta/?small_type=zip3" },
+  { type: "tract", supported: false, href: "/tracts/?small_type=tract" },
+  { type: "block_group", supported: false, href: "/tracts/?small_type=block_group" },
+  { type: "permit_office", supported: false, href: "/tracts/?small_type=permit_office" },
   { type: "parcel", supported: false, href: "/parcels/" },
 ];
 const DISTRIBUTIONS = /_distribution$/;
 
 const QUICK_OVERLAYS: [string, string][] = [
   ["acs_median_home_value", "Home value"],
+  ["uad_median_appraised_value", "UAD appraisal"],
+  ["acs_median_contract_rent", "Contract rent"],
+  ["acs_median_owner_costs", "Owner costs"],
   ["acs_median_household_income", "Income"],
   ["acs_price_to_income", "Price/Income"],
-  ["acs_vacancy_rate", "Vacancy"],
+  ["acs_rental_vacancy_rate", "Rental vac."],
   ["demand_pressure", "Demand pressure"],
   ["irs_net_migration_rate_filer", "IRS migration"],
   ["bps_units_total", "Permits (BPS)"],
@@ -158,7 +166,7 @@ export default function MapPage() {
             >
               {ALL_MAP_GEO_OPTIONS.map((g) => (
                 <option key={g.type} value={g.type}>
-                  {GEO_TYPE_LABEL[g.type]} {g.supported ? "" : "(Pending)"}
+                  {GEO_TYPE_LABEL[g.type]} {g.supported ? "" : g.type === "parcel" ? "(Gated)" : "(Small-Area Point / Rankings)"}
                 </option>
               ))}
             </select>
@@ -345,13 +353,13 @@ export default function MapPage() {
       </div>
 
       {!isBackendMapSupported && (
-        <Notice kind="warning" title={`${GEO_TYPE_LABEL[requestedGeo] ?? requestedGeo} map layer awaiting backend geometry tiles`}>
-          Sub-county and parcel geometries are never loaded nationwide into browser memory at once; they require viewport-scoped backend tiles/GeoJSON.
-          Use the dedicated workflow for{" "}
-          <Link href={sel.href(ALL_MAP_GEO_OPTIONS.find((x) => x.type === requestedGeo)?.href ?? "/coverage/")} className="text-accent underline">
-            {GEO_TYPE_LABEL[requestedGeo] ?? requestedGeo}
-          </Link>{" "}
-          or switch back to State, Metro, or County above.
+        <Notice kind="warning" title={`${GEO_TYPE_LABEL[requestedGeo] ?? requestedGeo}: no polygon choropleth layer`}>
+          Small-area polygons are not built into static browser map bundles (to respect browser memory and disk limits). Point coordinates (
+          <code>lat</code>/<code>lon</code>), radius search (<code>/api/v1/small-areas/near</code>), and rankings are live in{" "}
+          <Link href={sel.href(ALL_MAP_GEO_OPTIONS.find((x) => x.type === requestedGeo)?.href ?? "/tracts/")} className="text-accent underline">
+            {GEO_TYPE_LABEL[requestedGeo] ?? requestedGeo} Explorer
+          </Link>
+          ; switch back to State, Metro, or County above for polygon choropleths.
         </Notice>
       )}
 

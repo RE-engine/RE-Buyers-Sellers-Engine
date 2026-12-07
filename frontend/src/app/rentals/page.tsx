@@ -17,9 +17,13 @@ import type { Envelope, GeoType, Observation, Profile, Rankings, Series } from "
 
 const RENTAL_METRICS = [
   "acs_median_gross_rent",
+  "acs_median_contract_rent",
+  "acs_median_rent_to_income",
   "acs_renter_cost_burden_share",
   "acs_renter_occupied_units",
+  "acs_rental_vacancy_rate",
   "acs_vacancy_rate",
+  "acs_average_household_size_renter",
   "acs_median_household_income",
   "acs_median_home_value",
 ];

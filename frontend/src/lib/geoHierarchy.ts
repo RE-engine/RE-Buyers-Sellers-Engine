@@ -40,13 +40,31 @@ export const GEO_HIERARCHY_LEVELS: GeoLevelMeta[] = [
     routeHref: "/map/?map_geo=metro",
   },
   {
-    type: "micropolitan",
+    type: "micro",
     label: "Micropolitan area",
     shortLabel: "Micro",
     idFormat: "5-digit OMB CBSA code",
-    nestingNote: "Delineation held; awaiting backend exposure (Decision 25).",
-    backendSupportedToday: false,
-    routeHref: "/coverage/",
+    nestingNote: "Served via /api/v1/small-areas (ACS 1- & 5-year); member counties listed.",
+    backendSupportedToday: true,
+    routeHref: "/tracts/?small_type=micro",
+  },
+  {
+    type: "county_subdivision",
+    label: "Town / township (county subdivision)",
+    shortLabel: "Town / MCD",
+    idFormat: "10-digit GEOID (state 2 + county 3 + cousub 5)",
+    nestingNote: "Nests in counties; ACS 5-year estimates by ACS release vintage.",
+    backendSupportedToday: true,
+    routeHref: "/tracts/?small_type=county_subdivision",
+  },
+  {
+    type: "place",
+    label: "City / place",
+    shortLabel: "Place",
+    idFormat: "7-digit GEOID (state 2 + place 5)",
+    nestingNote: "Incorporated places and CDPs nest in a state only (places can cross county lines).",
+    backendSupportedToday: true,
+    routeHref: "/tracts/?small_type=place",
   },
   {
     type: "county",
@@ -59,20 +77,38 @@ export const GEO_HIERARCHY_LEVELS: GeoLevelMeta[] = [
   },
   {
     type: "zcta",
-    label: "ZCTA (approximates ZIP)",
+    label: "ZCTA (approximates ZIP code)",
     shortLabel: "ZCTA",
     idFormat: "5-digit Census ZCTA5",
-    nestingNote: "USPS ZIP codes are mail routes, not areas. ZCTAs cross county and state lines and never aggregate to counties.",
-    backendSupportedToday: false,
+    nestingNote: "USPS ZIP codes are delivery routes, not Census areas. ZCTAs cross county and state lines and never aggregate to counties.",
+    backendSupportedToday: true,
     routeHref: "/zcta/",
+  },
+  {
+    type: "zip",
+    label: "ZIP code (USPS, FHFA index only)",
+    shortLabel: "USPS ZIP5",
+    idFormat: "5-digit USPS ZIP",
+    nestingNote: "FHFA developmental 5-digit ZIP HPI only; never joined with Census ZCTA estimates.",
+    backendSupportedToday: true,
+    routeHref: "/zcta/?small_type=zip",
+  },
+  {
+    type: "zip3",
+    label: "3-digit ZIP (FHFA)",
+    shortLabel: "USPS ZIP3",
+    idFormat: "3-digit USPS ZIP prefix",
+    nestingNote: "FHFA quarterly index; substituted metro/state values are flagged.",
+    backendSupportedToday: true,
+    routeHref: "/zcta/?small_type=zip3",
   },
   {
     type: "tract",
     label: "Census tract",
     shortLabel: "Tract",
     idFormat: "11-digit GEOID (state 2 + county 3 + tract 6)",
-    nestingNote: "Nests within counties; redrawn every decade (2020 tracts do not splice to 2010).",
-    backendSupportedToday: false,
+    nestingNote: "Nests within counties; 2010 and 2020 tract vintages are different areas and never spliced.",
+    backendSupportedToday: true,
     routeHref: "/tracts/",
   },
   {
@@ -80,9 +116,18 @@ export const GEO_HIERARCHY_LEVELS: GeoLevelMeta[] = [
     label: "Census block group",
     shortLabel: "Block group",
     idFormat: "12-digit GEOID",
-    nestingNote: "Nests within tracts; high sampling error (CV > 30% common). Deferred until tracts are live.",
-    backendSupportedToday: false,
-    routeHref: "/tracts/",
+    nestingNote: "Nests within tracts; ACS 5-year only with frequent high CVs (CV > 30% flagged).",
+    backendSupportedToday: true,
+    routeHref: "/tracts/?small_type=block_group",
+  },
+  {
+    type: "permit_office",
+    label: "Permit-issuing jurisdiction (BPS)",
+    shortLabel: "Permit office",
+    idFormat: "8-digit Census BPS survey ID",
+    nestingNote: "Links to places, towns, and counties are relationships, not identities; includes Census imputation.",
+    backendSupportedToday: true,
+    routeHref: "/tracts/?small_type=permit_office",
   },
   {
     type: "school_district_unified",
@@ -172,7 +217,13 @@ export function buildGeoBreadcrumbs(
   const stateFips =
     geoType === "state"
       ? geoId.slice(0, 2)
-      : geoType === "county" || geoType === "tract" || geoType === "block_group" || geoType.startsWith("school_district")
+      : geoType === "county" ||
+          geoType === "county_subdivision" ||
+          geoType === "place" ||
+          geoType === "tract" ||
+          geoType === "block_group" ||
+          geoType === "permit_office" ||
+          geoType.startsWith("school_district")
         ? geoId.slice(0, 2)
         : null;
 
@@ -186,7 +237,7 @@ export function buildGeoBreadcrumbs(
     });
   }
 
-  if ((geoType === "tract" || geoType === "block_group") && geoId.length >= 5) {
+  if ((geoType === "tract" || geoType === "block_group" || geoType === "county_subdivision") && geoId.length >= 5) {
     const countyFips = geoId.slice(0, 5);
     nodes.push({
       label: `County ${countyFips}`,
@@ -202,7 +253,7 @@ export function buildGeoBreadcrumbs(
     nodes.push({
       label: `Tract ${tractId}`,
       geoKey: `tract:${tractId}`,
-      href: `/tracts/?geo=tract:${tractId}`,
+      href: `/tracts/?small_type=tract&geo=tract:${tractId}`,
       geoType: "tract",
       geoId: tractId,
     });
@@ -221,8 +272,14 @@ export function buildGeoBreadcrumbs(
 
   if (geoType === "zcta") {
     warnings.push("ZCTA (approximates USPS ZIP): ZCTAs cross county and state boundaries and never aggregate to counties.");
-  } else if (geoType === "metro") {
-    warnings.push("Metropolitan CBSAs can span multiple states (OMB 2023 delineation).");
+  } else if (geoType === "zip" || geoType === "zip3") {
+    warnings.push("USPS ZIP delivery code (FHFA House Price Index only); never conflated or joined with Census ZCTAs.");
+  } else if (geoType === "place") {
+    warnings.push("Incorporated places and CDPs nest in a state only and can cross county boundaries.");
+  } else if (geoType === "permit_office") {
+    warnings.push("Permit-issuing jurisdiction (Census BPS survey ID); overlaps with places and counties are relationships, not identities.");
+  } else if (geoType === "metro" || geoType === "micro") {
+    warnings.push("CBSAs can span multiple states (OMB 2023 delineation).");
   } else if (geoType.startsWith("school_district")) {
     warnings.push("School districts can cross county boundaries; attendance zones are distinct from district boundaries.");
   } else if (geoType === "county" && stateFips === "09") {
@@ -230,10 +287,15 @@ export function buildGeoBreadcrumbs(
   }
 
   const targetRoute =
-    geoType === "zcta"
-      ? `/zcta/?geo=zcta:${geoId}`
-      : geoType === "tract" || geoType === "block_group"
-        ? `/tracts/?geo=${geoType}:${geoId}`
+    geoType === "zcta" || geoType === "zip" || geoType === "zip3"
+      ? `/zcta/?small_type=${geoType}&geo=${geoType}:${geoId}`
+      : geoType === "tract" ||
+          geoType === "block_group" ||
+          geoType === "micro" ||
+          geoType === "county_subdivision" ||
+          geoType === "place" ||
+          geoType === "permit_office"
+        ? `/tracts/?small_type=${geoType}&geo=${geoType}:${geoId}`
         : geoType === "parcel"
           ? `/parcels/?geo=parcel:${geoId}`
           : `/explore/?geo=${geoType}:${geoId}`;
@@ -247,4 +309,25 @@ export function buildGeoBreadcrumbs(
   });
 
   return { nodes, warnings };
+}
+
+/** Route any canonical or small-area geoKey (`type:id`) to the page that serves it. */
+export function geoHrefForExtendedKey(geoKey: string): string {
+  const [geoType, geoId] = geoKey.split(":", 2);
+  if (!geoType || !geoId) return "/explore/";
+  if (geoType === "zcta" || geoType === "zip" || geoType === "zip3") {
+    return `/zcta/?small_type=${geoType}&geo=${geoType}:${geoId}`;
+  }
+  if (
+    geoType === "tract" ||
+    geoType === "block_group" ||
+    geoType === "micro" ||
+    geoType === "county_subdivision" ||
+    geoType === "place" ||
+    geoType === "permit_office"
+  ) {
+    return `/tracts/?small_type=${geoType}&geo=${geoType}:${geoId}`;
+  }
+  if (geoType === "parcel") return `/parcels/?geo=parcel:${geoId}`;
+  return `/explore/?geo=${geoType}:${geoId}`;
 }

@@ -68,6 +68,10 @@ export default function PropertyTransactionsPage() {
     pick("hmda_owner_occupied_share"),
     pick("fhfa_hpi_po_sa", "quarterly") ?? pick("fhfa_hpi_at_nsa", "quarterly"),
     pick("fhfa_hpi_county_annual_change"),
+    pick("uad_median_appraised_value", "purchase"),
+    pick("uad_appraisal_count", "purchase"),
+    pick("uad_contract_to_appraised_ratio", "purchase"),
+    pick("uad_appraised_below_contract_share", "purchase"),
     pick("acs_median_home_value"),
   ].filter((o): o is Observation => !!o);
 
@@ -86,10 +90,11 @@ export default function PropertyTransactionsPage() {
       </div>
 
       <Notice kind="warning" title="Strict Price & Transaction Semantics">
-        <strong>Assessed values, asking prices, and ACS owner estimates are never treated as recorded sale prices.</strong> Currently available
-        nationwide metrics measure <strong>HMDA mortgage-financed home-purchase originations</strong> (excluding cash sales) and{" "}
-        <strong>FHFA repeat-sales price appreciation</strong>. Where recorded deed transfer files are unavailable, this interface displays explicit
-        unavailable status rather than synthetic transactions.
+        <strong>Assessed values, appraised values (UAD), asking prices, and ACS owner estimates are never treated as recorded sale prices.</strong>{" "}
+        Currently available nationwide metrics measure <strong>HMDA mortgage-financed home-purchase originations</strong> (excluding cash sales),{" "}
+        <strong>FHFA repeat-sales HPI</strong> (<code>index_not_price</code>), and <strong>FHFA UAD appraisal aggregates</strong> (
+        <code>appraised_value_not_sale_price</code>). Recorded county deed transfer endpoints stay closed (<code>404</code>) where no source is
+        authorized under N2/N3.
       </Notice>
 
       <div className="panel p-4 space-y-3">

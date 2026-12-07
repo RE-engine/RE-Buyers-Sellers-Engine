@@ -25,17 +25,17 @@ const REPORT_SECTIONS: SectionDef[] = [
   {
     id: "buyer_seller",
     label: "Buyer & Seller Indicators",
-    metrics: ["acs_median_home_value", "acs_homeownership_rate", "acs_vacancy_rate", "demand_pressure", "hmda_purchase_originations", "hmda_median_loan_amount"],
+    metrics: ["acs_median_home_value", "uad_median_appraised_value", "acs_homeownership_rate", "acs_vacancy_rate", "demand_pressure", "hmda_purchase_originations", "hmda_median_loan_amount"],
   },
   {
     id: "affordability",
     label: "Housing Affordability & Taxes",
-    metrics: ["acs_median_household_income", "acs_price_to_income", "acs_owner_cost_burden_share", "acs_renter_cost_burden_share", "acs_median_real_estate_taxes", "hmda_median_applicant_income"],
+    metrics: ["acs_median_household_income", "acs_price_to_income", "acs_median_owner_costs", "acs_owner_cost_burden_share", "acs_renter_cost_burden_share", "acs_median_real_estate_taxes", "hmda_median_applicant_income"],
   },
   {
     id: "rental",
     label: "Rental Market Indicators",
-    metrics: ["acs_median_gross_rent", "acs_renter_cost_burden_share", "acs_renter_occupied_units", "acs_vacancy_rate"],
+    metrics: ["acs_median_gross_rent", "acs_median_contract_rent", "acs_rental_vacancy_rate", "acs_renter_cost_burden_share", "acs_renter_occupied_units", "acs_vacancy_rate"],
   },
   {
     id: "migration",
@@ -50,7 +50,7 @@ const REPORT_SECTIONS: SectionDef[] = [
   {
     id: "supply",
     label: "Housing Supply & Permits",
-    metrics: ["bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_housing_units", "housing_unit_growth_rate"],
+    metrics: ["bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_housing_units", "acs_median_year_built", "housing_unit_growth_rate"],
   },
 ];
 
@@ -71,6 +71,7 @@ function pickObs(list: Observation[], code: string): Observation | undefined {
   return (
     list.find((o) => o.metric_code === code && o.category === "" && o.product === "acs1") ??
     list.find((o) => o.metric_code === code && o.category === "") ??
+    list.find((o) => o.metric_code === code && o.category === "purchase") ??
     list.find((o) => o.metric_code === code)
   );
 }

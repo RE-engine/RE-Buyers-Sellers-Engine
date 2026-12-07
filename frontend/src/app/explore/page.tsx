@@ -33,11 +33,22 @@ const OVERVIEW = ["pep_population", "acs_households", "acs_homeownership_rate", 
   "acs_price_to_income", "acs_vacancy_rate", "irs_net_migration_rate_filer", "acs_moved_past_year_rate", "hmda_purchase_originations"];
 const BUYERS = ["hmda_purchase_originations", "hmda_purchase_origination_growth", "hmda_median_loan_amount", "hmda_median_applicant_income",
   "hmda_owner_occupied_share", "acs_median_household_income", "acs_moved_from_different_state_rate", "acs_moved_from_abroad_rate"];
-const OWNERS = ["acs_homeownership_rate", "acs_owner_occupied_units", "acs_median_home_value", "acs_median_real_estate_taxes", "acs_price_to_income", "acs_owner_cost_burden_share",
+const OWNERS = ["acs_homeownership_rate", "acs_owner_occupied_units", "acs_median_home_value", "acs_median_owner_costs", "acs_median_owner_costs_with_mortgage",
+  "acs_median_real_estate_taxes", "acs_mortgaged_share", "acs_homeowner_vacancy_rate", "acs_price_to_income", "acs_owner_cost_burden_share",
   "acs_moved_past_year_rate", "bps_units_total", "bps_units_single_family"];
-const HOUSING = ["acs_housing_units", "acs_vacancy_rate", "acs_households", "household_growth_rate", "housing_unit_growth_rate", "demand_pressure",
-  "bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_median_gross_rent", "acs_renter_cost_burden_share", "acs_households_with_children_share",
-  "acs_unemployment_rate", "qcew_employment", "qcew_avg_annual_pay", "acs_population", "pep_population", "pep_population_growth_rate"];
+const HOUSING = ["acs_housing_units", "acs_vacancy_rate", "acs_rental_vacancy_rate", "acs_homeowner_vacancy_rate", "acs_households", "acs_average_household_size",
+  "household_growth_rate", "housing_unit_growth_rate", "demand_pressure", "acs_median_year_built", "acs_built_2010_or_later_share", "acs_single_family_detached_share",
+  "bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_median_gross_rent", "acs_median_contract_rent", "acs_median_rent_to_income",
+  "acs_renter_cost_burden_share", "acs_median_housing_costs", "acs_households_with_children_share", "acs_unemployment_rate", "qcew_employment", "qcew_avg_annual_pay",
+  "acs_population", "pep_population", "pep_population_growth_rate"];
+const UAD_METRICS: [string, string][] = [
+  ["uad_median_appraised_value", "purchase"],
+  ["uad_p25_appraised_value", "purchase"],
+  ["uad_p75_appraised_value", "purchase"],
+  ["uad_appraisal_count", "purchase"],
+  ["uad_contract_to_appraised_ratio", "purchase"],
+  ["uad_appraised_below_contract_share", "purchase"],
+];
 const HPI = ["fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"];
 const COUNTY_HPI = ["fhfa_hpi_county_annual_change", "fhfa_hpi_county_2000_base"];
 const LABOR: [string, string][] = [["bls_unemployment_rate", "monthly"], ["bls_unemployment_rate", ""], ["bls_labor_force", "monthly"], ["bls_employed", "monthly"]];
@@ -54,8 +65,10 @@ const RDC_LISTING = [
 const TREND_PRESETS: [string, string][] = [
   ["fhfa_hpi_po_sa|quarterly", "FHFA HPI (PO SA)"],
   ["fhfa_hpi_at_nsa|quarterly", "FHFA HPI (All-Tx)"],
+  ["uad_median_appraised_value|purchase", "UAD Appraised Value (Not Sale Price)"],
   ["pep_population|", "Population (PEP)"],
   ["acs_median_home_value|", "Median Home Value"],
+  ["acs_median_contract_rent|", "Median Contract Rent"],
   ["irs_net_migration_rate_filer|", "IRS Net Migration"],
   ["bps_units_total|", "Permitted Units (BPS)"],
   ["qcew_employment|", "Covered Jobs (QCEW)"],
@@ -450,10 +463,28 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
               const o = pick(c, "quarterly");
               return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
             })}
-            {COUNTY_HPI.map((c) => {
-              const o = pick(c);
-              return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
-            })}
+          {COUNTY_HPI.map((c) => {
+            const o = pick(c);
+            return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+          })}
+          </div>
+          {UAD_METRICS.some(([c, cat]) => pick(c, cat)) && (
+            <section aria-label="FHFA UAD appraisal aggregates" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                FHFA Uniform Appraisal Dataset (UAD) — Appraised Value (Not a Recorded Sale Price)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {UAD_METRICS.map(([c, cat]) => {
+                  const o = pick(c, cat);
+                  return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)} (${cat})`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          <div className="grid gap-3 lg:grid-cols-3">
+            {dist("acs_vacancy_status_distribution")}
+            {dist("acs_year_built_distribution")}
+            {dist("acs_units_in_structure_distribution")}
           </div>
           {LABOR.some(([c, cat]) => pick(c, cat)) && (
             <section aria-label="Labor market" className="space-y-2">
