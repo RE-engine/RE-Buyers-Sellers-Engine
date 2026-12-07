@@ -482,6 +482,21 @@ property_records:
       kind: property_mn_parcels
       fields: [PIN, CO_CODE, ZIP, USECLASS1, DWELL_TYPE, YEAR_BUILT, FIN_SQ_FT, NUM_UNITS, ACRES_POLY, EMV_LAND, EMV_BLDG,
                EMV_TOTAL, TAX_YEAR, SALE_DATE, SALE_VALUE]
+    il_ptax_declarations:
+      # Illinois Department of Revenue PTAX-203 transfer declarations since 2013 (illinois-edp Socrata it54-y4c6; about
+      # 1.5 million rows outside Cook). Buyer, seller, agent and preparer names and addresses are not requested.
+      fetcher: socrata
+      endpoint: https://illinois-edp.data.socrata.com/resource/it54-y4c6.json
+      kind: property_il_ptax
+      where: "line_1_county != 'Cook'"
+      fields: [declaration_id, document_number, date_recorded, line_1_county, line_1_primary_pin,
+               line_1_split_parcel, line_2_total_parcels, line_5_instrument_type, line_8_current_use,
+               line_10a_fulfillment_of, line_10b_sale_between_related, line_10c_transfer_of_100,
+               line_10d_court_ordered_sale, line_10e_sale_in_lieu_of, line_10f_condemnation,
+               line_10g_short_sale, line_10h_bank_reo, line_10i_auction_sale, line_10j_seller_buyer_is,
+               line_10k_seller_buyer_is, line_10l_buyer_is_a_real, line_10m_buyer_is_a_pension,
+               line_10n_buyer_is_an_adjacent, line_10o_buyer_is_exercising, line_10p_trade_of_property,
+               line_10q_sale_leaseback, line_10r_other, line_11_full_consideration]
     ct_opm_sales:
       # Connecticut Office of Policy and Management real estate sales of $2,000 or more, every town, grand-list years
       # 2001-2024 (Socrata 5mzw-sjtu; about 1.19 million rows). Property addresses, remarks and assessed values are

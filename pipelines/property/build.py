@@ -29,7 +29,7 @@ import duckdb
 
 from pipelines.common.observations import ObservationWriter, Provenance
 from pipelines.common.sql import SPILL_CAP, path_literal
-from pipelines.property import sources as src
+from pipelines.property import adapters, sources as src
 from pipelines.property.transactions import MIN_SALES, MIN_SALES_PER_SQFT, NOMINAL_PRICE
 
 SOURCE_ID = "property_records"
@@ -46,7 +46,11 @@ GROUPS = {  # jurisdiction group -> (kinds, whole-state FIPS or None)
     "king": (("property_king_sales",), None),
     "mn": (("property_mn_parcels",), None),
     "ct": (("property_ct_sales",), "09"),
+    "il": (("property_il_ptax",), None),  # declarative (parse: in configs/property_sources.yaml); Cook stays with the Assessor
 }
+# Counties that joined an electronic filing system at different times (Illinois MyDec): a county's years start at its
+# onset, the first year whose usable residential sales reach ONSET_RATIO of the median of that and every later year.
+ONSET_RATIO = 0.85
 # A source whose consistent coverage starts after FIRST_YEAR. Connecticut: list year 2001 starts in October 2001 and
 # list years 2001-2005 carry no property type, so residential sales are complete from calendar 2007.
 FIRST_YEARS = {"ct": 2007}
@@ -81,9 +85,14 @@ def _write(path: Path, columns: list[str], rows) -> int:
     return n
 
 
-def _records(groups: dict, data_dir: Path, today: date):
+def _records(groups: dict, data_dir: Path, today: date, specs: dict):
     """Yield ('sale' | 'parcel', group, row) across the approved releases."""
     for g, ms in groups.items():
+        if all(m.source_id in specs for m in ms):  # declarative sources
+            for m in ms:
+                for row in src.generic_sales(data_dir / m.artifact_path, specs[m.source_id]):
+                    yield "sale", g, row
+            continue
         by_kind = {}
         for m in ms:
             by_kind.setdefault(m.attributes["kind"], []).append(m)
@@ -171,7 +180,8 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
         wp = csv.writer(fp, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, quotechar=None)
         ws.writerow(sale_cols)
         wp.writerow(parcel_cols)
-        for what, g, row in _records(groups, data_dir, today):
+        specs = adapters.parse_specs()
+        for what, g, row in _records(groups, data_dir, today, specs):
             row = {**row, "grp": g}
             (ws if what == "sale" else wp).writerow([_cell(row.get(c)) for c in (sale_cols if what == "sale" else parcel_cols)])
     con = duckdb.connect(str(scratch / "property.duckdb"), config={"memory_limit": "1GB", "temp_directory": str(scratch / "spill"),
@@ -237,7 +247,8 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
             summary[g]["usable_residential"] = con.execute("SELECT count(*) FROM s WHERE grp = ? AND status = 'usable' AND residential", [g]).fetchone()[0]
         con.execute(f"COPY s TO {path_literal(out / 'property_sales.parquet')} (FORMAT parquet, COMPRESSION zstd)")
         con.execute(f"COPY p TO {path_literal(out / 'property_parcels.parquet')} (FORMAT parquet, COMPRESSION zstd)")
-        stats = _statistics(con, groups, vintage)
+        onset_groups = {g for g, ms in groups.items() if any((specs.get(m.source_id) or {}).get("onset") == "county" for m in ms)}
+        stats = _statistics(con, groups, vintage, onset_groups)
     finally:
         con.close()
         for f in ("property.duckdb", "sales.tsv.gz", "parcels.tsv.gz"):
@@ -272,7 +283,19 @@ def _covered_year(con, g: str, last_year: int) -> int:
     return y
 
 
-def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
+def _onsets(con, g: str, years: tuple[int, int]) -> dict[str, int]:
+    """county -> first published year (ONSET_RATIO rule); a county that never qualifies starts after the last year."""
+    import statistics
+    by: dict[str, dict[int, int]] = {}
+    for c, y, n in con.execute("""SELECT county_fips, year(sale_date), count(*) FROM s WHERE grp = ? AND status = 'usable'
+                                  AND residential AND year(sale_date) BETWEEN ? AND ? GROUP BY 1, 2""", [g, *years]).fetchall():
+        by.setdefault(c, {})[y] = n
+    ys = range(years[0], years[1] + 1)
+    return {c: next((y for y in ys if n.get(y, 0) > 0 and n.get(y, 0) >= ONSET_RATIO * statistics.median(n.get(z, 0) for z in ys if z >= y)),
+                    years[1] + 1) for c, n in by.items()}
+
+
+def _statistics(con, groups: dict, vintage: dict, onset_groups: frozenset | set = frozenset()) -> list[dict]:
     """State, county and tract statistics for each published (group, year)."""
     rows = []
     q_list = list(QUANTILES.values())
@@ -297,6 +320,9 @@ def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
             years = ((first.year if (first.month, first.day) == (1, 1) else first.year + 1) if first else last_year + 1, last_year)
         else:
             years = (FIRST_YEARS.get(g, FIRST_YEAR), last_year) if hist == "full" else (last_year, last_year)
+        onset = _onsets(con, g, years) if g in onset_groups else {}
+        if onset:
+            base_flags = flags = flags + ["county_filing_onset"]
         levels = [("county", "county_fips", "census")] + ([("state", f"'{state}'", "census")] if state else []) + \
                  [("tract", "tract", "census2020")]
         res_parcels = dict(con.execute(f"SELECT county_fips, count(*) FROM p WHERE grp = ? AND residential GROUP BY 1", [g]).fetchall())
@@ -320,6 +346,8 @@ def _statistics(con, groups: dict, vintage: dict) -> list[dict]:
                     SELECT t.geo_id, t.y FROM t JOIN a USING (geo_id) WHERE t.k < a.k""", [g, *years, g, *years]).fetchall()
                 gaps = set(towns)
             for geo_id, y, n, q, n_area, ppsf in data:
+                if onset and y < (max(onset.values()) if geo_type == "state" else onset.get(geo_id[:5], years[1] + 1)):
+                    continue  # before the county joined electronic filing: incomplete
                 flags = base_flags + (["incomplete_town_reporting"] if (geo_id, y) in gaps else [])
                 base = {"grp": g, "geo_type": geo_type, "geo_id": geo_id, "geo_vintage": vint, "period_start": date(y, 1, 1),
                         "period_end": date(y, 12, 31), "period_label": str(y), "observation_type": "observed",

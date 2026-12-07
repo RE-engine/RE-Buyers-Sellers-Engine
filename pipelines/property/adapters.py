@@ -38,3 +38,16 @@ def require(source_id: str, path: Path = CONFIG) -> dict:
 def status(path: Path = CONFIG) -> list[dict]:
     return [{"source_id": k, "kind": v.get("kind"), "approved": v.get("approved") is True, "category": v.get("category"),
              "decision": v.get("decision")} for k, v in config(path).items()]
+
+
+def parse_specs(path: Path = CONFIG) -> dict:
+    """source_id -> declarative `parse:` spec of every approved source that has one (pipelines/property/sources.py
+    generic_sales)."""
+    return {sid: e["parse"] for sid, e in config(path).items() if e.get("approved") is True and e.get("parse")}
+
+
+def fingerprint(path: Path = CONFIG) -> str:
+    """Hash of the parse specs: part of the property stage key, so editing a spec rebuilds the stage."""
+    import hashlib
+    import json
+    return hashlib.sha256(json.dumps(parse_specs(path), sort_keys=True).encode()).hexdigest()[:16]

@@ -31,7 +31,7 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-from pipelines.common.paged import PERSONAL
+from pipelines.common.paged import PERSONAL_EXEMPT, personal
 
 NYC_BOROUGH_COUNTY = {"1": "36061", "2": "36005", "3": "36047", "4": "36081", "5": "36085"}
 # SDAT jurisdiction codes (JURSCODE) to county FIPS; Baltimore City is 24510.
@@ -94,7 +94,7 @@ def payload_errors(path: Path, fields: list[str]) -> list[str]:
         except (OSError, ValueError, zipfile.BadZipFile, UnicodeDecodeError) as e:
             return [f"unreadable zip csv: {type(e).__name__}: {e}"]
         errors = [f"schema drift: missing columns {sorted(set(fields) - set(header))}"] if set(fields) - set(header) else []
-        if [h for h in header if PERSONAL.search(h)]:
+        if [h for h in header if personal(h)]:
             errors.append("personal fields present")
         return errors + (["no rows"] if first is None else [])
     try:
@@ -107,10 +107,19 @@ def payload_errors(path: Path, fields: list[str]) -> list[str]:
     errors = []
     if header != fields:
         errors.append(f"schema drift: header {header} != requested {fields}")
-    if [h for h in header if PERSONAL.search(h)]:
+    if [h for h in header if personal(h)]:
         errors.append("personal fields present")
     if first is None:
         errors.append("no rows")
+    exempt = [i for i, h in enumerate(header) if h in PERSONAL_EXEMPT]
+    if exempt and first is not None:  # an exempted name must still hold only check-box values
+        with gzip.open(path, "rt", encoding="utf-8", newline="") as f:
+            rows = csv.reader(f)
+            next(rows, None)
+            for row in rows:
+                if any(row[i].strip().lower() not in ("true", "false", "") for i in exempt if i < len(row)):
+                    errors.append(f"non-boolean value in {[header[i] for i in exempt]}")
+                    break
     return errors
 
 
@@ -558,3 +567,41 @@ def ct_sales(path: Path):
                "source_code": (r["nonusecode"] or "").strip() or None, "residential": rtype in CT_HOMES,
                "property_type": rtype or ptype or None, "building_area_sqft": None, "tract": None, "zip": None,
                "history": "full", "instrument": None, "multi_parcel": code == CT_TWO_TOWNS}
+
+
+def _flag(v) -> bool:
+    return str(v or "").strip().lower() in ("true", "t", "y", "yes", "1", "x")
+
+
+def generic_sales(path: Path, spec: dict):
+    """Sales from a declarative `parse:` spec in configs/property_sources.yaml, so a source whose columns map one to
+    one onto PROPERTY_SALE needs configuration, not code. Keys (fields are column names of the fetched CSV):
+    county {fixed} or {field, map}; skip_counties; jurisdiction; history; parcel_id; transaction_id; instrument;
+    sale_date; sale_price; property_type; source_code; residential {field, in}; non_market_if_true [fields];
+    non_market {field, in}; multi_parcel_if_true [fields]; multi_parcel_if_above {field: n}.
+    Typing comes only from the source's own flags and codes: a flagged sale is non_market, anything else unknown."""
+    county_spec, skip = spec["county"], set(spec.get("skip_counties") or [])
+    res, nm = spec.get("residential") or {}, spec.get("non_market") or {}
+    nm_flags, mp_flags = spec.get("non_market_if_true") or [], spec.get("multi_parcel_if_true") or []
+    mp_above = spec.get("multi_parcel_if_above") or {}
+    for r in _rows(path):
+        county = county_spec.get("fixed") or county_spec["map"].get((r[county_spec["field"]] or "").strip())
+        if not county or county in skip:
+            continue
+        sale = _iso(r[spec["sale_date"]])
+        if sale and sale.year < 1900:
+            sale = None
+        pid = (r[spec["parcel_id"]] or "").strip()
+        tid = (r[spec["transaction_id"]] or "").strip()
+        inst = (r[spec["instrument"]] or "").strip() if spec.get("instrument") else ""
+        non_market = any(_flag(r[f]) for f in nm_flags) or \
+            bool(nm and (r[nm["field"]] or "").strip() in set(map(str, nm["in"])))
+        multi = any(_flag(r[f]) for f in mp_flags) or any((_num(r[f]) or 0) > n for f, n in mp_above.items())
+        ptype = (r[spec["property_type"]] or "").strip() if spec.get("property_type") else ""
+        yield {"county_fips": county, "jurisdiction": spec["jurisdiction"], "parcel_id": pid or tid,
+               "transaction_id": tid or f"{pid}|{sale}", "sale_date": sale, "sale_price": _num(r[spec["sale_price"]]),
+               "transfer_type": "non_market" if non_market else "unknown",
+               "source_code": (r[spec["source_code"]] or "").strip() or None if spec.get("source_code") else None,
+               "residential": bool(res) and (r[res["field"]] or "").strip() in set(map(str, res["in"])),
+               "property_type": ptype or None, "building_area_sqft": None, "tract": None, "zip": None,
+               "history": spec.get("history", "full"), "instrument": f"doc:{inst}" if inst else None, "multi_parcel": multi}

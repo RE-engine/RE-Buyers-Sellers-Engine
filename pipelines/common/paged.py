@@ -19,6 +19,15 @@ import httpx
 
 # "own" only at a word start (OWNER1, OWN_ADDR, owner_name), so TOWN_ID and township_code are not refused.
 PERSONAL = re.compile(r"(^|_)own|mail|grant(or|ee)|taxpayer|tax_(name|add)|buyer|seller|phone", re.I)
+# Exact column names that match PERSONAL but hold no personal data: the Illinois PTAX-203 line 10 check boxes
+# ("seller or buyer is a relocation company", "buyer is a real estate investment trust", ...) are true/false flags.
+# Each is listed by its full name and its values are checked to be booleans (pipelines/property/sources.py).
+PERSONAL_EXEMPT = frozenset({"line_10j_seller_buyer_is", "line_10k_seller_buyer_is", "line_10l_buyer_is_a_real",
+                             "line_10m_buyer_is_a_pension", "line_10n_buyer_is_an_adjacent", "line_10o_buyer_is_exercising"})
+
+
+def personal(name: str) -> bool:
+    return name not in PERSONAL_EXEMPT and bool(PERSONAL.search(name))
 PAGE_RETRIES = 4
 PAGE_PAUSE = 0.1  # seconds between pages to one host
 COUNT_TOLERANCE = 0.001  # a live layer may change slightly while it is paged
@@ -29,7 +38,7 @@ class PagedError(RuntimeError):
 
 
 def check_fields(fields: list[str]) -> None:
-    bad = [f for f in fields if PERSONAL.search(f)]
+    bad = [f for f in fields if personal(f)]
     if bad:
         raise PagedError(f"personal fields may not be requested: {bad}")
 

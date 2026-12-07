@@ -38,7 +38,7 @@ from pipelines.hmda import lar
 from pipelines.irs import migration
 from pipelines.realtor import inventory
 from pipelines import coverage, small_area, stages
-from pipelines.property import build as property_build
+from pipelines.property import adapters as property_adapters, build as property_build
 
 TRANSFORM_VERSION = "12"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
 # 5: CV reliability flags on derived ACS rates and ratios; 6: small-area store (pipelines/small_area.py), new ACS housing
@@ -125,7 +125,7 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         t = time.perf_counter()
         with progress.stage("property") as st:
             pdir, summary["property"], reused = stages.cached(
-                "property", stages.stage_key("property", manifests), data_dir,
+                "property", stages.stage_key("property", manifests, property_adapters.fingerprint()), data_dir,
                 lambda d: property_build.build(manifests, data_dir, d, tmp / "property_scratch"))
             st["status_override"] = "reused" if reused else "done"
             stages.link_tree(pdir, tmp, exclude=("core_rows.tsv.gz",))

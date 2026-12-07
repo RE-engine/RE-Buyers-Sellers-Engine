@@ -29,9 +29,10 @@ STAGE_SOURCES = {
 }
 
 
-def stage_key(stage: str, manifests) -> str:
+def stage_key(stage: str, manifests, extra: str = "") -> str:
+    """`extra`: anything else the stage's output depends on (the property parse specs' fingerprint)."""
     ids = sorted(f"{m.source_id}/{m.release_id}@{m.sha256}" for m in manifests if STAGE_SOURCES[stage](m))
-    return hashlib.sha256("\n".join([stage, STAGE_VERSIONS[stage], *ids]).encode()).hexdigest()[:24]
+    return hashlib.sha256("\n".join([stage, STAGE_VERSIONS[stage], *ids] + ([extra] if extra else [])).encode()).hexdigest()[:24]
 
 
 class Progress:
