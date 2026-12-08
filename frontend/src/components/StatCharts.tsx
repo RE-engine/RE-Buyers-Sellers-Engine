@@ -139,18 +139,18 @@ export function CrossMarketScatter({
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full max-w-3xl rounded border border-line bg-surface-2"
+        className="w-full max-w-3xl border-y border-line bg-surface"
         role="img"
         aria-label={`Scatter plot of ${xLabel} versus ${yLabel}`}
       >
-        <line x1={PAD.l} y1={PAD.t} x2={PAD.l} y2={H - PAD.b} stroke="#4d5c73" />
-        <line x1={PAD.l} y1={H - PAD.b} x2={W - PAD.r} y2={H - PAD.b} stroke="#4d5c73" />
+        <line x1={PAD.l} y1={PAD.t} x2={PAD.l} y2={H - PAD.b} stroke="var(--color-axis)" />
+        <line x1={PAD.l} y1={H - PAD.b} x2={W - PAD.r} y2={H - PAD.b} stroke="var(--color-axis)" />
         <line
           x1={sx(stats.minX)}
           y1={Math.max(PAD.t, Math.min(H - PAD.b, sy(yLine1)))}
           x2={sx(stats.maxX)}
           y2={Math.max(PAD.t, Math.min(H - PAD.b, sy(yLine2)))}
-          stroke="#f0883e"
+          stroke="var(--color-ink)"
           strokeDasharray="4 3"
           strokeWidth={1.5}
         />
@@ -160,8 +160,10 @@ export function CrossMarketScatter({
             cx={sx(p.x)}
             cy={sy(p.y)}
             r={p.active || p.watched ? 5 : 3}
-            fill={p.active ? "#ff857d" : p.watched ? "#f0c050" : "#58a6ff"}
-            fillOpacity={p.active || p.watched ? 0.95 : 0.65}
+            fill={p.active ? "var(--color-ink)" : p.watched ? "var(--color-surface)" : "var(--color-series-2)"}
+            fillOpacity={p.active || p.watched ? 1 : 0.5}
+            stroke={p.active ? "var(--color-surface)" : p.watched ? "var(--color-ink)" : "none"}
+            strokeWidth={p.active || p.watched ? 1.5 : 0}
             className="cursor-pointer"
             onMouseEnter={() => setHovered(p)}
             onMouseLeave={() => setHovered(null)}
@@ -169,19 +171,19 @@ export function CrossMarketScatter({
             <title>{`${p.name}: X=${formatValue(p.x, xUnit)}, Y=${formatValue(p.y, yUnit)}`}</title>
           </circle>
         ))}
-        <text x={PAD.l} y={H - 12} fill="#9aa8bc" fontSize="10">
+        <text x={PAD.l} y={H - 12} fill="var(--color-ink-2)" fontSize="10">
           {formatValue(stats.minX, xUnit)}
         </text>
-        <text x={W - PAD.r} y={H - 12} textAnchor="end" fill="#9aa8bc" fontSize="10">
+        <text x={W - PAD.r} y={H - 12} textAnchor="end" fill="var(--color-ink-2)" fontSize="10">
           {formatValue(stats.maxX, xUnit)}
         </text>
-        <text x={(PAD.l + W - PAD.r) / 2} y={H - 12} textAnchor="middle" fill="#e6edf6" fontSize="10">
+        <text x={(PAD.l + W - PAD.r) / 2} y={H - 12} textAnchor="middle" fill="var(--color-ink)" fontSize="10">
           {xLabel}
         </text>
-        <text x={PAD.l - 6} y={PAD.t + 8} textAnchor="end" fill="#9aa8bc" fontSize="10">
+        <text x={PAD.l - 6} y={PAD.t + 8} textAnchor="end" fill="var(--color-ink-2)" fontSize="10">
           {formatValue(stats.maxY, yUnit)}
         </text>
-        <text x={PAD.l - 6} y={H - PAD.b} textAnchor="end" fill="#9aa8bc" fontSize="10">
+        <text x={PAD.l - 6} y={H - PAD.b} textAnchor="end" fill="var(--color-ink-2)" fontSize="10">
           {formatValue(stats.minY, yUnit)}
         </text>
       </svg>
@@ -296,15 +298,15 @@ export function ValueHistogram({
           const bh = (b.count / analysis.maxCount) * 88;
           return (
             <g key={i}>
-              <rect x={30 + i * bw + 1} y={102 - bh} width={Math.max(4, bw - 2)} height={bh} fill="#58a6ff" rx={1}>
+              <rect x={30 + i * bw + 1} y={102 - bh} width={Math.max(4, bw - 2)} height={bh} fill="var(--color-series-2)">
                 <title>{`${formatValue(b.lo, unit)} – ${formatValue(b.hi, unit)}: ${b.count} geographies`}</title>
               </rect>
             </g>
           );
         })}
-        <line x1={30} y1={102} x2={570} y2={102} stroke="#4d5c73" />
-        <text x={30} y={118} fill="#9aa8bc" fontSize="10">{formatValue(analysis.bins[0].lo, unit)}</text>
-        <text x={570} y={118} textAnchor="end" fill="#9aa8bc" fontSize="10">{formatValue(analysis.bins.at(-1)!.hi, unit)}</text>
+        <line x1={30} y1={102} x2={570} y2={102} stroke="var(--color-axis)" />
+        <text x={30} y={118} fill="var(--color-ink-2)" fontSize="10">{formatValue(analysis.bins[0].lo, unit)}</text>
+        <text x={570} y={118} textAnchor="end" fill="var(--color-ink-2)" fontSize="10">{formatValue(analysis.bins.at(-1)!.hi, unit)}</text>
       </svg>
 
       {analysis.outliers.length > 0 && (
@@ -500,14 +502,14 @@ export function ServerDistributionPanel({
           const bw = 540 / s.histogram.length;
           const bh = (b.count / maxC) * 88;
           return (
-            <rect key={i} x={30 + i * bw + 1} y={102 - bh} width={Math.max(4, bw - 2)} height={bh} fill="#58a6ff" rx={1}>
+            <rect key={i} x={30 + i * bw + 1} y={102 - bh} width={Math.max(4, bw - 2)} height={bh} fill="var(--color-series-2)">
               <title>{`${formatValue(b.from, unit)} – ${formatValue(b.to, unit)}: ${b.count} geographies`}</title>
             </rect>
           );
         })}
-        <line x1={30} y1={102} x2={570} y2={102} stroke="#4d5c73" />
-        <text x={30} y={118} fill="#9aa8bc" fontSize="10">{formatValue(s.min, unit)}</text>
-        <text x={570} y={118} textAnchor="end" fill="#9aa8bc" fontSize="10">{formatValue(s.max, unit)}</text>
+        <line x1={30} y1={102} x2={570} y2={102} stroke="var(--color-axis)" />
+        <text x={30} y={118} fill="var(--color-ink-2)" fontSize="10">{formatValue(s.min, unit)}</text>
+        <text x={570} y={118} textAnchor="end" fill="var(--color-ink-2)" fontSize="10">{formatValue(s.max, unit)}</text>
       </svg>
 
       {d.outliers.length > 0 && (

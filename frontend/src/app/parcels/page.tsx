@@ -174,7 +174,7 @@ export default function ParcelExplorerPage() {
           </label>
           <button
             type="submit"
-            className="btn-terminal border-accent bg-accent-soft font-semibold"
+            className="btn-primary font-semibold"
             disabled={!parcelQuery.trim() || (parcelsActive && !recordsServed)}
           >
             Search Parcels

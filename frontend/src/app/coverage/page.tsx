@@ -501,7 +501,7 @@ export default function CoverageCommandCenterPage() {
           </Link>
           <button
             type="button"
-            className="btn-terminal border-accent bg-accent-soft font-semibold"
+            className="btn-primary font-semibold"
             disabled={filteredSeries.length === 0}
             onClick={() => {
               const csv = buildCsv(

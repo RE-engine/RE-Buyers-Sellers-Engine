@@ -309,7 +309,7 @@ export default function MapPage() {
               type="button"
               onClick={() => sel.update({ metric: code, product: null })}
               className={`rounded border px-2 py-0.5 text-xs ${
-                metric === code ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface-2 text-ink-2 hover:text-ink"
+                metric === code ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
               }`}
             >
               {lbl}

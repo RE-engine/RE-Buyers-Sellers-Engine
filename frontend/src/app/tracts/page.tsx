@@ -277,11 +277,11 @@ export default function CensusTractsPage() {
                 aria-pressed={smallType === opt.type}
                 onClick={() => switchSmallType(opt.type)}
                 className={`rounded border px-2.5 py-1.5 text-left text-xs transition-colors ${
-                  smallType === opt.type ? "border-accent bg-accent-soft font-semibold text-ink" : "border-line bg-surface-2 text-ink-2 hover:text-ink"
+                  smallType === opt.type ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
                 }`}
               >
                 <span className="block">{opt.label}</span>
-                {countSummary && <span className="block font-mono text-[10px] text-ink-2">{countSummary}</span>}
+                {countSummary && <span className="block font-mono text-[10px]">{countSummary}</span>}
               </button>
             );
           })}

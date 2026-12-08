@@ -7,11 +7,12 @@ import { formatMoe, formatObservationValue, missingReasonText, RELIABILITY_TEXT 
 import { bboxIntersects, bboxOfGeometry, centroidOfBBox, REGION_BOUNDS, simplifyGeometry, type BBox, type MapRegionPreset } from "@/maps/geometryScale";
 import type { MapData, MapValue } from "@/types/api";
 
-// Sequential institutional navy-to-ice-cyan ramp; dark slate is "unavailable", never a data class.
-export const CLASS_COLORS = ["#16324f", "#1e5185", "#2974bd", "#4ca1e6", "#9ad0ff"];
-export const NA_COLOR = "#1a202c";
-export const RELIABILITY_COLORS = { reliable: "#1b4d3e", use_caution: "#8a6d1c", unreliable: "#7f1d1d" };
-export const AVAILABILITY_COLORS = { published: "#1e5185", null_suppressed: "#6b4c16", absent: "#1a202c" };
+// Sequential grayscale ramp, light (low) to dark (high). White is "unavailable", never a data class: the lightest
+// class is a visible gray, and every polygon keeps a gray outline so white areas read as empty, not as low values.
+export const CLASS_COLORS = ["#d4d4d4", "#a8a8a8", "#7a7a7a", "#4a4a4a", "#141414"];
+export const NA_COLOR = "#ffffff";
+export const RELIABILITY_COLORS = { reliable: "#2b2b2b", use_caution: "#8c8c8c", unreliable: "#d4d4d4" };
+export const AVAILABILITY_COLORS = { published: "#2b2b2b", null_suppressed: "#a8a8a8", absent: "#ffffff" };
 
 export type MapOverlayMode = "value" | "reliability" | "availability";
 
@@ -133,30 +134,32 @@ export function MarketMap({
               centroids: { type: "geojson", data: { type: "FeatureCollection", features: [] }, cluster: true, clusterMaxZoom: 7, clusterRadius: 34 },
             },
             layers: [
-              { id: "bg", type: "background", paint: { "background-color": "#090c10" } },
+              { id: "bg", type: "background", paint: { "background-color": "#ffffff" } },
               {
                 id: "fill",
                 type: "fill",
                 source: "geo",
                 paint: {
                   "fill-color": ["get", "fillColor"],
-                  "fill-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.25, 0.95],
+                  "fill-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.25, 1],
                 },
               },
-              { id: "outline", type: "line", source: "geo", paint: { "line-color": "#0e131b", "line-width": 0.55 } },
-              { id: "state-border", type: "line", source: "stateLines", paint: { "line-color": "#4d5c73", "line-width": 0.9, "line-opacity": 0.65 } },
-              { id: "selected", type: "line", source: "geo", filter: ["==", ["get", "geo_id"], ""], paint: { "line-color": "#f0883e", "line-width": 2.5 } },
+              { id: "outline", type: "line", source: "geo", paint: { "line-color": "#c4c4c4", "line-width": 0.4 } },
+              { id: "state-border", type: "line", source: "stateLines", paint: { "line-color": "#0a0a0a", "line-width": 0.8, "line-opacity": 0.7 } },
+              // Selection: a white casing under a black line, visible on every gray class.
+              { id: "selected-casing", type: "line", source: "geo", filter: ["==", ["get", "geo_id"], ""], paint: { "line-color": "#ffffff", "line-width": 5 } },
+              { id: "selected", type: "line", source: "geo", filter: ["==", ["get", "geo_id"], ""], paint: { "line-color": "#0a0a0a", "line-width": 2.5 } },
               {
                 id: "clusters",
                 type: "circle",
                 source: "centroids",
                 filter: ["has", "point_count"],
                 paint: {
-                  "circle-color": "#6cb6ff",
-                  "circle-opacity": 0.8,
+                  "circle-color": "#0a0a0a",
+                  "circle-opacity": 0.75,
                   "circle-radius": ["step", ["get", "point_count"], 11, 20, 15, 80, 20],
                   "circle-stroke-width": 1,
-                  "circle-stroke-color": "#090c10",
+                  "circle-stroke-color": "#ffffff",
                 },
               },
               {
@@ -164,7 +167,7 @@ export function MarketMap({
                 type: "circle",
                 source: "centroids",
                 filter: ["!", ["has", "point_count"]],
-                paint: { "circle-color": "#f0c050", "circle-radius": 3.5, "circle-stroke-width": 1, "circle-stroke-color": "#090c10" },
+                paint: { "circle-color": "#ffffff", "circle-radius": 3.5, "circle-stroke-width": 1.5, "circle-stroke-color": "#0a0a0a" },
               },
             ],
           },
@@ -322,7 +325,9 @@ export function MarketMap({
   }, [ready, boundaries, featureBoxes, data, focusPrefix, regionPreset, overlayMode, simplifyDetail, viewportCulling, viewportCulling ? viewBBox : null, viewZoom, showClusters]);
 
   useEffect(() => {
-    if (ready && map.current) map.current.setFilter("selected", ["==", ["get", "geo_id"], selectedId ?? ""]);
+    if (ready && map.current) {
+      for (const id of ["selected-casing", "selected"]) map.current.setFilter(id, ["==", ["get", "geo_id"], selectedId ?? ""]);
+    }
   }, [ready, selectedId]);
 
   if (failed) {

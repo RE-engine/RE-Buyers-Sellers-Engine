@@ -67,7 +67,7 @@ export default function DataPage() {
             Snapshot health, source freshness SLAs, credential readiness, governance restrictions, release hashes, and metric definitions.
           </p>
         </div>
-        <Link href={sel.href("/coverage/")} className="btn-terminal border-accent bg-accent-soft font-semibold text-xs">
+        <Link href={sel.href("/coverage/")} className="btn-primary font-semibold text-xs">
           Open 50-State Coverage Command Center →
         </Link>
       </div>

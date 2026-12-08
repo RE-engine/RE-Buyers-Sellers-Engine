@@ -341,7 +341,7 @@ function InlineSeriesPanel({
               aria-pressed={idx === i}
               onClick={() => setIdx(i)}
               className={`rounded border px-2 py-0.5 text-xs ${
-                idx === i ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface-2 text-ink-2 hover:text-ink"
+                idx === i ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
               }`}
             >
               {p.label}
@@ -1055,8 +1055,8 @@ function TrendsTab({ geo, profile, names }: { geo: GeoRef; profile: Observation[
               onClick={() => sel.update({ metric: k })}
               className={`rounded border px-2 py-0.5 text-xs ${
                 opt && `${opt.metric_code}|${opt.category}` === k
-                  ? "border-accent bg-accent-soft text-ink"
-                  : "border-axis bg-surface-2 text-ink-2 hover:text-ink"
+                  ? "border-ink bg-ink text-white"
+                  : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
               }`}
             >
               {lbl}

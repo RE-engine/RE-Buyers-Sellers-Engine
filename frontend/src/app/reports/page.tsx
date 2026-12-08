@@ -271,7 +271,7 @@ ${secHtml}</body></html>`;
           </button>
           <button
             type="button"
-            className="btn-terminal border-accent bg-accent-soft font-semibold"
+            className="btn-primary font-semibold"
             onClick={() => window.print()}
             disabled={loading || geos.length === 0}
           >

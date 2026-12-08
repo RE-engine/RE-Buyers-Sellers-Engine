@@ -11,7 +11,7 @@ export function ReliabilityBadge({ grade }: { grade: string | null }) {
         : "border-critical/50 bg-critical-soft text-critical";
   const icon = grade === "reliable" ? "●" : grade === "use_caution" ? "◐" : "○";
   return (
-    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium ${cls}`} title={RELIABILITY_TEXT[grade]}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-medium ${cls}`} title={RELIABILITY_TEXT[grade]}>
       <span aria-hidden="true">{icon}</span>
       {RELIABILITY_TEXT[grade] ?? grade}
     </span>
@@ -24,7 +24,7 @@ export function MetricCard({ obs, name, caveat }: { obs: Observation; name: stri
   const moe = formatMoe(obs.moe, obs.unit);
   const flags = obs.quality_flags.map(flagText).filter((f): f is string => !!f);
   return (
-    <article className="flex flex-col justify-between rounded border border-line bg-surface p-3" aria-label={name}>
+    <article className="flex flex-col justify-between border-t border-ink bg-surface px-0.5 pt-3 pb-2" aria-label={name}>
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">{name}</h3>
         <p className={`mt-1.5 text-2xl font-semibold tabular tracking-tight ${missing ? "text-na" : "text-ink"}`} data-testid="metric-value">

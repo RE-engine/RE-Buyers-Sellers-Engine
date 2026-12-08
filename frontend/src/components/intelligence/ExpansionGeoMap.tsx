@@ -90,12 +90,12 @@ export function ExpansionGeoMap({
 
   const maxCount = Math.max(1, ...[...stateStats.values()].map((s) => s.count));
   const fillFor = (count: number) => {
-    if (!count) return "#161d28";
+    if (!count) return "#ffffff";
     const ratio = count / maxCount;
-    if (ratio >= 0.7) return "#58a6ff";
-    if (ratio >= 0.4) return "#2f74c0";
-    if (ratio >= 0.18) return "#1f4e84";
-    return "#173457";
+    if (ratio >= 0.7) return "#141414";
+    if (ratio >= 0.4) return "#4a4a4a";
+    if (ratio >= 0.18) return "#7a7a7a";
+    return "#b4b4b4";
   };
 
   const stateRows = [...stateStats.entries()]
@@ -169,8 +169,8 @@ export function ExpansionGeoMap({
                         key={fips}
                         d={featurePath(f)}
                         fill={fillFor(count)}
-                        stroke={isSelected ? "#f0883e" : "#2d384a"}
-                        strokeWidth={isSelected ? 2 : 0.7}
+                        stroke={isSelected ? "#0a0a0a" : "#bdbdbd"}
+                        strokeWidth={isSelected ? 2.5 : 0.6}
                         className="cursor-pointer transition-opacity hover:opacity-85"
                         tabIndex={0}
                         role="button"

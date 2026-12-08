@@ -88,7 +88,7 @@ export default function ScenariosPage() {
                 key={rt}
                 type="button"
                 className={`rounded border px-2 py-0.5 tabular ${
-                  params.rate_pct === rt ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface text-ink-2 hover:text-ink"
+                  params.rate_pct === rt ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
                 }`}
                 onClick={() => sel.update({ rate_pct: rt })}
               >
@@ -154,7 +154,7 @@ export default function ScenariosPage() {
               </label>
             ))}
             <div className="flex items-end gap-2">
-              <button type="submit" className="btn-terminal border-accent bg-accent-soft font-semibold">
+              <button type="submit" className="btn-primary font-semibold">
                 Calculate
               </button>
             </div>
@@ -209,7 +209,7 @@ export default function ScenariosPage() {
               </label>
             ))}
             <div className="flex items-end">
-              <button type="submit" className="btn-terminal border-accent bg-accent-soft font-semibold">
+              <button type="submit" className="btn-primary font-semibold">
                 Run Rent vs. Buy
               </button>
             </div>
@@ -329,7 +329,7 @@ export default function ScenariosPage() {
               </label>
             ))}
             <div className="flex items-end">
-              <button type="submit" className="btn-terminal border-accent bg-accent-soft font-semibold">
+              <button type="submit" className="btn-primary font-semibold">
                 Compute Net Proceeds
               </button>
             </div>

@@ -90,7 +90,7 @@ function DiagnosticsBody({ env, gapsOnly }: { env: Envelope<Diag>; gapsOnly: boo
   return (
     <>
       <div className="flex justify-end px-3 pt-2">
-        <button type="button" className="btn-terminal border-accent bg-accent-soft text-xs font-semibold" onClick={exportCsv}>
+        <button type="button" className="btn-primary text-xs font-semibold" onClick={exportCsv}>
           Export CSV
         </button>
       </div>

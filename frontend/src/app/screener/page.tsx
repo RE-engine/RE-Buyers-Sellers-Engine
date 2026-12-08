@@ -507,13 +507,13 @@ export default function ScreenerPage() {
             Copy Shareable URL
           </button>
           {exportedCsvHref ? (
-            <a href={exportedCsvHref} download className="btn-terminal border-accent bg-accent-soft font-semibold">
+            <a href={exportedCsvHref} download className="btn-primary font-semibold">
               Export CSV ({serverScreen.data!.data.matched})
             </a>
           ) : (
             <button
               type="button"
-              className="btn-terminal border-accent bg-accent-soft font-semibold"
+              className="btn-primary font-semibold"
               disabled={screened.length === 0}
               onClick={() => {
               const headers = [
@@ -590,7 +590,7 @@ export default function ScreenerPage() {
               value={saveLabel}
               onChange={(e) => setSaveLabel(e.target.value)}
             />
-            <button type="submit" className="btn-terminal py-1 border-accent bg-accent-soft font-semibold">
+            <button type="submit" className="btn-primary py-1 font-semibold">
               Save Screen
             </button>
           </form>

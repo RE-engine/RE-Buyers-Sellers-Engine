@@ -121,7 +121,7 @@ export default function WorkspacePage() {
           {ws.state.watchlist.length >= 2 && (
             <Link
               href={sel.href("/compare/", { geos: ws.state.watchlist.slice(0, 5).map((w) => w.geo).join(",") })}
-              className="btn-terminal inline-block border-accent bg-accent-soft font-semibold text-xs"
+              className="btn-primary inline-block font-semibold text-xs"
             >
               Compare Top {Math.min(5, ws.state.watchlist.length)} Watchlist Markets →
             </Link>
@@ -260,7 +260,7 @@ export default function WorkspacePage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  className="btn-terminal border-accent bg-accent-soft font-semibold"
+                  className="btn-primary font-semibold"
                   onClick={() => {
                     ws.setNote(noteGeo, noteDraft);
                     setStatusMsg({ kind: "info", text: `Saved note for ${noteGeo}.` });
@@ -350,7 +350,7 @@ export default function WorkspacePage() {
           />
           <button
             type="button"
-            className="btn-terminal border-accent bg-accent-soft font-semibold"
+            className="btn-primary font-semibold"
             disabled={!importText.trim()}
             onClick={() => {
               const res = ws.importWorkspace(importText);

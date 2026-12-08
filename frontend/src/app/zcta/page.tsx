@@ -224,11 +224,11 @@ export default function ZctaIntelligencePage() {
                 aria-pressed={areaType === t}
                 onClick={() => switchType(t)}
                 className={`rounded border px-3 py-1.5 text-left text-xs transition-colors ${
-                  areaType === t ? "border-accent bg-accent-soft font-semibold text-ink" : "border-line bg-surface-2 text-ink-2 hover:text-ink"
+                  areaType === t ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
                 }`}
               >
                 <span className="block">{label}</span>
-                {totalAreas && <span className="block font-mono text-[10px] text-ink-2">{totalAreas}</span>}
+                {totalAreas && <span className="block font-mono text-[10px]">{totalAreas}</span>}
               </button>
             );
           })}
@@ -277,7 +277,7 @@ export default function ZctaIntelligencePage() {
                 onChange={(e) => setCodeInput(e.target.value.replace(/[^\d]/g, "").slice(0, expectedDigits))}
               />
             </label>
-            <button type="submit" className="btn-terminal border-accent bg-accent-soft font-semibold" disabled={!isValidCode}>
+            <button type="submit" className="btn-primary font-semibold" disabled={!isValidCode}>
               Inspect
             </button>
           </form>

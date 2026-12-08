@@ -82,7 +82,7 @@ export default function RentalsIntelligencePage() {
             Tenant-reported median gross rent (ACS B25064), renter cost burden, vacancy, cap-code handling, and HUD FMR / asking-rent taxonomy.
           </p>
         </div>
-        <Link href={sel.href("/scenarios/", { calc: "rent-vs-buy", geo: geoKey(activeGeo) })} className="btn-terminal border-accent bg-accent-soft text-xs font-semibold">
+        <Link href={sel.href("/scenarios/", { calc: "rent-vs-buy", geo: geoKey(activeGeo) })} className="btn-primary text-xs font-semibold">
           Open Rent vs. Buy Calculator →
         </Link>
       </div>

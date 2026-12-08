@@ -48,7 +48,7 @@ export function PropertyArchitecturePanel({
                 role="tab"
                 aria-selected={active}
                 className={`rounded border px-2.5 py-1 text-xs font-medium ${
-                  active ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface text-ink-2 hover:text-ink"
+                  active ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
                 }`}
                 onClick={() => setTab(key as typeof tab)}
               >

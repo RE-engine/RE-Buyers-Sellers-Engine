@@ -16,6 +16,14 @@ const H = 240;
 const DENSE = 40; // above this many points per segment, markers are hidden and only hover targets remain
 const M = { top: 12, right: 16, bottom: 28, left: 64 };
 const SLOTS = ["var(--color-series-1)", "var(--color-series-2)", "var(--color-series-3)"];
+// Grayscale palette: each series also differs by dash pattern and marker shape (filled circle, open circle, square).
+const DASHES = [undefined, "7 3", "2 3"];
+
+/** Series marker: slot 0 filled circle, slot 1 open circle, slot 2 filled square. */
+function Marker({ cx, cy, r, slot, color }: { cx: number; cy: number; r: number; slot: number; color: string }) {
+  if (slot === 2) return <rect x={cx - r} y={cy - r} width={2 * r} height={2 * r} fill={color} stroke="var(--color-surface)" strokeWidth="1" />;
+  return <circle cx={cx} cy={cy} r={r} fill={slot === 1 ? "var(--color-surface)" : color} stroke={slot === 1 ? color : "var(--color-surface)"} strokeWidth={slot === 1 ? 1.75 : 2} />;
+}
 
 const t = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).getTime();
 
@@ -75,7 +83,9 @@ export function LineChart({
     return () => ro.disconnect();
   }, [table]);
   const products = [...new Set(segments.map((s) => s.product))];
-  const color = (p: string) => SLOTS[products.indexOf(p) % SLOTS.length];
+  const slot = (p: string) => Math.max(0, products.indexOf(p)) % SLOTS.length;
+  const color = (p: string) => SLOTS[slot(p)];
+  const dash = (p: string) => DASHES[slot(p)];
   const pts = segments.flatMap((s) => s.points);
   const fc = (forecast ?? []).filter((f) => f.point !== null);
 
@@ -114,7 +124,10 @@ export function LineChart({
         <ul className="mt-1 flex flex-wrap gap-3 text-xs text-ink-2" aria-label="Legend">
           {products.map((p) => (
             <li key={p} className="flex items-center gap-1">
-              <span className="swatch inline-block h-0.5 w-4" style={{ background: color(p) }} aria-hidden="true" />
+              <svg className="swatch" width="22" height="8" aria-hidden="true">
+                <line x1="0" x2="22" y1="4" y2="4" stroke={color(p)} strokeWidth="2" strokeDasharray={dash(p)} />
+                <Marker cx={11} cy={4} r={3} slot={slot(p)} color={color(p)} />
+              </svg>
               {productName(p)}
             </li>
           ))}
@@ -230,7 +243,7 @@ export function LineChart({
               const d = valid.map((p, i) => `${i ? "L" : "M"}${sx(t(p.period_end))},${sy(p.value!)}`).join(" ");
               return (
                 <g key={`${s.product}-${s.geo_vintage}`}>
-                  {valid.length > 1 && <path d={d} fill="none" stroke={color(s.product)} strokeWidth="2" />}
+                  {valid.length > 1 && <path d={d} fill="none" stroke={color(s.product)} strokeWidth="2" strokeDasharray={dash(s.product)} />}
                   {valid.map((p) =>
                     p.moe ? (
                       <line
@@ -273,7 +286,7 @@ export function LineChart({
                       onBlur={() => setHover(null)}
                     >
                       <circle cx={cx} cy={cy} r={dense ? 6 : 12} fill="transparent" />
-                      <circle cx={cx} cy={cy} r={dense ? 0 : 4} fill={color(s.product)} stroke="var(--color-surface)" strokeWidth="2" />
+                      {!dense && <Marker cx={cx} cy={cy} r={4} slot={slot(s.product)} color={color(s.product)} />}
                     </g>
                   );
                 }),

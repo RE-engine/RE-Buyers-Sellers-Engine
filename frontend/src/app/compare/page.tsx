@@ -155,7 +155,7 @@ export default function ComparePage() {
               type="button"
               onClick={() => sel.update({ as_of: dt })}
               className={`rounded border px-2 py-0.5 ${
-                sel.asOf === dt ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface text-ink-2 hover:text-ink"
+                sel.asOf === dt ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
               }`}
             >
               {lbl}
@@ -305,7 +305,7 @@ export default function ComparePage() {
           {(env) => (
             <>
               <a
-                className="btn-terminal inline-block border-accent bg-accent-soft font-semibold"
+                className="btn-primary inline-block font-semibold"
                 href={apiUrl("/compare/export.csv", {
                   geo: geos, metric, product: env.data.product, as_of: env.available_as_of, snapshot_id: env.snapshot_id,
                 })}

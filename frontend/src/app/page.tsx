@@ -441,7 +441,7 @@ export default function OverviewPage() {
                 aria-pressed={trendKey === t.key}
                 onClick={() => setTrendKey(t.key)}
                 className={`rounded border px-2 py-1 text-xs ${
-                  trendKey === t.key ? "border-accent bg-accent-soft text-ink" : "border-axis bg-surface-2 text-ink-2 hover:text-ink"
+                  trendKey === t.key ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
                 }`}
               >
                 {t.label}
@@ -481,8 +481,8 @@ export default function OverviewPage() {
                 onClick={() => setScreener(key)}
                 className={`rounded border px-2 py-1 text-xs font-medium ${
                   screener === key
-                    ? "border-accent bg-accent-soft text-ink"
-                    : "border-axis bg-surface text-ink-2 hover:text-ink"
+                    ? "border-ink bg-ink text-white"
+                    : "border-line bg-surface text-ink-2 hover:border-ink hover:text-ink"
                 }`}
               >
                 {SCREENERS[key].label}
