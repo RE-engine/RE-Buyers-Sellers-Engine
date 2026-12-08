@@ -33,4 +33,4 @@ Run on the declared hardware. Record the output in `docs/progress.md`. Owner dec
 - [ ] Owner gates in decision 0001 are recorded as approved or still open. No release claims approval it does not have.
 - [ ] The forecast targets to show are approved, or stay labeled "pending approval".
 - [ ] The corporate expansion register is analyst-verified before any D5 decision. Every one of the 87 events now cites a specific release (agent audit, 2026-12-06); no analyst has reviewed them.
-- [ ] Merge of `alex/development` into `main` approved by the owner. Nothing is pushed or merged without it.
+- [x] `alex/development` merged into `main` ([PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3), 2026-12-07). This does not approve the gates above.
