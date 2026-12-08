@@ -1,7 +1,7 @@
 """Nationwide HMDA file: streaming extract, integrity checks, cache keying, aggregates and reconciliation."""
 import io
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -10,7 +10,7 @@ from backend.tests.test_pep_fhfa_hmda import LAR_HDR, lar_row
 from pipelines.hmda import lar, national
 
 MEMBER = "2024_public_lar_one_year_csv.csv"
-LM = datetime(2026, 6, 23, 13, 26, tzinfo=timezone.utc)
+LM = datetime(2026, 6, 23, 13, 26, tzinfo=UTC)
 
 
 # The national files' own conventions (verified on 2024): underscore column name and postal state codes.

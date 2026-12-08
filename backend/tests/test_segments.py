@@ -176,6 +176,7 @@ def test_peer_robustness_in_route_and_legacy_segment_files(api, tmp_path):
     assert any("robustness" in n for n in me["notes"])
     # A version 1 segment file has no standard errors: the route still answers, with robustness unknown.
     import duckdb
+
     from pipelines.build import output_dir
     from pipelines.common.snapshot import current_snapshot
     f = output_dir(tmp_path, current_snapshot(tmp_path)) / "segments.parquet"

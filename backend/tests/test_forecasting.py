@@ -7,9 +7,16 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.forecasting.backtest import (Cases, empirical_intervals, metrics, ridge_walk_forward, select_model, status,
-                                              walk_forward)
-from backend.app.forecasting.baselines import FEATURES, features
+from backend.app.forecasting.backtest import (
+    Cases,
+    empirical_intervals,
+    metrics,
+    ridge_walk_forward,
+    select_model,
+    status,
+    walk_forward,
+)
+from backend.app.forecasting.baselines import features
 from backend.app.forecasting.targets import TARGETS, _qend, population_cases, quarterly_cases
 from backend.app.schemas.forecasts import ForecastRecord
 from pipelines.build import TRANSFORM_VERSION
@@ -289,7 +296,7 @@ def test_end_to_end_forecasts_and_api(tmp_path):
     from backend.tests.api_fixture import build_fixture
     sid = build_fixture(tmp_path, extra=_fixture_series)
     c = TestClient(create_app(tmp_path))
-    assert c.get(f"/api/v1/forecasts/targets").json()["error"]["code"] == "no_forecasts"
+    assert c.get("/api/v1/forecasts/targets").json()["error"]["code"] == "no_forecasts"
     report = run(sid, tmp_path)
     assert set(report["targets"]) == set(TARGETS)
     out = tmp_path / "processed" / sid / f"v{TRANSFORM_VERSION}"
@@ -353,7 +360,7 @@ def test_forecast_run_is_reproducible(tmp_path):
     from backend.tests.api_fixture import build_fixture
     sid = build_fixture(tmp_path, extra=_fixture_series)
     out = tmp_path / "processed" / sid / f"v{TRANSFORM_VERSION}"
-    digest = lambda: [duckdb.connect().execute(f"SELECT md5(string_agg(t::VARCHAR, '|' ORDER BY t::VARCHAR)) FROM '{out / f}' t").fetchone()[0]  # noqa: E731
+    digest = lambda: [duckdb.connect().execute(f"SELECT md5(string_agg(t::VARCHAR, '|' ORDER BY t::VARCHAR)) FROM '{out / f}' t").fetchone()[0]
                       for f in ("forecasts.parquet", "forecast_evaluations.parquet", "forecast_backtests.parquet")]
     run(sid, tmp_path)
     first = digest()
@@ -390,6 +397,7 @@ def test_interval_score_is_width_plus_miss_penalty():
 
 def test_ledger_scores_first_issue_against_later_truth():
     from datetime import date as d
+
     from backend.app.forecasting import ledger
     g = "metro:10000:cbsa2023"
     entries = [  # (geo, origin, h, role, point, lower, upper, issued_at, target_period, origin date)

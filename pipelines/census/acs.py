@@ -255,6 +255,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
             names.setdefault((g.geo_type, g.geo_id, _geo_vintage(g, rel)), g.name)
         n0 = w.rows
 
+        # Defined and called within one iteration of the release loop, so it always sees this release's values.
         def emit(geo: AcsGeo, metric: str, value, moe, unit, otype, flags=(), reason=None, category=""):
             if value is None and reason is None:
                 reason = "not_computable"
@@ -263,8 +264,8 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
                 band = stats.reliability(value, moe)
                 if band:
                     q.append(f"cv:{band}")
-            w.add(prov, geo_type=geo.geo_type, geo_id=geo.geo_id, geo_vintage=_geo_vintage(geo, rel), metric_code=metric,
-                  category=category, period_start=start, period_end=end, period_label=label, value=value, moe=moe,
+            w.add(prov, geo_type=geo.geo_type, geo_id=geo.geo_id, geo_vintage=_geo_vintage(geo, rel), metric_code=metric,  # noqa: B023
+                  category=category, period_start=start, period_end=end, period_label=label, value=value, moe=moe,  # noqa: B023
                   unit=unit, observation_type=otype, flags=q, missing_reason=None if value is not None else reason)
 
         # One table in memory at a time; only the two medians are kept for the cross-table ratio.

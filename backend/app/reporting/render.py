@@ -146,7 +146,7 @@ th,td{border-bottom:1px solid #e5e5e5;padding:4px 6px;text-align:left;vertical-a
 
 
 def to_html(r: dict) -> str:
-    e = lambda x: escape("" if x is None else str(x))  # noqa: E731
+    e = lambda x: escape("" if x is None else str(x))
     g = r["geography"]
     rows = "".join(
         f"<tr><th scope='row'>{e(m['name'])}</th><td class='n'>{e(fmt(m['value'], m['unit']))}</td>"

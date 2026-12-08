@@ -2,7 +2,6 @@
 import csv
 import json
 from datetime import date
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -19,8 +18,8 @@ from backend.app.intelligence.school_districts import (
 from backend.app.main import create_app
 from backend.tests.api_fixture import build_fixture
 from backend.tests.conftest import make_manifest
-from pipelines.common.observations import Provenance
 from pipelines.build import TRANSFORM_VERSION
+from pipelines.common.observations import Provenance
 from pipelines.intelligence.school_districts import (
     build_boundary_comparability,
     export_school_district_artifacts,

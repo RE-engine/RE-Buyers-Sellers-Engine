@@ -17,7 +17,7 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -120,7 +120,7 @@ def adjusted_rand(a: np.ndarray, b: np.ndarray) -> float:
     _, bi = np.unique(b, return_inverse=True)
     M = np.zeros((ai.max() + 1, bi.max() + 1))
     np.add.at(M, (ai, bi), 1)
-    comb = lambda x: x * (x - 1) / 2  # noqa: E731
+    comb = lambda x: x * (x - 1) / 2
     sij, sa, sb, n = comb(M).sum(), comb(M.sum(1)).sum(), comb(M.sum(0)).sum(), comb(len(a))
     expected = sa * sb / n if n else 0
     top = (sa + sb) / 2 - expected
@@ -301,7 +301,7 @@ def run(snapshot_id: str, data_dir: Path) -> dict:
     con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet({path_literal(out / 'observations.parquet')})")
     rel = _latest_acs5(con)
     report = {"snapshot_id": snapshot_id, "segments_version": SEGMENTS_VERSION, "seed": SEED,
-              "built_at": datetime.now(timezone.utc).isoformat(), "features": [f for f, _ in FEATURES],
+              "built_at": datetime.now(UTC).isoformat(), "features": [f for f, _ in FEATURES],
               "release_id": rel[0] if rel else None, "available_from": str(rel[1]) if rel and rel[1] else None, "geo_types": {}}
     parts = []
     for gt in GEO_TYPES if rel else ():

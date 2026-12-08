@@ -108,6 +108,7 @@ def test_power_simulation_detects_large_effects_and_holds_size():
 
 def test_power_panel_loader_keeps_one_vintage(tmp_path):
     import duckdb
+
     from backend.app.intelligence.power import load_panel
     f = tmp_path / "obs.parquet"
     duckdb.connect().execute(f"""COPY (SELECT * FROM (VALUES

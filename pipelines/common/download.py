@@ -3,8 +3,8 @@ import hashlib
 import os
 import tempfile
 import time
+from datetime import UTC, datetime
 from email.utils import format_datetime, parsedate_to_datetime
-from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
@@ -140,7 +140,7 @@ def _record(spec: SourceSpec, data_dir: Path, sha: str, n: int, last_modified: d
         release_id=spec.release_id,
         source_url=spec.url,
         sha256=sha,
-        retrieved_at=datetime.now(timezone.utc),
+        retrieved_at=datetime.now(UTC),
         published_at=spec.published_at,
         availability_status="available",
         schema_version=spec.schema_version,
