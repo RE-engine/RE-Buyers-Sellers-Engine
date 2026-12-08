@@ -3,25 +3,46 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
+import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { GeoSearch } from "@/components/GeoSearch";
 import { ReliabilityBadge } from "@/components/MetricCard";
-import { QualityNotice } from "@/components/QualityNotice";
+import { Notice, QualityNotice } from "@/components/QualityNotice";
+import { VirtualTable } from "@/components/VirtualTable";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { defaultCategoryForMetric, formatGrowth, formatMoe, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL, missingReasonText, productName } from "@/lib/format";
+import { defaultCategoryForMetric, formatGrowth, formatMoe, formatObservationValue, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL, missingReasonText, productName } from "@/lib/format";
 import { geoKey, useSelection } from "@/lib/selection";
 import { useWorkspace } from "@/lib/workspace";
-import { CLASS_COLORS, MarketMap, NA_COLOR, type Boundaries } from "@/maps/MarketMap";
+import type { MapRegionPreset } from "@/maps/geometryScale";
+import { AVAILABILITY_COLORS, CLASS_COLORS, MarketMap, NA_COLOR, RELIABILITY_COLORS, type Boundaries, type MapOverlayMode } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
 import type { Coverage, Envelope, GeographyDetail, MapData, MapGeoType, Observation, Profile, Signals } from "@/types/api";
 
-const GEO_TYPES: MapGeoType[] = ["state", "metro", "county"];
+const SUPPORTED_MAP_GEOS: MapGeoType[] = ["state", "metro", "county"];
+const ALL_MAP_GEO_OPTIONS: { type: MapGeoType; supported: boolean; href?: string }[] = [
+  { type: "state", supported: true },
+  { type: "metro", supported: true },
+  { type: "county", supported: true },
+  { type: "micro", supported: false, href: "/tracts/?small_type=micro" },
+  { type: "county_subdivision", supported: false, href: "/tracts/?small_type=county_subdivision" },
+  { type: "place", supported: false, href: "/tracts/?small_type=place" },
+  { type: "zcta", supported: false, href: "/zcta/" },
+  { type: "zip", supported: false, href: "/zcta/?small_type=zip" },
+  { type: "zip3", supported: false, href: "/zcta/?small_type=zip3" },
+  { type: "tract", supported: false, href: "/tracts/?small_type=tract" },
+  { type: "block_group", supported: false, href: "/tracts/?small_type=block_group" },
+  { type: "permit_office", supported: false, href: "/tracts/?small_type=permit_office" },
+  { type: "parcel", supported: false, href: "/parcels/" },
+];
 const DISTRIBUTIONS = /_distribution$/;
 
 const QUICK_OVERLAYS: [string, string][] = [
   ["acs_median_home_value", "Home value"],
+  ["uad_median_appraised_value", "UAD appraisal"],
+  ["acs_median_contract_rent", "Contract rent"],
+  ["acs_median_owner_costs", "Owner costs"],
   ["acs_median_household_income", "Income"],
   ["acs_price_to_income", "Price/Income"],
-  ["acs_vacancy_rate", "Vacancy"],
+  ["acs_rental_vacancy_rate", "Rental vac."],
   ["demand_pressure", "Demand pressure"],
   ["irs_net_migration_rate_filer", "IRS migration"],
   ["bps_units_total", "Permits (BPS)"],
@@ -37,9 +58,17 @@ export default function MapPage() {
   const [sortBy, setSortBy] = useState<"value_desc" | "value_asc" | "name">("value_desc");
   const [benchmark, setBenchmark] = useState<string | null>(null);
   const [tableOpen, setTableOpen] = useState(false);
-  const [showAllRows, setShowAllRows] = useState(false);
+  const [regionPreset, setRegionPreset] = useState<MapRegionPreset>("contiguous");
+  const [overlayMode, setOverlayMode] = useState<MapOverlayMode>("value");
+  const [simplifyDetail, setSimplifyDetail] = useState(true);
+  const [viewportCulling, setViewportCulling] = useState(false);
+  const [showStateBorders, setShowStateBorders] = useState(true);
+  const [showClusters, setShowClusters] = useState(false);
+  const [mapStats, setMapStats] = useState<{ rendered: number; total: number; zoom: number; simplifiedTolerance: number } | null>(null);
 
-  const geoType = (GEO_TYPES as string[]).includes(sel.get("map_geo") ?? "") ? (sel.get("map_geo") as MapGeoType) : "county";
+  const requestedGeo = (sel.get("map_geo") ?? "county") as MapGeoType;
+  const isBackendMapSupported = (SUPPORTED_MAP_GEOS as string[]).includes(requestedGeo);
+  const geoType: MapGeoType = isBackendMapSupported ? requestedGeo : "county";
   const stateFilter = geoType === "county" && /^\d{2}$/.test(sel.get("state") ?? "") ? sel.get("state") : null;
   const metric = sel.get("metric") ?? "acs_median_home_value";
   const freqOptions = FREQUENCY_OPTIONS_BY_METRIC[metric] ?? null;
@@ -47,19 +76,26 @@ export default function MapPage() {
   const options = metrics.list.filter((m) => m.observations > 0 && !DISTRIBUTIONS.test(m.metric_code) && m.status !== "blocked_pending_owner_decision");
   const availableCodes = useMemo(() => new Set(options.map((m) => m.metric_code)), [options]);
 
-  const cov = useApi<Envelope<Coverage>>(apiUrl("/coverage", { metric, geo_type: geoType, snapshot_id: sel.snapshot }));
+  const cov = useApi<Envelope<Coverage>>(
+    isBackendMapSupported ? apiUrl("/coverage", { metric, geo_type: geoType, snapshot_id: sel.snapshot }) : null,
+  );
   const products = [...new Set((cov.data?.data.releases ?? []).map((r) => r.product))];
   const best = (cov.data?.data.releases ?? []).reduce<{ product: string; available: number } | null>(
     (a, r) => (!a || r.available > a.available ? { product: r.product, available: r.available } : a),
     null,
   );
-  const product = products.includes(sel.get("product") ?? "") ? sel.get("product")! : best?.product ?? null;
+  const explicitProduct = sel.get("product");
+  const productFilter = explicitProduct && (!products.length || products.includes(explicitProduct)) ? explicitProduct : null;
 
+  // Fire /map/{geoType} in parallel with /coverage and /boundaries/{geoType} rather than waiting on a sequential coverage round-trip.
   const values = useApi<Envelope<MapData>>(
-    product ? apiUrl(`/map/${geoType}`, { metric, product, category, ...sel.apiParams }) : null,
+    isBackendMapSupported ? apiUrl(`/map/${geoType}`, { metric, product: productFilter, category, ...sel.apiParams }) : null,
   );
-  const bounds = useApi<Boundaries>(apiUrl(`/boundaries/${geoType}`, { snapshot_id: sel.snapshot }));
-  const stateBounds = useApi<Boundaries>(apiUrl("/boundaries/state", { snapshot_id: sel.snapshot }));
+  const product = productFilter ?? values.data?.data.product ?? best?.product ?? null;
+  const bounds = useApi<Boundaries>(isBackendMapSupported ? apiUrl(`/boundaries/${geoType}`, { snapshot_id: sel.snapshot }) : null);
+  const stateBounds = useApi<Boundaries>(
+    geoType === "state" ? null : apiUrl("/boundaries/state", { snapshot_id: sel.snapshot }),
+  );
 
   const names = useMemo(() => new Map((bounds.data?.features ?? []).map((f) => [f.properties.geo_id, f.properties.name])), [bounds.data]);
   const stateOptions = useMemo(
@@ -92,39 +128,76 @@ export default function MapPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Geographic Intelligence &amp; Spatial Heatmaps</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Geographic Intelligence &amp; Scalable Choropleth</h1>
           <p className="text-xs text-ink-2">
-            Choropleth across U.S. states, metropolitan CBSAs, and counties. ZIP-code (ZCTA) geometries are unavailable in this snapshot.
+            Nationwide spatial explorer across all 50 states, D.C., Puerto Rico, metros, and counties, with zoom-dependent simplification and viewport culling.
           </p>
         </div>
-        <span className="rounded border border-line bg-surface px-2 py-0.5 font-mono text-[11px] text-ink-2">
-          ZIP/ZCTA: Unavailable
-        </span>
+        <div className="flex flex-wrap gap-1.5 text-[11px]">
+          <Link href={sel.href("/zcta/")} className="rounded border border-line bg-surface px-2 py-0.5 text-ink-2 hover:border-accent hover:text-ink">
+            ZCTA Intelligence
+          </Link>
+          <Link href={sel.href("/tracts/")} className="rounded border border-line bg-surface px-2 py-0.5 text-ink-2 hover:border-accent hover:text-ink">
+            Census Tracts
+          </Link>
+          <Link href={sel.href("/parcels/")} className="rounded border border-line bg-surface px-2 py-0.5 text-ink-2 hover:border-accent hover:text-ink">
+            Parcels
+          </Link>
+        </div>
       </div>
+
+      {sel.geo && (
+        <div className="panel px-3 py-2">
+          <GeoBreadcrumbs
+            geoType={sel.geo.type}
+            geoId={sel.geo.id}
+            geoName={selectedGeoDetail.data?.data.vintages[0]?.name ?? names.get(sel.geo.id)}
+            geoVintage={selectedGeoDetail.data?.data.vintages[0]?.geo_vintage}
+            metros={selectedGeoDetail.data?.data.metros}
+            compact
+          />
+        </div>
+      )}
 
       {/* Filter & Spatial Drill-Down Controls */}
       <div className="panel p-3 space-y-2.5">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+        <div className="flex flex-wrap items-end gap-3 min-w-0">
+          <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Geography Level
             <select
-              className="control-input"
-              value={geoType}
+              className="control-input max-w-full"
+              value={requestedGeo}
               onChange={(e) => sel.update({ map_geo: e.target.value, product: null, state: null })}
             >
-              {GEO_TYPES.map((g) => (
-                <option key={g} value={g}>
-                  {GEO_TYPE_LABEL[g]}
+              {ALL_MAP_GEO_OPTIONS.map((g) => (
+                <option key={g.type} value={g.type}>
+                  {GEO_TYPE_LABEL[g.type]} {g.supported ? "" : g.type === "parcel" ? "(Gated)" : "(Small-Area Point / Rankings)"}
                 </option>
               ))}
             </select>
           </label>
 
+          <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            Region / Viewport
+            <select
+              aria-label="Region viewport"
+              className="control-input max-w-full"
+              value={regionPreset}
+              onChange={(e) => setRegionPreset(e.target.value as MapRegionPreset)}
+            >
+              <option value="contiguous">Contiguous 48 States</option>
+              <option value="all_us">All U.S. (AK, HI, Contiguous, PR)</option>
+              <option value="alaska">Alaska (02)</option>
+              <option value="hawaii">Hawaii (15)</option>
+              <option value="puerto_rico">Puerto Rico (72)</option>
+            </select>
+          </label>
+
           {geoType === "county" && (
-            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
               Focus State (Drill-down)
               <select
-                className="control-input"
+                className="control-input max-w-full"
                 value={stateFilter ?? ""}
                 onChange={(e) => sel.update({ state: e.target.value || null })}
               >
@@ -138,10 +211,10 @@ export default function MapPage() {
             </label>
           )}
 
-          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+          <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Measure
             <select
-              className="control-input max-w-[min(24rem,calc(100vw-2rem))]"
+              className="control-input max-w-[min(24rem,100%)]"
               value={metric}
               onChange={(e) => sel.update({ metric: e.target.value, category: null, product: null })}
             >
@@ -243,9 +316,59 @@ export default function MapPage() {
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-1.5">
+              <span className="text-ink-2">Layer:</span>
+              <select
+                aria-label="Map layer mode"
+                className="control-input py-0.5 text-xs"
+                value={overlayMode}
+                onChange={(e) => setOverlayMode(e.target.value as MapOverlayMode)}
+              >
+                <option value="value">Metric Quintiles</option>
+                <option value="availability">Data Availability Overlay</option>
+                <option value="reliability">Statistical Reliability (CV)</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1 text-ink-2">
+              <input type="checkbox" checked={simplifyDetail} onChange={(e) => setSimplifyDetail(e.target.checked)} />
+              Zoom simplification
+            </label>
+            <label className="flex items-center gap-1 text-ink-2">
+              <input type="checkbox" checked={viewportCulling} onChange={(e) => setViewportCulling(e.target.checked)} />
+              Viewport culling
+            </label>
+            <label className="flex items-center gap-1 text-ink-2">
+              <input type="checkbox" checked={showStateBorders} onChange={(e) => setShowStateBorders(e.target.checked)} />
+              State borders
+            </label>
+            <label className="flex items-center gap-1 text-ink-2">
+              <input type="checkbox" checked={showClusters} onChange={(e) => setShowClusters(e.target.checked)} />
+              Centroid clusters
+            </label>
+          </div>
+          {mapStats && (
+            <span className="font-mono text-[11px] text-ink-2 tabular">
+              Rendered {mapStats.rendered.toLocaleString()}/{mapStats.total.toLocaleString()} polygons · z{mapStats.zoom.toFixed(1)}
+              {mapStats.simplifiedTolerance > 0 ? ` · tol ${mapStats.simplifiedTolerance}°` : " · full detail"}
+            </span>
+          )}
+        </div>
       </div>
 
-      {cov.data && !products.length && (
+      {!isBackendMapSupported && (
+        <Notice kind="warning" title={`${GEO_TYPE_LABEL[requestedGeo] ?? requestedGeo}: no polygon choropleth layer`}>
+          Small-area polygons are not built into static browser map bundles (to respect browser memory and disk limits). Point coordinates (
+          <code>lat</code>/<code>lon</code>), radius search (<code>/api/v1/small-areas/near</code>), and rankings are live in{" "}
+          <Link href={sel.href(ALL_MAP_GEO_OPTIONS.find((x) => x.type === requestedGeo)?.href ?? "/tracts/")} className="text-accent underline">
+            {GEO_TYPE_LABEL[requestedGeo] ?? requestedGeo} Explorer
+          </Link>
+          ; switch back to State, Metro, or County above for polygon choropleths.
+        </Notice>
+      )}
+
+      {isBackendMapSupported && cov.data && !products.length && (
         <p className="text-sm text-ink-2">
           No {metrics.name(metric)} values for {GEO_TYPE_LABEL[geoType].toLowerCase()} geographies in this snapshot.
         </p>
@@ -296,6 +419,13 @@ export default function MapPage() {
                       data={d}
                       selectedId={selectedId}
                       focusPrefix={stateFilter}
+                      regionPreset={regionPreset}
+                      overlayMode={overlayMode}
+                      simplifyDetail={simplifyDetail}
+                      viewportCulling={viewportCulling}
+                      showClusters={showClusters}
+                      stateOverlays={showStateBorders && geoType !== "state" ? stateBounds.data : null}
+                      onViewportStats={setMapStats}
                       label={`${metrics.name(d.metric)} by ${GEO_TYPE_LABEL[geoType].toLowerCase()}`}
                       onSelect={(id) => sel.update({ geo: `${geoType}:${id}` })}
                     />
@@ -304,25 +434,67 @@ export default function MapPage() {
 
                 <aside className="space-y-3">
                   <section aria-label="Legend" className="panel p-3 text-xs">
-                    <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-2">Quintiles of published values</h2>
-                    <ul className="space-y-1.5">
-                      {(d.breaks.length ? ranges : [ranges[2]]).map((r) => (
-                        <li key={r.color} className="flex items-center gap-2 tabular">
-                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-line" style={{ background: r.color }} aria-hidden="true" />
-                          {d.breaks.length
-                            ? r.from === null
-                              ? `≤ ${formatValue(r.to, d.unit)}`
-                              : r.to === null
-                                ? `> ${formatValue(r.from, d.unit)}`
-                                : `${formatValue(r.from, d.unit)} – ${formatValue(r.to, d.unit)}`
-                            : "Published value (too few for quintiles)"}
+                    <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-2">
+                      {overlayMode === "reliability"
+                        ? "Statistical reliability (CV)"
+                        : overlayMode === "availability"
+                          ? "Data availability status"
+                          : "Quintiles of published values"}
+                    </h2>
+                    {overlayMode === "reliability" ? (
+                      <ul className="space-y-1.5">
+                        <li className="flex items-center gap-2">
+                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-line" style={{ background: RELIABILITY_COLORS.reliable }} aria-hidden="true" />
+                          Reliable (CV ≤ 15%)
                         </li>
-                      ))}
-                      <li className="flex items-center gap-2">
-                        <span className="swatch inline-block h-3 w-5 rounded-xs border border-axis" style={{ background: NA_COLOR }} aria-hidden="true" />
-                        Unavailable ({Math.max(0, missing).toLocaleString()}): not published or not in release
-                      </li>
-                    </ul>
+                        <li className="flex items-center gap-2">
+                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-line" style={{ background: RELIABILITY_COLORS.use_caution }} aria-hidden="true" />
+                          Use with caution (CV 15–30%)
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-line" style={{ background: RELIABILITY_COLORS.unreliable }} aria-hidden="true" />
+                          Unreliable (CV &gt; 30%)
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-axis" style={{ background: NA_COLOR }} aria-hidden="true" />
+                          No MOE / Administrative count
+                        </li>
+                      </ul>
+                    ) : overlayMode === "availability" ? (
+                      <ul className="space-y-1.5">
+                        <li className="flex items-center gap-2">
+                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-line" style={{ background: AVAILABILITY_COLORS.published }} aria-hidden="true" />
+                          Published non-null ({d.published.toLocaleString()})
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-line" style={{ background: AVAILABILITY_COLORS.null_suppressed }} aria-hidden="true" />
+                          Published null / suppressed ({d.null_values.toLocaleString()})
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-axis" style={{ background: AVAILABILITY_COLORS.absent }} aria-hidden="true" />
+                          Absent from release ({Math.max(0, missing - d.null_values).toLocaleString()})
+                        </li>
+                      </ul>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {(d.breaks.length ? ranges : [ranges[2]]).map((r) => (
+                          <li key={r.color} className="flex items-center gap-2 tabular">
+                            <span className="swatch inline-block h-3 w-5 rounded-xs border border-line" style={{ background: r.color }} aria-hidden="true" />
+                            {d.breaks.length
+                              ? r.from === null
+                                ? `≤ ${formatValue(r.to, d.unit)}`
+                                : r.to === null
+                                  ? `> ${formatValue(r.from, d.unit)}`
+                                  : `${formatValue(r.from, d.unit)} – ${formatValue(r.to, d.unit)}`
+                              : "Published value (too few for quintiles)"}
+                          </li>
+                        ))}
+                        <li className="flex items-center gap-2">
+                          <span className="swatch inline-block h-3 w-5 rounded-xs border border-axis" style={{ background: NA_COLOR }} aria-hidden="true" />
+                          Unavailable ({Math.max(0, missing).toLocaleString()}): not published or not in release
+                        </li>
+                      </ul>
+                    )}
                     {(() => {
                       const pubAll = d.values.filter((v): v is typeof v & { value: number } => v.value !== null).map((v) => v.value).sort((a, b) => a - b);
                       const medAll = pubAll.length ? pubAll[Math.floor(pubAll.length / 2)] : null;
@@ -517,41 +689,60 @@ export default function MapPage() {
                           <option value="name">Alphabetical</option>
                         </select>
                       </div>
-                      {sortedRows.length > 250 && (
-                        <button type="button" className="text-accent underline" onClick={() => setShowAllRows((v) => !v)}>
-                          {showAllRows ? "Cap at 250 rows" : `Render all ${sortedRows.length.toLocaleString()} rows`}
-                        </button>
-                      )}
                     </div>
-                    <div tabIndex={0} aria-label="Map values table" className="mt-2 max-h-96 overflow-auto">
-                      <table className="data">
-                        <thead>
-                          <tr>
-                            <th scope="col">Geography</th>
-                            <th scope="col">GEOID</th>
-                            <th scope="col" className="num">Value</th>
-                            <th scope="col" className="num">MOE (90%)</th>
-                            <th scope="col">Reliability</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(showAllRows ? sortedRows : sortedRows.slice(0, 250)).map((v) => (
-                            <tr key={v.geo_id}>
-                              <td>
-                                <button type="button" className="text-left text-accent underline" onClick={() => sel.update({ geo: `${geoType}:${v.geo_id}` })}>
-                                  {names.get(v.geo_id) ?? v.geo_id}
-                                </button>
-                              </td>
-                              <td className="font-mono text-xs">{v.geo_id}</td>
-                              <td className="num">{v.value === null ? <span title={missingReasonText(v.missing_reason)}>Unavailable</span> : formatValue(v.value, v.unit)}</td>
-                              <td className="num">{formatMoe(v.moe, v.unit) ?? "—"}</td>
-                              <td>
-                                <ReliabilityBadge grade={v.reliability} />
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="mt-2 rounded border border-line">
+                      <VirtualTable
+                        rows={sortedRows}
+                        rowKey={(v) => v.geo_id}
+                        maxHeight={380}
+                        virtualizeThreshold={80}
+                        caption="Map values accessible table"
+                        columns={[
+                          {
+                            key: "name",
+                            header: "Geography",
+                            render: (v) => (
+                              <button type="button" className="text-left text-accent underline" onClick={() => sel.update({ geo: `${geoType}:${v.geo_id}` })}>
+                                {names.get(v.geo_id) ?? v.geo_id}
+                              </button>
+                            ),
+                          },
+                          {
+                            key: "geo_id",
+                            header: "GEOID",
+                            className: "font-mono text-xs",
+                            render: (v) => v.geo_id,
+                          },
+                          {
+                            key: "vintage",
+                            header: "Vintage",
+                            className: "font-mono text-[11px] text-ink-2",
+                            render: (v) => v.geo_vintage,
+                          },
+                          {
+                            key: "val",
+                            header: "Value",
+                            className: "num",
+                            render: (v) =>
+                              v.value === null ? (
+                                <span title={missingReasonText(v.missing_reason)}>Unavailable</span>
+                              ) : (
+                                formatObservationValue(v.value, v.unit, undefined, d.metric)
+                              ),
+                          },
+                          {
+                            key: "moe",
+                            header: "MOE (90%)",
+                            className: "num",
+                            render: (v) => formatMoe(v.moe, v.unit) ?? "—",
+                          },
+                          {
+                            key: "rel",
+                            header: "Reliability",
+                            render: (v) => <ReliabilityBadge grade={v.reliability} />,
+                          },
+                        ]}
+                      />
                     </div>
                   </>
                 )}

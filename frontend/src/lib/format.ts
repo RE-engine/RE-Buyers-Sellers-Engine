@@ -9,6 +9,9 @@ const MISSING_REASONS: Record<string, string> = {
   not_computable: "Inputs are missing, so it cannot be computed",
   suppressed_by_source: "Suppressed by the source (disclosure or reliability)",
   zero_denominator: "Denominator is zero, so the rate is undefined",
+  below_display_threshold: "Withheld below minimum sample threshold (< 30 qualifying sales)",
+  not_covered_jurisdiction: "Outside the 5 approved public property jurisdictions (DC, FL, MD, NJ, NYC)",
+  outside_as_of_cutoff: "Excluded under active point-in-time as_of date cutoff",
 };
 
 export function missingReasonText(reason: string | null | undefined): string {
@@ -32,9 +35,33 @@ export function formatValue(value: number | null | undefined, unit: string | nul
     case "USD":
     case "usd_nominal":
       return usd.format(value);
+    case "USD per month":
+      return `${usd.format(value)}/mo`;
+    case "year":
+      return String(Math.round(value));
+    case "years":
+      return `${dec1.format(value)} yrs`;
+    case "thousand":
+      return count.format(value * 1000);
+    case "months":
+      return `${dec1.format(value)} mo`;
+    case "USD per sqft":
+      return `${usd.format(value)}/sq ft`;
     case "thousand USD":
       return usd.format(value * 1000);
+    case "million USD":
+      return `$${count.format(value)}M`;
+    case "billion USD":
+      return `$${dec1.format(value)}B`;
+    case "score":
+    case "jobs":
+      return count.format(value);
+    case "score_0_100":
+      return `${dec1.format(value)} / 100`;
+    case "USD_per_year":
+      return `${usd.format(value)}/yr`;
     case "ratio":
+    case "persons per household":
       return dec2.format(value);
     case "index":
       return dec1.format(value);
@@ -75,10 +102,49 @@ const PRODUCTS: Record<string, string> = {
   fhfa_hpi: "FHFA HPI",
   bls_laus: "BLS LAUS",
   fhfa_hpi_county: "FHFA county HPI (annual)",
+  fhfa_hpi_zip5: "FHFA ZIP5 HPI (annual)",
+  fhfa_hpi_zip3: "FHFA ZIP3 HPI (quarterly)",
+  fhfa_hpi_tract: "FHFA tract HPI (annual)",
+  fhfa_uad: "FHFA UAD appraisals",
   bps: "Census BPS",
+  bps_place: "Census BPS (permit office)",
   qcew: "BLS QCEW",
   pmms: "Freddie Mac PMMS",
   realtor: "Realtor.com",
+  hud_fmr: "HUD Fair Market Rent",
+  hud_safmr: "HUD Small Area FMR",
+  hud_usps: "HUD-USPS Crosswalk",
+  alfred: "ALFRED Vintages",
+  nces_ccd: "NCES CCD",
+  property_records: "Public Property & Recorded Sales",
+  census_new_residential_sales: "Census New Residential Sales",
+  census_new_residential_construction: "Census New Residential Construction",
+  census_hvs: "Census HVS",
+  nmdb_outstanding: "FHFA NMDB Outstanding Mortgages",
+  nmdb_new: "FHFA NMDB New Originations",
+  nmdb_performance: "FHFA NMDB Mortgage Performance",
+  fhfa_hpi_archive: "FHFA Historical Archive Vintages",
+  fhfa_loan_limits: "FHFA Conforming Loan Limits",
+  loan_limits: "FHFA Conforming Loan Limits",
+  lodes_wac: "Census LEHD LODES8 Workplace Jobs",
+  lodes_od: "Census LEHD LODES8 Commuting Flows",
+  fema_nri_counties: "FEMA National Risk Index (County Dec 2025)",
+  cfpb_mortgage_performance_trends: "CFPB Mortgage Performance Trends",
+  hud_fmr_statedata: "HUD Fair Market Rents (API)",
+  hud_il_statedata: "HUD Income Limits (API)",
+  fred: "St. Louis Fed FRED API",
+  property_dc: "D.C. OTR Property Sales & CAMA",
+  property_fl: "Florida DOR SDF Sales & Rolls",
+  property_md: "Maryland SDAT Parcel Rolls",
+  property_nj: "New Jersey MOD-IV Tax Lists",
+  property_nyc: "NYC DOF Sales & DCP PLUTO",
+  property_cook: "Cook County, IL Assessor Sales & Parcels",
+  property_il: "Illinois DOR PTAX-203 Declarations (excl. Cook)",
+  property_allegheny: "Allegheny County, PA Sales & Assessments",
+  property_ct: "Connecticut OPM Sales (Planning Regions)",
+  property_king: "King County, WA Sales & Parcels",
+  property_ma: "MassGIS Massachusetts Standardized Parcels",
+  property_mn: "Twin Cities MetroGIS Parcels (MN)",
 };
 
 export function productName(p: string): string {
@@ -91,12 +157,42 @@ const SOURCES: Record<string, string> = {
   irs_soi_migration: "IRS SOI migration",
   hmda: "HMDA (FFIEC/CFPB)",
   fhfa_hpi: "FHFA House Price Index",
+  fhfa_uad: "FHFA Uniform Appraisal Dataset (UAD)",
   geography: "Census geography / OMB delineations",
   bls_laus: "BLS Local Area Unemployment Statistics",
   building_permits: "Census Building Permits Survey (BPS)",
   bls_qcew: "BLS QCEW Covered Employment",
   freddie_pmms: "Freddie Mac PMMS",
   realtor_inventory: "Realtor.com Inventory (Gated)",
+  hud_fmr: "HUD Fair Market Rents",
+  hud_usps_crosswalk: "HUD-USPS ZIP Crosswalk",
+  alfred_fhfa: "ALFRED FHFA Historical Vintages",
+  school_districts: "NCES EDGE & CCD School Districts",
+  redfin_datacenter: "Redfin Data Center (Non-Commercial)",
+  zillow_research: "Zillow Research (Bridge Required)",
+  regrid_parcels: "Regrid Parcel Data (Licensed)",
+  attom_property: "ATTOM Property & Deeds (Licensed)",
+  ml_residential: "ML / Commercial",
+  mls_reso: "RESO Web API MLS Feeds (Licensed)",
+  property_records: "Public Recorder / Assessor Rolls (12 Groups)",
+  census_new_residential_sales: "Census / HUD Survey of Construction (New Sales)",
+  census_new_residential_construction: "Census New Residential Construction",
+  census_hvs: "Census Housing Vacancies & Homeownership (CPS/HVS)",
+  fhfa_nmdb: "FHFA National Mortgage Database (NMDB)",
+  fhfa_loan_limits: "FHFA Conforming Loan Limits (CLL)",
+  lehd_lodes: "Census LEHD LODES8 Workplace & Commuting",
+  fema_nri: "FEMA National Risk Index (Planning Index)",
+  cfpb_mpt: "CFPB Mortgage Performance Trends (NMDB Sample)",
+  hud_fmr_il: "HUD Fair Market Rents & Income Limits (API)",
+  fred: "Federal Reserve Bank of St. Louis (FRED API)",
+  fhfa_hpi_archive: "FHFA HPI Historical Archive Vintages",
+  wayback_fhfa: "Internet Archive FHFA Vintages (Unverified Dates)",
+  cook_county_sales: "Cook County, IL Assessor Parcel Sales (Adapter Ready)",
+  allegheny_county_sales: "Allegheny County, PA Property Sales & Assessments (Adapter Ready)",
+  massgis_parcels: "MassGIS Massachusetts Standardized Parcels (Adapter Ready)",
+  philadelphia_opa: "City of Philadelphia OPA Property Assessments (Adapter Ready)",
+  king_county_sales: "King County, WA Assessor Sales & Parcels (Adapter Ready)",
+  metrogis_parcels: "Twin Cities MetroGIS Regional Parcels (Adapter Ready)",
 };
 
 export function sourceName(s: string): string {
@@ -105,13 +201,66 @@ export function sourceName(s: string): string {
 
 export const GEO_TYPE_LABEL: Record<string, string> = {
   nation: "Nation",
+  region: "Census region",
+  census_division: "Census division",
   state: "State",
   county: "County",
   metro: "Metro area",
+  metro_division: "Metropolitan division",
+  micro: "Micropolitan area",
+  county_subdivision: "Town / township (county subdivision)",
+  place: "City / place",
+  zcta: "ZCTA (approximates ZIP code)",
+  zip: "ZIP code (USPS, FHFA index only)",
+  zip3: "3-digit ZIP (FHFA)",
+  tract: "Census tract",
+  block_group: "Block group",
+  permit_office: "Permit-issuing jurisdiction (BPS)",
   school_district_unified: "Unified school district",
   school_district_elementary: "Elementary school district",
   school_district_secondary: "Secondary school district",
+  attendance_zone: "School attendance zone",
+  parcel: "Parcel",
 };
+
+/** Format a value, displaying Census top-coded / bottom-coded intervals as cap labels (e.g. "$3,500+"). */
+export function formatObservationValue(
+  value: number | null | undefined,
+  unit: string | null | undefined,
+  flags?: string[] | null,
+  metricCode?: string | null,
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return UNAVAILABLE;
+  const f = flags ?? [];
+  const isTop = f.includes("top_coded");
+  const isBottom = f.includes("bottom_coded");
+  if (isTop) {
+    if (metricCode === "acs_median_gross_rent" || value === 3501) return "$3,500+";
+    if (metricCode === "acs_median_real_estate_taxes" || value === 10001) return "$10,000+";
+    if (metricCode === "acs_median_household_income" || value === 250001) return "$250,000+";
+    if (unit === "USD" || unit === "usd_nominal") {
+      const cap = value % 10 === 1 ? value - 1 : value;
+      return `${formatValue(cap, unit)}+`;
+    }
+    return `${formatValue(value, unit)}+`;
+  }
+  if (isBottom) {
+    if (metricCode === "acs_median_gross_rent" || value === 99) return "<$100";
+    if (metricCode === "acs_median_real_estate_taxes" || value === 199) return "<$200";
+    if (metricCode === "acs_median_household_income" || value === 2499) return "<$2,500";
+    if (unit === "USD" || unit === "usd_nominal") {
+      const floor = value % 10 === 9 ? value + 1 : value;
+      return `<${formatValue(floor, unit)}`;
+    }
+    return `<${formatValue(value, unit)}`;
+  }
+  return formatValue(value, unit);
+}
+
+export function isCensoredFlags(flags?: string[] | null): boolean {
+  if (!flags) return false;
+  return flags.includes("top_coded") || flags.includes("bottom_coded") || flags.includes("unrecognized_censoring_code");
+}
 
 const FLAG_TEXT: Record<string, string> = {
   moe_approximate: "MOE approximated from components",
@@ -141,9 +290,38 @@ const FLAG_TEXT: Record<string, string> = {
   available_from_retrieval: "Available-from date is our retrieval date",
   available_from_source_stated: "Available-from date as stated by the source",
   developmental_index: "Developmental index (FHFA)",
+  index_not_price: "House price index — not a median sale price",
+  substituted_area_index: "Substituted metro/state index for this 3-digit ZIP",
+  appraised_value_not_sale_price: "Appraised value (UAD) — not a recorded sale price",
+  permits_not_completions: "Building permits authorized — not housing completions or starts",
+  includes_imputation: "Includes Census imputation for non-reporting offices",
+  last_sale_per_parcel: "Roll holds last sale per parcel only (latest complete year published)",
+  roll_year_sales_file: "Roll-year sales file (month precision; latest complete year published)",
+  latest_covered_year: "Latest complete covered year in this roll",
+  below_display_threshold: "Suppressed (< 30 qualifying sales)",
+  parcel_count_current_roll: "Turnover denominator is the current parcel roll",
+  records_not_redistributed: "Individual deed/parcel records stay local (statistics only)",
+  new_construction_only: "New construction only — not existing home sales or MLS",
   derived_from_metropolitan_divisions: "Derived from FHFA's metropolitan division indexes (FHFA publishes none for this metro)",
   small_population: "Small population (<10,000): rates may be noisy",
   current_rate_on_latest_acs_values: "Latest PMMS mortgage rate applied to latest ACS values",
+  origin_last_modified_header: "Publication date reflects origin HTTP Last-Modified header",
+  archive_crawl_unverified_pub_date: "Wayback archive capture timestamp only — publication date unverified for strict as_of",
+  suppressed_by_source: "Suppressed by source for disclosure/sample protection",
+  last_sale_only_no_full_deed_history: "Roll holds latest sale per parcel only (no multi-year deed history)",
+  nmdb_5pct_sample: "5% credit-bureau sample of closed-end first-lien mortgages (not a census)",
+  sample_estimate: "Sampled survey/credit-bureau estimate (subject to sampling variance)",
+  not_sale_price: "Purchase price or appraisal of mortgaged homes only — not all-buyer recorded sale price",
+  loan_count_weighted: "Loan-count weighted mean (NMDB VALUE1)",
+  workplace_based: "Workplace location (jobs located here — not resident labor force)",
+  lodes8_all_jobs: "LEHD LODES8 All Jobs (private + public WAC benchmark)",
+  calendar_year_of_acquisition: "Statutory limit applies to mortgages acquired in calendar year",
+  planning_index_not_local_assessment: "National relative planning index — never a parcel engineering assessment or insurance quote",
+  od_excludes_ak_mi: "LODES OD 2024 excludes Alaska & Michigan (no 2024 OD files published)",
+  commuting_flows: "LODES8 workplace-to-residence commuting flow counts",
+  incomplete_town_reporting: "Some Connecticut towns omitted in this year; CT OPM lacks assessor parcel IDs",
+  rolling_window_sales_file: "Rolling multi-year sales window (only complete covered years published)",
+  county_filing_onset: "County starts at its property-transfer e-filing onset",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */
@@ -196,6 +374,41 @@ export const FREQUENCY_OPTIONS_BY_METRIC: Record<string, { value: string; label:
   qcew_employment: [
     { value: "", label: "Annual average" },
     { value: "quarterly", label: "Quarterly (NSA)" },
+  ],
+  uad_appraisal_count: [
+    { value: "purchase", label: "Purchase appraisals" },
+    { value: "all_purposes", label: "All purposes" },
+  ],
+  uad_median_appraised_value: [
+    { value: "purchase", label: "Purchase appraisals" },
+    { value: "all_purposes", label: "All purposes" },
+  ],
+  uad_p25_appraised_value: [
+    { value: "purchase", label: "Purchase appraisals" },
+    { value: "all_purposes", label: "All purposes" },
+  ],
+  uad_p75_appraised_value: [
+    { value: "purchase", label: "Purchase appraisals" },
+    { value: "all_purposes", label: "All purposes" },
+  ],
+  uad_contract_to_appraised_ratio: [{ value: "purchase", label: "Purchase appraisals" }],
+  uad_appraised_below_contract_share: [{ value: "purchase", label: "Purchase appraisals" }],
+  nmdb_originations: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_origination_volume: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_amount: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_property_value: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_ltv: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_dti: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_credit_score: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_rate: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_origination_payment: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_avg_borrower_age: [{ value: "all", label: "All mortgages" }, { value: "purchase", label: "Purchase" }, { value: "refinance", label: "Refinance" }],
+  nmdb_first_time_buyer_share: [{ value: "purchase", label: "Purchase" }],
+  nmdb_refinance_share: [{ value: "all", label: "All mortgages" }],
+  lodes_jobs_by_earnings: [
+    { value: "earnings_le_1250", label: "<= $1,250/mo" },
+    { value: "earnings_1251_3333", label: "$1,251–$3,333/mo" },
+    { value: "earnings_gt_3333", label: "> $3,333/mo" },
   ],
 };
 

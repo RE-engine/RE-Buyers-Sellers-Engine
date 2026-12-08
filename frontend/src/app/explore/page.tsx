@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { Distribution } from "@/components/Distribution";
+import { GeoBreadcrumbs } from "@/components/GeoBreadcrumbs";
 import { GeoIndicesPanel } from "@/components/GeoIndicesPanel";
 import { GeoSearch } from "@/components/GeoSearch";
 import { LineChart } from "@/components/LineChart";
@@ -12,7 +13,7 @@ import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { SegmentPeers } from "@/components/SegmentPeers";
 import { Tabs } from "@/components/Tabs";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { formatGrowth, formatMoe, formatValue, missingReasonText, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
+import { formatGrowth, formatMoe, formatObservationValue, formatValue, missingReasonText, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
 import { geoKey, useSelection, type GeoRef } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, GeographyDetail, Migration, Observation, Profile, Series, Signals } from "@/types/api";
@@ -28,17 +29,103 @@ const TABS = [
   { id: "trends", label: "Trends" },
 ];
 
-const OVERVIEW = ["pep_population", "acs_households", "acs_homeownership_rate", "acs_median_home_value", "acs_median_household_income",
+const OVERVIEW = ["pep_population", "acs_households", "acs_homeownership_rate", "acs_median_home_value", "acs_median_gross_rent", "acs_median_household_income",
   "acs_price_to_income", "acs_vacancy_rate", "irs_net_migration_rate_filer", "acs_moved_past_year_rate", "hmda_purchase_originations"];
 const BUYERS = ["hmda_purchase_originations", "hmda_purchase_origination_growth", "hmda_median_loan_amount", "hmda_median_applicant_income",
   "hmda_owner_occupied_share", "acs_median_household_income", "acs_moved_from_different_state_rate", "acs_moved_from_abroad_rate"];
-const OWNERS = ["acs_homeownership_rate", "acs_owner_occupied_units", "acs_median_home_value", "acs_price_to_income", "acs_owner_cost_burden_share",
+const OWNERS = ["acs_homeownership_rate", "acs_owner_occupied_units", "acs_median_home_value", "acs_median_owner_costs", "acs_median_owner_costs_with_mortgage",
+  "acs_median_real_estate_taxes", "acs_mortgaged_share", "acs_homeowner_vacancy_rate", "acs_price_to_income", "acs_owner_cost_burden_share",
   "acs_moved_past_year_rate", "bps_units_total", "bps_units_single_family"];
-const HOUSING = ["acs_housing_units", "acs_vacancy_rate", "acs_households", "household_growth_rate", "housing_unit_growth_rate", "demand_pressure",
-  "bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_renter_cost_burden_share", "acs_households_with_children_share",
-  "acs_unemployment_rate", "qcew_employment", "qcew_avg_annual_pay", "acs_population", "pep_population", "pep_population_growth_rate"];
+const HOUSING = ["acs_housing_units", "acs_vacancy_rate", "acs_rental_vacancy_rate", "acs_homeowner_vacancy_rate", "acs_households", "acs_average_household_size",
+  "household_growth_rate", "housing_unit_growth_rate", "demand_pressure", "acs_median_year_built", "acs_built_2010_or_later_share", "acs_single_family_detached_share",
+  "bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_median_gross_rent", "acs_median_contract_rent", "acs_median_rent_to_income",
+  "acs_renter_cost_burden_share", "acs_median_housing_costs", "acs_households_with_children_share", "acs_unemployment_rate", "qcew_employment", "qcew_avg_annual_pay",
+  "acs_population", "pep_population", "pep_population_growth_rate"];
+const UAD_METRICS: [string, string][] = [
+  ["uad_median_appraised_value", "purchase"],
+  ["uad_p25_appraised_value", "purchase"],
+  ["uad_p75_appraised_value", "purchase"],
+  ["uad_appraisal_count", "purchase"],
+  ["uad_contract_to_appraised_ratio", "purchase"],
+  ["uad_appraised_below_contract_share", "purchase"],
+];
+const PROPERTY_RECORD_METRICS = [
+  "property_recorded_sales",
+  "property_median_sale_price",
+  "property_p25_sale_price",
+  "property_p75_sale_price",
+  "property_median_price_per_sqft",
+  "property_turnover_rate",
+  "property_residential_parcels",
+  "property_median_assessed_value",
+  "property_median_year_built",
+  "property_median_building_sqft",
+];
+const CENSUS_NEW_HOME_METRICS = [
+  "census_new_homes_sold",
+  "census_new_homes_sold_saar",
+  "census_new_homes_for_sale",
+  "census_new_homes_months_supply",
+  "census_new_home_median_price",
+  "census_housing_starts",
+  "census_housing_completions",
+  "census_housing_under_construction",
+  "census_rental_vacancy_rate",
+  "census_homeowner_vacancy_rate",
+  "census_homeownership_rate",
+];
 const HPI = ["fhfa_hpi_po_sa", "fhfa_hpi_at_nsa"];
 const COUNTY_HPI = ["fhfa_hpi_county_annual_change", "fhfa_hpi_county_2000_base"];
+const NMDB_STOCK_METRICS: [string, string][] = [
+  ["nmdb_outstanding_mortgages", ""],
+  ["nmdb_outstanding_balance", ""],
+  ["nmdb_avg_outstanding_rate", ""],
+  ["nmdb_avg_mark_to_market_ltv", ""],
+  ["nmdb_avg_credit_score", ""],
+  ["nmdb_avg_mortgage_payment", ""],
+  ["nmdb_share_rate_below_3", ""],
+  ["nmdb_share_rate_6_plus", ""],
+  ["nmdb_share_ltv_over_100", ""],
+  ["nmdb_share_30_89_days_past_due", ""],
+  ["nmdb_share_90_plus_days_past_due", ""],
+  ["nmdb_share_foreclosure_bankruptcy", ""],
+  ["nmdb_share_forbearance", ""],
+  ["nmdb_originations", "all"],
+  ["nmdb_avg_origination_amount", "all"],
+  ["nmdb_avg_origination_property_value", "all"],
+  ["nmdb_avg_origination_rate", "purchase"],
+  ["nmdb_first_time_buyer_share", "purchase"],
+  ["nmdb_refinance_share", "all"],
+];
+const LOAN_LIMIT_METRICS = [
+  "fhfa_conforming_loan_limit",
+  "fhfa_conforming_loan_limit_2unit",
+  "fhfa_conforming_loan_limit_3unit",
+  "fhfa_conforming_loan_limit_4unit",
+];
+const LODES_WORKPLACE_METRICS: [string, string][] = [
+  ["lodes_jobs", ""],
+  ["lodes_jobs_by_earnings", "earnings_le_1250"],
+  ["lodes_jobs_by_earnings", "earnings_1251_3333"],
+  ["lodes_jobs_by_earnings", "earnings_gt_3333"],
+];
+const LODES_OD_METRICS = [
+  "lodes_resident_workers",
+  "lodes_live_and_work_in_county",
+  "lodes_commuters_inbound",
+  "lodes_commuters_outbound",
+];
+const CFPB_MPT_METRICS = [
+  "cfpb_mortgages_30_89_days_delinquent_pct",
+  "cfpb_mortgages_90_plus_days_delinquent_pct",
+];
+const FEMA_NRI_METRICS = [
+  "fema_nri_risk_score",
+  "fema_nri_expected_annual_loss",
+  "fema_nri_expected_annual_loss_score",
+  "fema_nri_social_vulnerability_score",
+  "fema_nri_community_resilience_score",
+];
 const LABOR: [string, string][] = [["bls_unemployment_rate", "monthly"], ["bls_unemployment_rate", ""], ["bls_labor_force", "monthly"], ["bls_employed", "monthly"]];
 const RDC_LISTING = [
   "rdc_active_listing_count",
@@ -53,8 +140,10 @@ const RDC_LISTING = [
 const TREND_PRESETS: [string, string][] = [
   ["fhfa_hpi_po_sa|quarterly", "FHFA HPI (PO SA)"],
   ["fhfa_hpi_at_nsa|quarterly", "FHFA HPI (All-Tx)"],
+  ["uad_median_appraised_value|purchase", "UAD Appraised Value (Not Sale Price)"],
   ["pep_population|", "Population (PEP)"],
   ["acs_median_home_value|", "Median Home Value"],
+  ["acs_median_contract_rent|", "Median Contract Rent"],
   ["irs_net_migration_rate_filer|", "IRS Net Migration"],
   ["bps_units_total|", "Permitted Units (BPS)"],
   ["qcew_employment|", "Covered Jobs (QCEW)"],
@@ -84,8 +173,20 @@ export default function ExplorePage() {
         <div className="panel p-4 space-y-3">
           <GeoSearch snapshot={sel.snapshot} onSelect={(h) => sel.update({ geo: `${h.geo_type}:${h.geo_id}` })} />
           <p className="text-xs text-ink-2">
-            Choose a nation, state, metro, county, or school district to inspect buyers, homeowners, housing liquidity, migration, peers, and trends.
+            Choose a nation, Census region, state, metro, county, or school district to inspect buyers, homeowners, housing liquidity, migration, peers, and trends.
           </p>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {[
+              ["region:1", "Northeast Region (1)"],
+              ["region:2", "Midwest Region (2)"],
+              ["region:3", "South Region (3)"],
+              ["region:4", "West Region (4)"],
+            ].map(([rk, rlbl]) => (
+              <button key={rk} type="button" className="btn-terminal py-0.5 text-[11px]" onClick={() => sel.update({ geo: rk })}>
+                {rlbl}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -106,10 +207,14 @@ function ProfileView({ geo }: { geo: GeoRef }) {
     <div className="space-y-4">
       <div className="panel p-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <p className="font-mono text-xs uppercase tracking-wider text-accent">
-              {GEO_TYPE_LABEL[geo.type]} · {geo.id}
-            </p>
+          <div className="space-y-1.5">
+            <GeoBreadcrumbs
+              geoType={geo.type}
+              geoId={geo.id}
+              geoName={name}
+              geoVintage={detail.data?.data.vintages[0]?.geo_vintage}
+              metros={detail.data?.data.metros}
+            />
             <h1 className="text-xl font-semibold tracking-tight text-ink" data-testid="profile-title">
               {name}
             </h1>
@@ -347,21 +452,27 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
             <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
               <div className="rounded border border-line bg-surface-2 p-2.5">
                 <span className="text-ink-2">ACS Median Household Income</span>
-                <p className="mt-1 text-base font-semibold tabular">{formatValue(medIncome?.value, medIncome?.unit)}</p>
+                <p className="mt-1 text-base font-semibold tabular">
+                  {formatObservationValue(medIncome?.value, medIncome?.unit, medIncome?.quality_flags, "acs_median_household_income")}
+                </p>
+                <span className="text-[10px] text-good">Direct survey estimate (all households)</span>
               </div>
               <div className="rounded border border-line bg-surface-2 p-2.5">
                 <span className="text-ink-2">HMDA Median Applicant Income</span>
                 <p className="mt-1 text-base font-semibold tabular">{formatValue(hmdaIncome?.value, hmdaIncome?.unit)}</p>
+                <span className="text-[10px] text-accent">Direct loan-applicant measurement</span>
               </div>
               <div className="rounded border border-line bg-surface-2 p-2.5">
                 <span className="text-ink-2">Median Purchase Loan</span>
                 <p className="mt-1 text-base font-semibold tabular">{formatValue(hmdaLoan?.value, hmdaLoan?.unit)}</p>
+                <span className="text-[10px] text-warn">Proxy: excludes cash purchases</span>
               </div>
               <div className="rounded border border-line bg-surface-2 p-2.5">
                 <span className="text-ink-2">Loan-to-Median-Value Ratio</span>
                 <p className="mt-1 text-base font-semibold tabular">
                   {hmdaLoan?.value && medHome?.value ? `${((100 * hmdaLoan.value) / medHome.value).toFixed(1)}%` : "Unavailable"}
                 </p>
+                <span className="text-[10px] text-warn">Derived proxy (different universes)</span>
               </div>
             </div>
           </section>
@@ -377,6 +488,10 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
       return (
         <div className="space-y-4">
           {productToggle}
+          <Notice kind="info" title="Seller & Supply Taxonomy (Aggregate Only — Never Individual Intent)">
+            Homeowner tenure, age distributions, and vacancy are <strong>aggregate demographic proxies</strong>, never predictors of an individual
+            homeowner&apos;s intent to sell. ACS home values are owner-reported estimates, not recorded sale prices.
+          </Notice>
           {(totalMoved > 0 || totalOwnerAge > 0) && (
             <section className="panel p-3" aria-label="Seller tenure and age indicators">
               <h2 className="panel-title border-b border-line pb-2">Owner Tenure, Mobility &amp; Demographic Turnover Signals</h2>
@@ -435,10 +550,54 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
               const o = pick(c, "quarterly");
               return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
             })}
-            {COUNTY_HPI.map((c) => {
-              const o = pick(c);
-              return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
-            })}
+          {COUNTY_HPI.map((c) => {
+            const o = pick(c);
+            return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+          })}
+          </div>
+          {UAD_METRICS.some(([c, cat]) => pick(c, cat)) && (
+            <section aria-label="FHFA UAD appraisal aggregates" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                FHFA Uniform Appraisal Dataset (UAD) — Appraised Value (Not a Recorded Sale Price)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {UAD_METRICS.map(([c, cat]) => {
+                  const o = pick(c, cat);
+                  return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)} (${cat})`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {PROPERTY_RECORD_METRICS.some((c) => pick(c)) && (
+            <section aria-label="Recorded deed sales and parcel roll" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                Recorded Residential Sales &amp; Assessor Parcel Roll (Open-Data Jurisdictions; Assessments Separated from Sale Prices)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {PROPERTY_RECORD_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {CENSUS_NEW_HOME_METRICS.some((c) => pick(c)) && (
+            <section aria-label="Census new construction and HVS rates" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                Census New-Home Construction &amp; CPS/HVS Vacancy (New Construction Only — Not Existing MLS)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {CENSUS_NEW_HOME_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          <div className="grid gap-3 lg:grid-cols-3">
+            {dist("acs_vacancy_status_distribution")}
+            {dist("acs_year_built_distribution")}
+            {dist("acs_units_in_structure_distribution")}
           </div>
           {LABOR.some(([c, cat]) => pick(c, cat)) && (
             <section aria-label="Labor market" className="space-y-2">
@@ -447,6 +606,157 @@ function ProfileTab({ tab, geo, profile, names, caveat }: { tab: string; geo: Ge
                 {LABOR.map(([c, cat]) => {
                   const o = pick(c, cat);
                   return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)}${cat ? ", latest month" : ", annual average"}`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {NMDB_STOCK_METRICS.some(([c, cat]) => pick(c, cat)) && (
+            <section aria-label="FHFA NMDB sampled mortgage statistics" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                FHFA National Mortgage Database (NMDB) — 5% Credit-Bureau Sample (Not Recorded Sale Prices; Null Means Suppressed/Unpublished)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {NMDB_STOCK_METRICS.map(([c, cat]) => {
+                  const o = pick(c, cat);
+                  return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)}${cat ? ` (${cat})` : ""}`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {LOAN_LIMIT_METRICS.some((c) => pick(c)) && (
+            <section aria-label="FHFA conforming loan limits" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                FHFA Conforming Loan Limits (Statutory Caps by Acquisition Year)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {LOAN_LIMIT_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {LODES_WORKPLACE_METRICS.some(([c, cat]) => pick(c, cat)) && (
+            <section aria-label="Census LEHD LODES workplace jobs" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                Census LEHD LODES8 Workplace Employment (Jobs Located Here — Not Residents)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {LODES_WORKPLACE_METRICS.map(([c, cat]) => {
+                  const o = pick(c, cat);
+                  return o ? <MetricCard key={`${c}|${cat}`} obs={o} name={`${names(c)}${cat ? ` (${cat.replaceAll("_", " ")})` : ""}`} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {LODES_OD_METRICS.some((c) => pick(c)) && (
+            <section aria-label="County commuting flows" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                Census LEHD LODES8 County Commuting Flows (2024 OD; Excludes Alaska &amp; Michigan)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {LODES_OD_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+              {(() => {
+                const topOutbound = all
+                  .filter((o) => o.metric_code === "lodes_commuters_outbound_to" && o.value !== null)
+                  .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
+                  .slice(0, 5);
+                const topInbound = all
+                  .filter((o) => o.metric_code === "lodes_commuters_inbound_from" && o.value !== null)
+                  .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
+                  .slice(0, 5);
+                if (!topOutbound.length && !topInbound.length) return null;
+                return (
+                  <div className="grid gap-3 md:grid-cols-2 text-xs">
+                    {topOutbound.length > 0 && (
+                      <div className="panel overflow-hidden">
+                        <div className="panel-header">
+                          <h3 className="panel-title text-xs">Top Outbound Work Destinations</h3>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="data">
+                            <thead>
+                              <tr>
+                                <th scope="col">Work County FIPS</th>
+                                <th scope="col" className="num">Commuters</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {topOutbound.map((o) => (
+                                <tr key={o.category}>
+                                  <td>
+                                    <Link href={sel.href("/explore/", { geo: `county:${o.category}` })} className="font-mono text-accent underline">
+                                      county:{o.category}
+                                    </Link>
+                                  </td>
+                                  <td className="num tabular">{formatValue(o.value, o.unit)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                    {topInbound.length > 0 && (
+                      <div className="panel overflow-hidden">
+                        <div className="panel-header">
+                          <h3 className="panel-title text-xs">Top Inbound Worker Origins</h3>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="data">
+                            <thead>
+                              <tr>
+                                <th scope="col">Residence County FIPS</th>
+                                <th scope="col" className="num">Commuters</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {topInbound.map((o) => (
+                                <tr key={o.category}>
+                                  <td>
+                                    <Link href={sel.href("/explore/", { geo: `county:${o.category}` })} className="font-mono text-accent underline">
+                                      county:{o.category}
+                                    </Link>
+                                  </td>
+                                  <td className="num tabular">{formatValue(o.value, o.unit)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </section>
+          )}
+          {CFPB_MPT_METRICS.some((c) => pick(c)) && (
+            <section aria-label="CFPB mortgage delinquency" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                CFPB Mortgage Performance Trends (5% NMDB Sample — Areas With 1,000+ Sampled Loans Only)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {CFPB_MPT_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
+                })}
+              </div>
+            </section>
+          )}
+          {FEMA_NRI_METRICS.some((c) => pick(c)) && (
+            <section aria-label="FEMA National Risk Index" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                FEMA National Risk Index (Dec 2025 Planning Index — Not a Parcel Engineering Assessment or Insurance Quote)
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {FEMA_NRI_METRICS.map((c) => {
+                  const o = pick(c);
+                  return o ? <MetricCard key={c} obs={o} name={names(c)} caveat={caveat(c)} /> : null;
                 })}
               </div>
             </section>
@@ -681,8 +991,13 @@ function SignalsTab({ geo, names }: { geo: GeoRef; names: (c: string) => string 
 
 function TrendsTab({ geo, profile, names }: { geo: GeoRef; profile: Observation[]; names: (c: string) => string }) {
   const sel = useSelection();
-  const options = [...new Map(profile.filter((o) => o.category === "" || o.category === "quarterly" || o.category === "monthly" || o.category === "weekly").map((o) => [`${o.metric_code}|${o.category}`, o])).values()]
-    .sort((a, b) => names(a.metric_code).localeCompare(names(b.metric_code)));
+  const options = [
+    ...new Map(
+      profile
+        .filter((o) => !o.metric_code.endsWith("_distribution") && !o.category.startsWith("naics_"))
+        .map((o) => [`${o.metric_code}|${o.category}`, o]),
+    ).values(),
+  ].sort((a, b) => names(a.metric_code).localeCompare(names(b.metric_code)));
   const optionKeys = new Set(options.map((o) => `${o.metric_code}|${o.category}`));
   const chosen = sel.get("metric") ?? "pep_population";
   const opt = options.find((o) => `${o.metric_code}|${o.category}` === chosen || o.metric_code === chosen) ?? options[0];
@@ -693,10 +1008,10 @@ function TrendsTab({ geo, profile, names }: { geo: GeoRef; profile: Observation[
     <div className="space-y-3">
       <div className="panel p-3 space-y-2.5">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+          <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Measure
             <select
-              className="control-input max-w-md"
+              className="control-input max-w-[min(28rem,100%)] min-w-0"
               value={opt ? `${opt.metric_code}|${opt.category}` : ""}
               onChange={(e) => sel.update({ metric: e.target.value })}
             >

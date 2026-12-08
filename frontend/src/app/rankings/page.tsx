@@ -4,15 +4,15 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { ReliabilityBadge } from "@/components/MetricCard";
-import { QualityNotice } from "@/components/QualityNotice";
+import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { defaultCategoryForMetric, formatMoe, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL } from "@/lib/format";
+import { defaultCategoryForMetric, formatMoe, formatObservationValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import type { Boundaries } from "@/maps/MarketMap";
 import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, GeoType, Rankings } from "@/types/api";
 
-const TYPES: GeoType[] = ["state", "metro", "county", "school_district_unified", "school_district_elementary", "school_district_secondary"];
+const TYPES: GeoType[] = ["nation", "region", "census_division", "state", "metro", "metro_division", "county", "school_district_unified", "school_district_elementary", "school_district_secondary"];
 const STATE_SCOPED = new Set<GeoType>(["county", "school_district_unified", "school_district_elementary", "school_district_secondary"]);
 const PAGE = 50;
 
@@ -58,10 +58,10 @@ export default function RankingsPage() {
         </Link>
       </div>
 
-      <form className="panel flex flex-wrap items-end gap-3 p-3" onSubmit={(e) => e.preventDefault()}>
-        <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+      <form className="panel flex flex-wrap items-end gap-3 p-3 min-w-0" onSubmit={(e) => e.preventDefault()}>
+        <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
           Measure
-          <select className="control-input max-w-[min(24rem,calc(100vw-2rem))]" value={metric} onChange={(e) => sel.update({ metric: e.target.value, category: null, page: null })}>
+          <select className="control-input max-w-[min(24rem,100%)]" value={metric} onChange={(e) => sel.update({ metric: e.target.value, category: null, page: null })}>
             {options.map((m) => (
               <option key={m.metric_code} value={m.metric_code}>
                 {m.name}
@@ -182,6 +182,11 @@ export default function RankingsPage() {
           const rows = localSort === "name" ? [...filtered].sort((a, b) => (a.name ?? a.geo_id).localeCompare(b.name ?? b.geo_id)) : filtered;
           return (
             <div className="space-y-3">
+              {unreliable && (
+                <Notice kind="warning" title="Unreliable estimates (CV > 30%) included">
+                  High-variance estimates with Coefficient of Variation above 30% are included in this table; extreme ranks may reflect small-sample noise rather than true market ordering.
+                </Notice>
+              )}
               <p className="text-xs text-ink-2">
                 Release <code>{d.release_id}</code> · period ending {d.period_end} · {total.toLocaleString()} ranked
                 {d.excluded_unreliable > 0 && ` · ${d.excluded_unreliable.toLocaleString()} unreliable estimates excluded`}
@@ -209,7 +214,7 @@ export default function RankingsPage() {
                             </Link>
                             <span className="ml-1.5 font-mono text-[11px] text-ink-2">{row.geo_id}</span>
                           </td>
-                          <td className="num font-semibold">{formatValue(row.value, row.unit)}</td>
+                          <td className="num font-semibold">{formatObservationValue(row.value, row.unit, row.quality_flags, metric)}</td>
                           <td className="num">{formatMoe(row.moe, row.unit) ?? "—"}</td>
                           <td className="num">{row.percentile}</td>
                           <td>

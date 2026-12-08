@@ -8,7 +8,7 @@ import { GeoSearch } from "@/components/GeoSearch";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv, downloadText, escapeHtml } from "@/lib/export";
-import { formatDate, formatGrowth, formatMoe, formatValue, GEO_TYPE_LABEL, missingReasonText, productName, reliabilityOf, sourceName } from "@/lib/format";
+import { formatDate, formatGrowth, formatMoe, formatObservationValue, formatValue, GEO_TYPE_LABEL, missingReasonText, productName, reliabilityOf, sourceName } from "@/lib/format";
 import { geoKey, parseGeo, useSelection } from "@/lib/selection";
 import { useWorkspace } from "@/lib/workspace";
 import { apiUrl, getJson, useApi } from "@/services/api";
@@ -25,12 +25,17 @@ const REPORT_SECTIONS: SectionDef[] = [
   {
     id: "buyer_seller",
     label: "Buyer & Seller Indicators",
-    metrics: ["acs_median_home_value", "acs_homeownership_rate", "acs_vacancy_rate", "demand_pressure", "hmda_purchase_originations", "hmda_median_loan_amount"],
+    metrics: ["acs_median_home_value", "uad_median_appraised_value", "acs_homeownership_rate", "acs_vacancy_rate", "demand_pressure", "hmda_purchase_originations", "hmda_median_loan_amount"],
   },
   {
     id: "affordability",
-    label: "Housing Affordability",
-    metrics: ["acs_median_household_income", "acs_price_to_income", "acs_owner_cost_burden_share", "acs_renter_cost_burden_share", "hmda_median_applicant_income"],
+    label: "Housing Affordability & Taxes",
+    metrics: ["acs_median_household_income", "acs_price_to_income", "acs_median_owner_costs", "acs_owner_cost_burden_share", "acs_renter_cost_burden_share", "acs_median_real_estate_taxes", "hmda_median_applicant_income"],
+  },
+  {
+    id: "rental",
+    label: "Rental Market Indicators",
+    metrics: ["acs_median_gross_rent", "acs_median_contract_rent", "acs_rental_vacancy_rate", "acs_renter_cost_burden_share", "acs_renter_occupied_units", "acs_vacancy_rate"],
   },
   {
     id: "migration",
@@ -45,7 +50,7 @@ const REPORT_SECTIONS: SectionDef[] = [
   {
     id: "supply",
     label: "Housing Supply & Permits",
-    metrics: ["bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_housing_units", "housing_unit_growth_rate"],
+    metrics: ["bps_units_total", "bps_units_single_family", "bps_units_multifamily_5plus", "acs_housing_units", "acs_median_year_built", "housing_unit_growth_rate"],
   },
 ];
 
@@ -66,6 +71,7 @@ function pickObs(list: Observation[], code: string): Observation | undefined {
   return (
     list.find((o) => o.metric_code === code && o.category === "" && o.product === "acs1") ??
     list.find((o) => o.metric_code === code && o.category === "") ??
+    list.find((o) => o.metric_code === code && o.category === "purchase") ??
     list.find((o) => o.metric_code === code)
   );
 }
@@ -81,6 +87,7 @@ export default function ReportsPage() {
   const [enabledSections, setEnabledSections] = useState<string[]>([
     "buyer_seller",
     "affordability",
+    "rental",
     "migration",
     "employment",
     "supply",
@@ -92,6 +99,7 @@ export default function ReportsPage() {
   ]);
   const [bundles, setBundles] = useState<Record<string, MarketBundle>>({});
   const [loading, setLoading] = useState(false);
+  const [includeUnreliable, setIncludeUnreliable] = useState(false);
 
   const health = useApi<Health>(apiUrl("/health"));
   const freshness = useApi<Envelope<FreshnessData>>(apiUrl("/data/freshness", { snapshot_id: sel.snapshot }));
@@ -152,6 +160,20 @@ export default function ReportsPage() {
   const snapId = sel.snapshot ?? health.data?.current_snapshot ?? Object.values(bundles).find((b) => b.snapshotId)?.snapshotId ?? "current";
   const allAttr = useMemo(() => [...new Set(Object.values(bundles).flatMap((b) => b.attribution))], [bundles]);
 
+  const withheldUnreliableCount = useMemo(() => {
+    let n = 0;
+    const activeMetrics = REPORT_SECTIONS.filter((s) => enabledSections.includes(s.id)).flatMap((s) => s.metrics);
+    for (const gk of geos) {
+      const b = bundles[gk];
+      if (!b) continue;
+      for (const code of activeMetrics) {
+        const obs = pickObs(b.profile, code);
+        if (obs && reliabilityOf(obs.quality_flags, obs.value, obs.moe) === "unreliable") n += 1;
+      }
+    }
+    return n;
+  }, [bundles, enabledSections, geos]);
+
   const exportAllCsv = () => {
     const activeSectionMetrics = REPORT_SECTIONS.filter((s) => enabledSections.includes(s.id)).flatMap((s) =>
       s.metrics.map((m) => ({ section: s.label, metric: m })),
@@ -162,26 +184,29 @@ export default function ReportsPage() {
       if (!b) continue;
       for (const item of activeSectionMetrics) {
         const obs = pickObs(b.profile, item.metric);
+        const grade = obs ? reliabilityOf(obs.quality_flags, obs.value, obs.moe) : null;
+        const withheld = !includeUnreliable && grade === "unreliable";
         rows.push([
           b.geoKey,
           b.name,
           item.section,
           item.metric,
           metrics.name(item.metric),
-          obs?.value ?? null,
+          withheld ? null : (obs?.value ?? null),
+          withheld ? "Withheld (CV > 30% unreliable)" : obs ? formatObservationValue(obs.value, obs.unit, obs.quality_flags, item.metric) : "",
           obs?.moe ?? null,
           obs?.unit ?? "",
           obs?.period_label ?? "",
           obs?.product ?? "",
           obs?.release_id ?? "",
           obs?.available_from ?? "",
-          obs?.missing_reason ?? (obs ? "" : "not_in_profile"),
-          obs ? reliabilityOf(obs.quality_flags, obs.value, obs.moe) ?? "" : "",
+          withheld ? "withheld_unreliable_cv_gt_30" : (obs?.missing_reason ?? (obs ? "" : "not_in_profile")),
+          grade ?? "",
         ]);
       }
     }
     const csv = buildCsv(
-      ["geo_key", "geo_name", "section", "metric_code", "metric_name", "value", "moe", "unit", "period", "product", "release_id", "available_from", "missing_reason", "reliability"],
+      ["geo_key", "geo_name", "section", "metric_code", "metric_name", "value", "display_value", "moe", "unit", "period", "product", "release_id", "available_from", "missing_reason", "reliability"],
       rows,
       { snapshotId: snapId, asOf: sel.asOf, disclaimer: "reproducible_research_report_export", attribution: allAttr },
     );
@@ -199,8 +224,12 @@ export default function ReportsPage() {
                 const b = bundles[gk];
                 const obs = b ? pickObs(b.profile, code) : undefined;
                 if (!obs) return "<td>Unavailable</td>";
-                const val = formatValue(obs.value, obs.unit);
-                const sub = obs.value === null ? missingReasonText(obs.missing_reason) : `${obs.period_label} · ${productName(obs.product)}`;
+                const grade = reliabilityOf(obs.quality_flags, obs.value, obs.moe);
+                if (!includeUnreliable && grade === "unreliable") {
+                  return "<td><strong>Withheld</strong><br><small>Unreliable (CV &gt; 30%)</small></td>";
+                }
+                const val = formatObservationValue(obs.value, obs.unit, obs.quality_flags, code);
+                const sub = obs.value === null ? missingReasonText(obs.missing_reason) : `${obs.period_label} · ${productName(obs.product)}${grade === "unreliable" ? " · CV > 30% unreliable" : ""}`;
                 return `<td><strong>${escapeHtml(val)}</strong><br><small>${escapeHtml(sub)}</small></td>`;
               })
               .join("");
@@ -261,15 +290,26 @@ ${secHtml}</body></html>`;
               onSelect={(h) => setGeos([...geos, `${h.geo_type}:${h.geo_id}`].filter((x, i, a) => a.indexOf(x) === i))}
             />
           )}
-          {ws.state.watchlist.length > 0 && (
+          {ws.state.watchlist.some((w) => !!parseGeo(w.geo)) && (
             <button
               type="button"
               className="btn-terminal"
-              onClick={() => setGeos(ws.state.watchlist.slice(0, MAX).map((w) => w.geo))}
+              onClick={() =>
+                setGeos(
+                  ws.state.watchlist
+                    .filter((w) => !!parseGeo(w.geo))
+                    .slice(0, MAX)
+                    .map((w) => w.geo),
+                )
+              }
             >
-              Load Watchlist ({Math.min(MAX, ws.state.watchlist.length)})
+              Load Watchlist ({Math.min(MAX, ws.state.watchlist.filter((w) => !!parseGeo(w.geo)).length)})
             </button>
           )}
+          <label className="flex items-center gap-1.5 text-xs text-ink-2 pb-1">
+            <input type="checkbox" checked={includeUnreliable} onChange={(e) => setIncludeUnreliable(e.target.checked)} />
+            Include CV &gt; 30% unreliable estimates
+          </label>
         </div>
 
         <ul className="flex flex-wrap gap-2 text-xs">
@@ -319,6 +359,14 @@ ${secHtml}</body></html>`;
             </p>
           </header>
 
+          {withheldUnreliableCount > 0 && (
+            <Notice kind="warning" title={includeUnreliable ? "Report includes statistically unreliable estimates (CV > 30%)" : "Unreliable estimates withheld from report (CV > 30%)"}>
+              {includeUnreliable
+                ? `${withheldUnreliableCount} indicator value(s) in this report exceed 30% Coefficient of Variation and are flagged.`
+                : `${withheldUnreliableCount} indicator value(s) with CV > 30% are withheld ("Withheld (CV > 30%)") across table views and CSV/HTML exports so small-sample noise does not distort briefs.`}
+            </Notice>
+          )}
+
           {REPORT_SECTIONS.filter((s) => enabledSections.includes(s.id)).map((sec) => (
             <section key={sec.id} className="panel overflow-hidden">
               <div className="panel-header">
@@ -355,9 +403,17 @@ ${secHtml}</body></html>`;
                             );
                           }
                           const grade = reliabilityOf(obs.quality_flags, obs.value, obs.moe);
+                          if (!includeUnreliable && grade === "unreliable") {
+                            return (
+                              <td key={gk} className="num text-critical">
+                                <span className="font-semibold">Withheld</span>
+                                <span className="block text-[10px] text-critical">Unreliable (CV &gt; 30%)</span>
+                              </td>
+                            );
+                          }
                           return (
                             <td key={gk} className="num">
-                              <span className="font-semibold tabular">{formatValue(obs.value, obs.unit)}</span>
+                              <span className="font-semibold tabular">{formatObservationValue(obs.value, obs.unit, obs.quality_flags, code)}</span>
                               {obs.moe !== null && (
                                 <span className="block text-[10px] text-ink-2 tabular">{formatMoe(obs.moe, obs.unit)}</span>
                               )}
@@ -527,6 +583,8 @@ ${secHtml}</body></html>`;
             attribution={allAttr.length ? allAttr : undefined}
             notes={[
               "Reproducible institutional extract: cite snapshot_id and available_as_of when distributing.",
+              "Capped Census medians (such as $3,500+ gross rent or $10,000+ property taxes) reflect open-ended top-coded intervals rather than exact point values.",
+              "Restricted & excluded datasets: Realtor.com listing metrics await Owner Decision 18; Redfin Data Center is non-commercial only; nationwide parcel dumps exceed storage/licensing scope.",
               "FHFA HPI backtests are retrospective on revised history; all predictive models remain pending owner approval.",
             ]}
           />

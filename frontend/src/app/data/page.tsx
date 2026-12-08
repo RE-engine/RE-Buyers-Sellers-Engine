@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatDate, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
+import { NATIONWIDE_SOURCE_REGISTRY } from "@/lib/nationwideCatalog";
 import { summarizeReleases } from "@/lib/releases";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
@@ -58,11 +60,16 @@ export default function DataPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Data Quality Command Center &amp; Methodology</h1>
-        <p className="text-xs text-ink-2">
-          Snapshot health, source freshness SLAs, governance restrictions, missing-data taxonomy, geographic coverage, release hashes, and metric definitions.
-        </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Data Operations, Freshness &amp; Methodology</h1>
+          <p className="text-xs text-ink-2">
+            Snapshot health, source freshness SLAs, credential readiness, governance restrictions, release hashes, and metric definitions.
+          </p>
+        </div>
+        <Link href={sel.href("/coverage/")} className="btn-terminal border-accent bg-accent-soft font-semibold text-xs">
+          Open 50-State Coverage Command Center →
+        </Link>
       </div>
 
       {/* Snapshot Health, Governance Statuses & Missing-Data Legend */}
@@ -471,9 +478,9 @@ export default function DataPage() {
         </div>
         <div className="p-3 space-y-3">
           <div className="flex flex-wrap gap-3">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+            <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
               Measure
-              <select className="control-input max-w-[min(24rem,calc(100vw-2rem))]" value={covMetric} onChange={(e) => sel.update({ cov_metric: e.target.value })}>
+              <select className="control-input max-w-[min(24rem,100%)]" value={covMetric} onChange={(e) => sel.update({ cov_metric: e.target.value })}>
                 {metrics.list.filter((m) => m.observations > 0).map((m) => (
                   <option key={m.metric_code} value={m.metric_code}>{m.name}</option>
                 ))}
@@ -482,8 +489,8 @@ export default function DataPage() {
             <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
               Geography
               <select className="control-input" value={covGeo} onChange={(e) => sel.update({ cov_geo: e.target.value })}>
-                {Object.entries(GEO_TYPE_LABEL).map(([k, v]) => (
-                  <option key={k} value={k}>{v}</option>
+                {(["nation", "state", "metro", "county", "school_district_unified", "school_district_elementary", "school_district_secondary"] as const).map((k) => (
+                  <option key={k} value={k}>{GEO_TYPE_LABEL[k]}</option>
                 ))}
               </select>
             </label>
@@ -580,6 +587,42 @@ export default function DataPage() {
                   <td>{m.observation_type ?? "—"}{m.label === "inferred_proxy" ? " (proxy)" : ""}</td>
                   <td>{m.status.replaceAll("_", " ")}</td>
                   <td className="text-xs text-ink-2">{m.caveat ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Credential & Approval Readiness (Phase 18: never exposes credential values) */}
+      <section className="panel overflow-hidden" aria-label="Credential and approval readiness">
+        <div className="panel-header">
+          <h2 className="panel-title">Acquisition Readiness &amp; Credential Impact (Secrets Never Exposed)</h2>
+          <span className="text-xs text-ink-2">Backend reads keys strictly via environment variables</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="data">
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                <th scope="col">Status / Tier</th>
+                <th scope="col">Required Credential / Gate</th>
+                <th scope="col">What It Unlocks</th>
+                <th scope="col">Storage Footprint</th>
+              </tr>
+            </thead>
+            <tbody>
+              {NATIONWIDE_SOURCE_REGISTRY.filter((s) => s.accessClass !== "public_integrated").map((s) => (
+                <tr key={s.sourceId}>
+                  <td className="font-medium">{s.name}</td>
+                  <td>
+                    <span className="rounded border border-warn/40 bg-warn-soft px-1.5 py-0.5 text-[10px] font-semibold text-warn">
+                      {s.accessClass.replaceAll("_", " ")}
+                    </span>
+                  </td>
+                  <td className="font-mono text-xs">{s.credentialEnv ?? s.cost}</td>
+                  <td className="text-xs text-ink-2">{s.credentialImpact}</td>
+                  <td className="font-mono text-[11px] text-ink-2">{s.storageEstimate}</td>
                 </tr>
               ))}
             </tbody>
