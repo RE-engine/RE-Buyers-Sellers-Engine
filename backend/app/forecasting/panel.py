@@ -52,7 +52,25 @@ FEATURES = {
     "employment_change": ("employment_migration", "change", "qcew_employment", "quarterly", None, None),
     "population_growth": ("employment_migration", "level", "pep_population_growth_rate", "", None, None),
     "filer_net_migration_rate": ("employment_migration", "level", "irs_net_migration_rate_filer", "", None, None),
+    # schema version 2 (additive families)
+    "recorded_median_price_change": ("appreciation", "change", "property_median_sale_price", "", None, None),
+    "recorded_sales_change": ("transaction_activity", "change", "property_recorded_sales", "", None, None),
+    "mortgage_delinquency_90": ("mortgage_activity", "level", "cfpb_mortgages_90_plus_days_delinquent_pct", "", None, None),
+    "gross_rent": ("rental", "level", "acs_median_gross_rent", "", "acs5", None),
+    "rental_vacancy_rate": ("rental", "level", "acs_rental_vacancy_rate", "", "acs5", None),
+    "rent_to_income": ("affordability", "level", "acs_median_rent_to_income", "", "acs5", None),
+    "nri_risk_score": ("environmental_risk", "level", "fema_nri_risk_score", "", None, None),
 }
+FEATURE_SCHEMA_VERSION = "2"  # 1: v13 ten features; 2: adds the seven above, missing reasons, exports and drift
+# What each feature's inputs are (configs/... evidence levels): never a recorded sale price unless transaction_records.
+EVIDENCE = {"recorded_median_price_change": "transaction_records", "recorded_sales_change": "transaction_records",
+            "purchase_originations_change": "loan_records", "loan_to_income": "loan_records",
+            "population_growth": "modeled_estimate", "nri_risk_score": "modeled_estimate"}
+# Families without a usable county source, with the reason (kept in the schema so a consumer sees the gap).
+UNAVAILABLE_FAMILIES = {"inventory": "Listing inventory (Realtor.com) is gated pending permitted use; no public county series."}
+MISSING_REASONS = ("not_yet_published", "not_published_for_geography", "not_available_at_as_of")
+BACKTEST_FEATURES = ("purchase_originations_change", "purchase_appraisals_change", "homeowner_vacancy_rate", "permits_change",
+                     "price_to_income", "loan_to_income", "population_growth", "filer_net_migration_rate")  # frozen at v13
 TARGET_H = 2  # quarters after the latest known quarter
 TEST_FROM = date(2021, 3, 31)
 GEO_FOLDS = 5
@@ -121,7 +139,7 @@ def backtest(con, clock: str) -> dict:
     """Cases: (county, origin as-of). x = panel features at the origin; y = QCEW year-over-year growth of the quarter
     TARGET_H after the latest quarter known at the origin, with the date that truth became known."""
     # hpi_annual_change has one release only (no history to learn from); employment_change enters as persistence.
-    feats = [f for f in FEATURES if f not in ("hpi_annual_change", "employment_change")]
+    feats = list(BACKTEST_FEATURES)  # frozen at schema version 1: new features do not change this research result
     con.execute(f"""CREATE OR REPLACE TEMP TABLE wide AS SELECT geo_id, as_of,
                      {', '.join(f"max(value) FILTER (WHERE feature = '{f}') AS {f}" for f in feats)}
                      FROM panel GROUP BY ALL""")
@@ -197,6 +215,87 @@ def backtest(con, clock: str) -> dict:
     return out
 
 
+def schema(con) -> dict:
+    """Versioned feature schema with lineage: source metric(s), unit, evidence level and aggregation boundary."""
+    cols = {c for c, in con.execute("SELECT column_name FROM (DESCRIBE observations)").fetchall()}
+    units = dict(con.execute("SELECT metric_code, any_value(unit) FROM observations WHERE geo_type = 'county' GROUP BY 1").fetchall()) \
+        if "unit" in cols else {}
+    feats = {}
+    for code, (family, kind, metric, cat, prod, extra) in FEATURES.items():
+        feats[code] = {"family": family, "kind": kind, "inputs": [metric] + ([extra[0]] if extra else []), "category": cat,
+                       "product": prod, "unit": "percent_change" if kind == "change" else ("ratio" if kind == "ratio" else units.get(metric)),
+                       "evidence_level": EVIDENCE.get(code, "published_aggregate"), "geo_type": "county",
+                       "temporal_alignment": "quarter-end as-of date; latest period known on it"}
+    return {"schema_version": FEATURE_SCHEMA_VERSION, "features": feats, "unavailable_families": UNAVAILABLE_FAMILIES,
+            "missing_reasons": {"not_yet_published": "no county has a value known on this as-of date",
+                                "not_published_for_geography": "the source never published a value for this county",
+                                "not_available_at_as_of": "published for this county, but no value (or no prior year) known on this as-of date"}}
+
+
+def export(con, out: Path, clock: str) -> dict:
+    """feature_training.parquet (every as-of date) and feature_inference.parquet (the latest): one row per county and
+    as-of date, a column per feature and a `<feature>__missing` reason column. Validated before it is renamed into place."""
+    cols = []
+    for f in FEATURES:
+        cols.append(f"max(value) FILTER (WHERE feature = '{f}') AS {f}")
+    con.execute(f"""CREATE OR REPLACE TEMP TABLE ex AS
+        WITH g AS (SELECT DISTINCT geo_id FROM panel), d AS (SELECT DISTINCT as_of FROM grid),
+             v AS (SELECT geo_id, as_of, {', '.join(cols)} FROM panel GROUP BY ALL),
+             pub AS (SELECT feature, as_of FROM panel GROUP BY ALL), ever AS (SELECT DISTINCT feature, geo_id FROM panel)
+        SELECT g.geo_id, d.as_of, {', '.join(f"v.{f}" for f in FEATURES)},
+               {', '.join(f"""CASE WHEN v.{f} IS NOT NULL THEN NULL
+                     WHEN NOT EXISTS (SELECT 1 FROM pub WHERE pub.feature = '{f}' AND pub.as_of = d.as_of) THEN 'not_yet_published'
+                     WHEN NOT EXISTS (SELECT 1 FROM ever WHERE ever.feature = '{f}' AND ever.geo_id = g.geo_id) THEN 'not_published_for_geography'
+                     ELSE 'not_available_at_as_of' END AS {f}__missing""" for f in FEATURES)}
+        FROM g CROSS JOIN d LEFT JOIN v ON v.geo_id = g.geo_id AND v.as_of = d.as_of""")
+    validate(con, "ex")
+    latest = con.execute("SELECT max(as_of) FROM ex").fetchone()[0]
+    for name, where in (("feature_training", ""), ("feature_inference", f"WHERE as_of = DATE '{latest}'")):
+        tmp = out / f"{name}.parquet.tmp"
+        con.execute(f"""COPY (SELECT *, '{FEATURE_SCHEMA_VERSION}' AS schema_version, '{clock}' AS clock FROM ex {where}
+                        ORDER BY geo_id, as_of) TO {path_literal(tmp)} (FORMAT parquet, COMPRESSION zstd)""")
+        tmp.rename(out / f"{name}.parquet")
+    return {"rows": con.execute("SELECT count(*) FROM ex").fetchone()[0], "inference_as_of": str(latest)}
+
+
+def validate(con, table: str) -> None:
+    """Model-input checks: every feature column present, each value finite or null, exactly one of value and reason,
+    reasons from MISSING_REASONS, one row per county and as-of date."""
+    names = {r[0] for r in con.execute(f"DESCRIBE {table}").fetchall()}
+    missing = [c for f in FEATURES for c in (f, f"{f}__missing") if c not in names]
+    if missing:
+        raise AssertionError(f"export lacks columns {missing}")
+    for f in FEATURES:
+        bad = con.execute(f"""SELECT count(*) FROM {table} WHERE ({f} IS NULL) = ({f}__missing IS NULL)
+                              OR ({f} IS NOT NULL AND NOT isfinite({f})) OR ({f}__missing IS NOT NULL AND {f}__missing NOT IN {MISSING_REASONS})""").fetchone()[0]
+        if bad:
+            raise AssertionError(f"{f}: {bad} rows fail the value/reason checks")
+    dup = con.execute(f"SELECT count(*) - count(DISTINCT (geo_id, as_of)) FROM {table}").fetchone()[0]
+    if dup:
+        raise AssertionError(f"{dup} repeated county and as-of rows")
+
+
+def drift(con, bins: int = 10, threshold: float = 0.25) -> dict:
+    """Population stability index of each feature's county distribution: latest as-of date against four quarters
+    earlier (decile bins of the reference). PSI over `threshold` is reported as drift; nothing is dropped."""
+    out = {}
+    latest = con.execute("SELECT max(as_of) FROM panel").fetchone()[0]
+    ref_date = con.execute("SELECT max(as_of) FROM panel WHERE as_of <= ? - INTERVAL 1 YEAR", [latest]).fetchone()[0]
+    for f in FEATURES:
+        cur = np.array([r[0] for r in con.execute("SELECT value FROM panel WHERE feature = ? AND as_of = ?", [f, latest]).fetchall()], float)
+        ref = np.array([r[0] for r in con.execute("SELECT value FROM panel WHERE feature = ? AND as_of = ?", [f, ref_date]).fetchall()], float)
+        if len(cur) < 100 or len(ref) < 100:
+            out[f] = {"psi": None, "reason": "fewer than 100 counties at one of the two dates"}
+            continue
+        edges = np.unique(np.quantile(ref, np.linspace(0, 1, bins + 1)[1:-1]))
+        pc = np.bincount(np.searchsorted(edges, cur), minlength=len(edges) + 1) / len(cur)
+        pr = np.bincount(np.searchsorted(edges, ref), minlength=len(edges) + 1) / len(ref)
+        pc, pr = np.clip(pc, 1e-4, None), np.clip(pr, 1e-4, None)
+        psi = float(((pc - pr) * np.log(pc / pr)).sum())
+        out[f] = {"psi": round(psi, 4), "drift": psi > threshold, "reference_as_of": str(ref_date), "as_of": str(latest)}
+    return out
+
+
 def run(snapshot_id: str, data_dir: Path, clock: str = "first_publication") -> dict:
     out = output_dir(data_dir, snapshot_id)
     if not (out / "build.json").is_file():
@@ -205,7 +304,8 @@ def run(snapshot_id: str, data_dir: Path, clock: str = "first_publication") -> d
     con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet({path_literal(out / 'observations.parquet')})")
     t0 = time.perf_counter()
     end = con.execute(f"SELECT max({CLOCKS[clock]}) FROM observations").fetchone()[0]
-    build_panel(con, quarter_ends(FIRST_AS_OF, end), clock)
+    # Quarter-ends for training, plus the snapshot's latest availability date for inference (the data as of now).
+    build_panel(con, sorted(set(quarter_ends(FIRST_AS_OF, end)) | {end}), clock)
     tmp = out / "feature_panel.parquet.tmp"
     con.execute(f"COPY (SELECT *, '{clock}' AS clock FROM panel ORDER BY geo_id, as_of, feature) TO {path_literal(tmp)} (FORMAT parquet, COMPRESSION zstd)")
     tmp.rename(out / "feature_panel.parquet")
@@ -213,7 +313,9 @@ def run(snapshot_id: str, data_dir: Path, clock: str = "first_publication") -> d
                "rows": con.execute("SELECT count(*) FROM panel").fetchone()[0],
                "coverage": {f: {"counties": c, "first_as_of": str(a)} for f, c, a in con.execute(
                    "SELECT feature, count(DISTINCT geo_id), min(as_of) FROM panel GROUP BY 1 ORDER BY 1").fetchall()},
+               "schema_version": FEATURE_SCHEMA_VERSION, "export": export(con, out, clock), "drift": drift(con),
                "backtest": backtest(con, clock), "seconds": round(time.perf_counter() - t0, 1)}
+    (out / "feature_schema.json").write_text(json.dumps(schema(con), indent=1))
     (out / "panel_backtest.json").write_text(json.dumps(summary, indent=1))
     return summary
 

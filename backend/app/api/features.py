@@ -17,7 +17,8 @@ NOTES = [
     "Research features, not forecasts or scores. Each value uses only releases known on as_of under the panel's clock "
     "(strict: date of the held file; first_publication: verified first-publication date where known, else strict).",
     "first_publication values can be later revisions of what was first published (source flag revised_vintage_values).",
-    "families: appreciation, buyer_demand, seller_pressure, affordability, employment_migration.",
+    "families: appreciation, buyer_demand, seller_pressure, affordability, employment_migration, transaction_activity, "
+    "mortgage_activity, rental, environmental_risk (GET /features/schema); missing[] gives a reason for each absent feature.",
 ]
 
 
@@ -41,7 +42,25 @@ def panel(snap: Snap, geo_id: Annotated[str, Query(pattern=r"^[0-9]{5}$")],
     data = rows(cur, """SELECT feature, family, value, period_end, release_id, known_from, clock FROM feature_panel
                         WHERE geo_id = ? AND as_of = ? AND (? IS NULL OR feature = ?) ORDER BY family, feature""",
                 [geo_id, d, feature, feature])
-    return Envelope(snapshot_id=snap.snapshot_id, data={"geo_id": geo_id, "as_of": d, "features": data}, notes=NOTES)
+    have = {r["feature"] for r in data}
+    published = {f for f, in cur.execute("SELECT DISTINCT feature FROM feature_panel WHERE as_of = ?", [d]).fetchall()}
+    ever = {f for f, in cur.execute("SELECT DISTINCT feature FROM feature_panel WHERE geo_id = ?", [geo_id]).fetchall()}
+    missing = [{"feature": f, "family": FEATURES[f][0],
+                "reason": "not_yet_published" if f not in published else "not_published_for_geography" if f not in ever
+                else "not_available_at_as_of"}
+               for f in FEATURES if f not in have and (feature is None or f == feature)]
+    return Envelope(snapshot_id=snap.snapshot_id, data={"geo_id": geo_id, "as_of": d, "features": data, "missing": missing},
+                    notes=NOTES)
+
+
+@router.get("/schema")
+def schema(snap: Snap):
+    """Versioned feature schema: family, inputs (lineage), unit, evidence level, missing-reason codes, unavailable families."""
+    _need(snap)
+    path = snap.path / "feature_schema.json"
+    if not path.is_file():
+        raise ApiError(404, "no_feature_schema", "the panel was built before feature schema version 2")
+    return Envelope(snapshot_id=snap.snapshot_id, data=json.loads(path.read_text()), notes=NOTES)
 
 
 @router.get("/backtest")
