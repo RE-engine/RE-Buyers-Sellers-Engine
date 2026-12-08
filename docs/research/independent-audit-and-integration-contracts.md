@@ -148,3 +148,57 @@ Independent read-only DuckDB & Python checks reconciled raw files under `data/ra
 - `/api/v1/small-areas/geographies/county/17043/profile?as_of=2026-12-08`: `28.1 ms`
 - `/api/v1/small-areas/boundaries/county`: `7.1 ms` (`1479.0 KiB`)
 - `/api/v1/small-areas/geographies` (map county ACS): `132.0 ms` (`150.9 KiB`)
+
+
+---
+
+## V12 Release-Readiness Audit (`alex/integration-v12`, `snap-8b62cf97eecf1956`)
+
+### 1. Exhaustive Audit of All 437 API Sweep Requests (`scripts/sweep.py`)
+
+Verified against `snap-8b62cf97eecf1956` (`200`: `296`, `403`: `13`, `404`: `125`, `422`: `3`, `failures`: `[]`):
+
+- **13 HTTP `403` responses (intentional policy & privacy gates):**
+  - `10x` `owner_approval_pending` (`/intelligence/expansion/{events,event-study,summary,power}`): research-only corporate expansion endpoints blocked until owner decision.
+  - `1x` `out_of_approved_scope` (`/intelligence/school-districts/premium-analysis`): intentionally blocks school-boundary home-value premium output.
+  - `2x` `records_not_served` (`/parcels/search`, `/transactions`): intentionally blocks record-level dissemination (`serve_records: false` in `configs/property_sources.yaml`).
+- **3 HTTP `422` responses (intentional schema validation):**
+  - `3x` `invalid_request` (`/geographies/region/3/risk` across `as_of=None`, `2023-06-30`, `2019-01-01`): `backend/app/api/risk.py:27` restricts `geo_type` to `Literal["nation", "state", "county", "metro"]` because FHFA quarterly repeat-sales indexes are not published for Census regions.
+- **125 HTTP `404` responses (17 baseline `as_of=None` + 108 strict look-ahead cutoffs):**
+  - `4x` `no_forecasts` (`as_of=None`): `county:48453`, `county:51019`, `region:3`, `school_district_unified:4800001` are outside forecast target scopes (`nation`, `state`, `metro`).
+  - `4x` `no_school_crosswalk` (`as_of=None`): `/intelligence/school-districts/in-market` (`county:48453`, `county:51019`, `metro:12420`, `metro:19100`) — NCES EDGE crosswalk awaits owner decision P2 D1.
+  - `1x` `no_property_data` (`as_of=None`): `/transactions/summary` for Travis County TX (`48453`, non-disclosure state).
+  - `2x` `no_data` (`county/{48453,51019}/risk`, `as_of=None`): `/risk` requires >= 8 quarters of FHFA **quarterly** HPI (`nation`, `state`, `metro` only; counties only have annual FHFA HPI).
+  - `4x` `no_data` (`region/3/{migration,series,signals}` and `school_district_unified/4800001/signals`, `as_of=None`): series families not published at Census-region or school-district granularity.
+  - Remaining `108` `404`s occur strictly under historical `as_of` (`2019-01-01`, `2023-06-30`): `forecasts_postdate_as_of` (`18x`), `no_common_release` (`3x`), and `no_data` (`87x`) where strict `available_from <= as_of` excludes post-cutoff releases and undated master files. Zero hidden broken routes.
+
+### 2. Required Backend Fixes & CT Safeguards for Claude
+
+- **CT OPM `parcel_id` Defect (`pipelines/property/sources.py:565`):**
+  - While `transaction_id` (`f"{town}|{ly}|{serial}"`) is unique across all `1,188,996` CT rows (`d2` deduplication in `pipelines/property/build.py:203` also partitions by `jurisdiction = "ct_town_" + town`), `ct_sales` still emits `"parcel_id": f"{ly}-{serial}"` without `town`. This creates `202,367` distinct `(county_fips, parcel_id)` intra-planning-region collision pairs (up to `150` towns sharing a single ID statewide). Note that V13 commit `eb7dd02` verified `(county_fips, transaction_id, parcel_id)` uniqueness rather than fixing `parcel_id` in `ct_sales`.
+  - **Required backend correction:** Emit `"parcel_id": None` (no assessor APN in OPM CSV) or `"parcel_id": f"{town}|{ly}|{serial}"` (town-prefixed synthetic key) before introducing any parcel-indexed lookup, repeat-sales link, or holding-period join on `property_sales`.
+  - **Frontend safeguard implemented:** Added `hasPersistentParcelId: false`, `isSyntheticSaleIdentifier()`, and `describePropertyIdentifier()` in `frontend/src/lib/propertyAdapters.ts`, wired into `/parcels/` and `/transactions/` so synthetic list-year/serial and pipe-delimited keys are explicitly flagged and never linked as canonical APNs.
+
+### 3. Independent Review of V13 Adams County CO (`eb7dd02`, Read-Only)
+
+- **Raw Source Inspection (`/Users/alexpark/Projects/RE-Nationwide-Backend/data/raw/adams_county_{sales,values}`):**
+  - `adams_county_values`: `954,455` rows across `190,891` unique `ACCOUNTNO`s (`5.0` tax-district rows per account); only `2` accounts have conflicting `ACCTTYPE`.
+  - `adams_county_sales`: `771,850` rows, `771,848` uniquely matched, `0` unmatched, `2` conflicting (`ACCTTYPE = None` via `generic_lookup`).
+  - **Confirmed Multi-Parcel Fix in `eb7dd02`:** `build.py` `d1` now partitions by `(county_fips, transaction_id, parcel_id)` + `txn_parcels > 1`, properly retaining and classifying `14,402` shared `recptno` receipts (`170,774` rows, `22.1%` of input rows) as `excluded_multi_parcel` instead of collapsing them to one row carrying combined price.
+- **Methodology Caveats & Open Risks for Claude:**
+  1. **Current-Use Back-Classification:** `ACCTTYPE` contains `Residential` (`848,755` / `88.9%` of rows) and non-residential classes, with **no Vacant Land class**. Unimproved residential-zoned lots developed later are back-classified as `residential=True` in historical years.
+  2. **Documentary-Fee Failures (`12,061` residential non-excluded-deed rows `>= $500`) & Missing Fiduciary Deed Exclusions:** Post-2020 samples show valid partial-interest conveyances (`salep=$850k, docfee=$42.50`), assumed-encumbrance exclusions (`$500k, docfee=$43.00`), and statutory exemptions (`docfee=0.0`), while fiduciary/corrective deeds (`PRD`: `14,648` rows, `BS`: `5,654`, `TRD`: `295`, `CD`: `314`, `GD`: `305`, `DAF`: `177`, `ASN`: `72`) are absent from `non_market: [QC, PTD, SHD, TTD, DTH, AFF, MRG, ORD]`. Also note C.R.S. § 39-13-102 exempts `<= $500` (`min_price: 500` tests `>= 500`, immaterial since `< $1,000` is excluded as `nominal_price`).
+
+### 4. Controlled Endpoint Latency Benchmark (`snap-8b62cf97eecf1956`, 1 Cold + 7 Warm)
+
+- **First-request snapshot open overhead (`Store.get()`):** `90.21 ms` -> first HTTP request `nation/1/profile`: `154.6 ms` cold, `30.7 ms` warm p50 (`35.3 ms` p95, `192.9 KiB`).
+- **Core Profiles (`/geographies/{type}/{id}/profile`):**
+  - `state/48/profile`: `31.5 ms` cold / `26.0 ms` p50 / `26.8 ms` p95 (`207.8 KiB`)
+  - `metro/12420/profile`: `27.5 ms` cold / `25.7 ms` p50 / `26.5 ms` p95 (`170.2 KiB`)
+  - `county/48453/profile`: `31.2 ms` cold / `25.7 ms` p50 / `29.9 ms` p95 (`211.4 KiB`)
+  - `county/17043/profile`: `31.3 ms` cold / `25.9 ms` p50 / `27.3 ms` p95 (`212.2 KiB`; with `?as_of=2026-12-08`: `43.6 ms` cold / `27.2 ms` p50 / `31.4 ms` p95)
+  - `county/09110/profile`: `26.1 ms` cold / `25.0 ms` p50 / `26.5 ms` p95 (`181.0 KiB`)
+  - **DuckDB vs Serialization Attribution (`county:17043`, `362` rows):** DuckDB query `12.8 ms` cold / `10.3 ms` warm p50; Python `rows()` + JSON serialization ~`15.6 ms`.
+- **Small-Area Contrast:**
+  - `/small-areas/tract/17031010100`: `163.2 ms` cold (`96.6 ms` SQL) / `118.6 ms` HTTP p50 (`66.7 ms` SQL) / `121.7 ms` p95 (`52.9 KiB`) — driven by multi-file hive scan ordered by `(metric_code, geo_id)` across ~85k tracts plus small-area provenance/hierarchy formatting (`~52 ms`).
+  - `/small-areas/zcta/78701`: `93.6 ms` cold (`63.6 ms` SQL) / `76.5 ms` HTTP p50 (`47.7 ms` SQL) / `79.6 ms` p95 (`43.8 KiB`).

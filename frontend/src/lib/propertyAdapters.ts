@@ -11,6 +11,8 @@ export interface JurisdictionAdapterSpec {
   deedHistoryMode: "full_history" | "roll_year_file" | "latest_sale_per_parcel" | "rolling_window";
   armsLengthClassification: "source_coded" | "partial" | "unclassified_roll";
   hasSqftPpsf: boolean;
+  /** False when the source omits assessor parcel identifiers or emits non-persistent sale-record IDs (e.g. CT). */
+  hasPersistentParcelId?: boolean;
   defaultState: AdapterIntegrationState;
   storageEstimate: string;
   licenseAndPii: string;
@@ -139,6 +141,7 @@ export const JURISDICTION_ADAPTERS: JurisdictionAdapterSpec[] = [
     deedHistoryMode: "full_history",
     armsLengthClassification: "unclassified_roll",
     hasSqftPpsf: false,
+    hasPersistentParcelId: false,
     defaultState: "integrated_v11",
     storageEstimate: "Live in V11 snapshot",
     licenseAndPii: "CT OPM Open Data; no persistent assessor parcel ID in raw CSV",
@@ -243,6 +246,48 @@ export function mergeLiveJurisdictions(liveRows: PropertyStatusJurisdiction[] = 
     });
   }
   return out;
+}
+
+export interface PropertyIdentifierSemantics {
+  displayId: string;
+  isPersistentParcel: boolean;
+  label: string;
+  warning: string | null;
+}
+
+/**
+ * Detect synthetic sale-record identifiers (such as CT `listyear-serial` or pipe-delimited `town|year|serial`)
+ * that must never be treated as persistent assessor parcel identifiers (APNs).
+ */
+export function isSyntheticSaleIdentifier(id: string | null | undefined, jurisdictionGroup?: string | null): boolean {
+  const cleanId = (id ?? "").trim();
+  const group = (jurisdictionGroup ?? "").trim().toLowerCase();
+  if (!cleanId) return true;
+  if (group === "ct" || group === "property_ct" || group.includes("connecticut")) return true;
+  if (cleanId.includes("|") || cleanId.startsWith("synth:")) return true;
+  // Town-scoped grand-list year + serial numbers (e.g. "2004-40024") collide across towns without a town prefix.
+  if (/^(19|20)\d{2}-\d{3,7}$/.test(cleanId)) return true;
+  return false;
+}
+
+/** Label an identifier safely so synthetic sale keys cannot pass as persistent property APNs. */
+export function describePropertyIdentifier(id: string | null | undefined, jurisdictionGroup?: string | null): PropertyIdentifierSemantics {
+  const cleanId = (id ?? "").trim() || "Unavailable";
+  if (isSyntheticSaleIdentifier(cleanId, jurisdictionGroup)) {
+    return {
+      displayId: cleanId,
+      isPersistentParcel: false,
+      label: `Synthetic sale-record ID ${cleanId}`,
+      warning:
+        "Synthetic or composite sale identifier — not a persistent assessor parcel number (APN) and unsafe for cross-town or longitudinal parcel joins.",
+    };
+  }
+  return {
+    displayId: cleanId,
+    isPersistentParcel: true,
+    label: `Parcel ${cleanId}`,
+    warning: null,
+  };
 }
 
 export interface PriceSemanticRow {

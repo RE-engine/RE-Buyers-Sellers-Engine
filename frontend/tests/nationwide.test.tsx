@@ -15,7 +15,7 @@ import { VirtualTable } from "@/components/VirtualTable";
 import { flagText, formatObservationValue, formatValue, GEO_TYPE_LABEL, missingReasonText, productName, sourceName } from "@/lib/format";
 import { NATIONWIDE_SOURCE_REGISTRY } from "@/lib/nationwideCatalog";
 import { buildGeoBreadcrumbs, GEO_HIERARCHY_LEVELS, geoHrefForExtendedKey } from "@/lib/geoHierarchy";
-import { mergeLiveJurisdictions } from "@/lib/propertyAdapters";
+import { describePropertyIdentifier, isSyntheticSaleIdentifier, JURISDICTION_ADAPTERS, mergeLiveJurisdictions } from "@/lib/propertyAdapters";
 import { parseExtendedGeo, parseGeo } from "@/lib/selection";
 import { filterSmallAreaByAsOf, inferSmallAreaSource, smallAreaLatestToObservation, smallAreaSeriesToSegments } from "@/lib/smallAreas";
 import { bboxIntersects, bboxOfGeometry, REGION_BOUNDS, simplifyGeometry } from "@/maps/geometryScale";
@@ -437,6 +437,16 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
     expect(flagText("nmdb_5pct_sample")).toContain("5% credit-bureau sample");
     expect(flagText("not_sale_price")).toContain("not all-buyer recorded sale price");
     expect(flagText("workplace_based")).toContain("not resident labor force");
+
+    const ctAdapter = JURISDICTION_ADAPTERS.find((j) => j.id === "ct");
+    expect(ctAdapter?.hasPersistentParcelId).toBe(false);
+    expect(isSyntheticSaleIdentifier("2004-40024")).toBe(true);
+    expect(isSyntheticSaleIdentifier("Hartford|2004|40024")).toBe(true);
+    expect(isSyntheticSaleIdentifier("0001-0005", "ct")).toBe(true);
+    expect(isSyntheticSaleIdentifier("0001-0005", "dc")).toBe(false);
+    expect(describePropertyIdentifier("2004-40024", "ct").isPersistentParcel).toBe(false);
+    expect(describePropertyIdentifier("2004-40024", "ct").label).toContain("Synthetic sale-record ID");
+    expect(describePropertyIdentifier("0001-0005", "dc").label).toBe("Parcel 0001-0005");
   });
 
   it("scales dynamically across live, prepared V10, and newly added jurisdictions with 5-way price semantics", () => {

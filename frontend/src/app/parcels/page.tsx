@@ -9,6 +9,7 @@ import { MetricCard } from "@/components/MetricCard";
 import { PropertyArchitecturePanel } from "@/components/PropertyArchitecturePanel";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { VirtualTable } from "@/components/VirtualTable";
+import { describePropertyIdentifier } from "@/lib/propertyAdapters";
 import { US_STATE_NAMES } from "@/lib/geoHierarchy";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
@@ -103,22 +104,33 @@ export default function ParcelExplorerPage() {
       )}
 
       {jurisdictions.some((j) => j.group === "ct") && (
-        <Notice kind="info" title="Connecticut OPM Sales Limitation: No Persistent Parcel ID">
+        <Notice kind="info" title="Connecticut OPM Sales Limitation: Synthetic IDs &amp; Parcel Collision Guard">
           Connecticut statewide OPM sales (`property_ct`, 9 planning regions `09110–09190`) include no assessor parcel identifier in the source CSV.
-          Records are keyed by `town|listyear|serialnumber` without parcel roll linkage (`property_parcels = 0` and turnover omitted), so town-level
-          re-recordings across serial numbers cannot be deduplicated by APN and incomplete town reporting years are flagged (`incomplete_town_reporting`).
+          Event key <code>transaction_id</code> (<code>town|listyear|serialnumber</code>) is unique across all <code>1,188,996</code> CT rows, whereas synthetic{" "}
+          <code>parcel_id</code> (<code>listyear-serialnumber</code>) omits town and collides across up to <code>150</code> towns statewide (<code>202,367</code>{" "}
+          <code>(county_fips, parcel_id)</code> planning-region pairs). Downstream code must never treat synthetic sale IDs as persistent property APNs (
+          <code>property_parcels = 0</code>; town re-recordings remain unlinked and incomplete town years are flagged <code>incomplete_town_reporting</code>).
         </Notice>
       )}
 
-      {selectedParcel && (
-        <div className="panel px-3 py-2">
-          <GeoBreadcrumbs
-            geoType="parcel"
-            geoId={selectedParcel.parcel_id}
-            geoName={`Parcel ${selectedParcel.parcel_id} (${selectedParcel.jurisdiction_name})`}
-          />
-        </div>
-      )}
+      {selectedParcel && (() => {
+        const idInfo = describePropertyIdentifier(selectedParcel.parcel_id, selectedParcel.jurisdiction_name);
+        return (
+          <div className="panel px-3 py-2 space-y-1.5">
+            {idInfo.isPersistentParcel ? (
+              <GeoBreadcrumbs
+                geoType="parcel"
+                geoId={selectedParcel.parcel_id}
+                geoName={`${idInfo.label} (${selectedParcel.jurisdiction_name})`}
+              />
+            ) : (
+              <p className="text-xs font-semibold text-warn">
+                {idInfo.label} ({selectedParcel.jurisdiction_name}) — {idInfo.warning}
+              </p>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Search Form (Disabled when backend reports aggregate-only 403 mode) */}
       <section className="panel p-4 space-y-3" aria-label="Parcel search">

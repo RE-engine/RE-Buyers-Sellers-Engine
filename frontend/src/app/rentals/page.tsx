@@ -74,7 +74,7 @@ export default function RentalsIntelligencePage() {
       : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Nationwide Rental Market Intelligence</h1>
@@ -163,7 +163,7 @@ export default function RentalsIntelligencePage() {
 
       {/* Historical Rent Trend + Nationwide Distribution */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="panel p-3 space-y-2">
+        <section className="panel p-3 space-y-2 min-w-0 overflow-x-hidden">
           <h2 className="panel-title">Historical Median Gross Rent Trend ({GEO_TYPE_LABEL[activeGeo.type]})</h2>
           <Async state={rentSeries} empty="No historical ACS B25064 rent series for this market.">
             {(env) => (
@@ -176,7 +176,7 @@ export default function RentalsIntelligencePage() {
           </Async>
         </section>
 
-        <section className="panel p-3 space-y-2">
+        <section className="panel p-3 space-y-2 min-w-0 overflow-x-hidden">
           <h2 className="panel-title">Nationwide Distribution of Median Gross Rent ({GEO_TYPE_LABEL[rankGeo]})</h2>
           <ServerDistributionPanel
             metric="acs_median_gross_rent"
@@ -196,8 +196,8 @@ export default function RentalsIntelligencePage() {
       <section className="panel overflow-hidden" aria-label="Gross rent rankings">
         <div className="panel-header">
           <h2 className="panel-title">Cross-Market Gross Rent Rankings (Cap-Code Aware)</h2>
-          <div className="flex flex-wrap gap-2 text-xs">
-            <select className="control-input py-1" aria-label="Ranking geography" value={rankGeo} onChange={(e) => setRankGeo(e.target.value as typeof rankGeo)}>
+          <div className="flex flex-wrap gap-2 text-xs min-w-0">
+            <select className="control-input py-1 max-w-full min-w-0" aria-label="Ranking geography" value={rankGeo} onChange={(e) => setRankGeo(e.target.value as typeof rankGeo)}>
               <option value="metro">Metros</option>
               <option value="county">Counties</option>
               <option value="state">States</option>
@@ -208,12 +208,12 @@ export default function RentalsIntelligencePage() {
                 maxLength={2}
                 placeholder="State FIPS"
                 aria-label="Filter county rankings by state FIPS"
-                className="control-input py-1 w-24 tabular"
+                className="control-input py-1 w-24 tabular max-w-full"
                 value={stateFilter}
                 onChange={(e) => setStateFilter(e.target.value.replace(/[^\d]/g, ""))}
               />
             )}
-            <select className="control-input py-1" aria-label="Sort order" value={rankOrder} onChange={(e) => setRankOrder(e.target.value as typeof rankOrder)}>
+            <select className="control-input py-1 max-w-full min-w-0" aria-label="Sort order" value={rankOrder} onChange={(e) => setRankOrder(e.target.value as typeof rankOrder)}>
               <option value="desc">Highest rent first</option>
               <option value="asc">Lowest rent first</option>
             </select>

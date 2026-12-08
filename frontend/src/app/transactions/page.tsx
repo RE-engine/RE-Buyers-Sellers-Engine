@@ -114,6 +114,16 @@ export default function PropertyTransactionsPage() {
         </Notice>
       )}
 
+      {((summaryTargetType === "state" && summaryTargetId === "09") ||
+        (summaryTargetType === "county" && (summaryTargetId ?? "").startsWith("09")) ||
+        (summaryTargetType === "tract" && (summaryTargetId ?? "").startsWith("09"))) && (
+        <Notice kind="info" title="Connecticut Identifier Safeguard: Event Key vs. Synthetic Parcel ID">
+          CT OPM records have unique transaction keys (<code>town|listyear|serialnumber</code>), but synthetic <code>parcel_id</code> values (
+          <code>listyear-serial</code>) omit town and collide across towns inside planning regions (<code>09110–09190</code>). Aggregate statistics dedup
+          within <code>jurisdiction</code> (town), and synthetic IDs are never linked as persistent property parcels.
+        </Notice>
+      )}
+
       <div className="panel p-4 space-y-3">
         <GeoBreadcrumbs geoType={activeGeo.type} geoId={activeGeo.id} geoName={allObs[0]?.geo_name} />
         <div className="flex flex-wrap items-end gap-3 pt-1">

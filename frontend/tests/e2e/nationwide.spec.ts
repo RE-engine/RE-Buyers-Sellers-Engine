@@ -82,7 +82,7 @@ test.describe("Nationwide platform workflows across diverse U.S. regions", () =>
     await page.goto("/parcels/");
     await expect(page.getByText(/Owner names, mailing addresses, phone numbers/i)).toBeVisible();
     await expect(page.getByText(/Authorized Parcel Rolls Active \(12 Jurisdictions\)/i)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/Connecticut OPM Sales Limitation: No Persistent Parcel ID/i)).toBeVisible();
+    await expect(page.getByText(/Connecticut OPM Sales Limitation: Synthetic IDs & Parcel Collision Guard/i)).toBeVisible();
 
     await page.goto("/explore/?geo=region:3&tab=housing");
     await expect(page.getByText(/Census New-Home Construction/i)).toBeVisible({ timeout: 15_000 });
