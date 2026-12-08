@@ -207,6 +207,27 @@ hmda:
   national:
     2024: {dataset: one_year, url: "https://files.ffiec.cfpb.gov/static-data/one-year/2024/2024_public_lar_one_year_csv.zip",
            member: 2024_public_lar_one_year_csv.csv}
+    # 2018-2023: pinned and checked on 2026-12-08 without downloading (HEAD for size and Last-Modified; the ZIP central
+    # directory and the first 2 MB of each member read by HTTP range): one CSV member each (2023 also carries a
+    # 233-byte __MACOSX resource fork, which the reader ignores), 99 columns, every required column present (open-end
+    # spelled with underscores, as in 2024), first row of the stated activity year. Member names differ by year and
+    # are copied exactly. No One Year file exists for 2018 (404); the Three Year file is the frozen 2018 release and
+    # includes later resubmissions, so 2018->2019 growth is flagged endpoints_from_different_files. Not fetched until
+    # owner decision 8 (add 2018-2023 one year at a time) sets approved: true on a year. Download size and
+    # uncompressed member: 2018 828 MB / 5.9 GB, 2019 985 MB / 6.8 GB, 2020 1.47 GB / 10.0 GB, 2021 1.52 GB / 10.2 GB,
+    # 2022 890 MB / 6.1 GB, 2023 630 MB / 4.4 GB (about 6.3 GB raw for all six; the slim extracts are cached).
+    2018: {dataset: three_year, approved: false, decision: "8", url: "https://files.ffiec.cfpb.gov/static-data/three-year/2018/2018_public_lar_three_year_csv.zip",
+           member: 2018_public__lar_three_year.csv}
+    2019: {dataset: one_year, approved: false, decision: "8", url: "https://files.ffiec.cfpb.gov/static-data/one-year/2019/2019_public_lar_one_year_csv.zip",
+           member: 2019_public_lar_one_year.csv}
+    2020: {dataset: one_year, approved: false, decision: "8", url: "https://files.ffiec.cfpb.gov/static-data/one-year/2020/2020_public_lar_one_year_csv.zip",
+           member: 2020_public_lar_one_year.csv}
+    2021: {dataset: one_year, approved: false, decision: "8", url: "https://files.ffiec.cfpb.gov/static-data/one-year/2021/2021_public_lar_one_year_csv.zip",
+           member: 2021_public_lar_one_year_csv.csv}
+    2022: {dataset: one_year, approved: false, decision: "8", url: "https://files.ffiec.cfpb.gov/static-data/one-year/2022/2022_public_lar_one_year_csv.zip",
+           member: 2022_public_lar_one_year_csv.csv}
+    2023: {dataset: one_year, approved: false, decision: "8", url: "https://files.ffiec.cfpb.gov/static-data/one-year/2023/2023_public_lar_one_year_csv.zip",
+           member: 2023_public_lar_one_year_csv.csv}
 
 bls_laus:
   # BLS Public Data API v2 (LAUS, not seasonally adjusted). Without BLS_API_KEY: every state plus the sample markets,

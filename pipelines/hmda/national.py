@@ -53,8 +53,13 @@ def state_fips(code: str) -> str | None:
 COLUMNS = {"state": "VARCHAR", "county": "VARCHAR", "occupancy": "VARCHAR", "income": "DOUBLE", "amount": "DOUBLE", "age": "VARCHAR"}
 
 
+def _resource_fork(name: str) -> bool:
+    """macOS archive metadata (the 2023 One Year ZIP carries __MACOSX/._<member>, 233 bytes): never data."""
+    return name.startswith("__MACOSX/") or name.rsplit("/", 1)[-1].startswith("._")
+
+
 def _member(z: zipfile.ZipFile, member: str) -> zipfile.ZipInfo:
-    names = [i for i in z.infolist() if not i.is_dir()]
+    names = [i for i in z.infolist() if not i.is_dir() and not _resource_fork(i.filename)]
     if [i.filename for i in names] != [member]:
         raise ValueError(f"expected exactly one member {member!r}, found {[i.filename for i in names][:5]}")
     return names[0]

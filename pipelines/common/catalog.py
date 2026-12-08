@@ -115,7 +115,8 @@ def _hmda(cfg: dict) -> list[SourceSpec]:
         [SourceSpec(source_id="hmda", release_id=f"lar_{y}_national_{n['dataset']}", url=n["url"], terms_url=cfg["terms_url"],
                     required_members=[n["member"]],
                     attributes={"kind": "hmda_lar_national", "year": int(y), "dataset": n["dataset"], "member": n["member"]})
-         for y, n in sorted((cfg.get("national") or {}).items())]
+         for y, n in sorted((cfg.get("national") or {}).items())
+         if n.get("approved", True) is True]  # approved: false = pinned and checked, not fetched until the owner decides
 
 
 def _bls(cfg: dict) -> list[SourceSpec]:

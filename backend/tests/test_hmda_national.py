@@ -141,3 +141,26 @@ def test_catalog_pins_the_2024_national_file_and_validation_runs_the_checks(tmp_
     bad = mk("hmda", spec.release_id, zipped([nrow("48001").replace("2024,", "2023,", 1)]), suffix=".zip")
     r = validate_release(bad, spec, tmp_path)
     assert r.status == "quarantined" and "activity year" in r.errors[0]
+
+
+def test_historical_national_files_are_pinned_but_not_fetched_until_approved():
+    import yaml
+
+    from pipelines.common.catalog import _hmda, all_specs
+    cfg = yaml.safe_load(open("configs/catalog.yaml"))["hmda"]
+    pinned = {y: n for y, n in cfg["national"].items() if y < 2024}
+    assert sorted(pinned) == [2018, 2019, 2020, 2021, 2022, 2023]
+    assert all(n["approved"] is False and n["decision"] == "8" and n["url"].startswith("https://files.ffiec.cfpb.gov/")
+               for n in pinned.values())
+    active = {s.attributes["year"] for s in _hmda(cfg) if s.attributes["kind"] == "hmda_lar_national"}
+    assert active == {2024}
+    assert not [s for s in all_specs() if s.attributes.get("kind") == "hmda_lar_national" and s.attributes["year"] < 2024]
+    approved = dict(cfg, national={2023: dict(pinned[2023], approved=True)})
+    assert [s.release_id for s in _hmda(approved) if "national" in s.release_id] == ["lar_2023_national_one_year"]
+
+
+def test_macos_resource_fork_members_are_ignored(tmp_path, mk):
+    m = mk("hmda", "fork", zipped(ROWS, extra={f"__MACOSX/._{MEMBER}": "\x00\x05\x16\x07"}), suffix=".zip")
+    assert national.payload_errors(tmp_path / m.artifact_path, MEMBER, 2024) == []
+    two = mk("hmda", "two", zipped(ROWS, extra={"other.csv": "x"}), suffix=".zip")
+    assert "expected exactly one member" in national.payload_errors(tmp_path / two.artifact_path, MEMBER, 2024)[0]
