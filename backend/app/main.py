@@ -1,5 +1,6 @@
 """FastAPI application. Run locally (loopback only): uv run python -m backend.app.main"""
 import json
+import logging
 import os
 import time
 from pathlib import Path
@@ -172,8 +173,27 @@ def create_app(data_dir: Path | None = None, ui_dir: Path | None = None) -> Fast
 
 app = create_app()
 
+
+def _warm_indices(store: Store) -> None:
+    """Build the current snapshot's county and metro index tables in the background so the first profile or map request
+    does not pay the ~1.1-1.4 s build (the tables are cached per immutable snapshot; requests share the build)."""
+    from backend.app.analytics import indices as ix
+    try:
+        sid = store.current()
+        if sid:
+            snap = store.get(sid)
+            for geo_type in ("metro", "county"):
+                ix.table(snap.snapshot_id, snap.cursor(), geo_type, None)
+    except Exception:  # warming is an optimisation; the request path builds and reports errors itself
+        logging.getLogger(__name__).exception("index warm-up failed")
+
+
 if __name__ == "__main__":
+    import threading
+
     import uvicorn
+
+    threading.Thread(target=_warm_indices, args=(app.state.store,), name="warm-indices", daemon=True).start()
 
     # Loopback by default; remote exposure needs an explicit RE_HOST (decision 0001 §8).
     uvicorn.run("backend.app.main:app", host=os.environ.get("RE_HOST", "127.0.0.1"), port=int(os.environ.get("RE_PORT", "8000")))
