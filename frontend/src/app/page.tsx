@@ -141,7 +141,7 @@ function PillarRow({ label, obs, extra }: { label: string; obs?: Observation; ex
             </span>
           )}
         </div>
-        <div className="shrink-0 text-right">
+        <div className={`${obs ? "shrink-0" : "min-w-0"} text-right`}>
           <span
             className={`text-sm font-semibold tabular ${obs?.value === null || obs === undefined ? "text-na" : "text-ink"}`}
             title={obs ? undefined : "No observation for this geography in the snapshot. Some sources are published only for counties or metro areas; select one to localize."}
