@@ -358,3 +358,22 @@ def test_metric_in_data_but_not_in_catalog_is_not_served(tmp_path):
     c = TestClient(create_app(tmp_path))
     for path in ("/observations", "/rankings", "/map/county", "/coverage"):
         err(c.get(f"{API}{path}", params={"metric": "uncatalogued_code"}), 404, "unknown_metric")
+
+
+def test_coverage_diagnostics_by_source_and_vintage(api):
+    c, sid = api
+    r = c.get("/api/v1/coverage/diagnostics")
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert d["sources"], "every ingested source has a row"
+    for s in d["sources"]:
+        assert s["observations"] >= s["missing_observations"] >= s["suppressed_observations"] >= 0
+        assert sum(s["missing_by_reason"].values()) <= s["missing_observations"]
+        for v in s["boundary_vintages"]:  # a vintage's coverage is measured against that vintage's own geography list
+            assert v["coverage_share"] is None or 0 <= v["coverage_share"] <= 1
+            assert v["geographies_with_value_latest"] <= v["geographies_with_value"]
+        assert s["headline_vintage"] in {v["geo_vintage"] for v in s["boundary_vintages"]}
+        assert set(s["usage"]) >= {"category", "status", "credentials", "commercial_use", "redistribution"}
+    present = {s["source_id"] for s in d["sources"]}
+    assert all(a["source_id"] not in present for a in d["not_in_snapshot"])
+    assert c.get("/api/v1/coverage/diagnostics").json() == r.json()  # cached per immutable snapshot

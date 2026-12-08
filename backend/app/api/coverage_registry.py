@@ -6,6 +6,7 @@ geographic support (a type the engine can key), data availability (areas with a 
 (CV grades) and usability (category, credentials, terms). No series is reported as complete unless its latest
 release has a value for every area in its universe.
 """
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 
@@ -151,3 +152,93 @@ def jurisdictions(snap: Snap, status: Code = None, disclosure: Code = None):
         "disclosure_basis 'secondary' means the state's disclosure status comes from common industry lists, not a statute read here.",
         "access no_license_stated, login_required, interactive_only or http_403 is not integrated: public availability is not permission.",
         "nondisclosure_alternatives are published indexes, appraisals, survey estimates and loan records: none is a recorded sale price."])
+
+
+_DIAG_TOTALS = """
+SELECT source_id, geo_type, count(*) AS observations, count(*) FILTER (WHERE value IS NULL) AS missing_observations,
+       count(*) FILTER (WHERE missing_reason = 'suppressed_by_source') AS suppressed_observations,
+       count(*) FILTER (WHERE value IS NOT NULL AND observation_type <> 'observed') AS derived_observations,
+       count(*) FILTER (WHERE list_contains(quality_flags, 'cv:reliable')) AS cv_reliable,
+       count(*) FILTER (WHERE list_contains(quality_flags, 'cv:use_caution')) AS cv_use_caution,
+       count(*) FILTER (WHERE list_contains(quality_flags, 'cv:unreliable')) AS cv_unreliable,
+       min(period_end) FILTER (WHERE value IS NOT NULL) AS earliest_period_end,
+       max(period_end) FILTER (WHERE value IS NOT NULL) AS latest_period_end,
+       min(published_at) AS first_published_at, max(published_at) AS latest_published_at,
+       count(DISTINCT release_id) AS releases
+FROM observations GROUP BY 1, 2 ORDER BY 1, 2"""
+_DIAG_REASONS = """SELECT source_id, geo_type, missing_reason, count(*) FROM observations
+WHERE value IS NULL AND missing_reason IS NOT NULL GROUP BY ALL ORDER BY ALL"""
+# Coverage per boundary vintage: a geography counts once per vintage; "latest" is the vintage's newest period with a value.
+_DIAG_VINTAGES = """
+WITH g AS (SELECT source_id, geo_type, geo_vintage, geo_id, max(period_end) FILTER (WHERE value IS NOT NULL) AS last_value
+           FROM observations GROUP BY ALL),
+v AS (SELECT *, max(last_value) OVER (PARTITION BY source_id, geo_type, geo_vintage) AS vintage_latest FROM g)
+SELECT v.source_id, v.geo_type, v.geo_vintage, any_value(u.n) AS expected_geographies,
+       count(*) FILTER (WHERE last_value IS NOT NULL) AS geographies_with_value,
+       count(*) FILTER (WHERE last_value = vintage_latest) AS geographies_with_value_latest, max(vintage_latest) AS latest_period_end
+FROM v LEFT JOIN (SELECT geo_type, geo_vintage, count(DISTINCT geo_id) AS n FROM geographies GROUP BY 1, 2) u
+     ON u.geo_type = v.geo_type AND u.geo_vintage = v.geo_vintage
+GROUP BY 1, 2, 3 ORDER BY 1, 2, 3"""
+
+
+def _share(n, d):
+    return round(n / d, 4) if d else None
+
+
+def _diagnostics(cur) -> list[dict]:
+    totals = rows(cur, _DIAG_TOTALS, [])
+    reasons: dict[tuple, dict] = {}
+    for s, g, reason, n in cur.execute(_DIAG_REASONS).fetchall():
+        reasons.setdefault((s, g), {})[reason] = n
+    vint: dict[tuple, list] = {}
+    for r in rows(cur, _DIAG_VINTAGES, []):
+        r["coverage_share"] = _share(r["geographies_with_value"], r["expected_geographies"])
+        r["coverage_share_latest"] = _share(r["geographies_with_value_latest"], r["expected_geographies"])
+        vint.setdefault((r.pop("source_id"), r.pop("geo_type")), []).append(r)
+    for t in totals:
+        key = (t["source_id"], t["geo_type"])
+        vs = vint.get(key, [])
+        # headline vintage: the one carrying the newest period, then the most geographies with a value
+        head = max(vs, key=lambda v: (v["latest_period_end"] or date.min, v["geographies_with_value"]), default={})
+        t.update({"headline_vintage": head.get("geo_vintage"), "expected_geographies": head.get("expected_geographies"),
+                  "geographies_with_value": head.get("geographies_with_value"),
+                  "geographies_with_value_latest": head.get("geographies_with_value_latest"),
+                  "coverage_share": head.get("coverage_share"), "coverage_share_latest": head.get("coverage_share_latest"),
+                  "boundary_vintages": vs, "missing_by_reason": reasons.get(key, {})})
+        graded = t["cv_reliable"] + t["cv_use_caution"] + t["cv_unreliable"]
+        t["reliability"] = "not_graded" if not graded else "mostly_unreliable" if t["cv_unreliable"] * 2 > graded else "graded"
+    return totals
+
+
+_DIAG_CACHE: dict[str, list[dict]] = {}
+
+
+@router.get("/diagnostics")
+def diagnostics(snap: Snap):
+    """Nationwide coverage diagnostics by source and geography type: expected and actual geographies, periods, missing
+    and suppressed observations by reason, CV reliability grades, publication dates, boundary vintages, usage terms and
+    whether each registered source is in the snapshot. Per-metric detail is in /coverage/registry."""
+    data = _DIAG_CACHE.get(snap.snapshot_id)
+    if data is None:  # snapshots are immutable: computed once per snapshot
+        data = _DIAG_CACHE[snap.snapshot_id] = _diagnostics(snap.cursor())
+    reg = _sources()
+    present = {r["source_id"] for r in data}
+    out = [{**r, "usage": {k: reg.get(r["source_id"], {}).get(k) for k in
+                           ("category", "status", "credentials", "cost", "commercial_use", "redistribution", "access")}}
+           for r in data]
+    absent = [{"source_id": k, "status": v.get("status"), "category": v.get("category"), "credentials": v.get("credentials"),
+               "geography": v.get("geography"), "history": v.get("history")}
+              for k, v in sorted(reg.items()) if k not in present and k != "geography"]
+    return Envelope(snapshot_id=snap.snapshot_id, data={"sources": out, "not_in_snapshot": absent}, notes=[
+        "Coverage is measured per boundary vintage (boundary_vintages) against that vintage's geography list, which "
+        "includes Puerto Rico and territories where the build lists them. The headline fields repeat the vintage that "
+        "carries the newest period. coverage_share = geographies with any value / expected; coverage_share_latest counts "
+        "only geographies with a value in that vintage's newest period (for ACS counties the newest period is 1-year, "
+        "published only for areas of 65,000 or more).",
+        "Missing values are null with a reason, never zero. suppressed_by_source is a publisher suppression; "
+        "incomplete_members means a metro aggregate lacked a member county; not_published means the publisher has no "
+        "value (for example ACS 1-year below 65,000 population).",
+        "cv_* count observations graded by coefficient of variation (reliable under 15%, use_caution 15-30%, unreliable "
+        "over 30%); reliability summarises those grades and is not_graded for sources without MOEs.",
+        "not_in_snapshot lists registered sources without observations here, with the status that explains why "
+        "(gated, documented, rejected, or waiting for a credential). Refresh status per source: /data/freshness."])

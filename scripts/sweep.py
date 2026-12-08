@@ -69,7 +69,7 @@ def requests(geos: list[tuple[str, str]], snapshot: str) -> list[tuple[str, dict
 
 def small_area_requests(cur) -> list[tuple[str, dict]]:
     """Small-area and coverage-registry routes for one Travis County area of each type (none before transform v6)."""
-    out = [("/coverage/sources", {}), ("/coverage/registry", {"geo_type": "tract"}), ("/small-areas/types", {}),
+    out = [("/coverage/sources", {}), ("/coverage/diagnostics", {}), ("/coverage/registry", {"geo_type": "tract"}), ("/small-areas/types", {}),
            ("/small-areas/geographies", {"geo_type": "tract", "county": "48453", "limit": 20}),
            ("/small-areas/geographies", {"geo_type": "zcta", "county": "48453"}),
            ("/small-areas/near", {"geo_type": "tract", "lat": 30.27, "lon": -97.74, "radius_miles": 3}),
