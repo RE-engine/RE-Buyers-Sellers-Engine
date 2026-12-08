@@ -7,7 +7,14 @@ import shapefile
 
 from pipelines.geography.aggregate import CrosswalkNotApproved, aggregate_members, apply_crosswalk
 from pipelines.geography.boundaries import shapefile_zip_to_geojson
-from pipelines.geography.keys import GeographyError, canonical_acs_geo, county_geoid, key, normalize_geoid, parse_acs_geo_id
+from pipelines.geography.keys import (
+    GeographyError,
+    canonical_acs_geo,
+    county_geoid,
+    key,
+    normalize_geoid,
+    parse_acs_geo_id,
+)
 from pipelines.geography.reference import parse_delineation, series_breaks
 
 

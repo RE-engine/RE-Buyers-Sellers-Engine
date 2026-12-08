@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from backend.app.services.store import Store  # noqa: E402
-from pipelines.bls.laus import metro_principal_state  # noqa: E402
+from backend.app.services.store import Store
+from pipelines.bls.laus import metro_principal_state
 
 ROOT = Path(__file__).resolve().parents[1]
 

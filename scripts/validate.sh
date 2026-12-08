@@ -20,6 +20,7 @@ step() {  # name, command...
 
 step "lockfile matches pyproject" uv lock --check
 step "python environment" uv sync --frozen --quiet
+step "lint" uv run ruff check .
 step "backend tests" uv run pytest -q
 step "frontend install" npm --prefix frontend ci --no-fund --no-audit --silent
 step "typecheck" npm --prefix frontend run --silent typecheck

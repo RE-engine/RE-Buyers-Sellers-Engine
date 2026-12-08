@@ -1,8 +1,8 @@
 """One background refresh at a time inside the API process (POST /api/v1/data/refresh)."""
 import fcntl
 import threading
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from backend.app.services.jobs import JobStore
 from pipelines.common.snapshot import current_snapshot

@@ -13,7 +13,7 @@ import os
 import shutil
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -152,7 +152,7 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         timings["load"] = time.perf_counter() - t
         report = {
             "snapshot_id": snapshot_id, "transform_version": TRANSFORM_VERSION,
-            "built_at": datetime.now(timezone.utc).isoformat(), "rows_by_source": counts,
+            "built_at": datetime.now(UTC).isoformat(), "rows_by_source": counts,
             "boundaries": boundaries, "boundary_attribution": ATTRIBUTION, "series_breaks": len(breaks),
             "timings_seconds": {k: round(v, 2) for k, v in timings.items()}, "transforms": summary,
         }

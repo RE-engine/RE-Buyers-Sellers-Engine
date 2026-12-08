@@ -466,7 +466,7 @@ def investigate_housing_premium(
     for r in candidates:
         by_mkt.setdefault(r[market_col], []).append(r)
     usable = []
-    for mkt, mrows in by_mkt.items():
+    for mrows in by_mkt.values():
         if len(mrows) < min_districts_per_market:
             excluded["small_market_lt_min"] += len(mrows)
         else:

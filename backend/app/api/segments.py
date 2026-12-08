@@ -75,8 +75,8 @@ def geography_segment(snap: Snap, geo_type: SegGeo, geo_id: str, as_of: AsOf = N
     geo_id = check_geo(geo_type, geo_id)
     cur = snap.cursor()
     zc = [f"z_{f}" for f, _ in FEATURES]
-    me = rows(cur, f"SELECT s.*, g.name FROM segments s LEFT JOIN geographies g USING (geo_type, geo_id, geo_vintage) "
-                   f"WHERE s.geo_type = ? AND s.geo_id = ?", [geo_type, geo_id])
+    me = rows(cur, "SELECT s.*, g.name FROM segments s LEFT JOIN geographies g USING (geo_type, geo_id, geo_vintage) "
+                   "WHERE s.geo_type = ? AND s.geo_id = ?", [geo_type, geo_id])
     if not me:
         raise ApiError(404, "no_segment", f"{geo_type} {geo_id} has no segment: a feature is missing in {run['release_id']}")
     m = me[0]

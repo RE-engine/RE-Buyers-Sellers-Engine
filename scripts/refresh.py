@@ -12,8 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pipelines.common.catalog import all_specs, select  # noqa: E402
-from pipelines.refresh import Busy, policy, refresh  # noqa: E402
+from pipelines.common.catalog import all_specs, select
+from pipelines.refresh import Busy, policy, refresh
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -16,7 +16,7 @@ HEADER = ["State", "County", "FIPS code", "Year", "Annual Change (%)", "HPI", "H
 
 
 def _scan(path: Path) -> tuple[date | None, int | None, list]:
-    updated, header_at, head = None, None, []
+    updated, head = None, []
     for i, r in enumerate(rows(path)):
         cells = [(c or "").strip() for c in r]
         if cells and cells[0].lower().startswith("last updated:"):
@@ -36,7 +36,7 @@ def payload_errors(path: Path) -> list[str]:
     """Reasons to quarantine a county workbook: unreadable, header changed, or no stated update date."""
     try:
         updated, header_at, _ = _scan(path)
-    except Exception as e:  # noqa: BLE001 - any parse failure quarantines the artifact
+    except Exception as e:  # any parse failure quarantines the artifact
         return [f"unreadable workbook: {type(e).__name__}"]
     errors = []
     if header_at is None:

@@ -13,15 +13,25 @@ import os
 import sys
 import time
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
 import numpy as np
 
 from backend.app.forecasting import ledger
-from backend.app.forecasting.backtest import (ACI_GAMMAS, Cases, adaptive_intervals, diebold_mariano, empirical_intervals, interval_score,
-                                              metrics, select_model, status, walk_forward)
+from backend.app.forecasting.backtest import (
+    ACI_GAMMAS,
+    Cases,
+    adaptive_intervals,
+    diebold_mariano,
+    empirical_intervals,
+    interval_score,
+    metrics,
+    select_model,
+    status,
+    walk_forward,
+)
 from backend.app.forecasting.targets import TARGETS, Target, build_cases
 from pipelines.build import output_dir
 from pipelines.common.snapshot import current_snapshot
@@ -177,7 +187,7 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
 
     if not evals:  # a partial ingest can have origins without any observed outcomes to evaluate
         report = {"snapshot_id": snapshot_id, "forecast_version": FORECAST_VERSION, "interval_level": LEVEL,
-                  "built_at": datetime.now(timezone.utc).isoformat(), "targets": summary, "note": "no target had evaluable history"}
+                  "built_at": datetime.now(UTC).isoformat(), "targets": summary, "note": "no target had evaluable history"}
         tmp = out / f".forecast_run.json.{os.getpid()}.tmp"
         tmp.write_text(json.dumps(report, indent=2))
         os.replace(tmp, out / "forecast_run.json")
@@ -185,7 +195,7 @@ def run(snapshot_id: str, data_dir: Path, targets: list[str] | None = None) -> d
         return report
     _write(con, "bt", cat(backtests), out / "forecast_backtests.parquet")
     _write(con, "fc", cat(forecasts), out / "forecasts.parquet")
-    built_at = datetime.now(timezone.utc).isoformat()
+    built_at = datetime.now(UTC).isoformat()
     fc = cat(forecasts)
     ledger.write(data_dir, snapshot_id, FORECAST_VERSION, {
         "target": fc["target"], "geo": np.array([f"{a}:{b}:{v}" for a, b, v in zip(fc["geo_type"], fc["geo_id"], fc["geo_vintage"])], object),

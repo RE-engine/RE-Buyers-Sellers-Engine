@@ -1,7 +1,5 @@
 """Tests for corporate expansion collection, normalization, deduplication, event study and API."""
-import json
 from datetime import date, timedelta
-from pathlib import Path
 
 import duckdb
 import numpy as np
@@ -187,7 +185,7 @@ def _panel_fixture(w):
     rng = np.random.default_rng(11)
     metros = ["12420", "19100", "26420", "38060", "12060", "39580", "20500", "16740", "24660",
               "16700", "17900", "26900", "28140", "45060", "18140", "34980", "31080", "37980", "49660", "29200"]
-    for idx, cbsa in enumerate(metros):
+    for cbsa in metros:
         level = 100.0
         for yr in range(2016, 2027):
             for q in range(1, 5):

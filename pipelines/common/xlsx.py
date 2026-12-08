@@ -4,8 +4,8 @@ Cells are placed by their A1 reference, so skipped empty cells never shift later
 are not interpreted: values come back as the stored text.
 """
 import re
-import zipfile
 import xml.etree.ElementTree as ET
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 
