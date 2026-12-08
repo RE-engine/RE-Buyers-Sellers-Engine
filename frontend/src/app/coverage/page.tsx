@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
+import { CoverageDiagnostics } from "@/components/CoverageDiagnostics";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { VirtualTable } from "@/components/VirtualTable";
 import { buildCsv, downloadCsv } from "@/lib/export";
@@ -551,6 +552,8 @@ export default function CoverageCommandCenterPage() {
           </Link>
         ))}
       </section>
+
+      <CoverageDiagnostics snapshot={sel.snapshot} />
 
       {/* Part D: Acquisition Availability vs. Integrated Snapshot Availability Breakdown */}
       <section className="panel overflow-hidden" aria-label="Acquisition availability vs integrated data separation">

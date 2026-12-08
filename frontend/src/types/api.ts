@@ -1415,3 +1415,45 @@ export interface SellerProceedsResponse {
   };
   notes: string[];
 }
+
+export interface CoverageDiagnosticsVintage {
+  geo_vintage: string;
+  expected_geographies: number | null;
+  geographies_with_value: number;
+  geographies_with_value_latest: number;
+  latest_period_end: string | null;
+  coverage_share: number | null;
+  coverage_share_latest: number | null;
+}
+
+export interface CoverageDiagnosticsRow {
+  source_id: string;
+  geo_type: string;
+  headline_vintage: string | null;
+  expected_geographies: number | null;
+  geographies_with_value: number | null;
+  geographies_with_value_latest: number | null;
+  coverage_share: number | null;
+  coverage_share_latest: number | null;
+  boundary_vintages: CoverageDiagnosticsVintage[];
+  observations: number;
+  missing_observations: number;
+  suppressed_observations: number;
+  derived_observations: number;
+  cv_reliable: number;
+  cv_use_caution: number;
+  cv_unreliable: number;
+  reliability: "graded" | "mostly_unreliable" | "not_graded";
+  earliest_period_end: string | null;
+  latest_period_end: string | null;
+  first_published_at: string | null;
+  latest_published_at: string | null;
+  releases: number;
+  missing_by_reason: Record<string, number>;
+  usage: Record<string, string | number | null>;
+}
+
+export interface CoverageDiagnostics {
+  sources: CoverageDiagnosticsRow[];
+  not_in_snapshot: { source_id: string; status: string | null; category: string | null; credentials: string | null }[];
+}

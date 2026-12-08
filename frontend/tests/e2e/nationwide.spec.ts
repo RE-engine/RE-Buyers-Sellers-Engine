@@ -7,6 +7,10 @@ test.describe("Nationwide platform workflows across diverse U.S. regions", () =>
     await expect(page.getByText(/51 \/ 51 jurisdictions|50 \/ 51 jurisdictions|52 \/ 51/)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Property Acquisition Readiness vs\. Integrated Snapshot Coverage/i)).toBeVisible();
     await expect(page.getByText(/Measured Nationwide Coverage Registry/i)).toBeVisible();
+    const diag = page.getByTestId("coverage-diagnostics");
+    await expect(diag.getByRole("rowheader").first()).toBeVisible({ timeout: 15_000 });
+    // County unemployment (BLS LAUS) is a known gap: it must be listed with its partial share, not hidden or shown as complete.
+    await expect(page.getByRole("heading", { name: /Registered sources not in this snapshot/i })).toBeVisible();
     await expect(page.getByText(/33,772/i).first()).toBeVisible({ timeout: 15_000 });
     await page.getByLabel("Filter states").fill("Alaska");
     await expect(page.getByRole("link", { name: /Alaska/i }).first()).toBeVisible();
