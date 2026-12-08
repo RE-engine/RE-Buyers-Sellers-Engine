@@ -133,7 +133,12 @@ def _bls(cfg: dict) -> list[SourceSpec]:
     else:
         chosen = [("state", s, None) for s in areas["states"]] + [("county", c, None) for c in cfg["sample_counties"]] + \
                  [("metro", m, areas["metros"][m]) for m in cfg["sample_metros"]]
-    return laus.build_specs(chosen, "national" if keyed else "sample", keyed, date.today())
+    bulk = cfg.get("bulk") or {}
+    bulk_specs = [] if bulk.get("approved") is not True else [  # owner decision: contact for BLS's User-Agent rule
+        SourceSpec(source_id="bls_laus", release_id=f"laus_bulk_{area_type}", url=bulk["base"] + name, terms_url=laus.TERMS_URL,
+                   contact_env=bulk["contact_env"], attributes={"kind": "bls_laus_bulk", "area_type": area_type})
+        for area_type, name in sorted(bulk["files"].items())]
+    return laus.build_specs(chosen, "national" if keyed else "sample", keyed, date.today()) + bulk_specs
 
 
 def _school_districts(cfg: dict) -> list[SourceSpec]:

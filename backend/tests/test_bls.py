@@ -146,3 +146,72 @@ def test_catalog_keyless_covers_states_and_samples(monkeypatch):
     ids = {s for spec in specs for s in spec.body["seriesid"]}
     assert len(ids) == (52 + 2 + 2) * 4 and len(specs) <= 25  # inside the anonymous daily limit
     assert sid("metro", "25540", "03", "09") in ids and sid("state", "72", "03") in ids
+
+
+def flat(rows: list[tuple]) -> str:
+    lines = ["series_id                     \tyear\tperiod\t       value\tfootnote_codes"]
+    lines += [f"{s}      \t{y}\t{p}\t{v:>12}\t{c}" for s, y, p, v, c in rows]
+    return "\n".join(lines) + "\n"
+
+
+def test_flat_files_are_gated_and_need_an_approved_contact(tmp_path, monkeypatch):
+    import yaml
+
+    from pipelines.common.catalog import _bls
+    from pipelines.common.download import DownloadError
+    cfg = yaml.safe_load(open("configs/catalog.yaml"))["bls_laus"]
+    monkeypatch.delenv("BLS_API_KEY", raising=False)
+    assert cfg["bulk"]["approved"] is False
+    assert not [s for s in _bls(cfg) if s.attributes["kind"] == "bls_laus_bulk"]
+    specs = [s for s in _bls(dict(cfg, bulk=dict(cfg["bulk"], approved=True))) if s.attributes["kind"] == "bls_laus_bulk"]
+    assert [s.url.rsplit("/", 1)[1] for s in specs] == ["la.data.64.County", "la.data.60.Metro"]
+    monkeypatch.delenv("BLS_CONTACT", raising=False)
+    with pytest.raises(DownloadError, match="BLS_CONTACT is not set"):
+        fetch_release(specs[0], tmp_path, client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500))))
+    monkeypatch.setenv("BLS_CONTACT", "owner@example.org")
+    seen = {}
+
+    def handler(req):
+        seen["ua"] = req.headers["user-agent"]
+        return httpx.Response(200, text=flat([(sid("county", "48453", "03"), 2026, "M10", "3.4", "P")]))
+    m = fetch_release(specs[0], tmp_path, client=httpx.Client(transport=httpx.MockTransport(handler)), backoff=0)
+    assert seen["ua"] == "re-engine/1.0 (owner@example.org)"
+    assert validate_release(m, specs[0], tmp_path).status == "valid"
+    stored = b"".join(p.read_bytes() for p in (tmp_path / "raw").rglob("*") if p.is_file())
+    assert b"owner@example.org" not in stored  # the contact goes in the request only, never in a manifest
+
+
+def test_flat_file_payload_checks(tmp_path):
+    ok = tmp_path / "ok.txt"
+    ok.write_text(flat([(sid("county", "48453", "03"), 2026, "M10", "3.4", "")]))
+    assert laus.bulk_payload_errors(ok, "county") == []
+    assert "no metro series" in laus.bulk_payload_errors(ok, "metro")[0]
+    refusal = tmp_path / "refusal.txt"
+    refusal.write_text("<html><body>Access Denied</body></html>")
+    assert "not a LAUS flat file" in laus.bulk_payload_errors(refusal, "county")[0]
+    ragged = tmp_path / "ragged.txt"
+    ragged.write_text(flat([]) + "LAUCN484530000000003\t2026\tM10\n")
+    assert "unreadable" in laus.bulk_payload_errors(ragged, "county")[0]
+
+
+def test_flat_file_transform_streams_and_newer_api_values_win(tmp_path, mk):
+    rate, travis_lf = sid("county", "48453", "03"), sid("county", "48453", "06")
+    loving = sid("county", "48301", "03")
+    micro = "LAUMC481234000000003"  # micropolitan: no geography key here
+    bulk = mk("bls_laus", "laus_bulk_county", flat([
+        (rate, 2026, "M10", "9.9", ""), (rate, 2026, "M09", "3.6", ""), (travis_lf, 2025, "M13", "700000", ""),
+        (loving, 2026, "M10", "-", ""), (loving, 2026, "M09", "2.0", "P"), (micro, 2026, "M10", "4.0", "")]),
+        {"kind": "bls_laus_bulk", "area_type": "county"}, suffix="")
+    api = mk("bls_laus", "laus_sample_001", payload({rate: [point(2026, "M10", "3.4")]}), {"kind": "bls_laus_api"}, suffix="")
+    api = api.model_copy(update={"retrieved_at": datetime(2026, 12, 7, tzinfo=UTC)})
+    summary = {}
+    con = run_transform(tmp_path, lambda w: summary.update(laus.transform([bulk, api], tmp_path, w, TITLES)))
+    assert summary["bulk_files"] == 1
+    # The newer API artifact holds the Travis rate series, so the flat file's copy of that series is not used at all.
+    assert con.execute("SELECT period_label, value FROM observations WHERE geo_id='48453' AND metric_code='bls_unemployment_rate'"
+                       ).fetchall() == [("2026-10", 3.4)]
+    assert one(con, "SELECT value FROM observations WHERE metric_code='bls_labor_force'") == (700000.0,)
+    loving_rows = dict(con.execute("SELECT period_label, coalesce(missing_reason, quality_flags::VARCHAR) FROM observations "
+                                   "WHERE geo_id='48301'").fetchall())
+    assert loving_rows["2026-10"] == "not_published" and "preliminary" in loving_rows["2026-09"]
+    assert not con.execute("SELECT 1 FROM observations WHERE geo_id LIKE '%1234%'").fetchall()

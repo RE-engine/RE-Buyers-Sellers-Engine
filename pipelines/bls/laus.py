@@ -114,51 +114,120 @@ def _period(year: int, period: str) -> tuple[date, date, str, str] | None:
     return None
 
 
+BULK_HEADER = ["series_id", "year", "period", "value", "footnote_codes"]
+
+
+def iter_bulk(path: Path):
+    """Stream a LAUS flat file line by line (bounded memory): -> (series_id, year, period, value text, footnote codes)."""
+    with path.open(encoding="utf-8", newline="") as f:
+        f.readline()
+        for line in f:
+            parts = [x.strip() for x in line.rstrip("\r\n").split("\t")]
+            if len(parts) != 5:
+                raise ValueError(f"LAUS flat file line with {len(parts)} fields: {line[:80]!r}")
+            sid, year, period, value, codes = parts
+            yield sid, int(year), period, value, {c for c in codes.replace(" ", ",").split(",") if c}
+
+
+def bulk_payload_errors(path: Path, area_type: str, sample: int = 5000) -> list[str]:
+    """Reasons to quarantine a flat file: wrong header (an HTML refusal page or another file), ragged or non-LAUS rows
+    in the first `sample` lines, or no rows of the expected area type."""
+    try:
+        with path.open(encoding="utf-8", newline="") as f:
+            head = [h.strip() for h in f.readline().split("\t")]
+        if head != BULK_HEADER:
+            return [f"not a LAUS flat file: header {head[:5]}"]
+        want, n, hits = {"county": "CN", "metro": "MT"}[area_type], 0, 0
+        for sid, *_ in iter_bulk(path):
+            if not sid.startswith("LAU") or len(sid) != 20:
+                return [f"row {n + 2}: {sid!r} is not a LAUS series id"]
+            hits += sid[3:5] == want
+            n += 1
+            if n >= sample:
+                break
+        if not hits:
+            return [f"no {area_type} series in the first {n} rows"]
+    except (UnicodeDecodeError, ValueError) as e:
+        return [f"unreadable LAUS flat file ({type(e).__name__}: {str(e)[:120]})"]
+    return []
+
+
+def _emit(w: ObservationWriter, prov: Provenance, sid: str, year: int, period: str, value_text, codes: set[str],
+          cbsa_titles: dict[str, str], summary: dict) -> bool:
+    """One LAUS value as an observation; False when the series is outside the engine's geographies or measures."""
+    try:
+        geo_type, geo_id, measure = parse_series_id(sid)
+    except ValueError:
+        return False  # micropolitan areas, divisions, cities: no compatible geography key here
+    if measure not in MEASURES:
+        return False
+    if geo_type == "metro" and geo_id not in cbsa_titles:
+        return False
+    p = _period(year, period)
+    if p is None:
+        return True
+    metric, unit = MEASURES[measure]
+    start, end, label, category = p
+    flags = ["not_seasonally_adjusted"] + (["preliminary"] if "P" in codes else []) + \
+            (["bls_metro_delineation"] if geo_type == "metro" else [])
+    try:
+        value, reason = float(value_text), None
+    except (TypeError, ValueError):  # "-" and similar: BLS publishes no value for this period
+        value, reason = None, "not_published"
+    w.add(prov, geo_type=geo_type, geo_id=geo_id, geo_vintage="cbsa2023" if geo_type == "metro" else "census",
+          metric_code=metric, category=category, period_start=start, period_end=end, period_label=label, value=value,
+          unit=unit, observation_type="observed", flags=flags, missing_reason=reason)
+    summary["rows"] += 1
+    return True
+
+
+def _label(months: list[tuple[int, int]]) -> str:
+    latest = max(months) if months else None
+    return f"laus_{latest[0]}m{latest[1]:02d}" if latest else "laus_empty"
+
+
 def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWriter, cbsa_titles: dict[str, str]) -> dict:
-    ms = sorted((m for m in manifests if m.attributes.get("kind") == "bls_laus_api"), key=lambda m: m.retrieved_at, reverse=True)
+    kinds = ("bls_laus_api", "bls_laus_bulk")
+    ms = sorted((m for m in manifests if m.attributes.get("kind") in kinds), key=lambda m: m.retrieved_at, reverse=True)
     if not ms:
         return {}
     seen: set[str] = set()
-    summary = {"series": 0, "empty_series": 0, "rows": 0, "skipped_unknown_metro": 0}
-    for m in ms:  # newest artifact first: a series held by two artifacts (sample and national scope) is used once
-        doc = json.loads((data_dir / m.artifact_path).read_text())
+    summary = {"series": 0, "empty_series": 0, "rows": 0, "skipped_unknown_metro": 0, "bulk_files": 0}
+    for m in ms:  # newest artifact first: a series held by two artifacts (API scopes or a flat file) is used once
+        path = data_dir / m.artifact_path
+        # LAUS revises past months, so every value carries one release label per artifact (its latest month, the annual
+        # average counting as December), flagged revised_each_release. The API sends no publication or Last-Modified
+        # date and a flat file's Last-Modified is kept when present: the retrieval date is the fallback upper bound.
+        if m.attributes.get("kind") == "bls_laus_bulk":
+            summary["bulk_files"] += 1
+            months = [(y, min(int(per[1:]), 12)) for _, y, per, _, _ in iter_bulk(path) if _period(y, per)]
+            prov = Provenance.of([m], _label(months), "bls_laus", ["revised_each_release"]).with_retrieval_fallback()
+            here: set[str] = set()
+            for sid, y, per, val, codes in iter_bulk(path):  # second pass streams the values
+                if sid in seen:
+                    continue
+                if _emit(w, prov, sid, y, per, val, codes, cbsa_titles, summary) and sid not in here:
+                    here.add(sid)
+                    summary["series"] += 1
+            seen |= here
+            continue
+        doc = json.loads(path.read_text())
         series = [s for s in doc["Results"]["series"] if s["seriesID"] not in seen]
-        # The label describes the whole artifact (every series in it, the annual average counting as December).
         months = [(int(d["year"]), min(int(d["period"][1:]), 12)) for s in doc["Results"]["series"] for d in s["data"]
                   if _period(int(d["year"]), d["period"])]
-        latest = max(months) if months else None
-        # One release label per artifact: the latest month it contains. LAUS revises past months, so like FHFA every
-        # value carries this vintage, flagged revised_each_release.
-        # The API sends no publication or Last-Modified date: the retrieval date is the safe upper bound.
-        prov = Provenance.of([m], f"laus_{latest[0]}m{latest[1]:02d}" if latest else "laus_empty", "bls_laus",
-                             ["revised_each_release"]).with_retrieval_fallback()
+        prov = Provenance.of([m], _label(months), "bls_laus", ["revised_each_release"]).with_retrieval_fallback()
         for s in series:
             seen.add(s["seriesID"])
             geo_type, geo_id, measure = parse_series_id(s["seriesID"])
             if measure not in MEASURES:
                 continue
-            metric, unit = MEASURES[measure]
             if geo_type == "metro" and geo_id not in cbsa_titles:
                 summary["skipped_unknown_metro"] += 1  # not a 2023 OMB metro: no compatible geography key
                 continue
-            gv = "cbsa2023" if geo_type == "metro" else "census"
             summary["series"] += 1
             if not s["data"]:
                 summary["empty_series"] += 1  # BLS: "Series does not exist" (e.g. legacy Connecticut counties)
             for d in s["data"]:
-                p = _period(int(d["year"]), d["period"])
-                if p is None:
-                    continue
-                start, end, label, category = p
                 codes = {f.get("code") for f in d.get("footnotes") or [] if f}
-                flags = ["not_seasonally_adjusted"] + (["preliminary"] if "P" in codes else []) + \
-                        (["bls_metro_delineation"] if geo_type == "metro" else [])
-                try:
-                    value, reason = float(d["value"]), None
-                except (TypeError, ValueError):  # "-" and similar: BLS publishes no value for this period
-                    value, reason = None, "not_published"
-                w.add(prov, geo_type=geo_type, geo_id=geo_id, geo_vintage=gv, metric_code=metric, category=category,
-                      period_start=start, period_end=end, period_label=label, value=value, unit=unit, observation_type="observed",
-                      flags=flags, missing_reason=reason)
-                summary["rows"] += 1
+                _emit(w, prov, s["seriesID"], int(d["year"]), d["period"], d["value"], codes, cbsa_titles, summary)
     return summary

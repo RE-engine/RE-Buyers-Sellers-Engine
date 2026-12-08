@@ -238,6 +238,20 @@ bls_laus:
   # Hartford County, 09003, in 2022; LAUS has no series for the legacy county).
   sample_counties: ["48021", "48055", "48209", "48453", "48491", "48301", "09110"]
   sample_metros: ["12420", "25540"]
+  # Keyless alternative for every county and metro: the LAUS time-series flat files (tab-delimited series_id, year,
+  # period, value, footnote_codes; same series ids and values as the API). download.bls.gov answers 403 to any
+  # request without a contact in the User-Agent (checked 2026-12-08 for la.data.64.County, la.area and the county
+  # tables), so nothing is fetched until the owner approves sending a contact: set approved: true and export
+  # BLS_CONTACT (for example an email address; never committed, added at request time only). File names follow the
+  # BLS la.txt directory listing and are confirmed by the first approved fetch: a wrong name or an HTML refusal page
+  # fails the header check and is quarantined. A series present in both the API and a flat file is taken from the
+  # newer artifact.
+  bulk:
+    approved: false
+    decision: "0001 BLS access (contact User-Agent or BLS_API_KEY)"
+    contact_env: BLS_CONTACT
+    base: "https://download.bls.gov/pub/time.series/la/"
+    files: {county: la.data.64.County, metro: la.data.60.Metro}
 
 school_districts:
   # NCES EDGE school district relationship files and CCD LEA membership (configs/intelligence/school_district_sources.yaml).

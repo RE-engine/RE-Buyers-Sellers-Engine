@@ -108,6 +108,13 @@ def fetch_release(
             headers = {**headers, spec.key_header: f"Bearer {secret}"}
     elif spec.method == "POST" and spec.key_env and spec.key_field:
         secret = os.environ.get(spec.key_env) or None
+    ua = {}
+    if spec.contact_env:
+        contact = os.environ.get(spec.contact_env) or None
+        if contact is None:
+            raise DownloadError(f"{spec.source_id}/{spec.release_id}: {spec.contact_env} is not set (owner-approved contact "
+                                "for the publisher's User-Agent rule)")
+        ua = {"User-Agent": f"re-engine/1.0 ({contact})"}
     if spec.attributes.get("fetcher"):
         try:
             return _fetch_paged(spec, data_dir, release_dir, client)
@@ -120,7 +127,8 @@ def fetch_release(
             try:
                 if spec.method == "POST" or secret:  # keyed APIs (BLS, FRED, HUD) are paced per host
                     _pace(urlsplit(spec.url).netloc, API_MIN_INTERVAL)
-                tmp, sha, n, last_modified = _download_to_temp(client, spec.url, release_dir, headers, spec.method, body, params)
+                tmp, sha, n, last_modified = _download_to_temp(client, spec.url, release_dir, {**headers, **ua}, spec.method, body,
+                                                               params)
                 break
             except NotModified:
                 stored = data_dir / prior.artifact_path

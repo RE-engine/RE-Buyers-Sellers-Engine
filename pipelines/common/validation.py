@@ -50,6 +50,9 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
     if path.is_file() and spec.attributes.get("kind") == "bls_laus_api":
         from pipelines.bls.laus import payload_errors
         errors += payload_errors(path, str(spec.attributes.get("series") or "").split(","))
+    if path.is_file() and spec.attributes.get("kind") == "bls_laus_bulk":
+        from pipelines.bls.laus import bulk_payload_errors
+        errors += bulk_payload_errors(path, str(spec.attributes["area_type"]))
     kind = spec.attributes.get("kind")
     if path.is_file() and not errors and kind == "bps_place_annual":
         from pipelines.census.bps_place import payload_errors as place_errors
