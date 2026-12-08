@@ -115,6 +115,9 @@ const OVERVIEW_TRENDS: { key: TrendKey; label: string; metric: string; category:
 
 function PillarRow({ label, obs, extra }: { label: string; obs?: Observation; extra?: string | null }) {
   const [inspect, setInspect] = useState(false);
+  // Several sources (BPS permits, IRS county flows, HMDA growth) are not published at the national level.
+  const geo = useSelection().geo;
+  const national = !geo || geo.type === "nation";
   return (
     <div className="border-b border-line/60 py-1.5 last:border-b-0">
       <div className="flex items-baseline justify-between gap-2">
@@ -139,8 +142,11 @@ function PillarRow({ label, obs, extra }: { label: string; obs?: Observation; ex
           )}
         </div>
         <div className="shrink-0 text-right">
-          <span className={`text-sm font-semibold tabular ${obs?.value === null || obs === undefined ? "text-na" : "text-ink"}`}>
-            {obs ? formatObservationValue(obs.value, obs.unit, obs.quality_flags, obs.metric_code) : "Unavailable"}
+          <span
+            className={`text-sm font-semibold tabular ${obs?.value === null || obs === undefined ? "text-na" : "text-ink"}`}
+            title={obs ? undefined : "No observation for this geography in the snapshot. Some sources are published only for counties or metro areas; select one to localize."}
+          >
+            {obs ? formatObservationValue(obs.value, obs.unit, obs.quality_flags, obs.metric_code) : national ? "County/metro only" : "Unavailable"}
           </span>
           {obs?.moe != null && (
             <span className="ml-1 text-[10px] text-ink-2 tabular">{formatMoe(obs.moe, obs.unit)}</span>
@@ -381,7 +387,10 @@ export default function OverviewPage() {
                       <ul className="space-y-1 text-[11px] text-ink-2">
                         {signals.data.data.acs_changes.filter((c) => c.significant_90).slice(0, 3).map((c) => (
                           <li key={`${c.metric_code}-${c.product}`} className="flex justify-between gap-2">
-                            <span>{metrics.name(c.metric_code)}</span>
+                            <span>
+                              {metrics.name(c.metric_code)}{" "}
+                              <span className="text-ink-2">({c.product === "acs1" ? "ACS 1-yr" : c.product === "acs5" ? "ACS 5-yr" : c.product})</span>
+                            </span>
                             <span className="font-mono text-ink">
                               {c.percent_change !== null ? `${c.percent_change > 0 ? "+" : ""}${c.percent_change}%` : "—"} (90% sig.)
                             </span>

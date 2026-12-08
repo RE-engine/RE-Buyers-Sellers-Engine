@@ -31,6 +31,7 @@ import type {
   QualityState,
   SmallAreaTypeInfo,
   TransactionCoverageResponse,
+  CoverageRelease,
 } from "@/types/api";
 
 type CoverageStatusBadge =
@@ -261,11 +262,18 @@ export default function CoverageCommandCenterPage() {
     });
   }, [allSeries, sourceFilter, geoFilter, periodFilter, reliabilityFilter, freshnessFilter, accessFilter, accessBySource, freshnessBySource, indicatorQuery, metrics]);
 
-  const countyLatest = countyCov.data?.data.releases?.[0];
-  const metroLatest = metroCov.data?.data.releases?.[0];
-  const hmdaLatest = hmdaCountyCov.data?.data.releases?.[0];
-  const rentLatest = rentCountyCov.data?.data.releases?.[0];
-  const lausLatest = lausCountyCov.data?.data.releases?.[0];
+  // Releases arrive in release_id order (oldest first). Headline counts use the newest release of the
+  // widest-coverage product, so ACS 1-year's 65k-population threshold is not reported as a coverage gap.
+  const widest = (rs?: CoverageRelease[]) => {
+    if (!rs?.length) return undefined;
+    const top = rs.reduce((a, b) => (b.available >= a.available ? b : a));
+    return rs.filter((r) => r.product === top.product).at(-1);
+  };
+  const countyLatest = widest(countyCov.data?.data.releases);
+  const metroLatest = widest(metroCov.data?.data.releases);
+  const hmdaLatest = widest(hmdaCountyCov.data?.data.releases);
+  const rentLatest = widest(rentCountyCov.data?.data.releases);
+  const lausLatest = widest(lausCountyCov.data?.data.releases);
   const listingMetricsCount = metrics.list.filter((m) => m.metric_code.startsWith("rdc_") && m.observations > 0).length;
   const statesWithVal = stateRows.filter((r) => r.fips !== "72" && r.status === "available").length;
 
@@ -310,7 +318,7 @@ export default function CoverageCommandCenterPage() {
     {
       domain: "Counties",
       status: countyLatest && countyLatest.available > 0 ? "available" : "missing",
-      coverageText: countyCov.data ? `${(countyLatest?.available ?? 0).toLocaleString()} / ${countyCov.data.data.known_geographies.toLocaleString()} known` : "Loading…",
+      coverageText: countyCov.data ? `${(countyLatest?.available ?? 0).toLocaleString()} / ${countyCov.data.data.known_geographies.toLocaleString()} known (${countyLatest?.release_id ?? "n/a"})` : "Loading…",
       detail: lausLatest ? `ACS/PEP/IRS/BPS nationwide; UAD ${uadCountyReg ? `${uadCountyReg.latest_with_value.toLocaleString()} counties` : "n/a"}; LAUS sample ${lausLatest.available}.` : "ACS/PEP/IRS/BPS nationwide.",
       href: "/map/?map_geo=county",
     },
