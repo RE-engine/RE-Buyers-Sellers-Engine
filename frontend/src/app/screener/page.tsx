@@ -11,6 +11,7 @@ import {
   defaultCategoryForMetric,
   formatGrowth,
   formatMoe,
+  formatObservationValue,
   formatValue,
   FREQUENCY_OPTIONS_BY_METRIC,
   GEO_TYPE_LABEL,
@@ -188,7 +189,74 @@ export default function ScreenerPage() {
     return [...map.entries()];
   }, [config.geoType, config.rules, config.extraColumns]);
 
+  const allColumns = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { key: string; metric: string; category: string; product: string | null }[] = [];
+    for (const r of config.rules) {
+      const cat = defaultCategoryForMetric(r.metric, r.category);
+      const k = layerKey(r.metric, cat, r.product);
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push({ key: k, metric: r.metric, category: cat, product: r.product });
+      }
+    }
+    for (const c of config.extraColumns) {
+      const cat = defaultCategoryForMetric(c, null);
+      const k = layerKey(c, cat, null);
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push({ key: k, metric: c, category: cat, product: null });
+      }
+    }
+    return out;
+  }, [config.rules, config.extraColumns]);
+
+  const serverScreenQuery = useMemo(() => {
+    if (config.watchlistOnly || config.reliabilityMode === "reliable_only") return null;
+    const filters: string[] = [];
+    if (config.minPop > 0) filters.push(`pep_population:gte:${config.minPop}`);
+    for (const r of config.rules) {
+      const cat = defaultCategoryForMetric(r.metric, r.category);
+      const tok = cat ? `${r.metric}@${cat}` : r.metric;
+      if (r.min.trim() !== "" && Number.isFinite(Number(r.min))) filters.push(`${tok}:gte:${Number(r.min)}`);
+      if (r.max.trim() !== "" && Number.isFinite(Number(r.max))) filters.push(`${tok}:lte:${Number(r.max)}`);
+    }
+    if (!filters.length || filters.length > 6) return null;
+    const cols = allColumns.map((c) => (c.category ? `${c.metric}@${c.category}` : c.metric));
+    const sortCol = allColumns.find((c) => c.key === config.sortBy || c.metric === config.sortBy);
+    const sortToken = sortCol
+      ? `${sortCol.category ? `${sortCol.metric}@${sortCol.category}` : sortCol.metric}:${config.sortDir}`
+      : config.minPop > 0
+        ? `pep_population:${config.sortDir}`
+        : null;
+    return {
+      geo_type: config.geoType,
+      state: config.geoType === "county" ? config.state : null,
+      filter: filters,
+      column: cols.slice(0, 8),
+      sort: sortToken ? [sortToken] : [],
+      reliability: config.reliabilityMode === "all" ? "include_all" : "exclude_unreliable",
+      limit: PAGE_SIZE,
+      offset: page * PAGE_SIZE,
+      ...sel.apiParams,
+    };
+  }, [config, allColumns, page, sel.apiParams]);
+
+  const serverScreen = useApi<Envelope<ScreenData>>(serverScreenQuery ? apiUrl("/screen", serverScreenQuery) : null);
+  const needsClientLayers =
+    showViz ||
+    config.watchlistOnly ||
+    config.reliabilityMode === "reliable_only" ||
+    config.includeMissingPop ||
+    Boolean(nameFilter.trim()) ||
+    !serverScreenQuery ||
+    Boolean(serverScreen.error);
+
   useEffect(() => {
+    if (!needsClientLayers) {
+      setLoadingLayers(false);
+      return;
+    }
     const ctl = new AbortController();
     setLoadingLayers(true);
     Promise.all(
@@ -227,32 +295,10 @@ export default function ScreenerPage() {
       }
     });
     return () => ctl.abort();
-  }, [config.geoType, sel.snapshot, sel.asOf, neededQueries.map(([k]) => k).join(",")]);
+  }, [needsClientLayers, config.geoType, sel.snapshot, sel.asOf, neededQueries.map(([k]) => k).join(",")]);
 
   const pepLayer = layers[layerKey("pep_population", "", null)];
   const acsPopLayer = layers[layerKey("acs_population", "", config.geoType === "county" ? "acs5" : null)];
-
-  const allColumns = useMemo(() => {
-    const seen = new Set<string>();
-    const out: { key: string; metric: string; category: string; product: string | null }[] = [];
-    for (const r of config.rules) {
-      const cat = defaultCategoryForMetric(r.metric, r.category);
-      const k = layerKey(r.metric, cat, r.product);
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.push({ key: k, metric: r.metric, category: cat, product: r.product });
-      }
-    }
-    for (const c of config.extraColumns) {
-      const cat = defaultCategoryForMetric(c, null);
-      const k = layerKey(c, cat, null);
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.push({ key: k, metric: c, category: cat, product: null });
-      }
-    }
-    return out;
-  }, [config.rules, config.extraColumns]);
 
   const universeIds = useMemo(() => {
     const ids = new Set<string>();
@@ -386,39 +432,46 @@ export default function ScreenerPage() {
     return [...s];
   }, [layers]);
 
-  const serverScreenQuery = useMemo(() => {
-    if (config.watchlistOnly || config.reliabilityMode === "reliable_only") return null;
-    const filters: string[] = [];
-    if (config.minPop > 0) filters.push(`pep_population:gte:${config.minPop}`);
-    for (const r of config.rules) {
-      const cat = defaultCategoryForMetric(r.metric, r.category);
-      const tok = cat ? `${r.metric}@${cat}` : r.metric;
-      if (r.min.trim() !== "" && Number.isFinite(Number(r.min))) filters.push(`${tok}:gte:${Number(r.min)}`);
-      if (r.max.trim() !== "" && Number.isFinite(Number(r.max))) filters.push(`${tok}:lte:${Number(r.max)}`);
-    }
-    if (!filters.length || filters.length > 6) return null;
-    const cols = allColumns.map((c) => (c.category ? `${c.metric}@${c.category}` : c.metric));
-    const sortCol = allColumns.find((c) => c.key === config.sortBy || c.metric === config.sortBy);
-    const sortToken = sortCol
-      ? `${sortCol.category ? `${sortCol.metric}@${sortCol.category}` : sortCol.metric}:${config.sortDir}`
-      : config.minPop > 0
-        ? `pep_population:${config.sortDir}`
-        : null;
-    return {
-      geo_type: config.geoType,
-      state: config.geoType === "county" ? config.state : null,
-      filter: filters,
-      column: cols.slice(0, 8),
-      sort: sortToken ? [sortToken] : [],
-      reliability: config.reliabilityMode === "all" ? "include_all" : "exclude_unreliable",
-      limit: PAGE_SIZE,
-      offset: page * PAGE_SIZE,
-      ...sel.apiParams,
-    };
-  }, [config, allColumns, page, sel.apiParams]);
+  const usingServerScreen = Boolean(serverScreen.data && !serverScreen.error && !needsClientLayers);
 
-  const serverScreen = useApi<Envelope<ScreenData>>(serverScreenQuery ? apiUrl("/screen", serverScreenQuery) : null);
-  const usingServerScreen = Boolean(serverScreen.data && !serverScreen.error);
+  const serverRows = useMemo(() => {
+    if (!usingServerScreen || !serverScreen.data) return null;
+    return serverScreen.data.data.rows.map((r) => {
+      const cells: Record<string, MapValue | undefined> = {};
+      for (const col of allColumns) {
+        const tok = col.category ? `${col.metric}@${col.category}` : col.metric;
+        const sv = r.values[tok];
+        const relMeta = serverScreen.data!.data.releases[tok];
+        cells[col.key] = sv
+          ? {
+              geo_id: r.geo_id,
+              geo_vintage: serverScreen.data!.data.config.geo_vintage,
+              period_label: relMeta?.period_label ?? "",
+              value: sv.value,
+              moe: sv.moe,
+              unit: metrics.byCode[col.metric]?.unit ?? "",
+              missing_reason: null,
+              cv: null,
+              reliability: sv.reliability,
+            }
+          : undefined;
+      }
+      const popSv = r.values["pep_population"];
+      return {
+        geoId: r.geo_id,
+        geoKey: `${config.geoType}:${r.geo_id}`,
+        name: r.name ?? r.geo_id,
+        pop: popSv?.value ?? null,
+        cells,
+      };
+    });
+  }, [usingServerScreen, serverScreen.data, allColumns, config.geoType, metrics.byCode]);
+
+  const effectiveTotalPages = usingServerScreen && serverScreen.data
+    ? Math.max(1, Math.ceil(serverScreen.data.data.matched / PAGE_SIZE))
+    : totalPages;
+  const effectiveSafePage = Math.min(page, effectiveTotalPages - 1);
+  const effectiveRows = serverRows ?? pageRows;
 
   const exportedCsvHref = useMemo(() => {
     if (!usingServerScreen || !serverScreenQuery) return null;
@@ -946,9 +999,13 @@ export default function ScreenerPage() {
       <section className="panel overflow-hidden" aria-label="Screening results">
         <div className="panel-header">
           <div>
-            <span className="panel-title">
-              {loadingLayers ? "Evaluating screen across geographies…" : `${screened.length.toLocaleString()} matching ${GEO_TYPE_LABEL[config.geoType].toLowerCase()}s`}
-            </span>
+          <span className="panel-title">
+            {usingServerScreen
+              ? `${serverScreen.data!.data.matched.toLocaleString()} matching ${GEO_TYPE_LABEL[config.geoType].toLowerCase()}s (server-paginated)`
+              : loadingLayers
+                ? "Evaluating screen across geographies…"
+                : `${screened.length.toLocaleString()} matching ${GEO_TYPE_LABEL[config.geoType].toLowerCase()}s`}
+          </span>
             <p className="text-[11px] text-ink-2">
               {usingServerScreen ? (
                 <>
@@ -965,7 +1022,7 @@ export default function ScreenerPage() {
             </p>
           </div>
           <span className="text-xs text-ink-2 tabular">
-            Page {safePage + 1} of {totalPages}
+            Page {effectiveSafePage + 1} of {effectiveTotalPages}
           </span>
         </div>
 
@@ -1015,14 +1072,14 @@ export default function ScreenerPage() {
               </tr>
             </thead>
             <tbody>
-              {pageRows.length === 0 ? (
+              {effectiveRows.length === 0 ? (
                 <tr>
                   <td colSpan={allColumns.length + 5} className="text-center text-ink-2 py-6">
-                    {loadingLayers ? "Loading indicator layers…" : "No markets matched all active thresholds. Relax a threshold or population floor."}
+                    {loadingLayers || serverScreen.loading ? "Loading matching markets…" : "No markets matched all active thresholds. Relax a threshold or population floor."}
                   </td>
                 </tr>
               ) : (
-                pageRows.map((row) => {
+                effectiveRows.map((row) => {
                   const watched = watchedSet.has(row.geoKey);
                   const checked = selectedGeos.includes(row.geoKey);
                   return (
@@ -1065,7 +1122,7 @@ export default function ScreenerPage() {
                             ) : (
                               <div>
                                 <span className="font-semibold tabular">
-                                  {isGrowth ? formatGrowth(cell.value) : formatValue(cell.value, cell.unit)}
+                                  {isGrowth ? formatGrowth(cell.value) : formatObservationValue(cell.value, cell.unit, undefined, c.metric)}
                                 </span>
                                 {cell.moe !== null && (
                                   <span className="block text-[10px] text-ink-2 tabular">{formatMoe(cell.moe, cell.unit)}</span>
@@ -1095,13 +1152,13 @@ export default function ScreenerPage() {
       </section>
 
       <nav aria-label="Screener pagination" className="flex items-center gap-3 text-xs">
-        <button type="button" className="btn-terminal" disabled={safePage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+        <button type="button" className="btn-terminal" disabled={effectiveSafePage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
           Previous
         </button>
         <span className="tabular text-ink-2">
-          Page {safePage + 1} of {totalPages}
+          Page {effectiveSafePage + 1} of {effectiveTotalPages}
         </span>
-        <button type="button" className="btn-terminal" disabled={safePage + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
+        <button type="button" className="btn-terminal" disabled={effectiveSafePage + 1 >= effectiveTotalPages} onClick={() => setPage((p) => p + 1)}>
           Next
         </button>
       </nav>

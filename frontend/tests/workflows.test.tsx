@@ -20,7 +20,8 @@ describe("Workspace validation & security", () => {
       version: 1,
       watchlist: [
         { geo: "metro:12420", label: "Austin, TX" },
-        { geo: "tract:99999", label: "Unsupported Tract" },
+        { geo: "tract:48453001100", label: "Austin Tract 11" },
+        { geo: "invalid_type:99999", label: "Bogus Geo Type" },
       ],
       bookmarks: [
         { id: "1", title: "Safe", href: "/screener/?cfg=1" },
@@ -35,8 +36,8 @@ describe("Workspace validation & security", () => {
     const parsed = parseWorkspaceJson(malicious);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.state.watchlist).toHaveLength(1);
-    expect(parsed.state.watchlist[0].geo).toBe("metro:12420");
+    expect(parsed.state.watchlist).toHaveLength(2);
+    expect(parsed.state.watchlist.map((w) => w.geo)).toEqual(["metro:12420", "tract:48453001100"]);
     expect(parsed.state.bookmarks).toHaveLength(1);
     expect(parsed.state.bookmarks[0].href).toBe("/screener/?cfg=1");
     expect(Object.keys(parsed.state.notes)).toEqual(["metro:12420"]);

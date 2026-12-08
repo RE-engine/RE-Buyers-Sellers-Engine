@@ -5,6 +5,7 @@ import { useState } from "react";
 import { GeoSearch } from "@/components/GeoSearch";
 import { Notice } from "@/components/QualityNotice";
 import { formatDate, GEO_TYPE_LABEL } from "@/lib/format";
+import { geoHrefForExtendedKey } from "@/lib/geoHierarchy";
 import { geoKey, useSelection } from "@/lib/selection";
 import { type ScreenGeoType, useWorkspace } from "@/lib/workspace";
 
@@ -88,7 +89,7 @@ export default function WorkspacePage() {
               {ws.state.watchlist.map((w) => (
                 <li key={w.geo} className="flex items-center justify-between gap-2 py-2">
                   <div>
-                    <Link className="font-semibold text-accent underline" href={sel.href("/explore/", { geo: w.geo })}>
+                    <Link className="font-semibold text-accent underline" href={sel.href(geoHrefForExtendedKey(w.geo))}>
                       {w.label}
                     </Link>
                     <span className="ml-2 font-mono text-[10px] text-ink-2">{w.geo}</span>

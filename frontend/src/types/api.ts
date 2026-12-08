@@ -3,14 +3,47 @@
 
 export type GeoType =
   | "nation"
+  | "region"
+  | "census_division"
   | "state"
   | "county"
   | "metro"
+  | "metro_division"
   | "school_district_unified"
   | "school_district_elementary"
   | "school_district_secondary";
 
-export type MapGeoType = "state" | "county" | "metro";
+export type SmallAreaGeoType =
+  | "micro"
+  | "county_subdivision"
+  | "place"
+  | "zcta"
+  | "zip"
+  | "zip3"
+  | "tract"
+  | "block_group"
+  | "permit_office";
+
+export type ExtendedGeoType =
+  | GeoType
+  | SmallAreaGeoType
+  | "attendance_zone"
+  | "parcel";
+
+export type MapGeoType =
+  | "state"
+  | "county"
+  | "metro"
+  | "micro"
+  | "county_subdivision"
+  | "place"
+  | "zcta"
+  | "zip"
+  | "zip3"
+  | "tract"
+  | "block_group"
+  | "permit_office"
+  | "parcel";
 
 export interface Page {
   limit: number;
@@ -490,6 +523,136 @@ export interface IndexCatalog {
   notes: string[];
 }
 
+export interface PropertyTransactionRecord {
+  transaction_id: string;
+  parcel_id: string | null;
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  state_fips: string;
+  county_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  sale_date: string;
+  recorded_price_usd: number;
+  price_per_sqft: number | null;
+  property_type: string;
+  arms_length: boolean | null;
+  transaction_class: string;
+  source_id: string;
+  release_id: string;
+  published_at: string | null;
+}
+
+export interface PropertyMetricSeriesPoint {
+  period_start: string;
+  period_end: string;
+  period_label: string;
+  value: number | null;
+  unit: string;
+  quality_flags: string[];
+  missing_reason: string | null;
+  geo_vintage: string;
+  release_id: string;
+}
+
+export interface PropertyStatusJurisdiction {
+  group: string;
+  fips: string | null;
+  name: string;
+  parcel_count: number;
+  parcels?: number;
+  effective_date: string | null;
+  input_sales?: number;
+  usable?: number;
+  usable_residential?: number;
+  duplicates?: number;
+  excluded_missing_date?: number;
+  excluded_missing_price?: number;
+  excluded_nominal_price?: number;
+  excluded_non_market?: number;
+  excluded_multi_parcel?: number;
+}
+
+export interface PropertyStatusSource {
+  source_id: string;
+  kind: string;
+  jurisdiction: string;
+  category: string;
+  terms_url: string | null;
+  terms_quote: string | null;
+  terms_note?: string | null;
+  attribution: string | null;
+  open_issue?: string | null;
+  decision: string | null;
+  serve_records: boolean;
+}
+
+export interface PropertyStatusCountyRow {
+  county_fips: string;
+  name: string | null;
+  sales_read: number;
+  sales_usable: number;
+  residential_sales_usable: number;
+  first_sale: string | null;
+  last_sale: string | null;
+  history: string | null;
+  parcels: number;
+  residential_parcels: number;
+}
+
+export interface PropertyStatusResponse {
+  records_served: boolean;
+  sources: PropertyStatusSource[];
+  gated_sources: { source_id: string; kind: string; category: string; decision: string | null }[];
+  jurisdictions: PropertyStatusJurisdiction[];
+  status_counts?: { jurisdiction_group: string; status: string; sales: number }[];
+  counties?: PropertyStatusCountyRow[];
+  releases?: Record<string, unknown>[];
+}
+
+export interface PropertyTransactionSummary {
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  period_label: string | null;
+  transaction_count: number;
+  arms_length_count: number | null;
+  median_sale_price_usd: number | null;
+  p25_sale_price_usd: number | null;
+  p75_sale_price_usd: number | null;
+  median_price_per_sqft: number | null;
+  total_volume_usd: number | null;
+  small_sample_warning: boolean;
+  quality_flags?: string[] | null;
+  source_id: string;
+  release_id: string | null;
+  metrics?: Record<string, PropertyMetricSeriesPoint[]>;
+  status_counts_by_year?: { year: number; status: string; sales: number }[];
+  residential_only_counts?: boolean;
+}
+
+export interface ParcelRecord {
+  parcel_id: string;
+  jurisdiction_fips: string;
+  jurisdiction_name: string;
+  state_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  situs_address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  land_area_sqft: number | null;
+  building_area_sqft: number | null;
+  year_built: number | null;
+  property_class: string | null;
+  assessed_value_usd: number | null;
+  tax_amount_usd: number | null;
+  last_sale_date: string | null;
+  last_sale_price_usd: number | null;
+  effective_date: string | null;
+  source_id: string;
+  limitations: string[];
+}
+
 export interface IndexComponentMeta {
   component: string;
   label: string;
@@ -633,6 +796,7 @@ export interface DistributionAnalyticsData {
   state: string | null;
   release: ScreenReleaseMeta;
   excluded_unreliable: number;
+  excluded_censored?: number;
   n: number;
   minimum_n: number;
   withheld?: string;
@@ -659,6 +823,7 @@ export interface RelationshipAnalyticsData {
   state: string | null;
   releases: { x: ScreenReleaseMeta; y: ScreenReleaseMeta };
   excluded_unreliable: { x: number; y: number };
+  excluded_censored?: { x: number; y: number };
   n: number;
   minimum_n: number;
   withheld?: string;
@@ -761,6 +926,416 @@ export interface RentVsBuyResponse {
     excluded: string[];
   };
   notes: string[];
+}
+
+export interface PropertyTransactionRecord {
+  transaction_id: string;
+  parcel_id: string | null;
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  state_fips: string;
+  county_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  sale_date: string;
+  recorded_price_usd: number;
+  price_per_sqft: number | null;
+  property_type: string;
+  arms_length: boolean | null;
+  transaction_class: string;
+  source_id: string;
+  release_id: string;
+  published_at: string | null;
+}
+
+export interface PropertyMetricSeriesPoint {
+  period_start: string;
+  period_end: string;
+  period_label: string;
+  value: number | null;
+  unit: string;
+  quality_flags: string[];
+  missing_reason: string | null;
+  geo_vintage: string;
+  release_id: string;
+}
+
+export interface PropertyStatusJurisdiction {
+  group: string;
+  fips: string | null;
+  name: string;
+  parcel_count: number;
+  parcels?: number;
+  effective_date: string | null;
+  input_sales?: number;
+  usable?: number;
+  usable_residential?: number;
+  duplicates?: number;
+  excluded_missing_date?: number;
+  excluded_missing_price?: number;
+  excluded_nominal_price?: number;
+  excluded_non_market?: number;
+  excluded_multi_parcel?: number;
+}
+
+export interface PropertyStatusSource {
+  source_id: string;
+  kind: string;
+  jurisdiction: string;
+  category: string;
+  terms_url: string | null;
+  terms_quote: string | null;
+  terms_note?: string | null;
+  attribution: string | null;
+  open_issue?: string | null;
+  decision: string | null;
+  serve_records: boolean;
+}
+
+export interface PropertyStatusCountyRow {
+  county_fips: string;
+  name: string | null;
+  sales_read: number;
+  sales_usable: number;
+  residential_sales_usable: number;
+  first_sale: string | null;
+  last_sale: string | null;
+  history: string | null;
+  parcels: number;
+  residential_parcels: number;
+}
+
+export interface PropertyStatusResponse {
+  records_served: boolean;
+  sources: PropertyStatusSource[];
+  gated_sources: { source_id: string; kind: string; category: string; decision: string | null }[];
+  jurisdictions: PropertyStatusJurisdiction[];
+  status_counts?: { jurisdiction_group: string; status: string; sales: number }[];
+  counties?: PropertyStatusCountyRow[];
+  releases?: Record<string, unknown>[];
+}
+
+export interface PropertyTransactionSummary {
+  geo_type: ExtendedGeoType;
+  geo_id: string;
+  period_label: string | null;
+  transaction_count: number;
+  arms_length_count: number | null;
+  median_sale_price_usd: number | null;
+  p25_sale_price_usd: number | null;
+  p75_sale_price_usd: number | null;
+  median_price_per_sqft: number | null;
+  total_volume_usd: number | null;
+  small_sample_warning: boolean;
+  quality_flags?: string[] | null;
+  source_id: string;
+  release_id: string | null;
+  metrics?: Record<string, PropertyMetricSeriesPoint[]>;
+  status_counts_by_year?: { year: number; status: string; sales: number }[];
+  residential_only_counts?: boolean;
+}
+
+export interface ParcelRecord {
+  parcel_id: string;
+  jurisdiction_fips: string;
+  jurisdiction_name: string;
+  state_fips: string;
+  zcta: string | null;
+  tract_geoid: string | null;
+  situs_address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  land_area_sqft: number | null;
+  building_area_sqft: number | null;
+  year_built: number | null;
+  property_class: string | null;
+  assessed_value_usd: number | null;
+  tax_amount_usd: number | null;
+  last_sale_date: string | null;
+  last_sale_price_usd: number | null;
+  effective_date: string | null;
+  source_id: string;
+  limitations: string[];
+}
+
+export interface SmallAreaTypeInfo {
+  geo_type: SmallAreaGeoType;
+  description: string;
+  vintages: { geo_vintage: string; geographies: number }[];
+  metrics: { metric_code: string; observations: number; with_value: number }[];
+}
+
+export interface SmallAreaGeoHit {
+  geo_type: SmallAreaGeoType;
+  geo_id: string;
+  geo_vintage: string;
+  name: string | null;
+  state_fips: string | null;
+  county_fips: string | null;
+  tract: string | null;
+  aland_sqmi: number | null;
+  lat: number | null;
+  lon: number | null;
+  miles?: number;
+}
+
+export interface SmallAreaVintageMeta {
+  geo_vintage: string;
+  name: string | null;
+  state_fips: string | null;
+  county_fips: string | null;
+  tract: string | null;
+  aland_sqmi: number | null;
+  awater_sqmi: number | null;
+  lat: number | null;
+  lon: number | null;
+  gazetteer?: string | null;
+}
+
+export interface SmallAreaRelationship {
+  from_type?: string;
+  from_id?: string;
+  from_vintage?: string;
+  to_type?: string;
+  to_id?: string;
+  to_vintage?: string;
+  aland_part_sqm?: number | null;
+  share_of_from_land?: number | null;
+  share_of_to_land?: number | null;
+}
+
+export interface SmallAreaLatestValue {
+  metric_code: string;
+  category: string;
+  geo_vintage: string;
+  period_label: string;
+  period_end: string;
+  value: number | null;
+  moe: number | null;
+  unit: string;
+  observation_type: string;
+  missing_reason: string | null;
+  quality_flags: string[];
+  release_id: string;
+  product: string;
+  available_from: string | null;
+}
+
+export interface SmallAreaDetail {
+  geo_type: SmallAreaGeoType;
+  geo_id: string;
+  description: string;
+  vintages: SmallAreaVintageMeta[];
+  overlaps: SmallAreaRelationship[];
+  overlapped_by: SmallAreaRelationship[];
+  members?: { county: string; role: string; geo_vintage: string }[];
+  latest: SmallAreaLatestValue[];
+}
+
+export interface SmallAreaSeriesRow {
+  geo_type: SmallAreaGeoType;
+  geo_id: string;
+  geo_vintage: string;
+  metric_code: string;
+  category: string;
+  period_label: string;
+  period_start?: string;
+  period_end: string;
+  value: number | null;
+  moe: number | null;
+  unit: string;
+  observation_type: string;
+  missing_reason: string | null;
+  quality_flags: string[];
+  release_id: string;
+  product: string;
+  published_at: string | null;
+  available_from: string | null;
+  availability_basis?: string | null;
+  lineage?: string | null;
+}
+
+export interface SmallAreaRankingRow {
+  rank: number;
+  geo_id: string;
+  geo_vintage: string;
+  name: string | null;
+  value: number;
+  moe: number | null;
+  unit?: string;
+  quality_flags: string[];
+  state_fips: string | null;
+  county_fips: string | null;
+  release_id: string;
+  period_label: string;
+}
+
+export interface SmallAreaRankingsData {
+  geo_type: SmallAreaGeoType;
+  metric: string;
+  with_value: number;
+  excluded_unreliable: number;
+  excluded_censored: number;
+  rows: SmallAreaRankingRow[];
+}
+
+export type CoverageEvidenceLevel =
+  | "transaction_records"
+  | "latest_sale_records"
+  | "parcel_roll"
+  | "loan_records"
+  | "published_aggregate"
+  | "modeled_estimate";
+
+export interface CoverageRegistryRow {
+  source_id: string;
+  product: string;
+  metric_code: string;
+  geo_type: string;
+  geo_vintage: string;
+  observations: number;
+  observations_with_value: number;
+  geographies: number;
+  with_value: number;
+  first_period_end: string | null;
+  last_period_end: string | null;
+  latest_release: string | null;
+  latest_with_value: number;
+  latest_values: number;
+  latest_unreliable: number;
+  evidence_level?: CoverageEvidenceLevel;
+  universe: number;
+  coverage_share: number | null;
+  states_50_dc: number;
+  puerto_rico: number;
+  missing_states: string[];
+  complete: boolean;
+  usage: {
+    category?: string | null;
+    credentials?: string | null;
+    commercial_use?: string | null;
+    redistribution?: string | null;
+    status?: string | null;
+  };
+}
+
+export type TransactionHistoryMode = "full" | "last_sale_per_parcel" | "roll_year_sales_file" | "rolling_window";
+
+export interface TransactionCoverageCountyRow {
+  county_fips: string;
+  state_fips: string;
+  jurisdiction_group: string;
+  evidence_level?: CoverageEvidenceLevel;
+  history: TransactionHistoryMode | string;
+  first_year: number | null;
+  last_year: number | null;
+  years_published: number;
+  latest_year_sales: number | null;
+  tract_statistics: boolean;
+  population?: number | null;
+  housing_units?: number | null;
+  hmda_purchase_originations?: number | null;
+}
+
+export interface TransactionCoverageDenominator {
+  period_label: string;
+  period_end: string;
+  counties: number;
+  total: number;
+}
+
+export interface TransactionCoverageMeasureSlice {
+  covered: number;
+  share: number;
+  unmatched?: number;
+}
+
+export interface TransactionCoverageSummary {
+  counties: number;
+  states: number;
+  county_universe: number;
+  county_share: number | null;
+  by_history: Record<string, number>;
+  by_evidence?: Record<string, number>;
+  denominators?: Record<string, TransactionCoverageDenominator>;
+  coverage?: Record<
+    string,
+    {
+      all: TransactionCoverageMeasureSlice;
+      transaction_records?: TransactionCoverageMeasureSlice;
+      latest_sale_records?: TransactionCoverageMeasureSlice;
+    }
+  >;
+}
+
+export interface TransactionCoverageResponse {
+  summary: TransactionCoverageSummary;
+  counties: TransactionCoverageCountyRow[];
+}
+
+export interface CoverageJurisdictionSource {
+  source_id?: string | null;
+  name?: string | null;
+  url?: string | null;
+  access?: string | null;
+  commercial_use?: string | null;
+  history_from?: string | number | null;
+  update_frequency?: string | null;
+  cost_usd?: number | null;
+  checked?: string | null;
+  category?: string | null;
+  approved?: boolean | null;
+  terms_url?: string | null;
+  attribution?: string | null;
+  note?: string | null;
+}
+
+export interface CoverageJurisdictionMeasured {
+  counties: number;
+  population_covered: number;
+  population_share: number | null;
+  by_evidence: Record<string, number>;
+}
+
+export interface CoverageJurisdictionRow {
+  state_fips: string;
+  name: string;
+  disclosure: string;
+  disclosure_basis: string;
+  status: string;
+  sources: CoverageJurisdictionSource[];
+  next_action: string | null;
+  measured: CoverageJurisdictionMeasured | null;
+}
+
+export interface CoverageJurisdictionsResponse {
+  checked: string;
+  summary: {
+    status: Record<string, number>;
+    disclosure: Record<string, number>;
+  };
+  states: CoverageJurisdictionRow[];
+  commercial: {
+    vendor?: string;
+    name?: string;
+    cost_usd?: string | number;
+    terms?: string;
+    note?: string;
+    [k: string]: unknown;
+  }[];
+}
+
+export interface CoverageSourceEntry {
+  source_id: string;
+  name?: string;
+  category?: string;
+  status?: string;
+  credentials?: string;
+  commercial_use?: string;
+  redistribution?: string;
+  terms_url?: string | null;
+  notes?: string | null;
+  [key: string]: unknown;
 }
 
 export interface SellerProceedsResponse {

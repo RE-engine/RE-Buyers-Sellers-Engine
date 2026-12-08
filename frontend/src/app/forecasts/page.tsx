@@ -66,8 +66,8 @@ export default function ForecastsPage() {
 
       <Notice kind="experimental" title="Not approved for decisions">
         These are statistical extrapolations checked by walk-forward backtests. No target has owner approval. Property-value horizons stop at
-        three quarters (under 12 months). Intervals are 80% ranges from past out-of-sample errors and can miss sudden market changes. This is not an appraisal or a
-        price guarantee.
+        under 12 months (monthly horizons 1–9 and quarterly horizons 1–3). Intervals are 80% ranges from past out-of-sample errors and can miss sudden market changes.
+        <strong> ZIP/ZCTA, Census tract, and property-level forecasts are unsupported and never fabricated.</strong> This is not an appraisal or a price guarantee.
       </Notice>
 
       <section className="panel p-3" aria-label="Evidence classification">

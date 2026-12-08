@@ -165,7 +165,7 @@ export default function ComparePage() {
       </div>
 
       <div className="panel p-3 space-y-3">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3 min-w-0">
           {geos.length < MAX && (
             <GeoSearch
               snapshot={sel.snapshot}
@@ -173,10 +173,10 @@ export default function ComparePage() {
               onSelect={(h) => setGeos([...geos, `${h.geo_type}:${h.geo_id}`].filter((g, i, a) => a.indexOf(g) === i))}
             />
           )}
-          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+          <label className="flex max-w-full min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
             Measure
             <select
-              className="control-input max-w-[min(24rem,calc(100vw-2rem))]"
+              className="control-input max-w-[min(24rem,100%)]"
               value={metric}
               onChange={(e) => sel.update({ metric: e.target.value, category: null })}
             >

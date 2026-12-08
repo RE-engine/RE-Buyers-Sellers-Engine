@@ -16,6 +16,7 @@ const NAV_GROUPS = [
     title: "Market Intelligence",
     links: [
       ["/", "Overview"],
+      ["/coverage/", "Coverage center"],
       ["/explore/", "Market profile"],
       ["/screener/", "Market screener"],
       ["/map/", "Geographic map"],
@@ -23,6 +24,17 @@ const NAV_GROUPS = [
       ["/history/", "Historical replay"],
       ["/rankings/", "Rankings"],
       ["/indices/", "Market indices"],
+    ],
+  },
+  {
+    title: "Property & Granular",
+    links: [
+      ["/zcta/", "ZCTA / ZIP lookup"],
+      ["/tracts/", "Census tracts"],
+      ["/transactions/", "Transactions"],
+      ["/parcels/", "Parcel explorer"],
+      ["/listings/", "Inventory & listings"],
+      ["/rentals/", "Rental market"],
     ],
   },
   {
@@ -40,7 +52,7 @@ const NAV_GROUPS = [
     links: [
       ["/workspace/", "Research workspace"],
       ["/reports/", "Report builder"],
-      ["/data/", "Data & methods"],
+      ["/data/", "Data & ops"],
     ],
   },
 ] as const;
@@ -137,6 +149,11 @@ function ShellInner({ children }: { children: ReactNode }) {
                         {href === "/expansion/" && (
                           <span className="rounded border border-axis px-1 py-0.5 text-[9px] font-semibold uppercase text-warn">
                             R&amp;D
+                          </span>
+                        )}
+                        {(href === "/listings/" || href === "/parcels/") && (
+                          <span className="rounded border border-axis px-1 py-0.5 text-[9px] font-semibold uppercase text-ink-2">
+                            Gated
                           </span>
                         )}
                       </Link>
