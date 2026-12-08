@@ -1,8 +1,79 @@
 # Progress, benchmarks and audit
 
-**Status on 2026-12-08.** `alex/development` was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by [PR #4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) (data coverage and explanations for unavailable analytics) and [PR #5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) (CSV export of comparisons, clean-install fixes); see [Merged to main](#merged-to-main-2026-12-07) below. CI passes on `main`. The figures in the sections that follow are dated and were measured on `alex/development` before the merge.
+**Status on 2026-12-08.** Release candidate v1 is on `alex/release-v1` (section below). `alex/development` was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by [PR #4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) (data coverage and explanations for unavailable analytics) and [PR #5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) (CSV export of comparisons, clean-install fixes); see [Merged to main](#merged-to-main-2026-12-07) below. CI passes on `main`. The figures in the sections that follow are dated and were measured on `alex/development` before the merge.
 
 Previously updated 2026-12-06 on `alex/development` after an independent audit of the core engine, the merge of Antigravity's final audit (`alex/agy-final-audit`, merge `0505f36`), the resolution of the five core defects its review reported, and a final corrective pass on Antigravity's release audit (below). The technical handover is [handover.md](handover.md). All owner gates in decision 0001 and proposals P1–P6 are still open; they are summarized in [owner-decisions.md](owner-decisions.md).
+
+## Release candidate v1 (2026-12-08, `alex/release-v1`)
+
+Engineering candidate only: no owner decision is recorded and nothing is merged into `main`. Data: `snap-588c3d291113130f`
+(transform version 14, 10.4M observations), reused, not re-ingested.
+
+**Integration.** `main` (`c78ea76`, PRs #3–#6) + `alex/integration-v13` (`65078c0`, Antigravity's V13 backend and V12
+release) + `alex/nationwide-backend` (`e6d0a00`, v14 feature schema, CT parcel fix, Sarpy County NE) + Antigravity's
+uncommitted v13 worktree (research suite, expansion/school/opportunity research libraries, frontend refinements). The
+uncommitted work and an earlier half-finished merge were preserved first as `backup/agy-v13-wip-20261208` and
+`backup/claude-release-final-merge-wip-20261208`; no worktree or branch was reset. Redundant and not merged:
+`origin/claude/sharp-johnson-2b2m5k` (same tree as `main`) and `alex/integration-nationwide-2026-12-07` (its parents are
+in v13). Eleven conflicts were resolved by meaning: `main`'s shared CSV helper with v13's `availability_basis` column,
+`main`'s ruff style, v13's research targets and prefixed outputs, v13's overview and forecast pages with `main`'s
+per-release HMDA table and clean-install empty states. Antigravity's research libraries are not wired to any route;
+`scripts/run_master_research.py` reproduces `docs/research/v13-backtest-matrix.json` byte for byte.
+
+**Changes in this pass.**
+
+- Fixes: WCAG AA contrast of the compare CSV button under the v13 theme; the e2e journey no longer fixes the parcel
+  jurisdiction count (v14 has 14); the research script's hard-coded local path; 76 lint findings in merged code
+  (closures now bind loop variables explicitly; no behaviour change).
+- `/coverage/diagnostics` and a coverage-page panel: per source, geography type and boundary vintage, expected and
+  actual geographies, newest-period share, periods, missing values by reason, publisher suppressions, CV grades,
+  publication dates, usage terms, and registered sources absent from the snapshot.
+- Indices: concurrent first requests share one table build (two parallel cold requests 2.45 s and 2.41 s, now 1.10 s
+  each), and the served process builds the metro and county tables at start (first request 21–38 ms, was 1.1–1.4 s).
+- Corporate expansion: the register's tiers are automated source checks, but the UI said "Primary verified". Events
+  now carry `analyst_review` (pending), the summary counts analyst-confirmed events (0 of 87), and
+  `scripts/expansion_review_queue.py` writes the analyst queue (75 event-study-eligible events first). The repeated
+  organization-county pairs (TSMC Fab 1/2, FUJIFILM phase 2, SK Siltron opening and closure, Ericsson, Mercedes-Benz)
+  are distinct phases. The event study gains an overlapping-window calendar HAC standard error (Bartlett weights
+  equal to the share of shared increments); the primary specification is unchanged.
+
+**Validation** (`bash scripts/validate.sh --audit`, Apple M2, Node 22.22.2, Python 3.12.16): all checks passed. Lint
+clean; 414 backend tests passed, 0 failed, 0 skipped; branch coverage 92% (backend and pipelines, `pytest-cov` run
+ad hoc); 61 frontend unit tests; typecheck; production build; real-data sweep 456 requests (315×200, 13×403 gated,
+125×404 no data, 3×422 invalid input), 0 failures; 91 browser tests passed, 1 skipped by design (`perf.spec.ts` runs
+under `benchmark.sh`); `pip-audit` and `npm audit`: no known vulnerabilities. A further probe of 17 geographies (New
+York, Chicago, Casper WY, Fairbanks AK, Loving County TX, Kalawao HI, Bethel AK, San Juan PR, CT planning region 09110
+and legacy county 09001, Oglala Lakota SD 46102 and retired 46113, Miami-Dade, Vermont, DC, an invalid id and an
+invalid type) across 9 routes plus compare, reports, export, search, map and as-of returned no 5xx.
+
+**Forecasts and segments** rerun with the integrated code reproduce the snapshot's results exactly (only timestamps and
+run times differ); forecast version 6, no ledger integrity problems. Property-value targets keep status
+`passes_retrospective_backtest_pending_approval`; nothing is approved.
+
+**Event study** (research gate on, same snapshot): 386 metros, 56 events, +0.64%, placebo p = 0.075, calendar-cluster
+p = 0.090, HAC p = 0.207, pre-trend p = 0.031 (failed), MDE 1.01%, out-of-sample MAE 15% worse than the matched-control
+baseline (`no_out_of_sample_gain`). The earlier report (57 events, p = 0.087) used an earlier snapshot.
+
+**Benchmarks** (`bash scripts/benchmark.sh`, Apple M2): every API route p95 under 1 s (slowest: research-only event
+study 747 ms, data quality 581 ms, HTML report 203 ms; coverage diagnostics 19 ms warm, 0.90 s once per snapshot);
+pages warm/cold: profile 234/437 ms, comparison 277/365 ms, forecasts 105/319 ms, map of 3,222 counties 985/1,072 ms
+(target 3 s); peak RSS 312 MB (target 4 GB).
+
+**Security.** With the research flag unset, every corporate expansion route answers 403 and school premium analysis 403;
+the operator refresh answers 404 unless `RE_ADMIN_TOKEN` is set (Bearer, constant-time compare); a foreign Host header
+gets 400; the API binds 127.0.0.1. Only Playwright and the benchmark set `RE_RESEARCH_PREVIEW=1`. CSV cells are
+formula-neutralized, including the new exports. No key is set in the shell and none is committed.
+
+**Measured nationwide coverage** (`/coverage/diagnostics`; counties against the 3,287-entry census list incl. Puerto
+Rico): ACS 98.3%, QCEW 98.4%, FHFA loan limits 98.3%, FEMA NRI 98.3%, HMDA 98.1% (2024 only), PEP 96.0%, IRS SOI
+95.9%, LODES 95.6%, building permits 93.7%, FHFA HPI annual 85.0%, CFPB mortgage performance 15.5%, property records
+7.7% (254 counties), BLS LAUS 0.2% (7 counties; 52 states). Metros (393, OMB 2023): ACS, QCEW, HMDA, FHFA HPI, PEP and
+IRS 98–100%; LAUS 2.
+
+**Not done in this pass (P1/P2).** Nationwide HMDA 2018–2023 (each year is 7 sample counties; the 2024 path is the
+template, but the multi-GB yearly LAR files were not downloaded during release work); nationwide LAUS (needs the free
+`BLS_API_KEY`, an owner registration; batching, quota limits and quarantine of truncated answers already exist); NCES
+ingestion (catalog entry stays gated); new expansion events; human stakeholder acceptance.
 
 ## Status by plan task
 

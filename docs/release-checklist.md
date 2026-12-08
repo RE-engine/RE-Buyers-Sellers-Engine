@@ -47,6 +47,20 @@ Run on the declared hardware. Record the output in `docs/progress.md`. Owner dec
   re-validated with 0 failures.
 - [ ] Human approval to promote.
 
+## Release candidate v1 (2026-12-08, `alex/release-v1`)
+
+- [x] `main`, Antigravity's `alex/integration-v13` and its uncommitted worktree, and `alex/nationwide-backend` integrated;
+  uncommitted work backed up to `backup/*-20261208` branches first ([progress](progress.md#release-candidate-v1-2026-12-08-alexrelease-v1)).
+- [x] `validate.sh --audit` against v14 snapshot `snap-588c3d291113130f`: all checks passed (414 backend tests,
+  61 unit tests, typecheck, build, 456-request sweep, 91 browser tests with 1 skipped by design, audits clean).
+- [x] Forecasts and segments rerun with the integrated code reproduce the snapshot's results exactly.
+- [x] Benchmarks within targets on an Apple M2 (all API p95 < 1 s, map 0.99 s warm, peak RSS 312 MB).
+- [x] Research gates checked by direct API requests with `RE_RESEARCH_PREVIEW` unset (expansion 403, school premium 403).
+- [ ] Analyst review of the 87 expansion events (`docs/research/expansion-review-queue.csv`; 0 confirmed).
+- [ ] Nationwide BLS LAUS (needs `BLS_API_KEY`) and nationwide HMDA 2018–2023.
+- [ ] Clean-clone install on a second machine and human stakeholder walkthrough.
+- [ ] Human approval to merge the pull request into `main`.
+
 ## Promotion
 
 **Run nothing here without the required approval.** Never force-push.
