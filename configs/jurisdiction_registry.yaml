@@ -28,7 +28,7 @@ states:
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "no public transaction-level dataset; only commercial resellers (DataTree, ATTOM, ReportAll) found for Jefferson County. Next: ask the Jefferson County Revenue Commissioner and Alabama DOR Property Tax Division for a sales extract or no-fee statistics-only terms."}
   "02": {name: Alaska, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
   "04":
     name: Arizona
@@ -44,7 +44,7 @@ states:
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "Arkansas Assessment Coordination Division receives every county's appraisal file yearly and screens sales for its ratio study, but publishes only ratio-study summaries (aggregate). Next: an Arkansas FOIA request for the screened sales file (statistics-only use)."}
   "06":
     name: California
     disclosure: full
@@ -80,7 +80,7 @@ states:
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "no county or state sales download found for New Castle, Kent or Sussex; only resellers. Next: ask New Castle County Assessment for a sales extract."}
   "11":
     name: District of Columbia
     disclosure: full
@@ -113,7 +113,7 @@ states:
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "City and County of Honolulu Real Property Assessment publishes state reports (valuations, aggregate); no sales download found. DBEDT Data Book and REALTOR summaries are aggregates. Next: ask Honolulu RPAD whether its sales file can be released."}
   "16": {name: Idaho, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
   "17":
     name: Illinois
@@ -140,21 +140,23 @@ states:
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "Iowa Department of Revenue receives every Declaration of Value (Iowa Admin. Code 701-109) but publishes no record-level file; county assessor sales reports exist as PDFs. Next: request the DOR sales extract (data@iowa.gov)."}
   "20": {name: Kansas, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
   "21":
     name: Kentucky
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "Kentucky DOR PVA Network has a commercial sales file for PVAs; county PVA online data is subscription-based (Jefferson). Next: Kentucky Open Records Act request to DOR Office of Property Valuation for a residential sales extract."}
   "22": {name: Louisiana, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
   "23":
     name: Maine
     disclosure: full
     disclosure_basis: secondary
-    status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    status: blocked
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "Maine Revenue Services Real Estate Transfer Tax Declaration database is for originators, registries and municipalities (account login); no public export. Next: ask MRS (rett.tax.mrs@maine.gov) for de-identified or aggregate transfer data."}
+    sources:
+      - {name: "Maine Real Estate Transfer Tax Declaration database (Maine Revenue Services)", scope: "statewide", evidence: "transaction_records", access: "login_required", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "accounts for originators, registries and municipalities only"}
   "24":
     name: Maryland
     disclosure: full
@@ -205,24 +207,28 @@ states:
     name: Nebraska
     disclosure: full
     disclosure_basis: secondary
-    status: candidate
+    status: integrated_partial
     sources:
-      - {name: "Sarpy County Parcel_Sales2 (ArcGIS)", scope: "Sarpy County", evidence: "latest_sale_records", access: "open", commercial_use: "permitted", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "76,863 parcels' latest sale; public-domain dedication. Not integrated: the layer has had no sale after early November 2025, so its latest year (the only one a latest-sale source publishes) would be incomplete. Owner fields are present and would not be requested."}
+      - {source_id: sarpy_county_sales, scope: "Sarpy County (31153)", evidence: "latest_sale_records", access: "open", commercial_use: "permitted", history_from: null, update_frequency: "none since 2025-10 (observed)", cost_usd: 0, checked: "2026-12-07", note: "Public-domain dedication. Integrated with complete years only (2024 latest, flag source_data_ends); the Assessor's Qualified flag types market sales. Owner fields are not requested."}
     survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
-    next_action: "Integrate when the layer is current again (check its latest SaleDate); ask Douglas and Lancaster counties for terms."
+    next_action: "Ask Douglas and Lancaster counties for terms; re-check whether Sarpy's layer resumes updating."
   "32":
     name: Nevada
     disclosure: full
     disclosure_basis: secondary
-    status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    status: blocked
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "Clark County Assessor sales file (AOSales, from about 1994, weekly full replacement) is released only by signed request or subscription under the Assessor fee schedule; price not verified. Next: ask for terms and the fee; no purchase without owner approval."}
+    sources:
+      - {name: "Clark County Assessor Real Property Sales file (AOSales)", scope: "Clark County", evidence: "transaction_records", access: "paid", commercial_use: "unknown", history_from: 1994, update_frequency: "weekly (stated)", cost_usd: null, checked: "2026-12-07", note: "signed request or subscription; fee in the Assessor fee schedule, not verified"}
     next_action: "Survey Clark County assessor sales."
   "33":
     name: New Hampshire
     disclosure: full
     disclosure_basis: secondary
-    status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    status: blocked
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "NH DRA publishes a Real Estate Transfer Tax data page (revenue.nh.gov/transparency/real-estate.htm) but it answers automated clients with HTTP 403; not retried. Next: a person opens the page and reads its terms."}
+    sources:
+      - {name: "NH DRA Real Estate Transfer Tax data", scope: "statewide", evidence: "transaction_records", access: "http_403", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "contents unverified: the page refuses automated clients"}
   "34":
     name: New Jersey
     disclosure: full
@@ -272,7 +278,7 @@ states:
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "Tulsa and Oklahoma County assessor and clerk data are partly free search and partly subscription; no bulk sales file found. Next: ask both assessors for a sales extract."}
   "41":
     name: Oregon
     disclosure: full
@@ -301,7 +307,7 @@ states:
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "deeds are recorded by town clerks; no state or municipal sales dataset found (The Warren Group resells them). Next: check Providence and Warwick assessor sales exports."}
   "45":
     name: South Carolina
     disclosure: full
@@ -316,7 +322,7 @@ states:
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "Directors of Equalization upload certificates of value (PT-56) to the DOR sales-ratio system; the DOR publishes ratio findings only (aggregate). Next: ask the DOR Property Tax Division for the screened sales file."}
   "47":
     name: Tennessee
     disclosure: full
@@ -366,7 +372,7 @@ states:
     disclosure: full
     disclosure_basis: secondary
     status: no_source_found
-    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate); agency check 2026-12-07 (state revenue/assessment agency and largest-county assessor sites)", "result": "State Tax Department Property Tax Division publishes annual Assessment Ratio Study PDFs (aggregate, county level); sales are kept in the state Integrated Assessment System. Next: ask the Property Tax Division for a statistics-only sales extract."}
   "55":
     name: Wisconsin
     disclosure: full

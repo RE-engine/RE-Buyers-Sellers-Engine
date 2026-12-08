@@ -164,6 +164,30 @@ FHFA UAD for nation, state and county: `uad_appraisal_count`, `uad_median_apprai
 - Frontend (Antigravity's files, not changed here): `sourceName()` needs labels for `fhfa_nmdb`,
   `fhfa_loan_limits` and `lehd_lodes`; the metric labels come from `/metrics` (`display_names`).
 
+### Transform version 14 (additive, one tightening)
+
+- **Connecticut `parcel_id` is now null.** The OPM sales file carries no assessor parcel id. The former value was a
+  list-year serial number, which identifies a sale record, not a property. `transaction_id` (`town|list_year|serial`)
+  stays unique. Do not join Connecticut sales to parcels or link them into repeat sales.
+- **New quality flags on `property_*` metrics:**
+  - `classified_by_current_use` (Adams County CO): each sale is typed by the account's current use, not its use at the
+    time of the sale.
+  - `source_data_ends`: the source stopped updating, so only complete calendar years are published.
+- **New group `ne_sarpy`:** Sarpy County, Nebraska (31153), latest sale per parcel, public domain. The layer ends in
+  October 2025, so it publishes through 2024 with `source_data_ends`. Counts are lower bounds.
+- **Feature schema version 2** (`GET /api/v1/features/schema`):
+  - New families: transaction_activity, mortgage_activity, rental and environmental_risk.
+  - Per feature: inputs (lineage), unit, evidence_level, geo_type and temporal_alignment.
+  - Also returns `unavailable_families`, e.g. inventory, which comes from gated listing data.
+- **`GET /features/panel` adds `missing[]`.** It lists each feature absent at the as-of date, with a reason:
+  `not_yet_published`, `not_published_for_geography` or `not_available_at_as_of`.
+- **Model inputs:** the panel writes two flat files in schema version 2:
+  - `feature_training.parquet` (as-of quarter-ends);
+  - `feature_inference.parquet` (latest as-of).
+
+  Each feature column has a `<feature>__missing` reason column beside it. The files are validated before an atomic
+  rename. Drift (PSI against one year earlier) is reported in `panel_backtest.json`.
+
 ### Transform version 13 (additive)
 
 - `first_available_from` is never later than `available_from`: an estimated first-release date (period end + a
