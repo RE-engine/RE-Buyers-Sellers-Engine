@@ -227,6 +227,10 @@ def test_connecticut_list_years_nonuse_codes_and_town_gaps(tmp_path, mk):
     assert "incomplete_town_reporting" in flags["2023"] and "incomplete_town_reporting" not in flags["2022"]
     assert con.execute("""SELECT count(*) FROM observations WHERE geo_id = '09120' AND period_label = '2023'
                           AND metric_code = 'property_recorded_sales'""").fetchone()[0] == 0
+    # OPM has no assessor parcel id: parcel_id is null (no repeat-sale link), the sale-record id stays unique
+    ids = duckdb.connect().execute(f"""SELECT count(*) FILTER (WHERE parcel_id IS NOT NULL), count(*), count(DISTINCT transaction_id)
+                                       FROM '{out / "property_sales.parquet"}' WHERE grp = 'ct'""").fetchone()
+    assert ids[0] == 0 and ids[1] == ids[2] == j["input_sales"]
 
 
 def test_build_refuses_a_county_shared_by_two_groups(tmp_path, mk, monkeypatch):

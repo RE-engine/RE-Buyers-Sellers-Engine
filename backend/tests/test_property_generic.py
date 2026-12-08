@@ -114,3 +114,27 @@ def test_generic_lookup_join_and_fee_check(tmp_path):
     import pytest
     with pytest.raises(ValueError):
         list(src.generic_sales(sales, spec, {}))
+
+
+def test_ended_source_publishes_complete_years_only(tmp_path, mk):
+    """Sarpy's layer stopped in late 2025: a latest-sale source then publishes 2024, flagged source_data_ends."""
+    fields = yaml.safe_load((adapters.ROOT / "configs" / "catalog.yaml").read_text())["property_records"]["sources"]["sarpy_county_sales"]["fields"]
+    rows, i = [], 0
+    for y, n, last_month in ((2023, 30, 12), (2024, 30, 12), (2025, 25, 10)):
+        for k in range(n):
+            i += 1
+            v = dict(ROWID=str(i), PIN=f"0111{i:05d}", SaleDate=f"{y}-{1 + k % last_month:02d}-{1 + k % 28:02d}",
+                     SalePrice=str(250000 + 1000 * k), BookPage=f"{y}-{i}", Qualified="No" if k == 0 else "Yes",
+                     PropertyType="RESIDENTIAL AND SUBURBAN RESIDENTIAL", PropertyClass="1000")
+            rows.append(",".join(v[f] for f in fields))
+    body = gzip.compress(("\n".join([",".join(fields)] + rows) + "\n").encode(), mtime=0)
+    m = mk("sarpy_county_sales", "sarpy_county_sales_2026-12", body, {"vintage": "2026-12", "kind": "property_ne_sarpy_sales"}, suffix=".csv.gz")
+    out = tmp_path / "out"
+    j = pb.build([m], tmp_path, out, tmp_path / "scratch")["jurisdictions"]["ne_sarpy"]
+    assert j["excluded_non_market"] == 3  # Qualified = No
+    con = duckdb.connect()
+    load_observations(con, out / "core_rows.tsv.gz")
+    got = con.execute("""SELECT period_label, value, quality_flags FROM observations WHERE metric_code = 'property_recorded_sales'
+                         AND geo_id = '31153'""").fetchall()
+    assert [(p, v) for p, v, _ in got] == [("2024", 29.0)]
+    assert {"source_data_ends", "last_sale_per_parcel"} <= set(got[0][2])

@@ -180,6 +180,32 @@ sources:
       residential: {field: ACCTTYPE, in: [Residential]}
       non_market: {field: deedtype, in: [QC, PTD, SHD, TTD, DTH, AFF, MRG, ORD]}
       fee_check: {field: docfee, per: 10000, tolerance: 1, min_price: 500}
+      quality_flags: [classified_by_current_use]  # the account type is today's, not the type at the sale
+  sarpy_county_sales:
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "31153 Sarpy County, Nebraska (Assessor parcel sales: each parcel's latest sale)"
+    decision: "N3, owner brief V14 2026-12-07 (integrate discontinued datasets whose historical records remain reliable and legally usable); terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=4b2b92f7178542169adf61c83e07b55c"
+    terms_quote: "To the extent possible under law, Sarpy County has waived all copyright and related or neighboring rights to the data made available through the Sarpy County Open Data Bank portal. This work is published from: United States. (item licenseInfo, read 2026-12-07)"
+    attribution: "Sarpy County, Nebraska, Open Data Bank: Parcel_Sales2 (public-domain dedication)."
+    serve_records: false
+    open_issue: "Latest sale per parcel only, and the layer has had no sale after early November 2025 (item last modified 2023-12-09; data through 2025-10): complete_years_only publishes 2024 as the latest year (flag source_data_ends). A 2024 sale of a parcel resold in 2025 is lost, so 2024 counts are a lower bound. Qualified (the Assessor's sales qualification) is the market flag."
+    parse:
+      jurisdiction: ne_sarpy
+      history: last_sale_per_parcel
+      complete_years_only: true
+      county: {fixed: "31153"}
+      parcel_id: PIN
+      transaction_id: ROWID
+      instrument: BookPage
+      sale_date: SaleDate
+      sale_price: SalePrice
+      property_type: PropertyType
+      source_code: Qualified
+      residential: {field: PropertyType, in: ["RESIDENTIAL AND SUBURBAN RESIDENTIAL"]}
+      non_market: {field: Qualified, in: ["No"]}
   adams_county_values:
     kind: parcels
     approved: true

@@ -48,3 +48,4 @@ sources:
   il_ptax_declarations:     *adapter
   adams_county_sales:       *adapter
   adams_county_values:      *adapter
+  sarpy_county_sales:       *adapter

@@ -511,6 +511,13 @@ property_records:
       endpoint: https://services3.arcgis.com/4PNQOtAivErR7nbT/arcgis/rest/services/Property_Values/FeatureServer/0
       kind: property_co_adams_values
       fields: [ACCOUNTNO, ACCTTYPE]
+    sarpy_county_sales:
+      # Sarpy County (NE) Parcel_Sales2: each parcel's latest sale (ArcGIS item 4b2b92f7178542169adf61c83e07b55c, public-
+      # domain dedication; about 77,000 parcels). Owner names and addresses, situs and legal description are not requested.
+      fetcher: arcgis
+      endpoint: https://services.arcgis.com/OiG7dbwhQEWoy77N/arcgis/rest/services/Parcel_Sales2/FeatureServer/0
+      kind: property_ne_sarpy_sales
+      fields: [ROWID, PIN, SaleDate, SalePrice, BookPage, Qualified, PropertyType, PropertyClass]
     ct_opm_sales:
       # Connecticut Office of Policy and Management real estate sales of $2,000 or more, every town, grand-list years
       # 2001-2024 (Socrata 5mzw-sjtu; about 1.19 million rows). Property addresses, remarks and assessed values are
