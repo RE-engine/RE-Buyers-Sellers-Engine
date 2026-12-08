@@ -53,7 +53,8 @@ GROUP_NAMES = {"dc": ("11", "District of Columbia"), "fl": ("12", "Florida (67 c
                "cook": ("17", "Cook County, Illinois"), "allegheny": ("42", "Allegheny County, Pennsylvania"),
                "ma": ("25", "Massachusetts (351 cities and towns)"), "king": ("53", "King County, Washington"),
                "mn": ("27", "Minneapolis-St. Paul (7 counties)"), "ct": ("09", "Connecticut (169 towns, 9 planning regions)"),
-               "il": ("17", "Illinois outside Cook County (101 counties, transfer declarations)")}
+               "il": ("17", "Illinois outside Cook County (101 counties, transfer declarations)"),
+               "co_adams": ("08", "Adams County, Colorado")}
 
 
 @router.get("/parcels/status")

@@ -31,15 +31,15 @@ states:
     name: Colorado
     disclosure: full
     disclosure_basis: secondary
-    status: candidate
+    status: integrated_partial
     sources:
-      - {name: "Adams County Property Sales (ArcGIS item c518fafaabf8476fb83d5a7b7b1aa7be)", scope: "Adams County", evidence: transaction_records,
-         access: open, commercial_use: permitted, history_from: null, update_frequency: weekly (stated), cost_usd: 0, checked: "2026-12-07",
-         note: "771,850 sales; licence CC BY 4.0 (item metadata). Price, deed type and receipt number, but no property class: residential sales need a join to the parcels layer (custom adapter). Grantor and grantee fields exist and would not be requested."}
+      - {source_id: adams_county_sales, scope: "Adams County (08001)", evidence: transaction_records, access: open,
+         commercial_use: permitted, history_from: null, update_frequency: weekly (stated), cost_usd: 0, checked: "2026-12-07",
+         note: "CC BY 4.0. Residential by a join to the account's current type (adams_county_values); consideration verified by the documentary fee. Grantor and grantee are not requested."}
       - {name: "Denver Real Property Sales and Transfers (ArcGIS)", scope: "City and County of Denver", evidence: transaction_records,
          access: open, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
          note: "Item states use constraints, not a licence: terms review needed."}
-    next_action: "Build the Adams County adapter with a parcel-class join; review Denver's and Douglas County's terms."
+    next_action: "Review Denver's, Douglas County's, Arapahoe's and Weld County's terms; the declarative adapter takes a sales layer with a class lookup."
   "09":
     name: Connecticut
     disclosure: full

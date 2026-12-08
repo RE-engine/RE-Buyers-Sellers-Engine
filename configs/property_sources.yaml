@@ -153,6 +153,44 @@ sources:
     attribution: "Connecticut Office of Policy and Management, Real Estate Sales 2001-2024 GL (data.ct.gov, public domain)."
     serve_records: false
     open_issue: "List years 2001-2005 carry no property type (published from 2007). A town may skip the year after a revaluation (flagged incomplete_town_reporting). No parcel id or instrument: one price on one date in one town is excluded as multi-parcel (audit: docs/nationwide/ct-dedup-audit.md; at most 2.5% of usable residential sales a year, likely about 0.2%)."
+  adams_county_sales:
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "08001 Adams County, Colorado (Assessor property sales)"
+    decision: "N3, owner brief V13 2026-12-07 (integrate Adams County after verifying licensing, joins and validity); terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=c518fafaabf8476fb83d5a7b7b1aa7be"
+    terms_quote: "This work is licensed under a Creative Commons Attribution 4.0 International License. ... Adams County makes no representations or warranty as to the completeness, accuracy, timeliness, or content of any data made available through this site. (item licenseInfo, read 2026-12-07)"
+    attribution: "Adams County, Colorado, Assessor's Office: Property Sales and Property Values (CC BY 4.0). Statistics computed by this engine; not endorsed by Adams County."
+    serve_records: false
+    open_issue: "No deed-type legend is published (Assessor Data Descriptions PDF lists the field only). Consideration is verified with Colorado's documentary fee ($0.01 per $100, C.R.S. 39-13-102): a sale of $500 or more whose fee differs from price/10,000 by more than $1 is typed non-market, as are quitclaim, public trustee, sheriff, treasurer, death-certificate, affidavit, merger and court-order codes. Residential means the account's CURRENT type (Property Values) is Residential: an account reclassified since the sale is typed by its present use. A receipt number on several accounts is one multi-parcel instrument."
+    parse:
+      jurisdiction: co_adams
+      history: full
+      onset: county
+      county: {fixed: "08001"}
+      lookup: {source: adams_county_values, key: accountno}
+      parcel_id: accountno
+      transaction_id: recptno
+      instrument: recptno
+      sale_date: saledt
+      sale_price: salep
+      property_type: ACCTTYPE
+      source_code: deedtype
+      residential: {field: ACCTTYPE, in: [Residential]}
+      non_market: {field: deedtype, in: [QC, PTD, SHD, TTD, DTH, AFF, MRG, ORD]}
+      fee_check: {field: docfee, per: 10000, tolerance: 1, min_price: 500}
+  adams_county_values:
+    kind: parcels
+    approved: true
+    category: A
+    jurisdiction: "08001 Adams County, Colorado (Assessor account types, for the sales join)"
+    decision: "as adams_county_sales"
+    terms_url: "https://www.arcgis.com/home/item.html?id=a4a9939bd5f2492c94a37366a7985fbe"
+    terms_quote: "This work is licensed under a Creative Commons Attribution 4.0 International License. (item licenseInfo, read 2026-12-07)"
+    attribution: "Adams County, Colorado, Assessor's Office: Property Values (CC BY 4.0)."
+    serve_records: false
+    parse: {role: lookup, key: ACCOUNTNO, fields: [ACCTTYPE]}
   il_ptax_declarations:
     kind: transactions
     approved: true

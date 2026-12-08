@@ -46,3 +46,5 @@ sources:
   metrogis_parcels:         *adapter
   ct_opm_sales:             *adapter
   il_ptax_declarations:     *adapter
+  adams_county_sales:       *adapter
+  adams_county_values:      *adapter

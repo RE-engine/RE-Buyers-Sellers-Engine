@@ -497,6 +497,20 @@ property_records:
                line_10k_seller_buyer_is, line_10l_buyer_is_a_real, line_10m_buyer_is_a_pension,
                line_10n_buyer_is_an_adjacent, line_10o_buyer_is_exercising, line_10p_trade_of_property,
                line_10q_sale_leaseback, line_10r_other, line_11_full_consideration]
+    adams_county_sales:
+      # Adams County (CO) Assessor property sales (ArcGIS item c518fafaabf8476fb83d5a7b7b1aa7be; about 772,000 rows, CC BY
+      # 4.0). Grantor and grantee names are not requested. docfee is Colorado's documentary fee, used to verify price.
+      fetcher: arcgis
+      endpoint: https://services3.arcgis.com/4PNQOtAivErR7nbT/arcgis/rest/services/Property_Sales/FeatureServer/0
+      kind: property_co_adams_sales
+      fields: [accountno, recptno, deedtype, saledt, salep, docfee]
+    adams_county_values:
+      # Adams County Assessor account values (item a4a9939bd5f2492c94a37366a7985fbe, CC BY 4.0): the account type of
+      # each sales account (about 191,000 accounts; the layer repeats each account about five times).
+      fetcher: arcgis
+      endpoint: https://services3.arcgis.com/4PNQOtAivErR7nbT/arcgis/rest/services/Property_Values/FeatureServer/0
+      kind: property_co_adams_values
+      fields: [ACCOUNTNO, ACCTTYPE]
     ct_opm_sales:
       # Connecticut Office of Policy and Management real estate sales of $2,000 or more, every town, grand-list years
       # 2001-2024 (Socrata 5mzw-sjtu; about 1.19 million rows). Property addresses, remarks and assessed values are

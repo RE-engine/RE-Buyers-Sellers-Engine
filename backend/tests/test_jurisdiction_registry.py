@@ -28,7 +28,7 @@ def test_registry_matches_the_approved_sources_and_build_groups():
     sale_sources = {k for k, v in cfg.items() if v.get("approved") and v.get("kind") in ("transactions", "parcels_and_last_sale")}
     assert sale_sources <= listed and listed <= set(cfg)  # every integrated sale source is accounted for, nothing invented
     integrated = {f for f, e in REG["states"].items() if e["status"].startswith("integrated")}
-    group_states = {st for _, st in pb.GROUPS.values() if st} | {"17", "36", "42", "53", "27"}
+    group_states = {st for _, st in pb.GROUPS.values() if st} | {"17", "36", "42", "53", "27", "08"}
     assert group_states == integrated
     for f, e in REG["states"].items():  # an integrated state lists an open, approved source
         if f in integrated:

@@ -47,6 +47,7 @@ GROUPS = {  # jurisdiction group -> (kinds, whole-state FIPS or None)
     "mn": (("property_mn_parcels",), None),
     "ct": (("property_ct_sales",), "09"),
     "il": (("property_il_ptax",), None),  # declarative (parse: in configs/property_sources.yaml); Cook stays with the Assessor
+    "co_adams": (("property_co_adams_sales", "property_co_adams_values"), None),  # declarative, with a lookup join
 }
 # Counties that joined an electronic filing system at different times (Illinois MyDec): a county's years start at its
 # onset, the first year whose usable residential sales reach ONSET_RATIO of the median of that and every later year.
@@ -88,10 +89,13 @@ def _write(path: Path, columns: list[str], rows) -> int:
 def _records(groups: dict, data_dir: Path, today: date, specs: dict):
     """Yield ('sale' | 'parcel', group, row) across the approved releases."""
     for g, ms in groups.items():
-        if all(m.source_id in specs for m in ms):  # declarative sources
+        if all(m.source_id in specs for m in ms):  # declarative sources: lookups first, then sales
+            lookups = {m.source_id: src.generic_lookup(data_dir / m.artifact_path, specs[m.source_id])
+                       for m in ms if specs[m.source_id].get("role") == "lookup"}
             for m in ms:
-                for row in src.generic_sales(data_dir / m.artifact_path, specs[m.source_id]):
-                    yield "sale", g, row
+                if specs[m.source_id].get("role") != "lookup":
+                    for row in src.generic_sales(data_dir / m.artifact_path, specs[m.source_id], lookups):
+                        yield "sale", g, row
             continue
         by_kind = {}
         for m in ms:
@@ -199,19 +203,23 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
                      property_type, TRY_CAST(building_area_sqft AS DOUBLE) AS building_area_sqft, tract, zip, history,
                      instrument, coalesce(multi_parcel = 'True', false) AS multi_parcel
               FROM raw_s WHERE grp = ?),
-            d1 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, transaction_id ORDER BY parcel_id) AS r1 FROM t),
+            -- d1 drops only the same record twice (same transaction id and parcel). Rows that share a transaction id
+            -- across parcels are one instrument on several parcels: kept and typed multi-parcel below, never collapsed
+            -- into one row that would carry the whole price.
+            d1 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, transaction_id, parcel_id ORDER BY sale_date, sale_price) AS r1 FROM t),
             d2 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, jurisdiction, parcel_id, sale_date, sale_price
                                                 ORDER BY transaction_id) AS r2 FROM d1 WHERE r1 = 1),
             -- one price on several parcels in one recorded instrument (or, without an instrument id, on one date)
             m AS (SELECT *, count(*) OVER (PARTITION BY county_fips, jurisdiction, coalesce(instrument, CAST(sale_date AS VARCHAR)),
-                                                        sale_price) AS same_price_parcels
+                                                        sale_price) AS same_price_parcels,
+                         count(*) OVER (PARTITION BY county_fips, transaction_id) AS txn_parcels
                   FROM d2 WHERE r2 = 1)
-            SELECT * EXCLUDE (r1, r2),
+            SELECT * EXCLUDE (r1, r2, txn_parcels),
                    CASE WHEN sale_date IS NULL OR sale_date > DATE '{today}' THEN 'excluded_missing_date'
                         WHEN sale_price IS NULL THEN 'excluded_missing_price'
                         WHEN sale_price < {NOMINAL_PRICE} THEN 'excluded_nominal_price'
                         WHEN transfer_type = 'non_market' THEN 'excluded_non_market'
-                        WHEN multi_parcel OR same_price_parcels > 1 THEN 'excluded_multi_parcel'
+                        WHEN multi_parcel OR same_price_parcels > 1 OR txn_parcels > 1 THEN 'excluded_multi_parcel'
                         ELSE 'usable' END AS status
             FROM m"""
         # One group at a time: every dedup and multi-parcel window is keyed by county and no county is in two groups, so
@@ -243,9 +251,19 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
             summary[g][status] = n
         for g, n in con.execute("SELECT grp, count(*) FROM raw_p GROUP BY 1").fetchall():
             summary[g]["parcels"] = n
+        # Every input row is accounted for: kept (usable or excluded with a reason) or dropped as a duplicate, split into
+        # the same record twice and the same sale under another transaction id. Kept rows are unique per record.
+        for g, n in con.execute("""SELECT grp, count(*) - count(DISTINCT (county_fips, transaction_id, parcel_id))
+                                    FROM raw_s GROUP BY 1""").fetchall():
+            summary[g]["duplicate_records"] = n
+        repeated = con.execute("""SELECT grp, county_fips, transaction_id, parcel_id FROM s
+                                   GROUP BY ALL HAVING count(*) > 1 LIMIT 3""").fetchall()
+        if repeated:
+            raise ValueError(f"sale records repeated after deduplication: {repeated}")
         for g in groups:
             summary[g]["duplicates"] = summary[g]["input_sales"] - sum(v for k, v in summary[g].items()
                                                                        if k.startswith(("excluded_", "usable")))
+            summary[g]["duplicate_sales"] = summary[g]["duplicates"] - summary[g].get("duplicate_records", 0)
             summary[g]["usable_residential"] = con.execute("SELECT count(*) FROM s WHERE grp = ? AND status = 'usable' AND residential", [g]).fetchone()[0]
         con.execute(f"COPY s TO {path_literal(out / 'property_sales.parquet')} (FORMAT parquet, COMPRESSION zstd)")
         con.execute(f"COPY p TO {path_literal(out / 'property_parcels.parquet')} (FORMAT parquet, COMPRESSION zstd)")

@@ -573,18 +573,45 @@ def _flag(v) -> bool:
     return str(v or "").strip().lower() in ("true", "t", "y", "yes", "1", "x")
 
 
-def generic_sales(path: Path, spec: dict):
+def generic_lookup(path: Path, spec: dict) -> dict:
+    """A `role: lookup` source: key -> {field: value} for spec['fields']. Repeated identical rows collapse; a key
+    whose rows disagree on a field gets None for that field (its sales then fail any test on it)."""
+    out: dict[str, dict] = {}
+    for r in _rows(path):
+        k = (r[spec["key"]] or "").strip()
+        if not k:
+            continue
+        v = {f: (r[f] or "").strip() for f in spec["fields"]}
+        prev = out.setdefault(k, v)
+        if prev is not v:
+            for f in spec["fields"]:
+                if prev[f] != v[f]:
+                    prev[f] = None
+    return out
+
+
+def generic_sales(path: Path, spec: dict, lookups: dict | None = None):
     """Sales from a declarative `parse:` spec in configs/property_sources.yaml, so a source whose columns map one to
     one onto PROPERTY_SALE needs configuration, not code. Keys (fields are column names of the fetched CSV):
     county {fixed} or {field, map}; skip_counties; jurisdiction; history; parcel_id; transaction_id; instrument;
     sale_date; sale_price; property_type; source_code; residential {field, in}; non_market_if_true [fields];
-    non_market {field, in}; multi_parcel_if_true [fields]; multi_parcel_if_above {field: n}.
-    Typing comes only from the source's own flags and codes: a flagged sale is non_market, anything else unknown."""
+    non_market {field, in}; multi_parcel_if_true [fields]; multi_parcel_if_above {field: n};
+    lookup {source, key}: add the fields of a `role: lookup` source by key (a sale without a match gets them empty);
+    fee_check {field, per, tolerance, min_price}: a transfer tax or fee proportional to consideration (fee = price /
+    per). A sale of min_price or more whose fee is off by more than `tolerance` has unverified consideration and is
+    typed non_market.
+    Typing comes only from the source's own flags, codes and fees: a flagged sale is non_market, anything else unknown."""
     county_spec, skip = spec["county"], set(spec.get("skip_counties") or [])
     res, nm = spec.get("residential") or {}, spec.get("non_market") or {}
     nm_flags, mp_flags = spec.get("non_market_if_true") or [], spec.get("multi_parcel_if_true") or []
-    mp_above = spec.get("multi_parcel_if_above") or {}
+    mp_above, fee = spec.get("multi_parcel_if_above") or {}, spec.get("fee_check")
+    join = spec.get("lookup")
+    table = (lookups or {}).get(join["source"]) if join else None
+    if join and table is None:
+        raise ValueError(f"lookup source {join['source']} has no release in this build")
     for r in _rows(path):
+        if join:
+            r = {**r, **table.get((r[join["key"]] or "").strip(), {})}
         county = county_spec.get("fixed") or county_spec["map"].get((r[county_spec["field"]] or "").strip())
         if not county or county in skip:
             continue
@@ -596,12 +623,16 @@ def generic_sales(path: Path, spec: dict):
         inst = (r[spec["instrument"]] or "").strip() if spec.get("instrument") else ""
         non_market = any(_flag(r[f]) for f in nm_flags) or \
             bool(nm and (r[nm["field"]] or "").strip() in set(map(str, nm["in"])))
+        price = _num(r[spec["sale_price"]])
+        if fee and price is not None and price >= fee["min_price"]:
+            paid = _num(r[fee["field"]])
+            non_market = non_market or paid is None or abs(price / fee["per"] - paid) > fee["tolerance"]
         multi = any(_flag(r[f]) for f in mp_flags) or any((_num(r[f]) or 0) > n for f, n in mp_above.items())
-        ptype = (r[spec["property_type"]] or "").strip() if spec.get("property_type") else ""
+        ptype = (r.get(spec["property_type"]) or "").strip() if spec.get("property_type") else ""
         yield {"county_fips": county, "jurisdiction": spec["jurisdiction"], "parcel_id": pid or tid,
-               "transaction_id": tid or f"{pid}|{sale}", "sale_date": sale, "sale_price": _num(r[spec["sale_price"]]),
+               "transaction_id": tid or f"{pid}|{sale}", "sale_date": sale, "sale_price": price,
                "transfer_type": "non_market" if non_market else "unknown",
                "source_code": (r[spec["source_code"]] or "").strip() or None if spec.get("source_code") else None,
-               "residential": bool(res) and (r[res["field"]] or "").strip() in set(map(str, res["in"])),
+               "residential": bool(res) and (r.get(res["field"]) or "").strip() in set(map(str, res["in"])),
                "property_type": ptype or None, "building_area_sqft": None, "tract": None, "zip": None,
                "history": spec.get("history", "full"), "instrument": f"doc:{inst}" if inst else None, "multi_parcel": multi}

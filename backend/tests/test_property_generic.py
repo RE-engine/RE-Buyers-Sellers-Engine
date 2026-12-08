@@ -82,3 +82,35 @@ def test_parse_specs_feed_the_stage_key():
     from pipelines import stages
     assert stages.stage_key("property", [], "a") != stages.stage_key("property", [], "b")
     assert len(adapters.fingerprint()) == 16
+
+
+def test_generic_lookup_join_and_fee_check(tmp_path):
+    import gzip
+    from pipelines.property import sources as src
+    vals = tmp_path / "v.csv.gz"
+    with gzip.open(vals, "wt") as f:
+        f.write("ACCOUNTNO,ACCTTYPE\nR1,Residential\nR1,Residential\nR2,Commercial\nR3,Residential\nR3,Exempt\n")
+    sales = tmp_path / "s.csv.gz"
+    with gzip.open(sales, "wt") as f:
+        f.write("accountno,recptno,deedtype,saledt,salep,docfee\n"
+                "R1,A1,WD,2024-05-01,400000,40\n"    # fee matches: market candidate
+                "R1,A2,WD,2023-05-01,400000,0\n"     # no fee paid: unverified consideration
+                "R2,A3,WD,2024-06-01,900000,90\n"    # commercial
+                "R3,A4,QC,2024-07-01,300000,30\n"    # quitclaim code; R3's type is ambiguous
+                "R9,A5,WD,2024-08-01,200000,20\n")   # no lookup match
+    spec = {"jurisdiction": "co_adams", "county": {"fixed": "08001"}, "lookup": {"source": "vals", "key": "accountno"},
+            "parcel_id": "accountno", "transaction_id": "recptno", "instrument": "recptno", "sale_date": "saledt",
+            "sale_price": "salep", "property_type": "ACCTTYPE", "source_code": "deedtype",
+            "residential": {"field": "ACCTTYPE", "in": ["Residential"]}, "non_market": {"field": "deedtype", "in": ["QC"]},
+            "fee_check": {"field": "docfee", "per": 10000, "tolerance": 1, "min_price": 500}}
+    lk = {"vals": src.generic_lookup(vals, {"key": "ACCOUNTNO", "fields": ["ACCTTYPE"]})}
+    assert lk["vals"]["R3"]["ACCTTYPE"] is None  # conflicting rows: no type
+    out = {r["transaction_id"]: r for r in src.generic_sales(sales, spec, lk)}
+    assert (out["A1"]["transfer_type"], out["A1"]["residential"]) == ("unknown", True)
+    assert out["A2"]["transfer_type"] == "non_market"
+    assert out["A3"]["residential"] is False and out["A3"]["property_type"] == "Commercial"
+    assert out["A4"]["transfer_type"] == "non_market" and out["A4"]["residential"] is False
+    assert out["A5"]["residential"] is False and out["A5"]["property_type"] is None
+    import pytest
+    with pytest.raises(ValueError):
+        list(src.generic_sales(sales, spec, {}))
