@@ -69,7 +69,7 @@ Run on the declared hardware. Record the output in `docs/progress.md`. Owner dec
 isolated data directory: raw symlinked, metadata copied.
 
 ```sh
-cd /Users/alexpark/Projects/RE-Integration-v3
+cd <worktree of alex/integration-2026-12-06-v3>
 git merge --no-ff alex/development -m "Re-integrate alex/development into candidate v3"
 export PATH=$HOME/.nvm/versions/node/v22.22.2/bin:$PATH
 D=/path/to/isolated-data   # raw -> ../RE-Engine-Backend/data/raw (symlink); metadata copied
@@ -83,7 +83,7 @@ RE_DATA_DIR=$D E2E_PORT=8811 bash scripts/validate.sh --audit   # must end "vali
 Antigravity must have committed everything and stopped editing.
 
 ```sh
-cd /Users/alexpark/Projects/RE-Buyers-Sellers-Engine
+cd <repository root>
 git status --short          # only the untracked m0-draft-backup-x9g178jd/ may appear
 git merge --ff-only alex/integration-2026-12-06-v3
 # that checkout's data/ is a separate record: ingest the 12 new ACS releases, then rebuild

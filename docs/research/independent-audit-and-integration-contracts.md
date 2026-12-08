@@ -8,7 +8,7 @@ This document synthesizes the independent public-data discovery sweep across all
 
 ## 1. Recorded Property Sales & Parcel Registry Summary (50 States + D.C.)
 
-All 51 jurisdictions in [nationwide_acquisition_registry.json](file:///Users/alexpark/Projects/RE-Nationwide-Frontend/docs/research/nationwide_acquisition_registry.json) have been audited against empirical HTTP/API probes:
+All 51 jurisdictions in [nationwide_acquisition_registry.json](nationwide_acquisition_registry.json) have been audited against empirical HTTP/API probes:
 
 - **Tier 1 — Verified Recorded Sale Prices & Characteristics (Zero Credentials, Column-Selective Streaming):**
   1. **Already integrated in `alex/nationwide-backend` (v9 `configs/property_sources.yaml`, Decision N3):** District of Columbia (`DC_OTR_SALES` + CAMA CC BY 4.0), Florida (`FL DOR` 67 counties SDF Ch. 119 public records), Maryland (`MD SDAT` via MD iMAP), New Jersey (`NJ MOD-IV composite` NJOGIS), New York City (`DOF Annualized + Rolling Sales` & `DCP PLUTO`).
@@ -181,7 +181,7 @@ Verified against `snap-8b62cf97eecf1956` (`200`: `296`, `403`: `13`, `404`: `125
 
 ### 3. Independent Review of V13 Adams County CO (`eb7dd02`, Read-Only)
 
-- **Raw Source Inspection (`/Users/alexpark/Projects/RE-Nationwide-Backend/data/raw/adams_county_{sales,values}`):**
+- **Raw Source Inspection (`data/raw/adams_county_{sales,values}`):**
   - `adams_county_values`: `954,455` rows across `190,891` unique `ACCOUNTNO`s (`5.0` tax-district rows per account); only `2` accounts have conflicting `ACCTTYPE`.
   - `adams_county_sales`: `771,850` rows, `771,848` uniquely matched, `0` unmatched, `2` conflicting (`ACCTTYPE = None` via `generic_lookup`).
   - **Confirmed Multi-Parcel Fix in `eb7dd02`:** `build.py` `d1` now partitions by `(county_fips, transaction_id, parcel_id)` + `txn_parcels > 1`, properly retaining and classifying `14,402` shared `recptno` receipts (`170,774` rows, `22.1%` of input rows) as `excluded_multi_parcel` instead of collapsing them to one row carrying combined price.

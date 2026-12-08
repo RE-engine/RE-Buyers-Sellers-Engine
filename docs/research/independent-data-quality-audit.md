@@ -1,7 +1,7 @@
 # Independent Data Quality & Regional Verification Audit (Phase 21)
 
 **Date:** 2026-12-07  
-**Snapshot Audited:** `snap-5fee0f4b1d90352f` (read-only against shared `/Users/alexpark/Projects/RE-Buyers-Sellers-Engine/data`, zero mutations)  
+**Snapshot Audited:** `snap-5fee0f4b1d90352f` (read-only against shared `data/`, zero mutations)  
 **Author:** Antigravity (Frontend & Independent Data Verification)
 
 ---
