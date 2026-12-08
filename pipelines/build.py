@@ -201,9 +201,12 @@ def build(snapshot_id: str, data_dir: Path, force: bool = False) -> Path:
         if sd:
             t = time.perf_counter()
             from pipelines.intelligence import school_districts as sdi
+            # District types (unified / elementary / secondary) from the CCD directory when one is approved.
+            types = {k: v for m in sd if m.attributes.get("kind") == "nces_ccd_directory"
+                     for k, v in sdi.parse_ccd_directory_csv(data_dir / m.artifact_path).items()} or None
             links = [x for m in sd if m.attributes.get("kind") == "nces_edge_grf_county"
                      for x in sdi.parse_edge_grf_county(data_dir / m.artifact_path, m.attributes["vintage"], metro_members=metros,
-                                                        metro_titles=titles)]
+                                                        metro_titles=titles, district_types=types)]
             enrollment = [x for m in sd if m.attributes.get("kind") == "nces_ccd_membership"
                           for x in sdi.parse_ccd_membership_csv(data_dir / m.artifact_path, source_release=m.release_id,
                                                                 available_from=m.published_at)]

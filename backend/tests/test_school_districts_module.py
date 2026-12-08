@@ -516,3 +516,57 @@ def test_rankings_and_flags_as_of_and_after_exclusions(tmp_path):
     assert client.get(d, params={**common, "change_metric": "not_a_metric"}).json()["error"]["code"] == "unknown_metric"
     r = client.get(d, params={**common, "change_metric": "pep_population"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_change_metric"
+
+
+def test_ccd_membership_streams_a_zip_skipping_resource_forks_and_resolves_columns_once(tmp_path):
+    """The real 052 archive is ~650 MB uncompressed: rows are streamed from the member, a macOS `__MACOSX/._`
+    copy of the CSV is never read, a UTF-8 BOM does not hide the first column, and grade rows sum when no
+    district total row exists."""
+    import zipfile
+
+    from pipelines.intelligence.school_districts import _iter_csv_rows, _resolver
+    body = ("﻿SCHOOL_YEAR,LEAID,GRADE,RACE_ETHNICITY,SEX,STUDENT_COUNT,TOTAL_INDICATOR\n"
+            "2023-2024,4800001,Grade 1,Not Specified,Not Specified,100,Derived - Subtotal by Grade\n"
+            "2023-2024,4800001,Grade 7,Not Specified,Not Specified,50,Derived - Subtotal by Grade\n"
+            "2023-2024,4800001,Grade 7,White,Female,20,Category Set A\n"
+            "2023-2024,4800002,No Category Codes,Not Specified,Not Specified,-1,Education Unit Total\n")
+    z = tmp_path / "ccd_lea_052_2324_l_1a_073124.zip"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.writestr("__MACOSX/._ccd_lea_052_2324_l_1a_073124.csv", b"\x00\x05\x16\x07not a csv")
+        zf.writestr("ccd_lea_052_2324_l_1a_073124.csv", body.encode("utf-8"))
+    rows = _iter_csv_rows(z, "052")
+    first = next(rows)
+    assert "SCHOOL_YEAR" in first and first["LEAID"] == "4800001"  # BOM stripped, real member chosen
+    col = _resolver(first.keys())
+    assert col(first, "STUDENT_COUNT", "TOTAL") == "100" and col(first, "SURVYEAR", "SCHOOL_YEAR") == "2023-2024"
+    assert col(first, "NO_SUCH_COLUMN") is None
+    recs = {r.geo_id: r for r in parse_ccd_membership_csv(z)}
+    assert recs["4800001"].total_enrollment == 150  # race/sex-stratified row not double counted
+    assert recs["4800002"].total_enrollment is None and "source_suppressed" in recs["4800002"].quality_flags
+
+
+def test_approved_ccd_directory_sets_district_types_in_the_build(tmp_path):
+    """A ccd_directory release (decision 0004 P2 D1) is offered only once approved, and its grade spans override
+    name-based inference for the GRF links."""
+    import duckdb
+    import yaml
+
+    from pipelines import build as build_mod
+    from pipelines.common.catalog import catalog_specs
+    from pipelines.common.snapshot import promote_snapshot
+    cat = tmp_path / "catalog.yaml"
+    rel = {"release_id": "ccd_lea_029_2324", "kind": "ccd_directory", "url": "https://example.test/029.zip"}
+    cat.write_text(yaml.safe_dump({"school_districts": {"approved": False, "releases": [rel]}}))
+    assert catalog_specs(cat) == []
+    cat.write_text(yaml.safe_dump({"school_districts": {"approved": True, "releases": [rel]}}))
+    (spec,) = catalog_specs(cat)
+    assert spec.attributes["kind"] == "nces_ccd_directory"
+
+    data = tmp_path / "data"
+    grf = "LEAID,NAME_LEA24,STATEFP,COUNTYFP,LANDAREA\n4808940,Austin ISD,48,453,100.0\n4800003,Hill Common SD,48,453,10.0\n"
+    dirc = "LEAID,LEA_NAME,GSLO,GSHI,LEA_TYPE\n4808940,Austin ISD,PK,12,1\n4800003,Hill Common SD,KG,08,1\n"
+    ms = [make_manifest(data, "school_districts", "grf_county_2024", grf, {"kind": "nces_edge_grf_county", "vintage": "sd2024"}),
+          make_manifest(data, "school_districts", "ccd_lea_029_2324", dirc, {"kind": "nces_ccd_directory"})]
+    out = build_mod.build(promote_snapshot(ms, data), data)
+    got = dict(duckdb.sql(f"select distinct geo_id, geo_type from '{out / 'school_district_crosswalk.parquet'}'").fetchall())
+    assert got == {"4808940": "school_district_unified", "4800003": "school_district_elementary"}

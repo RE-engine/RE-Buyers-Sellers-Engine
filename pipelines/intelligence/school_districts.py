@@ -162,6 +162,46 @@ def _open_csv_rows(path: Path, member_hint: str | None = None) -> list[dict[str,
         return list(csv.DictReader(f))
 
 
+def _iter_csv_rows(path: Path, member_hint: str | None = None):
+    """Stream rows of a CSV, or of the CSV member of a zip, without holding the table in memory (the CCD membership
+    CSV is about 650 MB uncompressed). Workbooks are read whole (they are small); other formats via _open_csv_rows."""
+    if path.suffix.lower() != ".zip":
+        if path.suffix.lower() == ".xlsx":
+            yield from _read_xlsx_bytes(path.read_bytes())
+            return
+        with open(path, encoding="utf-8-sig", errors="replace", newline="") as f:
+            yield from csv.DictReader(f)
+        return
+    with zipfile.ZipFile(path) as zf:
+        names = [n for n in zf.namelist() if n.lower().endswith((".csv", ".txt")) and not n.startswith("__MACOSX/")]
+        if member_hint:
+            names = [n for n in names if member_hint.lower() in Path(n).name.lower()] or names
+        if not names:
+            yield from _open_csv_rows(path, member_hint)
+            return
+        with zf.open(names[0]) as fb:
+            yield from csv.DictReader(io.TextIOWrapper(fb, encoding="utf-8-sig", errors="replace", newline=""))
+
+
+def _resolver(keys) -> Any:
+    """_col semantics with the lookup resolved once per header instead of once per cell."""
+    upper = {k.upper(): k for k in keys}
+    cache: dict[tuple[str, ...], str | None] = {}
+
+    def get(row: dict[str, Any], *prefixes: str) -> str | None:
+        if prefixes not in cache:
+            found = None
+            for p in prefixes:
+                pu = p.upper()
+                found = upper.get(pu) or next((orig for k, orig in upper.items() if k.startswith(pu)), None)
+                if found:
+                    break
+            cache[prefixes] = found
+        k = cache[prefixes]
+        return row.get(k) if k else None
+    return get
+
+
 def _col(row: dict[str, Any], *prefixes: str) -> str | None:
     """Case-insensitive / vintage-suffix-tolerant column lookup (e.g. NAME_LEA23 matches NAME_LEA)."""
     upper = {k.upper(): v for k, v in row.items()}
@@ -489,13 +529,16 @@ def parse_ccd_membership_csv(
     Aggregates only total and grade-band student counts; demographic race/ethnicity/sex breakdowns are
     deliberately ignored. NCES suppression markers (-1, -2, -9) become null with missing_reason.
     """
-    rows = _open_csv_rows(path, member_hint="052")  # ccd_lea_052_*: the membership table, not documentation members
+    rows = _iter_csv_rows(path, member_hint="052")  # ccd_lea_052_*: the membership table, streamed
     grouped: dict[tuple[str, str], dict[str, Any]] = {}
+    col = None  # resolved from the first row's header: same lookup rules, once per column
     for r in rows:
-        leaid = normalize_leaid(_col(r, "LEAID"))
+        if col is None:
+            col = _resolver(r.keys())
+        leaid = normalize_leaid(col(r, "LEAID"))
         if not leaid:
             continue
-        sy_raw = _col(r, "SCHOOL_YEAR", "SURVYEAR")
+        sy_raw = col(r, "SCHOOL_YEAR", "SURVYEAR")
         if not sy_raw:
             continue
         sy, fall_yr = _parse_school_year(sy_raw)
@@ -511,9 +554,9 @@ def parse_ccd_membership_csv(
             "suppressed": False,
             "missing_reason": None,
         })
-        cnt_raw = (_col(r, "STUDENT_COUNT", "TOTAL", "ENROLLMENT") or "").strip()
-        grade_raw = (_col(r, "GRADE") or "").strip().upper()
-        tot_ind = (_col(r, "TOTAL_INDICATOR") or "").strip().lower()
+        cnt_raw = (col(r, "STUDENT_COUNT", "TOTAL", "ENROLLMENT") or "").strip()
+        grade_raw = (col(r, "GRADE") or "").strip().upper()
+        tot_ind = (col(r, "TOTAL_INDICATOR") or "").strip().lower()
 
         if cnt_raw in NCES_SUPPRESSION:
             if tot_ind.startswith("education unit total") or grade_raw in ("", "TOTAL", "NO"):
@@ -535,8 +578,8 @@ def parse_ccd_membership_csv(
             continue
 
         # Aggregate only non-overlapping total-across-race/sex rows (`Derived - Subtotal by Grade` or unstratified rows).
-        race = (_col(r, "RACE_ETHNICITY") or "").strip()
-        sex = (_col(r, "SEX") or "").strip()
+        race = (col(r, "RACE_ETHNICITY") or "").strip()
+        sex = (col(r, "SEX") or "").strip()
         if (not race or race.lower() in ("not specified", "total", "all")) and (not sex or sex.lower() in ("not specified", "total", "all")):
             if grade_raw not in _EXCLUDE_TOTAL_GRADES:
                 bucket["has_grade_rows"] = True

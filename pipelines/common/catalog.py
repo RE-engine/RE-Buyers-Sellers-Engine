@@ -146,7 +146,8 @@ def _school_districts(cfg: dict) -> list[SourceSpec]:
     (0004 P2 D1) by setting approved: true; each release must then pin its file URL."""
     if cfg.get("approved") is not True:
         return []
-    kinds = {"edge_grf_county": "nces_edge_grf_county", "ccd_membership": "nces_ccd_membership"}
+    kinds = {"edge_grf_county": "nces_edge_grf_county", "ccd_membership": "nces_ccd_membership",
+             "ccd_directory": "nces_ccd_directory"}
     out = []
     for r in cfg.get("releases") or []:
         out.append(SourceSpec(source_id="school_districts", release_id=r["release_id"], url=r["url"],

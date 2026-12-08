@@ -263,7 +263,20 @@ school_districts:
   approved: false
   decision: "0004 P2 D1"
   terms_url: https://nces.ed.gov/ccd/ccddata.asp
-  releases: []
+  # Pinned 2026-12-08 (HEAD, ZIP central directory by HTTP range; links from the EDGE relationship-file page and the
+  # CCD file API /ccd/datatables/api/File/0/0/38/7/0/0). Each ZIP also holds a .sas7bdat copy, which is not read.
+  # sha256 is recorded where the file was downloaded and parsed in a dry run outside the snapshot (GRF24: 0.6 s,
+  # 190 MB peak, 13,362 districts in 3,235 counties, every district's land shares summing to 1). Nothing is fetched
+  # while approved is false. NCES serves these slowly (about 12 minutes for 60 MB on 2026-12-08).
+  releases:
+    - {release_id: grf_county_2024, kind: edge_grf_county, vintage: sd2024, url: "https://nces.ed.gov/programs/edge/data/GRF24.zip",
+       member: GRF24/grf24_lea_county.xlsx, sha256: 136a957efc08cd26e4fc7c49ce426b008fe598702fa8a665a15163e6b7ea3dc5}
+    - {release_id: grf_county_2025, kind: edge_grf_county, vintage: sd2025, url: "https://nces.ed.gov/programs/edge/data/GRF25.zip",
+       member: GRF25/grf25_lea_county.xlsx}
+    - {release_id: ccd_lea_029_2324, kind: ccd_directory, school_year: "2023-2024",
+       url: "https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2324_w_1a_073124.zip", member: ccd_lea_029_2324_w_1a_073124.csv}
+    - {release_id: ccd_lea_052_2324, kind: ccd_membership, school_year: "2023-2024",
+       url: "https://nces.ed.gov/ccd/Data/zip/ccd_lea_052_2324_l_1a_073124.zip", member: ccd_lea_052_2324_l_1a_073124.csv}
 
 building_permits:
   # Census Building Permits Survey, annual county files. Census open data (public domain). Release dates are not on
