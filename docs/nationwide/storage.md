@@ -63,6 +63,12 @@ calendar; property and small-area stages came from cache): 0.6 GB not shared wit
 data/processed/snap-b7fce948a2a9c8ba). Feature panel 2.2 MB. Total new persistent data through v13: about 5.4 GB of
 the 20 GiB budget; 35 GiB free.
 
+v14 (2026-12-07): Sarpy County NE raw file 2.0MB. The v14 build of snap-588c3d291113130f (property stage recomputed,
+small-area and LODES from cache; one build was stopped after its PEP stage and restarted to apply new release-calendar
+dates, and it left no temporary files) takes 1.1 GB (`du` of data/processed/snap-588c3d291113130f, which counts
+blocks shared with earlier builds). Feature exports 2.4 MB (training 2.2 MB, inference 0.2 MB). Total new persistent
+data through v14: at most about 6.5 GB of the 20 GiB budget; 35 GiB free.
+
 `data/` in this worktree is an APFS clone (`cp -cRp`) of the main checkout's data: unchanged files share blocks, so
 `du` overstates what the clone costs. Not acquired, because of terms or size: nationwide parcels and deeds (hundreds
 of GB, licensed), listing feeds, HMDA national for years other than 2024 (about 4.6 GB uncompressed each).
