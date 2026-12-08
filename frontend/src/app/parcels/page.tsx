@@ -103,6 +103,14 @@ export default function ParcelExplorerPage() {
         </Notice>
       )}
 
+      {jurisdictions.some((j) => j.group === "co_adams") && (
+        <Notice kind="info" title="Adams County, CO (08001): Current-Use Classification &amp; Documentary Fee Check">
+          Adams County Assessor Sales (CC BY 4.0) joins historical sales against current account types in <code>Property_Values</code> ({" "}
+          <code>Residential</code> only; no separate vacant-land historical class), checks consideration &ge; $500 against Colorado&apos;s documentary
+          fee (<code>salep / 10,000 &plusmn; $1</code>), and preserves shared-receipt rows as <code>excluded_multi_parcel</code> rather than collapsing them.
+        </Notice>
+      )}
+
       {jurisdictions.some((j) => j.group === "ct") && (
         <Notice kind="info" title="Connecticut OPM Sales Limitation: Synthetic IDs &amp; Parcel Collision Guard">
           Connecticut statewide OPM sales (`property_ct`, 9 planning regions `09110–09190`) include no assessor parcel identifier in the source CSV.
@@ -210,6 +218,7 @@ export default function ParcelExplorerPage() {
                         <th scope="col" className="num">Usable Res. Sales</th>
                         <th scope="col" className="num">Excl. Nominal / Non-Mkt</th>
                         <th scope="col" className="num">Excl. Multi-Parcel</th>
+                        <th scope="col" className="num">Duplicates Dropped</th>
                         <th scope="col">Retrieved</th>
                       </tr>
                     </thead>
@@ -226,6 +235,14 @@ export default function ParcelExplorerPage() {
                             {((j.excluded_nominal_price ?? 0) + (j.excluded_non_market ?? 0)).toLocaleString()}
                           </td>
                           <td className="num tabular text-ink-2">{(j.excluded_multi_parcel ?? 0).toLocaleString()}</td>
+                          <td className="num tabular text-ink-2">
+                            {(j.duplicates ?? 0).toLocaleString()}
+                            {(j.duplicate_records !== undefined || j.duplicate_sales !== undefined) && (
+                              <span className="block text-[10px]">
+                                rec:{(j.duplicate_records ?? 0).toLocaleString()} · txn:{(j.duplicate_sales ?? 0).toLocaleString()}
+                              </span>
+                            )}
+                          </td>
                           <td className="text-xs text-ink-2">{j.effective_date ?? "—"}</td>
                         </tr>
                       ))}

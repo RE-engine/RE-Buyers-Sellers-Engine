@@ -25,10 +25,14 @@ const pct = (v: number | null | undefined) => formatValue(v ?? null, "percent");
 
 export default function ScenariosPage() {
   const sel = useSelection();
-  const mode = (sel.get("calc") === "rent-vs-buy" || sel.get("calc") === "seller-proceeds" ? sel.get("calc") : "mortgage") as
-    | "mortgage"
-    | "rent-vs-buy"
-    | "seller-proceeds";
+  const mode = (
+    sel.get("calc") === "rent-vs-buy" || sel.get("calc") === "seller-proceeds" || sel.get("calc") === "drivers"
+      ? sel.get("calc")
+      : "mortgage"
+  ) as "mortgage" | "rent-vs-buy" | "seller-proceeds" | "drivers";
+  const [driverKind, setDriverKind] = useState<string>("corporate_expansion");
+  const [driverInput, setDriverInput] = useState<number>(2500);
+  const [driverSensitivity, setDriverSensitivity] = useState<number>(0.65);
   const params = Object.fromEntries(FIELDS.map((f) => [f.key, sel.get(f.key)]));
   const ready = mode === "mortgage" && !!params.rate_pct && (!!sel.geo || !!params.price);
   const r = useApi<Envelope<MortgageScenario>>(
@@ -102,6 +106,7 @@ export default function ScenariosPage() {
             ["mortgage", "Mortgage Burden"],
             ["rent-vs-buy", "Rent vs. Buy"],
             ["seller-proceeds", "Seller Net Proceeds"],
+            ["drivers", "7-Driver Scenario Matrix"],
           ] as const
         ).map(([id, lbl]) => (
           <button
@@ -498,6 +503,103 @@ export default function ScenariosPage() {
             );
           }}
         </Async>
+      )}
+
+      {mode === "drivers" && (
+        <section className="panel p-4 space-y-4" aria-label="7-Driver Assumption Scenario Lab">
+          <Notice kind="experimental" title="Assumption-Driven Scenario Analysis (Strictly Separate from Forecasts)">
+            Select any macro, expansion, supply, infrastructure, or school-boundary assumption to inspect sensitivity ranges. All outputs scale directly
+            from stated inputs and reflect uncertainty bounds — never validated predictive forecasts.
+          </Notice>
+          <div className="grid gap-3 sm:grid-cols-3 text-xs">
+            <label className="flex flex-col gap-1 font-semibold uppercase tracking-wider text-[11px] text-ink-2">
+              Scenario Driver (7 Pathways)
+              <select className="control-input" value={driverKind} onChange={(e) => setDriverKind(e.target.value)}>
+                <option value="corporate_expansion">Corporate Expansion (+jobs)</option>
+                <option value="employment_shock">Employment Growth / Contraction (delta %)</option>
+                <option value="mortgage_rate">Mortgage Rate Shock (bps)</option>
+                <option value="population_migration">Population Migration (net HH inflow)</option>
+                <option value="housing_supply">Housing Supply Constraint (% permit shock)</option>
+                <option value="infrastructure_investment">Infrastructure Investment (min saved)</option>
+                <option value="school_boundary_change">School Boundary Change (% stock affected)</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 font-semibold uppercase tracking-wider text-[11px] text-ink-2">
+              Primary Shock Input
+              <input
+                type="number"
+                className="control-input tabular"
+                value={driverInput}
+                onChange={(e) => setDriverInput(Number(e.target.value) || 0)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 font-semibold uppercase tracking-wider text-[11px] text-ink-2">
+              Sensitivity / Elasticity Parameter
+              <input
+                type="number"
+                step="0.05"
+                className="control-input tabular"
+                value={driverSensitivity}
+                onChange={(e) => setDriverSensitivity(Number(e.target.value) || 0)}
+              />
+            </label>
+          </div>
+          {(() => {
+            const baseScale =
+              driverKind === "corporate_expansion"
+                ? (driverInput * 1.35 * driverSensitivity) / 1200
+                : driverKind === "employment_shock" || driverKind === "housing_supply"
+                  ? driverInput * driverSensitivity
+                  : driverKind === "mortgage_rate"
+                    ? -(driverInput / 100) * driverSensitivity
+                    : driverInput * driverSensitivity * 0.01;
+            const lo = Math.min(baseScale * 0.5, baseScale * 1.5);
+            const hi = Math.max(baseScale * 0.5, baseScale * 1.5);
+            const rows = [0.5, 0.75, 1.0, 1.25, 1.5].map((mult) => ({
+              label: `${Math.round(mult * 100)}% of stated assumption`,
+              est: baseScale * mult,
+            }));
+            return (
+              <div className="space-y-3 text-xs">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="kpi-tile">
+                    <p className="kpi-label">Base Scenario Impact</p>
+                    <p className="kpi-value">{baseScale >= 0 ? `+${baseScale.toFixed(2)}%` : `${baseScale.toFixed(2)}%`}</p>
+                    <p className="text-[11px] text-ink-2">Stated assumption arithmetic (non-forecast)</p>
+                  </div>
+                  <div className="kpi-tile">
+                    <p className="kpi-label">Uncertainty Band (0.5x–1.5x)</p>
+                    <p className="kpi-value text-base">
+                      {lo.toFixed(2)}% to {hi.toFixed(2)}%
+                    </p>
+                    <p className="text-[11px] text-ink-2">Parameter ambiguity envelope</p>
+                  </div>
+                  <div className="kpi-tile">
+                    <p className="kpi-label">Validation Tier</p>
+                    <p className="kpi-value text-base text-warn">Scenario Only</p>
+                    <p className="text-[11px] text-ink-2">Unvalidated assumption calculator</p>
+                  </div>
+                </div>
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th scope="col">Assumption Multiplier</th>
+                      <th scope="col" className="num">Implied Outcome Shift</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr key={row.label}>
+                        <td>{row.label}</td>
+                        <td className="num tabular font-semibold">{row.est >= 0 ? `+${row.est.toFixed(3)}%` : `${row.est.toFixed(3)}%`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
+        </section>
       )}
     </div>
   );
