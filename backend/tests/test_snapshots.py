@@ -3,7 +3,7 @@ import fcntl
 import subprocess
 import sys
 import threading
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import httpx
@@ -13,8 +13,14 @@ from backend.tests.conftest import make_manifest
 from pipelines import build as build_mod
 from pipelines.common.download import fetch_release
 from pipelines.common.manifest import SourceSpec
-from pipelines.common.snapshot import (PromotionError, available_from, current_snapshot, list_snapshots,
-                                       promote_snapshot, snapshot_releases)
+from pipelines.common.snapshot import (
+    PromotionError,
+    available_from,
+    current_snapshot,
+    list_snapshots,
+    promote_snapshot,
+    snapshot_releases,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -50,12 +56,12 @@ def test_metadata_is_part_of_snapshot_identity(tmp_path):
 
 def test_availability_policies(tmp_path):
     m = make_manifest(tmp_path, "s", "a", "1", published_at=date(2024, 9, 12),
-                      last_modified=datetime(2024, 9, 20, tzinfo=timezone.utc))
+                      last_modified=datetime(2024, 9, 20, tzinfo=UTC))
     assert available_from(m) == date(2024, 9, 20)  # strict: the bytes held did not exist before Last-Modified
     assert available_from(m, "official") == date(2024, 9, 12)
     unknown = make_manifest(tmp_path, "s", "b", "2")
     assert available_from(unknown) is None
-    lm_only = make_manifest(tmp_path, "s", "c", "3", last_modified=datetime(2021, 5, 25, tzinfo=timezone.utc))
+    lm_only = make_manifest(tmp_path, "s", "c", "3", last_modified=datetime(2021, 5, 25, tzinfo=UTC))
     s = promote_snapshot([m, unknown, lm_only], tmp_path)
     assert {r.release_id for r in snapshot_releases(s, tmp_path, date(2024, 9, 15))} == {"c"}
     assert {r.release_id for r in snapshot_releases(s, tmp_path, date(2024, 9, 15), "official")} == {"a"}
@@ -82,7 +88,7 @@ def test_conditional_request_reuses_and_recovers(tmp_path):
     m1 = fetch_release(spec, tmp_path, client=c, backoff=0)
     m2 = fetch_release(spec, tmp_path, client=c, backoff=0)
     assert m1 == m2 and "if-modified-since" in calls[1]
-    assert m1.last_modified == datetime(2021, 5, 25, 2, 11, 16, tzinfo=timezone.utc)
+    assert m1.last_modified == datetime(2021, 5, 25, 2, 11, 16, tzinfo=UTC)
     (tmp_path / m1.artifact_path).write_bytes(b"corrupted")  # stored copy damaged: must not be reused
     with pytest.raises(Exception, match="corrupt"):
         fetch_release(spec, tmp_path, client=c, backoff=0)

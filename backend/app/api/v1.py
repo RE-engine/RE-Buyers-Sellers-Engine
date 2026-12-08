@@ -2,7 +2,7 @@
 import csv
 import io
 import re
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 import duckdb
@@ -39,9 +39,9 @@ def snapshot(store: Annotated[Store, Depends(store)],
     try:
         return store.get(snapshot_id)
     except SnapshotNotFound as e:
-        raise ApiError(404, "snapshot_not_found", str(e.args[0]))
+        raise ApiError(404, "snapshot_not_found", str(e.args[0])) from e
     except SnapshotNotBuilt as e:
-        raise ApiError(409, "snapshot_not_built", str(e))
+        raise ApiError(409, "snapshot_not_built", str(e)) from e
 
 
 Snap = Annotated[Snapshot, Depends(snapshot)]
@@ -79,7 +79,7 @@ def as_of_clause(as_of: date | None, column: str = "o.available_from") -> tuple[
 @router.get("/health", response_model=HealthOut, tags=["system"])
 def health(store: Annotated[Store, Depends(store)]):
     """Service liveness is always reported; data_status says whether a usable snapshot is loaded."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cur = store.current()
     if cur is None:
         return HealthOut(status="ok", data_status="no_snapshot", current_snapshot=None, built=False, checked_at=now)
@@ -111,7 +111,7 @@ def snapshot_detail(store: Annotated[Store, Depends(store)], snapshot_id: str,
     try:
         sid = store.resolve(snapshot_id)
     except SnapshotNotFound as e:
-        raise ApiError(404, "snapshot_not_found", str(e.args[0]))
+        raise ApiError(404, "snapshot_not_found", str(e.args[0])) from e
     from pipelines.common.snapshot import available_from
     data = [{**r.model_dump(mode="json", exclude={"artifact_path"}), "available_from": available_from(r)}
             for r in store.releases(sid) if source_id is None or r.source_id == source_id]

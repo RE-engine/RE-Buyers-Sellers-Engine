@@ -17,7 +17,9 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.27",
+    "httpx2>=2.18.1",
     "pytest>=8",
+    "ruff>=0.16",
 ]
 
 [tool.uv]
@@ -26,3 +28,14 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["backend/tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["frontend", "data"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, bugbear, pyupgrade and unused-noqa. Long lines are allowed (E501):
+# the code keeps dense SQL and table literals on one line.
+select = ["F", "E", "W", "I", "B", "UP", "RUF100"]
+ignore = ["E501", "E731", "E741", "B905"]  # long lines, named lambdas, short names like `l`, zip strictness

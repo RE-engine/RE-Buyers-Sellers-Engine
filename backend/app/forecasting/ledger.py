@@ -14,7 +14,7 @@ marked "adopted").
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -70,7 +70,7 @@ def verify(data_dir: Path, adopt: bool = True) -> tuple[list[Path], list[dict]]:
             if not adopt:
                 problems.append({"file": f.name, "problem": "not_indexed"})
                 continue
-            _append_index(d, {"file": f.name, "sha256": sha, "recorded_at": datetime.now(timezone.utc).isoformat(), "adopted": True})
+            _append_index(d, {"file": f.name, "sha256": sha, "recorded_at": datetime.now(UTC).isoformat(), "adopted": True})
         elif e["sha256"] != sha:
             problems.append({"file": f.name, "problem": "hash_mismatch"})
             continue
@@ -97,7 +97,7 @@ def write(data_dir: Path, snapshot_id: str, version: str, rows: dict[str, np.nda
         con.close()
         os.replace(tmp, path)
         _append_index(d, {"file": path.name, "sha256": _sha(path), "rows": int(m.sum()),
-                          "recorded_at": datetime.now(timezone.utc).isoformat()})
+                          "recorded_at": datetime.now(UTC).isoformat()})
         written.append(path)
     return written
 
@@ -109,7 +109,7 @@ def load(data_dir: Path, target: str, exclude_snapshot: str, files: list[Path] |
     if not files:
         return []
     con = duckdb.connect()
-    out = con.execute(f"""
+    out = con.execute("""
         SELECT geo, CAST(origin_period AS DATE)::VARCHAR, horizon, role, point_log, lower_log, upper_log, issued_at,
                CAST(target_period AS DATE)::VARCHAR, CAST(origin_period AS DATE)
         FROM read_parquet(?, union_by_name = true)

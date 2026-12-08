@@ -108,14 +108,14 @@ def test_hmda_rejects_rows_outside_request(tmp_path, mk):
 def test_fhfa_parent_metro_derived_from_its_divisions(tmp_path, mk):
     """Synthetic: FHFA publishes metro 19100 only as two divisions. The parent chains the owner-unit-weighted mean of
     the divisions' log changes, on FHFA's base (the weighted geometric mean of division levels); a parent missing a division, or published by FHFA itself, is not derived."""
+    import csv
+    import io
     import math
 
     import duckdb
 
     from pipelines.common.observations import ObservationWriter, load_observations
     from pipelines.fhfa import divisions
-    import csv
-    import io
     div_titles = {"19124": "Dallas-Plano-Irving, TX", "23104": "Fort Worth-Arlington-Grapevine, TX", "99994": "Lonely, TX"}
     buf = io.StringIO()
     out_csv = csv.writer(buf, lineterminator="\n")

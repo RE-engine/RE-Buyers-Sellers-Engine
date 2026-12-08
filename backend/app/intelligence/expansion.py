@@ -4,10 +4,10 @@ The event study measures how an aggregate outcome (e.g. FHFA HPI, PEP population
 relative to matched geographies that had no event. It is descriptive: firms choose places for reasons that also
 move housing markets, so an abnormal change is an association, never an effect estimate.
 """
-from dataclasses import dataclass, field
-from datetime import date
 import math
 import re
+from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 import numpy as np

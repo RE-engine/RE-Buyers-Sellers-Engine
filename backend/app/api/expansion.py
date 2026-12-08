@@ -23,6 +23,7 @@ from backend.app.schemas.intelligence import EventStatus, EventType, ExpansionEv
 from backend.app.services.store import Store
 from pipelines.intelligence.expansion import load_curated_events
 
+
 def research_gate() -> None:
     if os.environ.get("RE_RESEARCH_PREVIEW") != "1":
         raise ApiError(403, "owner_approval_pending",

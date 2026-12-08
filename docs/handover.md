@@ -1,6 +1,6 @@
 # Technical handover
 
-State of `alex/development` at the end of the final corrective pass (2026-12-06). Nothing is pushed or merged. Detail is in [progress.md](progress.md); release steps in [release-checklist.md](release-checklist.md); owner items in [owner-decisions.md](owner-decisions.md).
+State of `alex/development` at the end of the final corrective pass (2026-12-06). It was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by PRs #4 and #5 ([progress](progress.md#merged-to-main-2026-12-07)). The verification below is dated and predates the merge. Detail is in [progress.md](progress.md); release steps in [release-checklist.md](release-checklist.md); owner items in [owner-decisions.md](owner-decisions.md).
 
 ## Verified (2026-12-06, at `de6774d`, snapshot `snap-18ef46a8de0ed31f`, transform version 2)
 
@@ -26,10 +26,10 @@ Each finding was reproduced by a regression test that failed on the old code. Co
 - **Expansion register.** 87 events cite a specific release; no analyst has verified them (needed before P1 D5).
 - **NCES sources.** Stay `approved: false` until P2 D1; the school district module runs in its no-crosswalk state on real data.
 - **Manual journey.** [demo.md](demo.md) steps 2–8 and 13 by the owner.
-- **Merge.** `alex/development` into `main` needs owner approval.
 
 ## Operating notes
 
+- Lint with `uv run ruff check .` (also run by CI and `validate.sh`).
 - Node is not on PATH by default here: `export PATH=$HOME/.nvm/versions/node/v22.22.2/bin:$PATH`.
 - The existing v2 build keeps its old `division_parents` summary keys (`parent:metric`); the next build writes `parent:metric:frequency`. Observation rows are unaffected.
 - Never ship with `RE_RESEARCH_PREVIEW=1` set.

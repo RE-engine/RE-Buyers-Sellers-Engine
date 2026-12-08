@@ -17,7 +17,7 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -689,7 +689,7 @@ def export_school_district_artifacts(
     con.close()
 
     report = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "crosswalk_rows": len(crosswalk_links),
         "comparability_rows": len(comparability),
         "enrollment_rows": len(enrollment),

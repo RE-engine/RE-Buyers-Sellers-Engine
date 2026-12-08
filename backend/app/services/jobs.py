@@ -1,7 +1,7 @@
 """SQLite job state for the single local ingestion writer."""
 import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.app.schemas.jobs import Job
@@ -28,7 +28,7 @@ class JobStore:
         self.db.commit()
 
     def _now(self) -> str:
-        return datetime.now(timezone.utc).isoformat()
+        return datetime.now(UTC).isoformat()
 
     def get(self, job_id: int) -> Job:
         return Job(**dict(self.db.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()))

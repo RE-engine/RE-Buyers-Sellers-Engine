@@ -1,7 +1,7 @@
 """Release validation. A quarantined release is kept on disk unchanged but can never be promoted."""
 import csv
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.app.schemas.data import ReleaseManifest
@@ -56,7 +56,7 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
         sha256=manifest.sha256,
         status="quarantined" if errors else "valid",
         errors=errors,
-        checked_at=datetime.now(timezone.utc),
+        checked_at=datetime.now(UTC),
     )
     write_atomic(report_path(data_dir, manifest), report.model_dump_json(indent=2))
     return report

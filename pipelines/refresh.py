@@ -7,7 +7,7 @@ is not rebuilt. scripts/ingest.py, scripts/refresh.py and the API's refresh job 
 import fcntl
 import json
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -43,7 +43,7 @@ def policy() -> dict[str, dict]:
 
 def due(specs: list[SourceSpec], data: Path, intervals: dict[str, float], now: datetime | None = None) -> list[SourceSpec]:
     """Specs whose last download is older than their source's minimum interval (or that were never downloaded)."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     out = []
     for s in specs:
         prior = _latest_manifest(data, s)

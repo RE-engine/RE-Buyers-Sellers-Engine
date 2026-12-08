@@ -1,12 +1,16 @@
 """Shared synthetic fixtures. Every payload here is invented test data, not source data."""
 import hashlib
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from backend.app.schemas.data import ReleaseManifest
 from pipelines.common.manifest import ValidationReport, report_path, write_atomic
+
+if TYPE_CHECKING:
+    import duckdb
 
 
 def make_manifest(data_dir: Path, source_id: str, release_id: str, content: bytes | str, attributes: dict | None = None,
@@ -18,13 +22,13 @@ def make_manifest(data_dir: Path, source_id: str, release_id: str, content: byte
     (data_dir / rel).parent.mkdir(parents=True, exist_ok=True)
     (data_dir / rel).write_bytes(raw)
     m = ReleaseManifest(source_id=source_id, release_id=release_id, source_url=f"https://example.test/{release_id}",
-                        sha256=sha, retrieved_at=datetime(2026, 12, 5, tzinfo=timezone.utc), published_at=published_at,
+                        sha256=sha, retrieved_at=datetime(2026, 12, 5, tzinfo=UTC), published_at=published_at,
                         availability_status="available", schema_version="1", artifact_path=str(rel), bytes=len(raw),
                         last_modified=last_modified, attributes=attributes or {})
     if validated:
         write_atomic(report_path(data_dir, m), ValidationReport(
             source_id=source_id, release_id=release_id, sha256=sha, status="valid", errors=[],
-            checked_at=datetime(2026, 12, 5, tzinfo=timezone.utc)).model_dump_json())
+            checked_at=datetime(2026, 12, 5, tzinfo=UTC)).model_dump_json())
     return m
 
 

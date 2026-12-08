@@ -13,7 +13,7 @@ import json
 import re
 import time
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -257,7 +257,7 @@ def load_curated_events(
     report = {
         "input_path": str(input_path),
         "input_sha256": sha256,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "raw_count": len(raw_records),
         "valid_count": len(valid),
         "quarantined_count": len(quarantined),

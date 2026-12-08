@@ -1,6 +1,6 @@
 """BLS LAUS: request batching, payload validation and the transform, on invented API responses."""
 import json
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import httpx
 import pytest
@@ -119,7 +119,7 @@ def test_transform_annual_monthly_preliminary_and_dedupe(tmp_path, mk):
         ct_legacy: [],
     })
     new = mk("bls_laus", "laus_sample_002", new_text, {"kind": "bls_laus_api"}, suffix="")
-    new = new.model_copy(update={"retrieved_at": datetime(2026, 12, 6, tzinfo=timezone.utc)})
+    new = new.model_copy(update={"retrieved_at": datetime(2026, 12, 6, tzinfo=UTC)})
     summary = {}
     con = run_transform(tmp_path, lambda w: summary.update(laus.transform([old, new], tmp_path, w, TITLES)))
     assert summary["skipped_unknown_metro"] == 1 and summary["empty_series"] == 1

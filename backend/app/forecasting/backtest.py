@@ -43,7 +43,7 @@ class Cases:
     @classmethod
     def from_rows(cls, rows: list[dict]) -> "Cases":
         from backend.app.forecasting.baselines import FEATURES
-        col = lambda k, dt=None: np.array([r[k] for r in rows], dtype=dt)  # noqa: E731
+        col = lambda k, dt=None: np.array([r[k] for r in rows], dtype=dt)
         X = np.array([[r[f] for f in FEATURES] for r in rows], dtype=float).reshape(len(rows), len(FEATURES))
         return cls(geo=col("geo", object), geo_type=col("geo_type", object), stratum=col("stratum", object),
                    origin_t=col("origin_t", np.int64), h=col("h", np.int64), y=col("y", float), level0=col("level0", float),
