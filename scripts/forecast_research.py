@@ -48,8 +48,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from backend.app.forecasting.backtest import (Cases, _ridge, baseline_forecasts, diebold_mariano, empirical_intervals,  # noqa: E402
-                                              metrics, ridge_walk_forward)
+from backend.app.forecasting.backtest import (  # noqa: E402
+    Cases,
+    baseline_forecasts,
+    diebold_mariano,
+    empirical_intervals,
+    metrics,
+    ridge_walk_forward,
+)
 from backend.app.forecasting.targets import TARGETS, quarterly_cases  # noqa: E402
 from pipelines.build import output_dir  # noqa: E402
 from pipelines.common.snapshot import current_snapshot  # noqa: E402
@@ -93,7 +99,7 @@ class Covariates:
     """Point-in-time covariate lookups. Every value carries the date it became available; lookups take D."""
 
     def __init__(self, con):
-        q = lambda sql, *a: con.execute(sql, list(a)).fetchall()  # noqa: E731
+        q = lambda sql, *a: con.execute(sql, list(a)).fetchall()
         pm = q("""SELECT period_end, first_available_from, value FROM observations WHERE metric_code = 'pmms_30yr_fixed_rate'
                   AND geo_type = 'nation' AND value IS NOT NULL ORDER BY first_available_from""")
         self.rate_fa = [r[1] for r in pm]

@@ -1,8 +1,7 @@
 """Market indices: ranking arithmetic, component rules (one release, as-of, ACS reliability, gated sources) and the
 API contract. Panels here are synthetic."""
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
-import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
@@ -18,7 +17,7 @@ GEOS = [f"{10000 + 20 * i}" for i in range(N)]
 
 def prov(source, release, avail, product=None):
     return Provenance(source_id=source, release_id=release, product=product or release, published_at=avail, available_from=avail,
-                      retrieved_at=datetime(2026, 12, 6, tzinfo=timezone.utc), lineage="synthetic")
+                      retrieved_at=datetime(2026, 12, 6, tzinfo=UTC), lineage="synthetic")
 
 
 def panel(w, n=N):

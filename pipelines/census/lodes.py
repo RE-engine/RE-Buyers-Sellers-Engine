@@ -201,7 +201,7 @@ def _commuting(con, od: list[ReleaseManifest], data_dir: Path, core: Observation
         cov = "(" + ", ".join(f"'{s}'" for s in sorted(covered)) + ")"
         per = dict(period_start=date(y, 1, 1), period_end=date(y, 12, 31), period_label=str(y))
 
-        def add(county, metric, value, category=""):
+        def add(county, metric, value, category="", prov=prov, per=per):
             core.add(prov, geo_type="county", geo_id=county, geo_vintage="census", metric_code=metric, category=category,
                      value=float(value), unit="jobs", observation_type="observed", **per)  # LODES counts jobs, not people
         # resident side: only home states whose within-state flows (main file) exist

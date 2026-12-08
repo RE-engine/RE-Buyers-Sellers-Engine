@@ -24,7 +24,7 @@ import json
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -127,7 +127,7 @@ def main() -> int:
     for r in results:
         for s in r["sources"]:
             outcomes[s["outcome"]] = outcomes.get(s["outcome"], 0) + 1
-    report = {"checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "register_generated_on": reg.get("generated_on"),
+    report = {"checked_at": datetime.now(UTC).isoformat(timespec="seconds"), "register_generated_on": reg.get("generated_on"),
               "events": len(results), "sources": sum(len(r["sources"]) for r in results), "classification_counts": counts,
               "fetch_outcomes": outcomes,
               "method": "automated text corroboration of cited pages; not an analyst verification of the underlying facts",

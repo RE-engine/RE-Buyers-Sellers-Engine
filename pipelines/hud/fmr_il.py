@@ -114,7 +114,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w) -> dict:
         per = dict(period_start=date(y - 1, 10, 1), period_end=date(y, 9, 30), period_label=f"FY{y}")
         summary["releases"] += 1
 
-        def add(county, metric, v, unit, category=""):
+        def add(county, metric, v, unit, category="", prov=prov, per=per):
             w.add(prov, geo_type="county", geo_id=county, geo_vintage="census", metric_code=metric, value=v, unit=unit,
                   observation_type="observed", category=category, missing_reason=None if v is not None else "not_published", **per)
             summary["rows"] += 1

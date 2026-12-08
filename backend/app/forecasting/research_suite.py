@@ -17,7 +17,7 @@ from typing import Any
 import duckdb
 import numpy as np
 
-from backend.app.forecasting.panel import CLOCKS, FEATURES, GEO_FOLDS, MIN_OBSERVED, _known
+from backend.app.forecasting.panel import FEATURES, GEO_FOLDS, MIN_OBSERVED
 
 
 def normal_cdf(x: float) -> float:
@@ -232,8 +232,8 @@ def evaluate_predictions(
 
 def run_v13_employment_audit(snapshot_dir: Path, test_from: date = date(2021, 3, 31), untouched_from: date = date(2023, 3, 31)) -> dict[str, Any]:
     """Reproduce V13 QCEW 2Q-ahead experiment comparing pre-specified, tuned, rolling-window, and tree/Lasso variants."""
-    import zlib
     import warnings
+    import zlib
 
     con = duckdb.connect()
     fp = snapshot_dir / "feature_panel.parquet"
@@ -241,7 +241,6 @@ def run_v13_employment_audit(snapshot_dir: Path, test_from: date = date(2021, 3,
     feats = [f for f in FEATURES if f not in ("hpi_annual_change", "employment_change")]
 
     wide_sql = ", ".join(f"max(value) FILTER (WHERE feature = '{f}') AS {f}" for f in feats)
-    known_qcew = _known(con, "qcew_employment", "quarterly", None, "first_publication").replace("grid g JOIN", "").strip()
     # Read from materialized panel + observations for exact reproducibility
     con.execute(f"CREATE VIEW panel AS SELECT * FROM read_parquet('{fp}')")
     con.execute(f"CREATE VIEW observations AS SELECT * FROM read_parquet('{obs}')")
@@ -296,7 +295,7 @@ def run_v13_employment_audit(snapshot_dir: Path, test_from: date = date(2021, 3,
         med = np.where(np.isfinite(med), med, 0.0)
         use = np.isfinite(X[tr]).mean(axis=0) >= MIN_OBSERVED
 
-        def design(idx: np.ndarray) -> np.ndarray:
+        def design(idx: np.ndarray, use: np.ndarray = use, med: np.ndarray = med) -> np.ndarray:
             Xi = X[idx][:, use]
             return np.column_stack([persist[idx], np.where(np.isfinite(Xi), Xi, med[use]), ~np.isfinite(Xi)])
 

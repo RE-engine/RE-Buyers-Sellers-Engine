@@ -6,7 +6,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from backend.app.analytics import distributions as dist
-from backend.app.api.screening import DEFAULT_ACS, TOKEN_RE, Product, Reliability, ScreenGeo, State, _metric, metric_values
+from backend.app.api.screening import (
+    DEFAULT_ACS,
+    TOKEN_RE,
+    Product,
+    Reliability,
+    ScreenGeo,
+    State,
+    _metric,
+    metric_values,
+)
 from backend.app.api.v1 import ApiError, AsOf, Snap, _validate_metric, attributions, rows, store
 from backend.app.schemas.api import Envelope
 from backend.app.services.store import Store

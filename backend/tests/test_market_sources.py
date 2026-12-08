@@ -2,7 +2,7 @@
 validation and catalog gating. All payloads here are synthetic, in the publishers' layouts."""
 import io
 import zipfile
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 import yaml
@@ -72,8 +72,8 @@ def test_bps_monthly_category_flags_and_first_available(tmp_path, mk):
     def month(m_, lm):
         return mk("building_permits", f"co24{m_:02d}c", bps_file([ROW_A], 2024).replace("2024,", f"2024{m_:02d},"),
                   {"kind": "bps_county_monthly", "year": 2024, "month": m_}, suffix=".txt", last_modified=lm)
-    near = month(3, datetime(2024, 4, 24, tzinfo=timezone.utc))  # posted 24 days after the month: the evidence is used
-    late = month(4, datetime(2025, 9, 1, tzinfo=timezone.utc))  # re-posted much later: the first posting is estimated
+    near = month(3, datetime(2024, 4, 24, tzinfo=UTC))  # posted 24 days after the month: the evidence is used
+    late = month(4, datetime(2025, 9, 1, tzinfo=UTC))  # re-posted much later: the first posting is estimated
     s = {}
     con = run_transform(tmp_path, lambda w: s.update(bps.transform([near, late], tmp_path, w, {})))
     rows = con.execute("""SELECT period_end, category, first_available_from, quality_flags FROM observations
@@ -181,7 +181,7 @@ def test_pmms_week_dates_availability_and_rounding(tmp_path, mk):
     # Excel serial dates: 46170 = 2026-05-28, 46177 = 2026-06-04
     data = [["46170", "6.8499999999999996", " ", "5.9", " "], ["46177", "6.81", " ", "", " "]]
     m = mk("freddie_pmms", "pmms_weekly", pmms_xlsx(data), {"kind": "freddie_pmms_weekly"}, suffix=".xlsx",
-           last_modified=datetime(2026, 12, 3, tzinfo=timezone.utc))
+           last_modified=datetime(2026, 12, 3, tzinfo=UTC))
     s = {}
     con = run_transform(tmp_path, lambda w: s.update(pmms.transform([m], tmp_path, w)))
     v, avail, first, flags = one(con, "SELECT value, available_from, first_available_from, quality_flags FROM observations "

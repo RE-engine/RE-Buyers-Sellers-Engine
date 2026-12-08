@@ -24,8 +24,8 @@ GEOS = [("nation", "1"), ("region", "1"), ("region", "2"), ("region", "3"), ("re
 REGION_NAMES = {"1": "Northeast", "2": "Midwest", "3": "South", "4": "West"}
 
 # file kind -> (sheet, frequency, [(metric, unit, [(column, geo)...], flags)])
-_US_REG = lambda first: [(first + i, g) for i, g in enumerate(GEOS)]  # noqa: E731 - five adjacent columns
-_CONSTR = lambda c_total, c_single: [  # noqa: E731 - US total/1-unit at 1/2, regions' total/1-unit pairs from 5
+_US_REG = lambda first: [(first + i, g) for i, g in enumerate(GEOS)]
+_CONSTR = lambda c_total, c_single: [
     (c_total, [(1, GEOS[0]), (5, GEOS[1]), (7, GEOS[2]), (9, GEOS[3]), (11, GEOS[4])]),
     (c_single, [(2, GEOS[0]), (6, GEOS[1]), (8, GEOS[2]), (10, GEOS[3]), (12, GEOS[4])])]
 LAYOUTS = {
@@ -156,7 +156,7 @@ def payload_errors(path: Path, kind: str) -> list[str]:
             return [f"schema drift: {len(data)} values"]
         if any(d[5] < 0 for d in data):
             return ["negative value"]
-    except Exception as e:  # noqa: BLE001 - any parse failure quarantines the artifact
+    except Exception as e:
         return [f"unreadable workbook: {type(e).__name__}"]
     return []
 

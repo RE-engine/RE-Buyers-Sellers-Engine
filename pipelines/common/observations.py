@@ -103,6 +103,7 @@ def release_calendar(path: Path = CALENDAR) -> dict[tuple[str, str], date]:
     """(source_id, release_id) -> verified original publication date (configs/release_calendar.yaml); a month-precision
     date is the month's last day."""
     import calendar as cal
+
     import yaml
     out = {}
     for e in yaml.safe_load(path.read_text())["releases"]:

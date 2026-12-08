@@ -72,7 +72,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
         period = dict(period_start=date(y, 1, 1), period_end=date(y, 12, 31), period_label=str(y))
         data = parse(data_dir / m.artifact_path)
 
-        def emit(gt, gid, vintage, v, otype, flags=None):
+        def emit(gt, gid, vintage, v, otype, flags=None, prov=prov, period=period):
             for code, key, unit in (("qcew_employment", "employment", "jobs"), ("qcew_avg_annual_pay", "pay", "usd_nominal"),
                                     ("qcew_establishments", "estabs", "establishments")):
                 val = None if v is None or v["suppressed"] else v[key]
@@ -161,7 +161,7 @@ def transform_quarterly(manifests: list[ReleaseManifest], data_dir: Path, w: Obs
         period = dict(period_start=start, period_end=end, period_label=f"{y}Q{q}", category="quarterly", first_available_from=first)
         data = parse_quarterly(data_dir / m.artifact_path)
 
-        def emit(gt, gid, vintage, v, otype, flags=None):
+        def emit(gt, gid, vintage, v, otype, flags=None, prov=prov, period=period):
             val = None if v is None or v["suppressed"] else v["employment"]
             reason = None if val is not None else ("suppressed_by_source" if v and v["suppressed"] else
                                                   "incomplete_members" if v is None else "not_published")

@@ -11,8 +11,25 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend.app.api import (admin, analytics, expansion, features, forecasts, freshness, indices, property, quality, reports, risk, scenarios,
-                             school_districts, screening, segments, small_areas, coverage_registry)
+from backend.app.api import (
+    admin,
+    analytics,
+    coverage_registry,
+    expansion,
+    features,
+    forecasts,
+    freshness,
+    indices,
+    property,
+    quality,
+    reports,
+    risk,
+    scenarios,
+    school_districts,
+    screening,
+    segments,
+    small_areas,
+)
 from backend.app.api.v1 import ApiError, router
 from backend.app.services import http
 from backend.app.services.refresh import RefreshRunner

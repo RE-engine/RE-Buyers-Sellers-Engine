@@ -12,7 +12,7 @@ import io
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -70,7 +70,7 @@ def _cell(v, date_field: bool) -> str:
     if v is None:
         return ""
     if date_field:
-        return datetime.fromtimestamp(v / 1000, tz=timezone.utc).date().isoformat()
+        return datetime.fromtimestamp(v / 1000, tz=UTC).date().isoformat()
     return str(v).replace("\r", " ").replace("\n", " ")
 
 

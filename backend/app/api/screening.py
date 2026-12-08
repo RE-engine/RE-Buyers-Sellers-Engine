@@ -16,7 +16,18 @@ from fastapi.responses import StreamingResponse
 
 from backend.app.analytics.indices import ACS_PRODUCT, GEO_VINTAGE
 from backend.app.api.v1 import (
-    CV_SQL, ApiError, AsOf, Offset, Snap, _latest_release, _safe_text, _validate_metric, as_of_clause, attributions, rows, store,
+    CV_SQL,
+    ApiError,
+    AsOf,
+    Offset,
+    Snap,
+    _latest_release,
+    _safe_text,
+    _validate_metric,
+    as_of_clause,
+    attributions,
+    rows,
+    store,
 )
 from backend.app.schemas.api import Envelope, Page
 from backend.app.services.store import Store

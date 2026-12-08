@@ -82,7 +82,7 @@ def build_registry(out: Path) -> dict:
         # Universe: areas the geography lists know, excluding areas that exist only because a source row named them.
         con.execute(f"CREATE TEMP TABLE uni AS SELECT geo_type, geo_vintage, count(DISTINCT geo_id) AS n FROM ({' UNION ALL '.join(geos)}) GROUP BY 1, 2")
         con.execute(f"CREATE TEMP TABLE zst AS {zcta_state}")
-        con.execute(f"""
+        con.execute("""
             CREATE TEMP TABLE latest AS
             SELECT source_id, product, metric_code, geo_type, geo_vintage, arg_max(release_id, period_end) AS release_id,
                    max(period_end) AS period_end

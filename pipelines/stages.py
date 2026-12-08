@@ -17,7 +17,7 @@ import shutil
 import sys
 import time
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # Bump a stage's version when its code or output changes; the key changes and the stage is recomputed.
@@ -39,7 +39,7 @@ class Progress:
     def __init__(self, data_dir: Path, snapshot_id: str):
         self.path = data_dir / "metadata" / "build_progress.json"
         self.state = {"snapshot_id": snapshot_id, "pid": os.getpid(), "status": "running",
-                      "started_at": datetime.now(timezone.utc).isoformat(), "stages": []}
+                      "started_at": datetime.now(UTC).isoformat(), "stages": []}
         self._save()
 
     def _save(self) -> None:
@@ -50,7 +50,7 @@ class Progress:
 
     @contextmanager
     def stage(self, name: str):
-        entry = {"stage": name, "status": "running", "started_at": datetime.now(timezone.utc).isoformat()}
+        entry = {"stage": name, "status": "running", "started_at": datetime.now(UTC).isoformat()}
         self.state["stages"].append(entry)
         self._save()
         print(f"[build] {name} started", file=sys.stderr, flush=True)
@@ -69,7 +69,7 @@ class Progress:
         print(f"[build] {name} {entry['status']} {entry['seconds']}s", file=sys.stderr, flush=True)
 
     def finish(self, status: str, out: Path | None = None) -> None:
-        self.state.update(status=status, finished_at=datetime.now(timezone.utc).isoformat(), output=str(out) if out else None)
+        self.state.update(status=status, finished_at=datetime.now(UTC).isoformat(), output=str(out) if out else None)
         self._save()
 
 
@@ -112,7 +112,7 @@ def cached(stage: str, key: str, data_dir: Path, produce, seed=None) -> tuple[Pa
             if f.is_file():
                 f.chmod(0o444)
         (tmp / "stage.json").write_text(json.dumps({"stage": stage, "key": key, "version": STAGE_VERSIONS[stage],
-                                                     "created_at": datetime.now(timezone.utc).isoformat(),
+                                                     "created_at": datetime.now(UTC).isoformat(),
                                                      "summary": summary}, indent=2, default=str))
         os.replace(tmp, entry)
         return entry, summary, reused

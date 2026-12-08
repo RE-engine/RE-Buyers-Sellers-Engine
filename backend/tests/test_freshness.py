@@ -1,5 +1,5 @@
 """Data freshness monitor: thresholds and the route contract."""
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from fastapi.testclient import TestClient
 
@@ -16,7 +16,7 @@ def test_assess_flags_stale_overdue_missing_and_unknown_sources():
     today = date(2026, 12, 6)
     got = {r["source_id"]: r for r in assess(
         POLICY, {"a": date(2026, 11, 1), "b": date(2025, 12, 31), "extra": date(2026, 1, 1)},
-        {"a": datetime(2026, 12, 5, tzinfo=timezone.utc), "b": datetime(2025, 1, 1, tzinfo=timezone.utc)}, today)}
+        {"a": datetime(2026, 12, 5, tzinfo=UTC), "b": datetime(2025, 1, 1, tzinfo=UTC)}, today)}
     assert got["a"]["status"] == "stale_period" and got["a"]["period_age_days"] == 35
     assert got["b"]["problems"] == ["refresh_overdue"]
     assert got["gated"]["status"] == "missing" and got["extra"]["status"] == "no_policy"
@@ -40,7 +40,7 @@ def test_renamed_source_is_superseded_not_unpolicied():
 
     from backend.app.api.freshness import POLICY as POLICY_FILE
     got = {r["source_id"]: r for r in assess({**POLICY, "old": {"superseded_by": "a"}}, {},
-                                              {"old": datetime(2026, 12, 5, tzinfo=timezone.utc)}, date(2026, 12, 6))}
+                                              {"old": datetime(2026, 12, 5, tzinfo=UTC)}, date(2026, 12, 6))}
     assert got["old"]["status"] == "superseded" and got["old"]["superseded_by"] == "a" and got["old"]["problems"] == []
     real = yaml.safe_load(POLICY_FILE.read_text())["sources"]
     assert real["fhfa_conforming_loan_limits"]["superseded_by"] == "fhfa_loan_limits" in real
@@ -52,8 +52,8 @@ def test_property_adapters_are_judged_on_download_age_only():
     from backend.app.api.freshness import POLICY as POLICY_FILE
     rule = {"cadence": "annual", "part_of": "p", "max_retrieval_age_days": 400}
     got = {r["source_id"]: r for r in assess({"ad": rule, "old": rule}, {"ad": date(2001, 1, 1)},
-                                              {"ad": datetime(2026, 12, 5, tzinfo=timezone.utc),
-                                               "old": datetime(2024, 1, 1, tzinfo=timezone.utc)}, date(2026, 12, 6))}
+                                              {"ad": datetime(2026, 12, 5, tzinfo=UTC),
+                                               "old": datetime(2024, 1, 1, tzinfo=UTC)}, date(2026, 12, 6))}
     assert got["ad"]["status"] == "fresh" and got["ad"]["part_of"] == "p"
     assert got["old"]["status"] == "refresh_overdue"
     policy = yaml.safe_load(POLICY_FILE.read_text())["sources"]

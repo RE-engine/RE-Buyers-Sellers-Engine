@@ -22,12 +22,12 @@ from pathlib import Path
 import duckdb
 
 from pipelines.census import acs, bps_place
-from pipelines.fhfa import small_area as fhfa_small_area
-from pipelines.fhfa import uad
 from pipelines.common.observations import Provenance
 from pipelines.common.sql import SPILL_CAP, copy_sorted, path_literal
-from pipelines.geography.keys import SMALL_AREA_SUMLEVELS, SMALL_AREA_TYPES, parents
+from pipelines.fhfa import small_area as fhfa_small_area
+from pipelines.fhfa import uad
 from pipelines.geography.gazetteer import GAZETTEER, SQM_PER_SQMI, iter_gazetteer, iter_relationships
+from pipelines.geography.keys import SMALL_AREA_SUMLEVELS, SMALL_AREA_TYPES, parents
 from pipelines.geography.reference import load_acs_geos
 
 SCOPE = acs.Scope(

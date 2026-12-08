@@ -4,7 +4,7 @@ with its states, plus restricted sources and metrics. New, additive route: GET /
 States: unavailable (no value at all), undated (no availability date: excluded from every as-of view), unreliable
 (many values with CV over 30%), incomplete (many published nulls), stale (its source is past its freshness policy).
 A series with none of them is ok. Thresholds: configs/quality.yaml `monitoring` (proposed)."""
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -60,7 +60,7 @@ def quality(st: Annotated[Store, Depends(store)], snap: Snap, geo_type: Annotate
             checked_on: Annotated[date | None, Query(description="Judge staleness on this date (default today, UTC)")] = None):
     """Per-series quality states for the snapshot's latest releases, and the sources and metrics held back by approval gates."""
     limits = yaml.safe_load((CONFIGS / "quality.yaml").read_text())["monitoring"]
-    today = checked_on or datetime.now(timezone.utc).date()
+    today = checked_on or datetime.now(UTC).date()
     cur = snap.cursor()
     periods = dict(cur.execute("SELECT source_id, max(period_end) FROM observations WHERE value IS NOT NULL GROUP BY 1").fetchall())
     retrieved: dict[str, datetime] = {}

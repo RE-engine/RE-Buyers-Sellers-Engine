@@ -86,6 +86,7 @@ def test_parse_specs_feed_the_stage_key():
 
 def test_generic_lookup_join_and_fee_check(tmp_path):
     import gzip
+
     from pipelines.property import sources as src
     vals = tmp_path / "v.csv.gz"
     with gzip.open(vals, "wt") as f:

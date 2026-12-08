@@ -29,7 +29,8 @@ import duckdb
 
 from pipelines.common.observations import ObservationWriter, Provenance
 from pipelines.common.sql import SPILL_CAP, path_literal
-from pipelines.property import adapters, sources as src
+from pipelines.property import adapters
+from pipelines.property import sources as src
 from pipelines.property.transactions import MIN_SALES, MIN_SALES_PER_SQFT, NOMINAL_PRICE
 
 SOURCE_ID = "property_records"
@@ -355,7 +356,7 @@ def _statistics(con, groups: dict, vintage: dict, onset_groups: frozenset | set 
             base_flags = flags = flags + ["county_filing_onset"]
         levels = [("county", "county_fips", "census")] + ([("state", f"'{state}'", "census")] if state else []) + \
                  [("tract", "tract", "census2020")]
-        res_parcels = dict(con.execute(f"SELECT county_fips, count(*) FROM p WHERE grp = ? AND residential GROUP BY 1", [g]).fetchall())
+        res_parcels = dict(con.execute("SELECT county_fips, count(*) FROM p WHERE grp = ? AND residential GROUP BY 1", [g]).fetchall())
         if state:
             res_parcels[state] = sum(res_parcels.values())
         tract_parcels = dict(con.execute("SELECT tract, count(*) FROM p WHERE grp = ? AND residential AND tract IS NOT NULL GROUP BY 1", [g]).fetchall())

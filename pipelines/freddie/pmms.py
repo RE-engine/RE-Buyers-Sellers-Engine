@@ -40,7 +40,7 @@ def parse(path: Path) -> list[tuple[date, dict[str, float]]]:
 def payload_errors(path: Path) -> list[str]:
     try:
         data = parse(path)
-    except Exception as e:  # noqa: BLE001 - any parse failure quarantines the artifact
+    except Exception as e:
         return [f"unreadable workbook: {type(e).__name__}"]
     if len(data) < 1000:
         return ["schema drift: 'Week, FRM' header or weekly rows not found"]

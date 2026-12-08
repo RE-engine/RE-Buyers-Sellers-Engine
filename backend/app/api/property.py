@@ -102,7 +102,7 @@ def _latest(series: dict, since: date | None) -> dict:
                 "p75_sale_price_usd": None, "median_price_per_sqft": None, "small_sample_warning": True, "quality_flags": None,
                 "source_id": "property_records", "arms_length_count": None, "total_volume_usd": None, "release_id": None}
     last = max(sales, key=lambda m: m["period_start"])
-    at = lambda code: next((m["value"] for m in series.get(code, []) if m["period_start"] == last["period_start"]), None)  # noqa: E731
+    at = lambda code: next((m["value"] for m in series.get(code, []) if m["period_start"] == last["period_start"]), None)
     n = int(last["value"])
     return {"period_label": last["period_label"], "transaction_count": n, "median_sale_price_usd": at("property_median_sale_price"),
             "p25_sale_price_usd": at("property_p25_sale_price"), "p75_sale_price_usd": at("property_p75_sale_price"),

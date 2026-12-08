@@ -80,7 +80,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w) -> dict:
                              ["planning_index_not_local_assessment"]).with_retrieval_fallback()  # ArcGIS query: no file dates
         summary["version"] = m.attributes["version"]
 
-        def add(county, metric, v, unit, category=""):
+        def add(county, metric, v, unit, category="", prov=prov, per=per):
             w.add(prov, geo_type="county", geo_id=county, geo_vintage="census", metric_code=metric, value=v, unit=unit,
                   observation_type="observed", category=category, missing_reason=None if v is not None else "not_applicable", **per)
             summary["rows"] += 1

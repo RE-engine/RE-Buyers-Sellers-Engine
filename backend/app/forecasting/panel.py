@@ -155,8 +155,10 @@ def backtest(con, clock: str) -> dict:
         WHERE b.value > 0 ORDER BY e.as_of, e.geo_id""").fetchall()
     if not rows:
         return {"cases": 0}
-    geo = np.array([r[0] for r in rows]); origin = np.array([r[1] for r in rows], dtype="datetime64[D]")
-    persist = np.array([r[2] for r in rows], float); y = np.array([r[3] for r in rows], float)
+    geo = np.array([r[0] for r in rows])
+    origin = np.array([r[1] for r in rows], dtype="datetime64[D]")
+    persist = np.array([r[2] for r in rows], float)
+    y = np.array([r[3] for r in rows], float)
     known = np.array([r[4] for r in rows], dtype="datetime64[D]")
     X = np.array([[np.nan if v is None else v for v in r[5:]] for r in rows], float)
     ok = np.isfinite(y) & np.isfinite(persist) & (np.abs(y) < 100) & (np.abs(persist) < 100)
@@ -184,7 +186,7 @@ def backtest(con, clock: str) -> dict:
         # origin would be fitted on imputed values and then applied to observed ones.
         use = np.isfinite(X[tr]).mean(axis=0) >= MIN_OBSERVED
 
-        def design(idx):
+        def design(idx, use=use, med=med):
             Xi = X[idx][:, use]
             return np.column_stack([persist[idx], np.where(np.isfinite(Xi), Xi, med[use]), ~np.isfinite(Xi)])
         preds["ridge"][te] = _ridge(design(tr), y[tr], LAMBDA)(design(te))

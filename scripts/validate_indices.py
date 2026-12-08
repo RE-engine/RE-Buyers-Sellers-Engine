@@ -85,7 +85,7 @@ def validated_scores(history: list[tuple[np.ndarray, np.ndarray]], M: np.ndarray
     """Ridge of outcome rank on component ranks, pooled over earlier origins (each standardized within its origin)."""
     if len(history) < 2:
         return None
-    std = lambda A: (A - A.mean(0)) / np.where(A.std(0) > 0, A.std(0), 1)  # noqa: E731
+    std = lambda A: (A - A.mean(0)) / np.where(A.std(0) > 0, A.std(0), 1)
     X = np.vstack([std(h[0]) for h in history])
     y = np.concatenate([(h[1] - h[1].mean()) / (h[1].std() or 1) for h in history])
     beta = np.linalg.solve(X.T @ X + lam * np.eye(X.shape[1]), X.T @ y)

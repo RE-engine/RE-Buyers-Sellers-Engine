@@ -1,5 +1,4 @@
 """Unit tests for predictive modeling, statistical backtesting, intelligence research, and scenarios."""
-from datetime import date
 
 import numpy as np
 import pytest
@@ -20,7 +19,6 @@ from backend.app.forecasting.research_suite import (
 from backend.app.intelligence.expansion_research import (
     EXPANSION_EVENT_TYPES,
     classify_event_type,
-    corroboration_score,
     deduplicate_articles,
     estimate_commuting_spillovers,
     extract_structured_event,

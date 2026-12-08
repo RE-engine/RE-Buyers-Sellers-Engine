@@ -214,7 +214,9 @@ def test_permit_offices(tmp_path, mk):
 def test_copy_sorted_chunks_keep_global_order(tmp_path):
     """Chunked sort (bounded spill) writes exactly the rows of one ORDER BY, in the same order, NULL chunk keys included."""
     import random
+
     import duckdb
+
     from pipelines.common.sql import copy_sorted
     con = duckdb.connect(str(tmp_path / "t.duckdb"), config={"threads": 4})
     rnd = random.Random(7)

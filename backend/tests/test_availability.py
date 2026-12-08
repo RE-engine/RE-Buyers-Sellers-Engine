@@ -1,5 +1,5 @@
 """Availability basis per observation and the as-of disclosure of undated releases. Invented values."""
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from fastapi.testclient import TestClient
 
@@ -12,7 +12,7 @@ API = "/api/v1"
 
 
 def test_basis_names_the_evidence(tmp_path):
-    lm = lambda y, m, d: datetime(y, m, d, tzinfo=timezone.utc)  # noqa: E731
+    lm = lambda y, m, d: datetime(y, m, d, tzinfo=UTC)
     pub = make_manifest(tmp_path, "acs", "a", "1", published_at=date(2025, 9, 11), last_modified=lm(2025, 9, 10))
     repost = make_manifest(tmp_path, "acs", "b", "2", published_at=date(2025, 9, 11), last_modified=lm(2026, 2, 1))
     lm_only = make_manifest(tmp_path, "bls_laus", "c", "3", last_modified=lm(2026, 3, 1))

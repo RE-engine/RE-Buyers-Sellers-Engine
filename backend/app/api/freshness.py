@@ -1,6 +1,6 @@
 """Data freshness monitor: for each source in the current snapshot, the newest period and download, judged against
 configs/freshness.yaml. New, additive route: GET /api/v1/data/freshness."""
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -50,7 +50,7 @@ def freshness(st: Annotated[Store, Depends(store)], snap: Snap,
     """Newest period and download per source in the snapshot, with stale or overdue flags. Sources that are
     approval-gated and not ingested show as missing."""
     policy = yaml.safe_load(POLICY.read_text())["sources"]
-    today = checked_on or datetime.now(timezone.utc).date()
+    today = checked_on or datetime.now(UTC).date()
     periods = dict(snap.cursor().execute("SELECT source_id, max(period_end) FROM observations WHERE value IS NOT NULL GROUP BY 1").fetchall())
     retrieved: dict[str, datetime] = {}
     for m in st.releases(snap.snapshot_id):

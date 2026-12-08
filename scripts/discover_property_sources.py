@@ -20,7 +20,6 @@ import time
 from pathlib import Path
 
 import httpx
-import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SOCRATA = "https://api.us.socrata.com/api/catalog/v1"

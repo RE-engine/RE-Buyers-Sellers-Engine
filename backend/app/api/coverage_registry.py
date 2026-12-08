@@ -65,7 +65,7 @@ def _shares(data: list[dict], den: dict) -> dict:
     without a denominator value (a misaligned county code would show here instead of silently lowering the share)."""
     out = {}
     for m, d in den.items():
-        def share(rs):
+        def share(rs, m=m, d=d):
             v = sum(r[m] for r in rs if r.get(m) is not None)
             return {"covered": v, "share": round(v / d["total"], 4) if d["total"] else None,
                     "unmatched": sum(r.get(m) is None for r in rs)}

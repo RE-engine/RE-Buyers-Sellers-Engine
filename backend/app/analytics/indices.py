@@ -446,7 +446,7 @@ class IndexTable:
             else:
                 self.components[key] = comp
         self.ranks = {}
-        for name, spec in INDICES.items():
+        for spec in INDICES.values():
             for key, direction in spec["components"]:
                 if key in self.components and (key, direction) not in self.ranks:
                     self.ranks[(key, direction)] = percentile_ranks(self.components[key].values, direction)

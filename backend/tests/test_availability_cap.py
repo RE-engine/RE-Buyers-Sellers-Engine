@@ -38,6 +38,7 @@ def test_release_calendar_sets_first_publication_not_strict_availability(tmp_pat
 
 def test_release_calendar_entries_cite_publisher_pages():
     import yaml
+
     from pipelines.common.observations import CALENDAR
     for e in yaml.safe_load(CALENDAR.read_text())["releases"]:
         assert e["precision"] in ("day", "month")

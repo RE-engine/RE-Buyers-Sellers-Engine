@@ -70,6 +70,7 @@ def test_adapters_gated_by_default():
 
 def _arcgis_transport(rows, max_rec=2, fail_first=False):
     import json as _json
+
     import httpx
     state = {"fails": 1 if fail_first else 0, "calls": 0}
 
@@ -93,7 +94,9 @@ def _arcgis_transport(rows, max_rec=2, fail_first=False):
 
 def test_arcgis_paging_keyset_dates_retry_and_count(tmp_path, monkeypatch):
     import gzip
+
     import httpx
+
     from pipelines.common import paged
     monkeypatch.setattr(paged.time, "sleep", lambda s: None)
     rows = [{"OBJECTID": i, "SSL": f"0001 {i:04d}", "SALE_DATE": 1700000000000 + i, "SALE_PRICE": 1000.0 * i} for i in range(1, 6)]
@@ -116,11 +119,12 @@ def test_arcgis_paging_keyset_dates_retry_and_count(tmp_path, monkeypatch):
 
 def test_socrata_paging_and_count_mismatch(tmp_path, monkeypatch):
     import httpx
+
     from pipelines.common import paged
     monkeypatch.setattr(paged.time, "sleep", lambda s: None)
     data = [{"borough": "1", "sale_price": str(i)} for i in range(5)]
 
-    def handler(req, claimed=[5]):
+    def handler(req, claimed=[5]):  # noqa: B006 - mutable default is the intended per-test call counter
         p = dict(req.url.params)
         if p["$select"].startswith("count"):
             return httpx.Response(200, json=[{"n": str(claimed[0])}])
@@ -135,6 +139,7 @@ def test_socrata_paging_and_count_mismatch(tmp_path, monkeypatch):
 
 def test_source_parsers():
     from datetime import date
+
     from pipelines.property import sources as src
     today = date(2026, 12, 7)
     assert src._nj_deed_date("200306", today) == date(2020, 3, 6) and src._nj_deed_date("941008", today) == date(1994, 10, 8)
@@ -149,6 +154,7 @@ def _gz(text: str) -> bytes:
 
 def test_property_stage_cleaning_statistics_and_privacy(tmp_path, mk):
     import duckdb
+
     from pipelines.property import build as pb
     att = {"vintage": "2026-12"}
     # DC: 40 qualified residential sales in 2024, one unqualified, one nominal, one duplicate, two sharing a price/date
@@ -186,6 +192,7 @@ def test_property_stage_cleaning_statistics_and_privacy(tmp_path, mk):
 
 def test_last_sale_sources_publish_latest_complete_year_only(tmp_path, mk):
     import duckdb
+
     from pipelines.common.observations import load_observations
     from pipelines.property import build as pb
     hdr = "JURSCODE,ACCTID,CT2020,PREMZIP,RESITYP,LU,YEARBLT,SQFTSTRC,LANDAREA,LUOM,TRADATE,CONSIDR1,CONVEY1,NFMLNDVL,NFMIMPVL,NFMTTLVL,LASTASSD,SDATDATE"
@@ -217,8 +224,8 @@ def test_property_api_serves_aggregates_and_refuses_records(tmp_path, mk):
     from backend.app.main import create_app
     from backend.tests.api_fixture import build_fixture
     from pipelines import stages
-    from pipelines.common.observations import load_observations
     from pipelines.build import output_dir
+    from pipelines.common.observations import load_observations
     from pipelines.common.sql import path_literal
     from pipelines.property import build as pb
     sid = build_fixture(tmp_path)
@@ -310,6 +317,7 @@ def _fl_zip(rows: list[str]) -> bytes:
 
 def test_florida_sdf_codes_instruments_and_month_dates(tmp_path, mk):
     import duckdb
+
     from pipelines.common.observations import load_observations
     from pipelines.property import build as pb
     from pipelines.property import sources as src
@@ -347,6 +355,7 @@ def test_florida_sdf_codes_instruments_and_month_dates(tmp_path, mk):
 
 def test_nyc_pluto_parcels_tracts_and_no_turnover(tmp_path, mk):
     import duckdb
+
     from pipelines.common.observations import load_observations
     from pipelines.property import build as pb
     from pipelines.property import sources as src
@@ -382,6 +391,7 @@ def _write_gz(path, lines):
 
 def test_lagging_roll_publishes_latest_covered_year(tmp_path, mk):
     import duckdb
+
     from pipelines.common.observations import load_observations
     from pipelines.property import build as pb
     hdr = "JURSCODE,ACCTID,CT2020,PREMZIP,RESITYP,LU,YEARBLT,SQFTSTRC,LANDAREA,LUOM,TRADATE,CONSIDR1,CONVEY1,NFMLNDVL,NFMIMPVL,NFMTTLVL,LASTASSD,SDATDATE"

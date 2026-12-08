@@ -2,8 +2,8 @@
 import duckdb
 import pytest
 
-from pipelines import coverage
 from backend.app.api.coverage_registry import _shares
+from pipelines import coverage
 
 OBS = [  # source_id, product, metric_code, geo_id, period_end, release_id, value, flags
     ("population_estimates", "pep", "pep_population", "01001", "2025-07-01", "pep_v2025", 100, []),
