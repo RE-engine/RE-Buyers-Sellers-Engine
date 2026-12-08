@@ -305,7 +305,7 @@ export default function ComparePage() {
           {(env) => (
             <>
               <a
-                className="inline-block rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
+                className="btn-terminal inline-block border-accent bg-accent-soft font-semibold"
                 href={apiUrl("/compare/export.csv", {
                   geo: geos, metric, product: env.data.product, as_of: env.available_as_of, snapshot_id: env.snapshot_id,
                 })}
