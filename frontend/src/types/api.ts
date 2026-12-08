@@ -1451,6 +1451,14 @@ export interface CoverageDiagnosticsRow {
   releases: number;
   missing_by_reason: Record<string, number>;
   usage: Record<string, string | number | null>;
+  county_gaps: {
+    current_50_dc_expected: number;
+    current_50_dc_with_value: number;
+    current_50_dc_share: number | null;
+    missing_by_class: Record<string, number>;
+    absent_examples: string[];
+    absence_reason: string | null;
+  } | null;
 }
 
 export interface CoverageDiagnostics {

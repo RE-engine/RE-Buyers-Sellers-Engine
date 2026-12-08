@@ -175,8 +175,8 @@ app = create_app()
 
 
 def _warm_indices(store: Store) -> None:
-    """Build the current snapshot's county and metro index tables in the background so the first profile or map request
-    does not pay the ~1.1-1.4 s build (the tables are cached per immutable snapshot; requests share the build)."""
+    """Build the current snapshot's county and metro index tables and the coverage diagnostics in the background so the
+    first requests do not pay the ~1 s builds (both are cached per immutable snapshot)."""
     from backend.app.analytics import indices as ix
     try:
         sid = store.current()
@@ -184,6 +184,8 @@ def _warm_indices(store: Store) -> None:
             snap = store.get(sid)
             for geo_type in ("metro", "county"):
                 ix.table(snap.snapshot_id, snap.cursor(), geo_type, None)
+            from backend.app.api.coverage_registry import _DIAG_CACHE, _diagnostics
+            _DIAG_CACHE.setdefault(snap.snapshot_id, _diagnostics(snap.cursor()))
     except Exception:  # warming is an optimisation; the request path builds and reports errors itself
         logging.getLogger(__name__).exception("index warm-up failed")
 

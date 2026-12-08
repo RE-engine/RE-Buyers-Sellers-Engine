@@ -376,4 +376,12 @@ def test_coverage_diagnostics_by_source_and_vintage(api):
         assert set(s["usage"]) >= {"category", "status", "credentials", "commercial_use", "redistribution"}
     present = {s["source_id"] for s in d["sources"]}
     assert all(a["source_id"] not in present for a in d["not_in_snapshot"])
+    for s in d["sources"]:
+        g = s["county_gaps"]
+        if g is None:
+            continue
+        assert s["geo_type"] == "county" and 0 <= g["current_50_dc_with_value"] <= g["current_50_dc_expected"]
+        missing_current = sum(n for k, n in g["missing_by_class"].items()
+                              if k in ("published_without_value", "newer_code_absent", "absent_from_source"))
+        assert g["current_50_dc_with_value"] + missing_current == g["current_50_dc_expected"]
     assert c.get("/api/v1/coverage/diagnostics").json() == r.json()  # cached per immutable snapshot

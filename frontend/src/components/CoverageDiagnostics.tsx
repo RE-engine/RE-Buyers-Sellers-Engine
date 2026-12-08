@@ -7,6 +7,24 @@ import { formatDate, GEO_TYPE_LABEL, sourceName } from "@/lib/format";
 import { apiUrl, useApi } from "@/services/api";
 import type { CoverageDiagnostics as Diag, CoverageDiagnosticsRow, Envelope } from "@/types/api";
 
+const CLASS_LABEL: Record<string, string> = {
+  absent_from_source: "not in the source's files",
+  published_without_value: "published without a value",
+  newer_code_absent: "newer code (e.g. CT planning region) absent",
+  retired_code: "retired code",
+  non_standard_code: "not a Census county code",
+  puerto_rico: "Puerto Rico",
+  territory: "territory",
+};
+
+function gapTitle(g: NonNullable<CoverageDiagnosticsRow["county_gaps"]>): string {
+  const lines = [`${g.current_50_dc_with_value.toLocaleString()} of ${g.current_50_dc_expected.toLocaleString()} current counties`];
+  for (const [k, n] of Object.entries(g.missing_by_class)) lines.push(`${CLASS_LABEL[k] ?? k}: ${n.toLocaleString()}`);
+  if (g.absence_reason) lines.push(`Why absent: ${g.absence_reason}`);
+  if (g.absent_examples.length) lines.push(`e.g. ${g.absent_examples.slice(0, 6).join(", ")}`);
+  return lines.join("\n");
+}
+
 const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(1)}%`);
 
 function shareClass(v: number | null): string {
@@ -59,9 +77,11 @@ function DiagnosticsBody({ env, gapsOnly }: { env: Envelope<Diag>; gapsOnly: boo
     ];
     downloadCsv(
       `coverage_diagnostics_${env.snapshot_id}.csv`,
-      buildCsv([...cols, "missing_by_reason", "snapshot_id"], env.data.sources.map((r) => [
+      buildCsv([...cols, "missing_by_reason", "current_50_dc_share", "county_missing_by_class", "snapshot_id"], env.data.sources.map((r) => [
         ...cols.map((c) => r[c] as string | number | null),
         Object.entries(r.missing_by_reason).map(([k, n]) => `${k}=${n}`).join(";"),
+        r.county_gaps?.current_50_dc_share ?? null,
+        Object.entries(r.county_gaps?.missing_by_class ?? {}).map(([k, n]) => `${k}=${n}`).join(";"),
         env.snapshot_id,
       ])),
     );
@@ -87,6 +107,11 @@ function DiagnosticsBody({ env, gapsOnly }: { env: Envelope<Diag>; gapsOnly: boo
               <th scope="col" className="num">
                 <abbr title="Geographies with a value in the newest period of that vintage">Newest period share</abbr>
               </th>
+              <th scope="col" className="num">
+                <abbr title="Counties only: share of the 3,144 current counties of the 50 states and DC with a value. Puerto Rico, territories, retired and non-standard codes are excluded.">
+                  Current counties
+                </abbr>
+              </th>
               <th scope="col">Periods</th>
               <th scope="col" className="num">Missing (suppressed)</th>
               <th scope="col">Reliability</th>
@@ -104,6 +129,12 @@ function DiagnosticsBody({ env, gapsOnly }: { env: Envelope<Diag>; gapsOnly: boo
                 </td>
                 <td className={`num font-semibold ${shareClass(r.coverage_share)}`}>{pct(r.coverage_share)}</td>
                 <td className={`num ${shareClass(r.coverage_share_latest)}`}>{pct(r.coverage_share_latest)}</td>
+                <td
+                  className={`num ${r.county_gaps ? shareClass(r.county_gaps.current_50_dc_share) : "text-ink-2"}`}
+                  title={r.county_gaps ? gapTitle(r.county_gaps) : undefined}
+                >
+                  {r.county_gaps ? pct(r.county_gaps.current_50_dc_share) : "—"}
+                </td>
                 <td className="whitespace-nowrap">
                   {r.earliest_period_end ? `${r.earliest_period_end.slice(0, 4)}–${r.latest_period_end?.slice(0, 7)}` : "No values"}
                 </td>

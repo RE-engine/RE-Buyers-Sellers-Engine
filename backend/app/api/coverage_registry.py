@@ -185,6 +185,62 @@ def _share(n, d):
     return round(n / d, 4) if d else None
 
 
+# Why a county code has no value from a source. The county list is a union over vintages, so it also holds codes that
+# are not current county equivalents of the 50 states and DC. Only "unexplained" is a gap a reader should treat as one.
+_COUNTY_CLASS = """
+WITH breaks AS (SELECT geo_id, bool_or(event = 'retired') AS retired, bool_or(event = 'created') AS created
+                FROM series_breaks GROUP BY 1),
+g AS (SELECT DISTINCT geo_id, first(name) AS name FROM geographies WHERE geo_type = 'county' GROUP BY 1),
+cls AS (SELECT g.geo_id, CASE WHEN g.geo_id LIKE '72%' THEN 'puerto_rico'
+                              WHEN substr(g.geo_id, 1, 2) IN ('60', '66', '69', '78') THEN 'territory'
+                              WHEN g.name IS NULL THEN 'non_standard_code'
+                              WHEN b.retired THEN 'retired_code' ELSE 'current' END AS cls,
+               coalesce(b.created, false) AS created
+        FROM g LEFT JOIN breaks b USING (geo_id)),
+have AS (SELECT source_id, geo_id, bool_or(value IS NOT NULL) AS has_value FROM observations WHERE geo_type = 'county'
+         GROUP BY 1, 2),
+src AS (SELECT DISTINCT source_id FROM observations WHERE geo_type = 'county')
+SELECT s.source_id, c.cls, c.created, c.geo_id, coalesce(h.has_value, false), h.geo_id IS NOT NULL AS has_rows
+FROM src s CROSS JOIN cls c LEFT JOIN have h ON h.source_id = s.source_id AND h.geo_id = c.geo_id
+ORDER BY 1, 4"""
+# Why a source's current counties are absent, where the reason is documented. Ingestion scope is ours to widen;
+# publisher rules are not. Sources not listed: the county is simply absent from the publisher's file.
+_ABSENCE_REASON = {
+    "bls_laus": "ingestion scope: the keyless API covers sample counties; every county needs BLS_API_KEY or the "
+                "approval-gated flat files (catalog bls_laus.bulk)",
+    "property_records": "ingestion scope: approved jurisdictions only (configs/property_sources.yaml)",
+    "cfpb_mpt": "publisher rule: areas appear only with at least 1,000 sampled mortgages",
+}
+
+
+def _county_classes(cur) -> dict[str, dict]:
+    """Per source: coverage of current counties of the 50 states and DC, and every missing code by class."""
+    names = {r[0] for r in cur.execute("SELECT table_name FROM information_schema.tables").fetchall()}
+    if "series_breaks" not in names:  # snapshots before the break table: no classification rather than a wrong one
+        return {}
+    out: dict[str, dict] = {}
+    for src, cls, created, gid, has, rows_ in cur.execute(_COUNTY_CLASS).fetchall():
+        d = out.setdefault(src, {"current_50_dc_expected": 0, "current_50_dc_with_value": 0, "missing_by_class": {},
+                                 "absent_examples": [], "absence_reason": _ABSENCE_REASON.get(src)})
+        if cls == "current":
+            d["current_50_dc_expected"] += 1
+            d["current_50_dc_with_value"] += has
+        if has:
+            continue
+        if cls != "current":
+            key = cls
+        elif rows_:
+            key = "published_without_value"  # rows with null values: the reasons are in missing_by_reason
+        else:
+            key = "newer_code_absent" if created else "absent_from_source"
+        d["missing_by_class"][key] = d["missing_by_class"].get(key, 0) + 1
+        if key == "absent_from_source" and len(d["absent_examples"]) < 15:
+            d["absent_examples"].append(gid)
+    for d in out.values():
+        d["current_50_dc_share"] = _share(d["current_50_dc_with_value"], d["current_50_dc_expected"])
+    return out
+
+
 def _diagnostics(cur) -> list[dict]:
     totals = rows(cur, _DIAG_TOTALS, [])
     reasons: dict[tuple, dict] = {}
@@ -207,6 +263,9 @@ def _diagnostics(cur) -> list[dict]:
                   "boundary_vintages": vs, "missing_by_reason": reasons.get(key, {})})
         graded = t["cv_reliable"] + t["cv_use_caution"] + t["cv_unreliable"]
         t["reliability"] = "not_graded" if not graded else "mostly_unreliable" if t["cv_unreliable"] * 2 > graded else "graded"
+    classes = _county_classes(cur)
+    for t in totals:
+        t["county_gaps"] = classes.get(t["source_id"]) if t["geo_type"] == "county" else None
     return totals
 
 
@@ -240,5 +299,12 @@ def diagnostics(snap: Snap):
         "value (for example ACS 1-year below 65,000 population).",
         "cv_* count observations graded by coefficient of variation (reliable under 15%, use_caution 15-30%, unreliable "
         "over 30%); reliability summarises those grades and is not_graded for sources without MOEs.",
+        "county_gaps (counties only) separates missing codes that are not gaps (puerto_rico and territory where the "
+        "source does not publish them, retired_code, non_standard_code: codes on no Census county list, such as "
+        "statewide 000 codes and pre-2010 codes carried by some publishers, newer_code_absent: codes created 2013-2022 "
+        "such as Connecticut's planning regions, absent when the source's vintage predates them or they are outside ingestion scope) from current counties that have "
+        "rows without a value (published_without_value) or no rows at all (absent_from_source, with absence_reason "
+        "where documented: ingestion scope or a publisher rule); "
+        "current_50_dc_share is coverage of current counties of the 50 states and DC.",
         "not_in_snapshot lists registered sources without observations here, with the status that explains why "
         "(gated, documented, rejected, or waiting for a credential). Refresh status per source: /data/freshness."])
