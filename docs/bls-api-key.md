@@ -27,6 +27,15 @@ One keyed refresh uses 294 of the 500 daily requests. `configs/refresh.yaml` kee
 3. BLS emails the key from `labstat@bls.gov`. It is a 32-character string.
 4. **Renew it yearly.** BLS requires registered users to renew at least once a year. Put a reminder in the operator calendar. An expired key makes BLS refuse requests, and those releases are quarantined (see Troubleshooting).
 
+## Alternative: flat files without a key
+
+BLS also publishes every LAUS series as tab-delimited files at `https://download.bls.gov/pub/time.series/la/` (`la.data.64.County`, `la.data.60.Metro`), with no daily quota. The server refuses requests without a contact User-Agent. To use it:
+
+1. Approve `bls_laus.bulk` in `configs/catalog.yaml` (`approved: true`).
+2. Set `BLS_CONTACT` to a project or role contact, such as an email address, in the environment that runs ingest. It is sent only as the User-Agent and is never written to manifests or logs.
+
+Without `BLS_CONTACT` the download fails, and nothing is fetched. When both are configured, a series held by both an API response and a flat file is taken once, from the newest retrieval.
+
 ## Configure
 
 The key is read from the environment variable `BLS_API_KEY` and nowhere else. The scripts do not read `.env` files, so export the variable in the shell or job that runs them.

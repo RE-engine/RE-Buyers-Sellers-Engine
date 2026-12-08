@@ -1,8 +1,63 @@
 # Progress, benchmarks and audit
 
-**Status on 2026-12-08.** Release candidate v1 is on `alex/release-v1` (section below). `alex/development` was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by [PR #4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) (data coverage and explanations for unavailable analytics) and [PR #5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) (CSV export of comparisons, clean-install fixes); see [Merged to main](#merged-to-main-2026-12-07) below. CI passes on `main`. The figures in the sections that follow are dated and were measured on `alex/development` before the merge.
+**Status on 2026-12-08.** Release candidate v1 is on `alex/release-v1`; follow-up work is on `alex/v1-followup` (sections below). `alex/development` was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by [PR #4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) (data coverage and explanations for unavailable analytics) and [PR #5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) (CSV export of comparisons, clean-install fixes); see [Merged to main](#merged-to-main-2026-12-07) below. CI passes on `main`. The figures in the sections that follow are dated and were measured on `alex/development` before the merge.
 
 Previously updated 2026-12-06 on `alex/development` after an independent audit of the core engine, the merge of Antigravity's final audit (`alex/agy-final-audit`, merge `0505f36`), the resolution of the five core defects its review reported, and a final corrective pass on Antigravity's release audit (below). The technical handover is [handover.md](handover.md). All owner gates in decision 0001 and proposals P1–P6 are still open; they are summarized in [owner-decisions.md](owner-decisions.md).
+
+## V1 follow-up (2026-12-08, `alex/v1-followup`)
+
+Work on top of release candidate `7221c35`, which is unchanged. Nothing new is ingested into the snapshot, and no source is activated: every new release is `approved: false`.
+
+**Nationwide HMDA 2018–2023 (owner item 8).** The national LAR files are pinned in `configs/catalog.yaml`: 2019–2023 one-year, and the 2018 three-year file, because FFIEC's 2018 one-year URL answers 404. The existing pipeline streams each CSV once, keeps 11 projected columns in a cached Parquet extract keyed by sha256, and aggregates in DuckDB (1 GB memory limit, 2 threads). macOS `__MACOSX/` resource forks are ignored. Growth from 2018 to 2019 is flagged `endpoints_from_different_files`.
+
+Dry run on 2023, outside the snapshot:
+
+- 11.56M records, 3.02M eligible loans.
+- 62 s to extract, 0.9 s to aggregate, 478 MB peak RSS.
+- 3,224 counties, 54 states and territories, 387 metros.
+- Seven sample counties and the Austin metro (33,269) equal the existing county extracts exactly. The nation equals the sum of states plus 856 loans with no state.
+- Metros with an absent member county are dropped, not understated: Connecticut (legacy county codes in the file), Kahului (Kalawao has no records) and Worcester (a Connecticut member).
+
+**BLS LAUS flat files (owner item 7).** `download.bls.gov/pub/time.series/la/` serves every county (`la.data.64.County`) and metro (`la.data.60.Metro`) series with no quota. It answers 403 without a contact User-Agent. The catalog entry `bls_laus.bulk` is `approved: false`. When it is approved, the downloader requires `BLS_CONTACT` from the environment, sends it only as the User-Agent, and never stores it. Validation checks the header, the LAUS series ids and the area type. The transform streams the file, and a series held by both an API response and a flat file is taken once, from the newest retrieval. No contact is configured, so nothing is fetched.
+
+**Coverage gaps (diagnostics).** Each missing county is now classified per source in `/api/v1/coverage/diagnostics` (`county_gaps`) and in the coverage center. The non-current codes are Puerto Rico, territories, non-standard codes and retired codes. For the 3,144 current counties (50 states and D.C.) the classes are published without a value, a newer code absent from the source, and absent from the source.
+
+| Source | Current counties with a value | Cause of the gap |
+|---|---|---|
+| ACS, PEP, FEMA NRI, FHFA loan limits | 100% | None |
+| QCEW, IRS | 99.97% | Kalawao, HI (about 80 residents) is absent from both files |
+| HMDA | 99.9% | 15005, 46017, 48269 have no records |
+| LODES | 99.7% | Connecticut planning regions (boundary vintage) |
+| Building permits | 97.3% | 82 counties are absent from the BPS county files (publisher coverage) |
+| FHFA county HPI | 88.9% | 346 counties are absent from FHFA's file (publisher eligibility) |
+| FHFA UAD | 97.7% | 60 suppressed by the publisher |
+| CFPB MPT | 16.2% | Publisher rule: at least 1,000 sampled mortgages |
+| LAUS | 0.2% | Ingestion scope: states and samples until item 7 is decided |
+
+None of these is a pipeline defect. The ACS 1-year 65,000-population threshold is a product rule; the coverage center now reports ACS 5-year coverage.
+
+**NCES school districts (P2 D1).** The approval-ready releases are pinned:
+
+- EDGE GRF 2024 and 2025 county relationship files (GRF24 with sha256).
+- CCD 2023–24 LEA directory (029).
+- CCD 2023–24 LEA membership (052).
+
+The membership parser now streams the 648 MB CSV member instead of loading it. An approved directory release sets each district's unified, elementary or secondary type from its grade span in the build.
+
+GRF24 dry run: 27,655 links in 0.6 s with 190 MB peak, 13,362 districts in 3,235 counties, every district's land shares summing to 1. NCES serves files slowly (about 12 minutes for 60 MB).
+
+**Frontend review.** The 10 key pages were screenshotted at 1440×900 and 390×844, with no horizontal overflow. The console errors were expected 403 (research gate) and 404 (no series) responses, which the pages handle. Fixes:
+
+- The coverage center's headline counts read the oldest release; they now use the newest release of the widest product (counties: 3,217 of 3,287 known, ACS 5-year 2024).
+- The overview's ACS signal rows are labeled 1-year or 5-year (they looked like duplicates).
+- Sources not published nationally show "County/metro only" with an explanation.
+
+**Remaining blockers (owner).**
+
+- Item 8: approve each HMDA year.
+- Item 7: either a BLS key or an approved `BLS_CONTACT` for flat files.
+- P2 D1: NCES sources.
+- FHFA county HPI and BPS gaps can only be closed by the publishers.
 
 ## Release candidate v1 (2026-12-08, `alex/release-v1`)
 
@@ -476,14 +531,14 @@ All are additive. No field was removed or renamed, and existing clients keep wor
 The one-page summary with recommendations is [owner-decisions.md](owner-decisions.md). Specific options and evidence for each blocked item are in [0004](decisions/0004-blocked-work-proposals.md). New since the last report: whether to accept the retrieval date as FHFA's availability date (owner item 9), since FHFA publishes no date the strict as-of rule can use.
 
 - **Decision 0001 gates:** sample markets, hardware and budget, MVP split, credential registration, metric and display policies, and the workflow benchmark.
-- **Credentials.** A free BLS API key unlocks BLS LAUS for every county and metro. The registration steps, which use an email address and an organization name, and the configuration are ready in [bls-api-key.md](bls-api-key.md). Nothing has been registered. BLS flat files would need a contact User-Agent; no personal contact is sent without approval.
+- **Credentials.** A free BLS API key unlocks BLS LAUS for every county and metro. The registration steps, which use an email address and an organization name, and the configuration are ready in [bls-api-key.md](bls-api-key.md). Nothing has been registered. The alternative is BLS flat files, which need a contact User-Agent. That path is implemented behind `bls_laus.bulk.approved` and `BLS_CONTACT`, and no contact is sent without approval.
 - **Forecast targets.**
   - Approve or reject property-value change, which has retrospective evidence only.
   - Population growth at one year passes on 3 test origins (coverage 0.74 against 0.80) once base-change cases are reported separately. Two years and beyond lack test origins.
   - Real-time FHFA evaluation. Each daily refresh now stores every distinct FHFA release (content-addressed raw files), so a vintage archive accrues from 2026-12. Decide whether to evaluate on it once a year of vintages exists.
   - Decide whether to splice PEP across the 2010 and 2020 estimates bases.
 - **Reliability display policy** (`configs/quality.yaml`, proposed). Rankings currently exclude CV above 30% by default.
-- **Data scope.** National HMDA 2024 is built as proposed in P3. Confirm that scope, and whether to add earlier years. Crosswalk approvals.
+- **Data scope.** National HMDA 2024 is built as proposed in P3. Confirm that scope. The 2018–2023 national files are pinned and dry-run tested; each year needs `approved: true`. Crosswalk approvals.
 - **Indices.** The PRD's buyer demand index is a weighted score. Signals are descriptive with no scores by policy, so publishing an index needs an owner decision on scoring.
 - **Corporate expansion D1–D5** (P1):
   - Event source. The 87-event register cites a specific release for every event (Antigravity's audit), but no analyst has verified it.
@@ -492,7 +547,7 @@ The one-page summary with recommendations is [owner-decisions.md](owner-decision
   - Display of announced jobs and investment.
   - UI exposure. The API enforces research-only; `RE_RESEARCH_PREVIEW=1` is for local review only.
 - **School districts D1–D3** (P2):
-  - NCES and relationship-file sources. Pin the file URLs in `configs/catalog.yaml` and set `approved: true`.
+  - NCES and relationship-file sources. The file URLs are pinned in `configs/catalog.yaml`; set `approved: true`.
   - Military and group-quarters flagging: add B26001; the flag then shows its 10% proposal.
   - Exclusion of school performance data.
   - **New:** the merged home-value "premium" study is disabled as outside the spec (steering risk). Enabling it would need an explicit owner and legal decision.
