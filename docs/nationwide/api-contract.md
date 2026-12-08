@@ -47,6 +47,7 @@ different areas: never draw a line across vintages.
 | `GET /api/v1/coverage/registry` | Measured coverage per source × product × metric × type × vintage | `source`, `product` (e.g. `acs1`, `acs5`), `metric`, `geo_type` |
 | `GET /api/v1/coverage/sources` | Source register (category A–E, status, terms) | `category`, `status` |
 | `GET /api/v1/coverage/transactions` | Counties with transaction-level coverage (recorded sales), by jurisdiction group: `county_fips, state_fips, jurisdiction_group, history, first_year, last_year, years_published, latest_year_sales, tract_statistics`, plus a summary (`counties`, `states`, `county_share`, `by_history`); `409 registry_not_built` before v11 | `state` |
+| `GET /api/v1/coverage/jurisdictions` | Per state and DC (v12): `disclosure`, `disclosure_basis`, `status` (integrated_statewide, integrated_partial, candidate, blocked, nondisclosure, not_surveyed), `sources[]` (access, commercial_use, history_from, update_frequency, cost_usd, checked, terms of integrated sources), `next_action`, and `measured` (counties, population_covered, population_share, by_evidence) from the snapshot; `summary` counts, `commercial` options not taken | `status`, `disclosure` |
 | `GET /api/v1/parcels/status` | Integrated property jurisdictions, terms as read, cleaning counts, county coverage | — |
 | `GET /api/v1/transactions/summary` | Recorded-sale statistics for one area | `geo_type` (`state`, `county`, `tract`), `geo_id`, `since` (date), `residential_only` (counts) |
 | `GET /api/v1/parcels/search`, `GET /api/v1/transactions` | Always `403 records_not_served` | — |
@@ -162,6 +163,21 @@ FHFA UAD for nation, state and county: `uad_appraisal_count`, `uad_median_apprai
   - Label these "jobs located here", not residents' employment.
 - Frontend (Antigravity's files, not changed here): `sourceName()` needs labels for `fhfa_nmdb`,
   `fhfa_loan_limits` and `lehd_lodes`; the metric labels come from `/metrics` (`display_names`).
+
+### Transform version 12 (additive)
+
+- `evidence_level` gains `latest_sale_records` (rolls keeping each parcel's latest sale: Maryland, New Jersey,
+  Massachusetts, Twin Cities) and `modeled_estimate` (Census population estimates, FEMA NRI). Show them apart from
+  `transaction_records`.
+- `/coverage/transactions`: each county row adds `evidence_level`, `population`, `housing_units` and
+  `hmda_purchase_originations`. `summary.county_universe` is now the aligned county count (3,144: 50 states and DC at
+  current county-equivalents). `summary.denominators` gives each measure's period, county count and national total.
+  `summary.coverage[measure]` gives `{all, transaction_records, latest_sale_records}` as `{covered, share, unmatched}`
+  (null with `state`).
+- Property group `il`: Illinois outside Cook, from transfer declarations. Each county starts at its e-filing onset
+  (flag `county_filing_onset`).
+- Property and FEMA rows now carry `available_from` = the retrieval date (flag `available_from_retrieval`, basis
+  `retrieval_date`). They appear in as-of views from that day; before v12 they were excluded from every as-of view.
 
 ### Transform version 11 metrics (existing routes)
 

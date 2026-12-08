@@ -171,6 +171,17 @@ def v11_requests() -> list[tuple[str, dict]]:
     return out
 
 
+def v12_requests() -> list[tuple[str, dict]]:
+    """Transform v12: jurisdiction registry, aligned denominators, new evidence levels, Illinois declarations."""
+    out = [("/coverage/jurisdictions", {}), ("/coverage/jurisdictions", {"status": "nondisclosure"}),
+           ("/coverage/registry", {"evidence_level": "latest_sale_records"}),
+           ("/coverage/registry", {"evidence_level": "modeled_estimate"}),
+           ("/rankings", {"metric": "property_median_sale_price", "geo_type": "county", "state": "17"})]
+    for gid in ("17043", "17167", "17201"):
+        out.append(("/transactions/summary", {"geo_type": "county", "geo_id": gid}))
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", type=Path, default=Path(os.environ.get("RE_DATA_DIR", ROOT / "data")))
@@ -200,6 +211,8 @@ def main() -> int:
         extra += v10_requests()
         if snap.has("transaction_coverage"):
             extra += v11_requests()
+        if snap.has("coverage_denominators"):
+            extra += v12_requests()
     for path, params in requests(geos, snap.snapshot_id) + extra:
         template = next((t for t in takes_as_of if _matches(t, path)), None)
         for as_of in AS_OF if template and takes_as_of[template] else (None,):

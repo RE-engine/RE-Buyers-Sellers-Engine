@@ -1,11 +1,11 @@
 # Parcels, transactions, listings and rents: contracts and gates (2026-12-07)
 
-**Status.** Eleven jurisdiction groups are integrated from their own open-data publications, each approved one at a time
+**Status.** Twelve jurisdiction groups are integrated from their own open-data publications, each approved one at a time
 under owner decision N3 after a terms review (quotes in `configs/property_sources.yaml`). No nationwide parcel or
 deed dataset is used: none is available at $0 under terms that allow it, and the owner has not authorized a paid
 source (N2). Record-level rows stay local (`serve_records: false`); only statistics are served.
 
-## Integrated jurisdictions (transform version 11)
+## Integrated jurisdictions (transform version 12)
 
 | Jurisdiction | Source (fetch) | Sale prices | Arm's-length typing | History | Geography |
 |---|---|---|---|---|---|
@@ -20,6 +20,7 @@ source (N2). Record-level rows stay local (`serve_records: false`); only statist
 | King County, WA | Assessor sales layer (ArcGIS REST), statistics only (category B) | recorded | none: `unknown`; one excise affidavit on several parcels is multi-parcel | rolling three-year window, complete years only | county |
 | Minneapolis-St. Paul (7 counties) | MetroGIS regional parcel points 2025 (ArcGIS REST, public domain) | recorded (last sale) | none: `unknown`; homes by land-use keyword | last sale per parcel | county |
 | Connecticut | OPM real estate sales, 169 towns (data.ct.gov Socrata, public domain) | recorded, $2,000 or more | OPM non-use codes about the transfer: non-market; assessment-only codes (07, 26, 27, 28) and blank: unknown; 17 (two towns) multi-parcel | full, by list year (Oct-Sep): complete calendar years 2007 on; a year missing a reporting town is flagged `incomplete_town_reporting` | state, planning region (county-equivalent since 2022) |
+| Illinois outside Cook | Department of Revenue PTAX-203 transfer declarations (Socrata, public domain), declarative adapter | recorded (full consideration) | PTAX-203 line 10 check boxes (related parties, court order, REO, auction, relocation company, financial institution or government, ...) -> non-market; else unknown. More than one parcel or a split parcel: multi-parcel | full from 2014; each county from its e-filing onset (`county_filing_onset`) | county |
 
 Only the listed columns are requested; a requested column that looks personal is refused before any request and a
 payload whose header carries one is quarantined. Owner names, mailing addresses (the New Jersey ZIP fields are the
@@ -29,6 +30,12 @@ Open issues (documented, not worked around): the Maryland conveyance code `CONVE
 could not be matched to a published code list (the SDAT user guide link answered 404 on 2026-12-07), so those sales
 are typed `unknown` and only the price rules exclude non-market transfers; Florida 2026 files leave the census block
 empty (no Florida tract statistics); DeSoto County (FL) has only its preliminary 2026 roll posted.
+
+Declarative adapter (v12). A `parse:` entry in `configs/property_sources.yaml` maps a source's columns onto the sale
+schema: county (fixed or a name map), ids, date, price, residential codes, non-market flags or codes and multi-parcel
+rules. `pipelines/property/sources.py` `generic_sales` reads it, so a new source needs configuration and a terms review,
+not code. The specs' fingerprint is part of the property stage key. Candidates, checks and gaps for every state are in
+`configs/jurisdiction_registry.yaml` ([roadmap](coverage-roadmap.md)).
 
 Gated: Philadelphia OPA (category D: "Commercial use is prohibited without the prior written permission of the
 City"). Candidates not integrated (terms not yet reviewed, or smaller than the groups above): Detroit and St. Louis

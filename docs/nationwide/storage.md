@@ -51,6 +51,12 @@ dedup windows nor the output sort exceed `SPILL_CAP` (the one-pass version faile
 sales). Total new persistent data through v11: about 4.2 GB of the 20 GiB budget. Free disk after the v11 build,
 forecasts and segments: 36 GiB.
 
+v12 (2026-12-07): Illinois PTAX-203 raw file 32 MB (1.52 million rows outside Cook); the v12 build, forecasts and
+segments: 0.6 GB by free-disk difference (39.39 GB before the build, 38.76 GB after; the raw ingest came earlier).
+The stage caches are hardlinked into the builds that use them: of 1.0 GB in data/cache/stages only about 21 MB is not
+shared with a built snapshot, so pruning them would free almost nothing. Total new persistent data through v12: about
+4.8 GB of the 20 GiB budget; 36 GiB free.
+
 `data/` in this worktree is an APFS clone (`cp -cRp`) of the main checkout's data: unchanged files share blocks, so
 `du` overstates what the clone costs. Not acquired, because of terms or size: nationwide parcels and deeds (hundreds
 of GB, licensed), listing feeds, HMDA national for years other than 2024 (about 4.6 GB uncompressed each).
