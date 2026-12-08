@@ -11,34 +11,60 @@
 #   candidate             a source exists and needs a terms review or an owner decision
 #   blocked               every source checked is closed to automated access, paid, or prohibits our use
 #   nondisclosure         no public price records to integrate
+#   no_source_found       the catalog search (and any agency check in `survey`) found no public transaction-level
+#                         dataset; not proof that none exists
 #   not_surveyed          not yet checked; nothing is claimed
 # sources[]: source_id (an entry of configs/property_sources.yaml, whose terms the API attaches) or name, plus scope,
 #   evidence (transaction_records | latest_sale_records | aggregate_only), access (open | http_403 | login_required |
 #   interactive_only | paid | no_license_stated | prohibited), commercial_use (permitted | statistics_only | prohibited
 #   | unknown), history_from, update_frequency (as stated or observed; null if unknown), cost_usd (0, a quoted price, or
 #   null when not published), checked (date) and note.
+# survey: {checked, method, result}: how the state was surveyed when no source is integrated.
 schema_version: 1
 checked: "2026-12-07"
 states:
-  "01": {name: Alabama, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "01":
+    name: Alabama
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
   "02": {name: Alaska, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
-  "04": {name: Arizona, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
-         next_action: "Survey Maricopa and Pima assessor sales publications and terms."}
-  "05": {name: Arkansas, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
-  "06": {name: California, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
-         next_action: "Survey county recorders and assessors (Los Angeles, San Diego, Orange, Riverside, San Bernardino); assessor rolls are expected to carry no sale price (secondary)."}
+  "04":
+    name: Arizona
+    disclosure: full
+    disclosure_basis: secondary
+    status: blocked
+    sources:
+      - {name: "Maricopa County Assessor Sales Affidavits (ST42025)", scope: "Maricopa County", evidence: "transaction_records", access: "paid", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 400, checked: "2026-12-07", note: "Listed at $400 on the Assessor's Data Sales page under a Parcel Data Sales Policy (terms not read); ADOR offers no statewide bulk file (affidavits via county recorders)."}
+    survey: {"checked": "2026-12-07", "method": "web: ADOR and Maricopa Assessor data-sales pages; Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
+    next_action: "Ask Maricopa and Pima for terms of any free download; purchases need owner approval."
+  "05":
+    name: Arkansas
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+  "06":
+    name: California
+    disclosure: full
+    disclosure_basis: secondary
+    status: blocked
+    sources:
+      - {name: "County assessor data sales (e.g. Fresno County quarterly sales file)", scope: "county by county", evidence: "transaction_records", access: "paid", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: null, checked: "2026-12-07", note: "Fresno sells its quarterly sales dataset for $15,425.25; Los Angeles answered a roll request with a $64 fee. No statewide public sales file; the BOE open data portal has statistics only."}
+      - {name: "City of San Mateo TaxParcel_Sales (ArcGIS)", scope: "San Mateo city", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "787,884 rows; no licence stated."}
+    survey: {"checked": "2026-12-07", "method": "catalog and web: county assessor data-sales pages; Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
+    next_action: "Purchases are not authorized: ask the largest assessors whether a no-fee research or statistics-only licence exists."
   "08":
     name: Colorado
     disclosure: full
     disclosure_basis: secondary
     status: integrated_partial
     sources:
-      - {source_id: adams_county_sales, scope: "Adams County (08001)", evidence: transaction_records, access: open,
-         commercial_use: permitted, history_from: null, update_frequency: weekly (stated), cost_usd: 0, checked: "2026-12-07",
-         note: "CC BY 4.0. Residential by a join to the account's current type (adams_county_values); consideration verified by the documentary fee. Grantor and grantee are not requested."}
-      - {name: "Denver Real Property Sales and Transfers (ArcGIS)", scope: "City and County of Denver", evidence: transaction_records,
-         access: open, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
-         note: "Item states use constraints, not a licence: terms review needed."}
+      - {source_id: "adams_county_sales", scope: "Adams County (08001)", evidence: "transaction_records", access: "open", commercial_use: "permitted", history_from: null, update_frequency: "weekly (stated)", cost_usd: 0, checked: "2026-12-07", note: "CC BY 4.0. Residential by a join to the account's current type (adams_county_values); consideration verified by the documentary fee. Grantor and grantee are not requested."}
+      - {name: "Denver Real Property Sales and Transfers (ArcGIS)", scope: "City and County of Denver", evidence: "transaction_records", access: "open", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "Item states use constraints, not a licence: terms review needed."}
+      - {name: "Douglas County Property Sales Data (ArcGIS)", scope: "Douglas County", evidence: "transaction_records", access: "open", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "687,842 rows; 'for information purposes' terms text, not a licence."}
+      - {name: "Weld County Sales_Point_open_data (ArcGIS)", scope: "Weld County", evidence: "transaction_records", access: "prohibited", commercial_use: "prohibited", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "244,294 rows; 'developed solely for internal use'."}
     next_action: "Review Denver's, Douglas County's, Arapahoe's and Weld County's terms; the declarative adapter takes a sales layer with a class lookup."
   "09":
     name: Connecticut
@@ -49,7 +75,12 @@ states:
       - {source_id: ct_opm_sales, scope: "169 towns", evidence: transaction_records, access: open, commercial_use: permitted,
          history_from: 2007, update_frequency: annual (grand-list year), cost_usd: 0, checked: "2026-12-07",
          note: "List years 2001-2005 untyped; multi-parcel rule audited (docs/nationwide/ct-dedup-audit.md)."}
-  "10": {name: Delaware, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "10":
+    name: Delaware
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
   "11":
     name: District of Columbia
     disclosure: full
@@ -67,9 +98,22 @@ states:
       - {source_id: fl_dor_sdf, scope: "67 counties", evidence: transaction_records, access: open, commercial_use: permitted,
          history_from: null, update_frequency: annual (roll year), cost_usd: 0, checked: "2026-12-07",
          note: "One roll year's sales per file: only the latest year is published."}
-  "13": {name: Georgia, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
-         next_action: "Survey Fulton, Gwinnett, Cobb and DeKalb assessor sales."}
-  "15": {name: Hawaii, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "13":
+    name: Georgia
+    disclosure: full
+    disclosure_basis: secondary
+    status: blocked
+    sources:
+      - {name: "GSCCCA PT-61 statewide transfer-tax index", scope: "statewide", evidence: "transaction_records", access: "paid", commercial_use: "unknown", history_from: 1990, update_frequency: null, cost_usd: null, checked: "2026-12-07", note: "Statewide PT-61 database kept by the Superior Court Clerks' Cooperative Authority; address and daily searches are premium subscription features; no bulk licence terms published."}
+      - {name: "Cherokee County Merged Sales (ArcGIS)", scope: "Cherokee County", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "7,116 rows; county GIS disclaimer only."}
+    survey: {"checked": "2026-12-07", "method": "web: GSCCCA PT-61 pages; catalog; Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
+    next_action: "Ask GSCCCA about a statistics-only licence; subscriptions need owner approval."
+  "15":
+    name: Hawaii
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
   "16": {name: Idaho, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
   "17":
     name: Illinois
@@ -82,13 +126,35 @@ states:
       - {source_id: il_ptax_declarations, scope: "101 counties outside Cook", evidence: transaction_records, access: open,
          commercial_use: permitted, history_from: 2014, update_frequency: weekly (stated), cost_usd: 0, checked: "2026-12-07",
          note: "Electronic declarations only: each county published from its filing onset."}
-  "18": {name: Indiana, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
-         next_action: "Check Indiana's statewide sales disclosure form data (DLGF) for bulk terms."}
-  "19": {name: Iowa, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "18":
+    name: Indiana
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "STATS Indiana Sales Disclosure Form data (DLGF and Indiana Business Research Center)", scope: "statewide", evidence: "transaction_records", access: "open", commercial_use: "unknown", history_from: 2008, update_frequency: "weekly (stated)", cost_usd: 0, checked: "2026-12-07", note: "Annual statewide files from July 2008, weekly current year. Stated purpose: 'made available ... for research'; no licence. Files carry buyer and seller names and addresses, which would have to be dropped at ingest."}
+    survey: {"checked": "2026-12-07", "method": "web: stats.indiana.edu SDF pages; Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
+    next_action: "Ask DLGF and IBRC in writing whether statistics from the SDF files may be used commercially, ideally from a name-free extract."
+  "19":
+    name: Iowa
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
   "20": {name: Kansas, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
-  "21": {name: Kentucky, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "21":
+    name: Kentucky
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
   "22": {name: Louisiana, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
-  "23": {name: Maine, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "23":
+    name: Maine
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
   "24":
     name: Maryland
     disclosure: full
@@ -112,10 +178,8 @@ states:
     disclosure_basis: secondary
     status: candidate
     sources:
-      - {name: "Detroit Office of the Assessor property sales (ArcGIS item d26fda1e80b04630a6e56627e6fbceb8)", scope: "City of Detroit",
-         evidence: transaction_records, access: no_license_stated, commercial_use: unknown, history_from: 2018,
-         update_frequency: null, cost_usd: 0, checked: "2026-12-07",
-         note: "546,124 rows with term of sale and multi-parcel flag; Hub and DCAT metadata state no license (license: none). Needs written terms from the City."}
+      - {name: "Detroit Office of the Assessor property sales (ArcGIS item d26fda1e80b04630a6e56627e6fbceb8)", scope: "City of Detroit", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: 2018, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "546,124 rows with term of sale and multi-parcel flag; Hub and DCAT metadata state no license (license: none). Needs written terms from the City."}
+      - {name: "Ottawa County Real Estate Sales & Assessment Data (ArcGIS)", scope: "Ottawa County", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "85,174 rows; no licence stated."}
     next_action: "Ask Detroit's open data team for the license of the property sales layer."
   "27":
     name: Minnesota
@@ -137,10 +201,28 @@ states:
          access: no_license_stated, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0,
          checked: "2026-12-07", note: "DCAT metadata states no license; the terms page did not answer automated requests."}
   "30": {name: Montana, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
-  "31": {name: Nebraska, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
-  "32": {name: Nevada, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
-         next_action: "Survey Clark County assessor sales."}
-  "33": {name: New Hampshire, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "31":
+    name: Nebraska
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "Sarpy County Parcel_Sales2 (ArcGIS)", scope: "Sarpy County", evidence: "latest_sale_records", access: "open", commercial_use: "permitted", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "76,863 parcels' latest sale; public-domain dedication. Not integrated: the layer has had no sale after early November 2025, so its latest year (the only one a latest-sale source publishes) would be incomplete. Owner fields are present and would not be requested."}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
+    next_action: "Integrate when the layer is current again (check its latest SaleDate); ask Douglas and Lancaster counties for terms."
+  "32":
+    name: Nevada
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+    next_action: "Survey Clark County assessor sales."
+  "33":
+    name: New Hampshire
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
   "34":
     name: New Jersey
     disclosure: full
@@ -165,8 +247,16 @@ states:
          access: interactive_only, commercial_use: unknown, history_from: null, update_frequency: weekly (stated), cost_usd: 0,
          checked: "2026-12-07", note: "Ten years of RP-5217 transfers; search results download one query at a time, no bulk file or reuse terms found. Automating the search would be scraping: not done."}
     next_action: "Ask ORPTS whether a bulk RP-5217 extract and reuse terms are available."
-  "37": {name: North Carolina, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
-         next_action: "Survey Wake and Mecklenburg county sales publications."}
+  "37":
+    name: North Carolina
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "Pitt County Parcel Sales History (ArcGIS)", scope: "Pitt County", evidence: "transaction_records", access: "open", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "286,540 rows; CC BY-SA: commercial use allowed, but statistics adapted from it may have to be shared under the same licence: owner decision."}
+      - {name: "Buncombe County Property Sales Data (ArcGIS)", scope: "Buncombe County", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "393,839 rows; no licence stated."}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
+    next_action: "Owner decision on share-alike (Pitt); written terms from Buncombe, Wake and Mecklenburg."
   "38": {name: North Dakota, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
   "39":
     name: Ohio
@@ -174,12 +264,24 @@ states:
     disclosure_basis: secondary
     status: candidate
     sources:
-      - {name: "Franklin County Auditor ParcelSalePoints (ArcGIS)", scope: "Franklin County", evidence: transaction_records,
-         access: no_license_stated, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0,
-         checked: "2026-12-07", note: "Item last modified 2023; no licence stated."}
+      - {name: "Franklin County Auditor ParcelSalePoints (ArcGIS)", scope: "Franklin County", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "Item last modified 2023; no licence stated."}
+      - {name: "Cuyahoga Parcel Sales 2021 to Present (ArcGIS)", scope: "Cuyahoga County", evidence: "transaction_records", access: "open", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "138,445 rows; disclaimer link only."}
     next_action: "Ask the Franklin County Auditor for terms; survey Cuyahoga and Hamilton."
-  "40": {name: Oklahoma, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
-  "41": {name: Oregon, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "40":
+    name: Oklahoma
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+  "41":
+    name: Oregon
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "Jackson County Property Sales (ArcGIS)", scope: "Jackson County", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "60,586 rows; no licence stated."}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
+    next_action: "Written terms from Jackson, Multnomah and Washington counties."
   "42":
     name: Pennsylvania
     disclosure: full
@@ -194,10 +296,37 @@ states:
       - {name: "Lancaster County sales file", scope: "Lancaster County", evidence: transaction_records, access: paid,
          commercial_use: unknown, history_from: null, update_frequency: monthly, cost_usd: 300, checked: "2026-12-07",
          note: "$300 for the prior year's file and for the monthly subscription (county page); not bought."}
-  "44": {name: Rhode Island, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
-  "45": {name: South Carolina, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
-  "46": {name: South Dakota, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
-  "47": {name: Tennessee, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "44":
+    name: Rhode Island
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+  "45":
+    name: South Carolina
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "York County Parcel Sales, current year and four prior (ArcGIS)", scope: "York County", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "134,542 rows per layer; no licence stated."}
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
+    next_action: "Written terms from York, Greenville and Charleston counties."
+  "46":
+    name: South Dakota
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
+  "47":
+    name: Tennessee
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "Tennessee Property Assessment Data (Comptroller)", scope: "86 of 95 counties", evidence: "aggregate_only", access: "interactive_only", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "Assessment data with interactive export; sales are collected for ratio studies (Sales Data Collection and Verification Manual) but no bulk sales file was found. THDA publishes county home-sales tabulations (aggregates)."}
+      - {name: "Wilson County Three Year Sales (ArcGIS)", scope: "Wilson County", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "No licence stated."}
+    survey: {"checked": "2026-12-07", "method": "web: Comptroller TPAD; catalog; Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "see sources"}
+    next_action: "Ask the Comptroller's Division of Property Assessments about a sales extract and its terms."
   "48": {name: Texas, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure,
          next_action: "Prices exist only in MLS and private sources (commercial licence); keep aggregates (FHFA, HMDA, ACS, Census) for Texas."}
   "49": {name: Utah, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
@@ -217,15 +346,11 @@ states:
     disclosure_basis: secondary
     status: candidate
     sources:
-      - {name: "Arlington County Property Sale History (data.arlingtonva.us dataset 104)", scope: "Arlington County", evidence: transaction_records,
-         access: no_license_stated, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0,
-         checked: "2026-12-07", note: "DCAT metadata states no license."}
-      - {name: "Norfolk Property Assessment and Sales (data.norfolk.gov, yearly datasets FY19-FY27)", scope: "City of Norfolk",
-         evidence: latest_sale_records, access: open, commercial_use: unknown, history_from: null, update_frequency: annual,
-         cost_usd: 0, checked: "2026-12-07", note: "Socrata license Public Domain on the FY23 dataset, none stated on others: terms review needed."}
-      - {name: "Fairfax County Tax Administration Real Estate Sales (ArcGIS)", scope: "Fairfax County", evidence: transaction_records,
-         access: open, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
-         note: "Item licence field points to the county maps disclaimer page: terms review needed (1.15 M people)."}
+      - {name: "Arlington County Property Sale History (data.arlingtonva.us dataset 104)", scope: "Arlington County", evidence: "transaction_records", access: "no_license_stated", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "DCAT metadata states no license."}
+      - {name: "Norfolk Property Assessment and Sales (data.norfolk.gov, yearly datasets FY19-FY27)", scope: "City of Norfolk", evidence: "latest_sale_records", access: "open", commercial_use: "unknown", history_from: null, update_frequency: "annual", cost_usd: 0, checked: "2026-12-07", note: "Socrata license Public Domain on the FY23 dataset, none stated on others: terms review needed."}
+      - {name: "Fairfax County Tax Administration Real Estate Sales (ArcGIS)", scope: "Fairfax County", evidence: "transaction_records", access: "open", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "Item licence field points to the county maps disclaimer page: terms review needed (1.17 M people, PEP 2025; 1,448,991 rows)."}
+      - {name: "City of Charlottesville Real Estate (Sales) (ArcGIS)", scope: "Charlottesville city", evidence: "transaction_records", access: "open", commercial_use: "permitted", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "66,383 rows; CC BY 4.0; no property class (join to Parcel Area Details)."}
+      - {name: "Virginia Beach Property Sales (ArcGIS)", scope: "Virginia Beach city", evidence: "transaction_records", access: "open", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "598,776 rows; access-constraints text, not a licence."}
     next_action: "Ask Arlington's open data office (opendata@arlingtonva.us) for the license; review Norfolk's terms."
   "53":
     name: Washington
@@ -233,23 +358,42 @@ states:
     disclosure_basis: verified
     status: integrated_partial
     sources:
-      - {source_id: king_county_sales, scope: "King County", evidence: transaction_records, access: open, commercial_use: statistics_only,
-         history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "Rolling three-year window."}
-      - {name: "Spokane County Property Sales (ArcGIS, yearly layers)", scope: "Spokane County", evidence: transaction_records,
-         access: open, commercial_use: prohibited, history_from: 2015, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
-         note: "CC BY-NC-SA on most layers: non-commercial only, not integrated."}
-  "54": {name: West Virginia, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+      - {source_id: "king_county_sales", scope: "King County", evidence: "transaction_records", access: "open", commercial_use: "statistics_only", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "Rolling three-year window."}
+      - {name: "Spokane County Property Sales (ArcGIS, yearly layers)", scope: "Spokane County", evidence: "transaction_records", access: "open", commercial_use: "prohibited", history_from: 2015, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "CC BY-NC-SA on most layers: non-commercial only, not integrated."}
+      - {name: "Kitsap County Date of Sale Table (ArcGIS)", scope: "Kitsap County", evidence: "transaction_records", access: "prohibited", commercial_use: "prohibited", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "539,011 rows; non-commercial use only."}
+  "54":
+    name: West Virginia
+    disclosure: full
+    disclosure_basis: secondary
+    status: no_source_found
+    survey: {"checked": "2026-12-07", "method": "Socrata Discovery and ArcGIS Online search, six sale terms, licence read per item (scripts/discover_property_sources.py --evaluate)", "result": "no public transaction-level dataset found"}
   "55":
     name: Wisconsin
     disclosure: full
     disclosure_basis: verified
     status: blocked
     sources:
-      - {name: "Department of Revenue Real Estate Transfer Return (RETR) data", scope: "every county", evidence: transaction_records,
-         access: login_required, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
-         note: "Since 12 January 2026 the RETR system and property sales search are in My Tax Account; the historical download page requires cookies and a session."}
+      - {name: "Department of Revenue Real Estate Transfer Return (RETR) data", scope: "every county", evidence: "transaction_records", access: "login_required", commercial_use: "unknown", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "Since 12 January 2026 the RETR system and property sales search are in My Tax Account; the historical download page requires cookies and a session."}
+      - {name: "Waupaca County Real Estate Comparative Sales (ArcGIS)", scope: "Waupaca County", evidence: "transaction_records", access: "open", commercial_use: "permitted", history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "24,953 rows; CC BY 4.0; consideration and transfer fee but no property class (needs a parcel join)."}
     next_action: "Ask the Department of Revenue (RETR@wisconsin.gov) whether a public bulk RETR extract remains available."
   "56": {name: Wyoming, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+# Authorized public alternatives where sale prices are not public (nondisclosure states) or not yet integrated. None
+# of them is a recorded sale price, and none may be presented as one: `is_not` says what each one is not.
+nondisclosure_alternatives:
+  - {metric_code: fhfa_hpi_county_annual_change, evidence_level: published_aggregate, measures: "repeat-transaction house price index change (FHFA; built from GSE mortgage records, which include nondisclosure states)",
+     is_not: "a price level or a recorded sale price", texas_counties: 179}
+  - {metric_code: uad_median_appraised_value, evidence_level: published_aggregate, measures: "median appraised value on GSE-acquired mortgages (FHFA UAD aggregate statistics; purchase and all purposes)",
+     is_not: "a sale price: an appraisal, available only for financed GSE loans, through 2023", texas_counties: 237}
+  - {metric_code: uad_contract_to_appraised_ratio, evidence_level: published_aggregate, measures: "contract price relative to appraisal, as a county median ratio",
+     is_not: "a contract price level", texas_counties: null}
+  - {metric_code: acs_median_home_value, evidence_level: published_aggregate, measures: "owners' self-reported home value (ACS survey estimate with margin of error)",
+     is_not: "a transaction or an assessment", texas_counties: 253}
+  - {metric_code: hmda_median_loan_amount, evidence_level: loan_records, measures: "median loan amount of home-purchase mortgages (HMDA)",
+     is_not: "a sale price: excludes down payments and cash purchases", texas_counties: 252}
+  - {metric_code: hmda_purchase_originations, evidence_level: loan_records, measures: "count of home-purchase mortgage originations (a volume proxy)",
+     is_not: "a sales count: excludes cash purchases", texas_counties: 253}
+  - {metric_code: null, evidence_level: transaction_records, measures: "MLS closed-sale data or commercial deed data",
+     is_not: "available without a commercial licence (owner decision N2; not purchased)", texas_counties: null}
 commercial:
   - {name: "ATTOM / CoreLogic deed and assessor data", scope: nationwide, evidence: transaction_records, access: paid,
      commercial_use: permitted, cost_usd: null, decision: "N2: not bought (owner: no purchases)"}

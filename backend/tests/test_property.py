@@ -292,6 +292,9 @@ def test_property_api_serves_aggregates_and_refuses_records(tmp_path, mk):
     assert dcs["sources"][0]["category"] == "A" and dcs["sources"][0]["terms_url"]
     tx = c.get("/api/v1/coverage/jurisdictions", params={"disclosure": "nondisclosure"}).json()["data"]["states"]
     assert "48" in {x["state_fips"] for x in tx} and all(x["measured"] is None for x in tx)
+    alts = j["nondisclosure_alternatives"]
+    assert alts and all(a["is_not"] for a in alts)
+    assert {a["evidence_level"] for a in alts if a["metric_code"]} <= {"published_aggregate", "loan_records"}  # never sale records
 
 
 def _fl_zip(rows: list[str]) -> bytes:

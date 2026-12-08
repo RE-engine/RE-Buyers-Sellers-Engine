@@ -21,6 +21,7 @@ source (N2). Record-level rows stay local (`serve_records: false`); only statist
 | Minneapolis-St. Paul (7 counties) | MetroGIS regional parcel points 2025 (ArcGIS REST, public domain) | recorded (last sale) | none: `unknown`; homes by land-use keyword | last sale per parcel | county |
 | Connecticut | OPM real estate sales, 169 towns (data.ct.gov Socrata, public domain) | recorded, $2,000 or more | OPM non-use codes about the transfer: non-market; assessment-only codes (07, 26, 27, 28) and blank: unknown; 17 (two towns) multi-parcel | full, by list year (Oct-Sep): complete calendar years 2007 on; a year missing a reporting town is flagged `incomplete_town_reporting` | state, planning region (county-equivalent since 2022) |
 | Illinois outside Cook | Department of Revenue PTAX-203 transfer declarations (Socrata, public domain), declarative adapter | recorded (full consideration) | PTAX-203 line 10 check boxes (related parties, court order, REO, auction, relocation company, financial institution or government, ...) -> non-market; else unknown. More than one parcel or a split parcel: multi-parcel | full from 2014; each county from its e-filing onset (`county_filing_onset`) | county |
+| Adams County, Colorado | Assessor Property Sales and Property Values (ArcGIS, CC BY 4.0), declarative adapter with a lookup join | recorded | Quitclaim, public trustee, sheriff, treasurer, death-certificate, affidavit, merger and court-order deed codes -> non-market; a sale of $500 or more whose documentary fee differs from price/10,000 by more than $1 -> non-market (unverified consideration); else unknown. A receipt on several accounts: multi-parcel. Residential = the account's current type | full; from its onset | county |
 
 Only the listed columns are requested; a requested column that looks personal is refused before any request and a
 payload whose header carries one is quarantined. Owner names, mailing addresses (the New Jersey ZIP fields are the
@@ -130,3 +131,15 @@ Measures kept apart, each with its own metric and caveat:
 
 ACS rents are what current tenants pay, including long leases; they are not asking or market rents, and the API
 says so on every rent metric.
+
+**Declarative adapter, v13.** A `parse:` spec may name a `lookup` source (`role: lookup`, key and fields), joined by
+key before typing, and a `fee_check` (a transfer tax or fee proportional to consideration). Adams County uses both:
+the account type comes from Property Values; Colorado's documentary fee ($0.01 per $100) verifies the price. Of
+771,850 rows, 351,433 are usable (340,587 residential); 2024 has 8,727 usable residential sales against 7,098 HMDA
+purchase loans (ratio 1.23, within the 1.0-1.5 range of the other groups).
+
+**Deduplication, v13.** Only the same record twice (same county, transaction id and parcel) is dropped as a duplicate
+record; the same parcel, date and price under another transaction id is dropped as a duplicate sale; rows sharing a
+transaction id across parcels are one instrument and are excluded as multi-parcel. The build fails if any record is
+still repeated. Connecticut's town|list-year|serial ids were checked unique (1,188,996 rows), as were Illinois
+declaration ids.

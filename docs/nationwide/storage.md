@@ -57,6 +57,12 @@ The stage caches are hardlinked into the builds that use them: of 1.0 GB in data
 shared with a built snapshot, so pruning them would free almost nothing. Total new persistent data through v12: about
 4.8 GB of the 20 GiB budget; 36 GiB free.
 
+v13 (2026-12-07): Adams County raw files 14 MB (sales 10 MB, account types 4 MB). The v13 build of
+snap-b7fce948a2a9c8ba was run twice (the second, with `--force`, replaced the first in place to apply the release
+calendar; property and small-area stages came from cache): 0.6 GB not shared with other builds (`du` of
+data/processed/snap-b7fce948a2a9c8ba). Feature panel 2.2 MB. Total new persistent data through v13: about 5.4 GB of
+the 20 GiB budget; 35 GiB free.
+
 `data/` in this worktree is an APFS clone (`cp -cRp`) of the main checkout's data: unchanged files share blocks, so
 `du` overstates what the clone costs. Not acquired, because of terms or size: nationwide parcels and deeds (hundreds
 of GB, licensed), listing feeds, HMDA national for years other than 2024 (about 4.6 GB uncompressed each).

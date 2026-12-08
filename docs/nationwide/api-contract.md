@@ -164,6 +164,28 @@ FHFA UAD for nation, state and county: `uad_appraisal_count`, `uad_median_apprai
 - Frontend (Antigravity's files, not changed here): `sourceName()` needs labels for `fhfa_nmdb`,
   `fhfa_loan_limits` and `lehd_lodes`; the metric labels come from `/metrics` (`display_names`).
 
+### Transform version 13 (additive)
+
+- `first_available_from` is never later than `available_from`: an estimated first-release date (period end + a
+  publication lag) later than the verified availability of the held file is capped at it (flag
+  `first_available_capped`; 3,671 QCEW 2026Q2 county rows in v12).
+- `first_available_from` now carries verified original publication dates from `configs/release_calendar.yaml` (flag
+  `first_published_calendar`): Census county estimates vintages 2021-2025 and HMDA years 2020-2025. `available_from`
+  is unchanged (the strict date of the held file). Use `first_available_from` to place a release in history; use
+  `available_from` for exact replay of the held bytes.
+- Property group `co_adams` (Adams County, Colorado). Sales dedup: rows sharing one instrument across parcels are
+  kept and typed `excluded_multi_parcel` (never collapsed into one row carrying the whole price). `/parcels/status`
+  summaries add `duplicate_records` and `duplicate_sales`.
+- `/coverage/jurisdictions`: status `no_source_found` (catalog search found nothing; not proof that nothing exists),
+  per-state `survey {checked, method, result}`, and top-level `nondisclosure_alternatives` (published indexes,
+  appraisals, survey estimates and loan records, each with `is_not`: none is a recorded sale price).
+- New research routes (present once `uv run python -m backend.app.forecasting.panel` has run for the snapshot):
+  - `GET /api/v1/features/panel?geo_id=&as_of=&feature=`: one county's point-in-time features at the latest
+    quarter-end on or before `as_of`: `{feature, family, value, period_end, release_id, known_from, clock}`. Families:
+    appreciation, buyer_demand, seller_pressure, affordability, employment_migration. 404 `no_feature_panel` when absent.
+  - `GET /api/v1/features/backtest`: research backtest summary (county employment growth two quarters ahead;
+    temporal and state-grouped geographic holdouts; Diebold-Mariano against persistence). Not a forecast.
+
 ### Transform version 12 (additive)
 
 - `evidence_level` gains `latest_sale_records` (rolls keeping each parcel's latest sale: Maryland, New Jersey,

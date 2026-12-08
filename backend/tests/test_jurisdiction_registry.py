@@ -6,7 +6,7 @@ from pipelines.property import adapters
 from pipelines.property import build as pb
 
 REG = yaml.safe_load((adapters.ROOT / "configs" / "jurisdiction_registry.yaml").read_text())
-STATUS = {"integrated_statewide", "integrated_partial", "candidate", "blocked", "nondisclosure", "not_surveyed"}
+STATUS = {"integrated_statewide", "integrated_partial", "candidate", "blocked", "nondisclosure", "no_source_found", "not_surveyed"}
 ACCESS = {"open", "http_403", "login_required", "interactive_only", "paid", "no_license_stated", "prohibited"}
 USE = {"permitted", "statistics_only", "prohibited", "unknown"}
 
@@ -45,3 +45,18 @@ def test_discovery_filters_keep_sales_and_drop_lookalikes():
     for t in ("Treasurer - Annual Tax Sale", "Surplus Properties Sold", "Housing Median Sales Prices"):
         assert d.NOT_SALES.search(t), t
     assert {"5mzw-sjtu", "it54-y4c6", "wvhk-k5uv"} <= d.known()  # integrated sources are recognised
+
+
+def test_discovery_licence_classes():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("disc", Path(__file__).resolve().parents[2] / "scripts" / "discover_property_sources.py")
+    d = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(d)
+    assert d.licence_class("To the extent possible under law, Sarpy County has waived all copyright") == "open_public_domain"
+    assert d.licence_class("This work is licensed under a Creative Commons Attribution 4.0 International License") == "open_attribution"
+    assert d.licence_class("CC BY-SA") == "share_alike"
+    assert d.licence_class("CC BY-NC-SA Spokane County") == "prohibited"
+    assert d.licence_class("This product has been developed solely for internal use only") == "prohibited"
+    assert d.licence_class("USE CONSTRAINTS - The City is not responsible") == "terms_or_disclaimer"
+    assert d.licence_class("") == "no_license"

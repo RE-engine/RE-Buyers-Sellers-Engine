@@ -145,7 +145,9 @@ def jurisdictions(snap: Snap, status: Code = None, disclosure: Code = None):
         for k in summary:
             summary[k][e[k]] = summary[k].get(e[k], 0) + 1
     return Envelope(snapshot_id=snap.snapshot_id, data={"checked": reg["checked"], "summary": summary, "states": out,
-                                                       "commercial": reg.get("commercial", [])}, notes=[
+                                                       "commercial": reg.get("commercial", []),
+                                                       "nondisclosure_alternatives": reg.get("nondisclosure_alternatives", [])}, notes=[
         "status and sources are what was checked (configs/jurisdiction_registry.yaml); measured is computed from this snapshot.",
         "disclosure_basis 'secondary' means the state's disclosure status comes from common industry lists, not a statute read here.",
-        "access no_license_stated, login_required, interactive_only or http_403 is not integrated: public availability is not permission."])
+        "access no_license_stated, login_required, interactive_only or http_403 is not integrated: public availability is not permission.",
+        "nondisclosure_alternatives are published indexes, appraisals, survey estimates and loan records: none is a recorded sale price."])

@@ -5,7 +5,12 @@ column (Socrata) or a sale-price field (ArcGIS layer), with each catalog's state
 configs/property_sources.yaml or configs/jurisdiction_registry.yaml are marked `known`. A listed license is the
 catalog's statement only: terms are read and quoted before any source is approved.
 
-    python scripts/discover_property_sources.py [--json out.json]
+    python scripts/discover_property_sources.py [--json out.json] [--evaluate]
+
+--evaluate reads each new ArcGIS candidate's item (full licence text, publishing organization), its layer fields and
+row count, and classifies the licence: open_public_domain, open_attribution, share_alike, prohibited (non-commercial
+or internal use), terms_or_disclaimer (text that is not a licence: read it before any use) or no_license. The class
+is a triage aid only; nothing is approved from it.
 """
 import argparse
 import json
@@ -67,21 +72,64 @@ def arcgis(client: httpx.Client) -> list[dict]:
     return list(out.values())
 
 
+def licence_class(text: str | None) -> str:
+    t = (text or "").lower()
+    if re.search(r"non-?commercial|by-nc|internal use|not for commercial|nc-sa", t):
+        return "prohibited"
+    if re.search(r"to the extent possible under law|cc0|public domain|publicdomain", t):
+        return "open_public_domain"
+    if re.search(r"by-sa|sharealike|share-alike", t):
+        return "share_alike"
+    if re.search(r"creative commons attribution|cc by|cc-by|odc-by", t):
+        return "open_attribution"
+    return "terms_or_disclaimer" if t.strip() else "no_license"
+
+
+def evaluate(client: httpx.Client, f: dict, orgs: dict) -> None:
+    """Add org, licence_full, licence_class, price_fields and rows to an ArcGIS candidate (in place)."""
+    def get(url, **p):
+        try:
+            r = client.get(url, params={"f": "json", **p})
+            return r.json() if r.status_code == 200 else {}
+        except (httpx.HTTPError, ValueError):
+            return {}
+    it = get(f"https://www.arcgis.com/sharing/rest/content/items/{f['id']}")
+    f["licence_full"] = re.sub(r"<[^>]+>|\s+", " ", it.get("licenseInfo") or "").strip()[:600]
+    f["licence_class"] = licence_class(f["licence_full"])
+    oid = it.get("orgId")
+    if oid and oid not in orgs:
+        orgs[oid] = get(f"https://www.arcgis.com/sharing/rest/portals/{oid}").get("name")
+    f["org"] = orgs.get(oid)
+    url = it.get("url") or ""
+    svc = get(url) if url.startswith("https://") else {}
+    layers = (svc.get("layers") or []) + (svc.get("tables") or [])
+    lurl = url if "fields" in svc else (f"{url}/{layers[0]['id']}" if layers else None)
+    if lurl:
+        names = [x["name"] for x in get(lurl).get("fields") or []]
+        f["price_fields"] = [n for n in names if PRICE.search(n) or re.search(r"price|salep\b|saleamt", n, re.I)][:4]
+        f["rows"] = get(f"{lurl}/query", where="1=1", returnCountOnly="true").get("count")
+    time.sleep(0.2)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--json", type=Path, help="write the candidates here")
+    ap.add_argument("--evaluate", action="store_true", help="read licence, organization, fields and row count of new ArcGIS candidates")
     a = ap.parse_args()
     seen = known()
     with httpx.Client(timeout=60, headers=UA) as c:
         found = socrata(c) + arcgis(c)
-    for f in found:
-        f["known"] = f["id"] in seen
+        orgs: dict = {}
+        for f in found:
+            f["known"] = f["id"] in seen
+            if a.evaluate and not f["known"] and f["catalog"] == "arcgis":
+                evaluate(c, f, orgs)
     found.sort(key=lambda f: (f["known"], f["catalog"], f["domain"] or "", f["title"]))
     if a.json:
         a.json.write_text(json.dumps(found, indent=1))
     for f in found:
-        print(f"{'known' if f['known'] else 'NEW  '} {f['catalog']:7} {f['domain'] or '':32.32} {f['title'][:55]:55} "
-              f"{(f['license'] or 'no license stated')[:30]:30} {f['updated']} {f['url']}")
+        print(f"{'known' if f['known'] else 'NEW  '} {f['catalog']:7} {(f.get('org') or f['domain'] or ''):32.32} {f['title'][:55]:55} "
+              f"{(f.get('licence_class') or f['license'] or 'no license stated')[:30]:30} {f.get('rows') or '':>8} {f['updated']} {f['url']}")
     print(f"{len(found)} candidates, {sum(not f['known'] for f in found)} new", file=sys.stderr)
     return 0
 
