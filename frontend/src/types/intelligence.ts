@@ -36,6 +36,7 @@ export interface ExpansionEventItem {
   initial_investment_usd: number | null;
   jobs_label: string;
   verification_status?: "primary_verified" | "secondary_verified" | "partially_verified" | "unverified";
+  analyst_review?: "pending" | "confirmed" | "corrected" | "rejected";
   verified_on?: string | null;
   jobs_realized?: number | null;
   investment_realized_usd?: number | null;
@@ -94,6 +95,9 @@ export interface ExpansionSummaryResponse {
     investment_realized_verified_count?: number;
     closure_events?: number;
     by_verification_status?: Record<string, number>;
+    verification_basis?: string;
+    by_analyst_review?: Record<string, number>;
+    analyst_confirmed_events?: number;
     accessible_evidence_count?: number;
     total_evidence_count?: number;
     median_days_to_construction: number | null;

@@ -30,9 +30,9 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 const VERIFICATION_BADGE: Record<string, { label: string; cls: string }> = {
-  primary_verified: { label: "Primary verified", cls: "text-good" },
-  secondary_verified: { label: "Secondary verified", cls: "text-accent" },
-  partially_verified: { label: "Partially verified", cls: "text-warn" },
+  primary_verified: { label: "Primary source checked", cls: "text-good" },
+  secondary_verified: { label: "Secondary source checked", cls: "text-accent" },
+  partially_verified: { label: "Partially checked", cls: "text-warn" },
   unverified: { label: "Unverified", cls: "text-ink-2" },
 };
 
@@ -162,6 +162,9 @@ export function ExpansionDashboard() {
                   {s.closure_events ? ` · ${s.closure_events} closure` : ""}
                   {env.data.evidence_specific_events !== undefined && ` · ${env.data.evidence_specific_events} primary release`}
                   {env.data.evidence_accessible_events !== undefined && ` (${env.data.evidence_accessible_events} HTTP 200)`}
+                </p>
+                <p className="mt-1 text-xs text-warn">
+                  Analyst-confirmed: {s.analyst_confirmed_events ?? 0} of {s.total_events}. Source tiers are automated checks, not analyst verification.
                 </p>
               </div>
               <div className="kpi-tile">
@@ -380,10 +383,10 @@ export function ExpansionDashboard() {
               <option value="closure">Closure / layoff</option>
             </select>
             <select aria-label="Filter by verification" className="control-input py-1" value={verificationFilter} onChange={(e) => setVerificationFilter(e.target.value)}>
-              <option value="">All verification tiers</option>
-              <option value="primary_verified">Primary verified</option>
-              <option value="secondary_verified">Secondary verified</option>
-              <option value="partially_verified">Partially verified</option>
+              <option value="">All source-check tiers (automated)</option>
+              <option value="primary_verified">Primary source checked</option>
+              <option value="secondary_verified">Secondary source checked</option>
+              <option value="partially_verified">Partially checked</option>
               <option value="unverified">Unverified</option>
             </select>
             <select aria-label="Filter by sector" className="control-input py-1" value={sectorFilter} onChange={(e) => setSectorFilter(e.target.value)}>
@@ -491,8 +494,10 @@ export function ExpansionDashboard() {
                   <dl className="grid grid-cols-2 gap-1 border-t border-line pt-2">
                     <dt className="text-ink-2">Announced ({selectedEvent.date_precision}):</dt>
                     <dd className="tabular">{selectedEvent.announced_on}</dd>
-                    <dt className="text-ink-2">Verification:</dt>
-                    <dd>{(selectedEvent.verification_status ?? "unverified").replaceAll("_", " ")}</dd>
+                    <dt className="text-ink-2">Source check (automated):</dt>
+                    <dd>{(VERIFICATION_BADGE[selectedEvent.verification_status ?? "unverified"] ?? VERIFICATION_BADGE.unverified).label}</dd>
+                    <dt className="text-ink-2">Analyst review:</dt>
+                    <dd>{selectedEvent.analyst_review ?? "pending"}</dd>
                     <dt className="text-ink-2">Jobs announced*:</dt>
                     <dd className="tabular">
                       {selectedEvent.jobs_announced !== null ? `${selectedEvent.jobs_announced.toLocaleString()} (unverified)` : "—"}

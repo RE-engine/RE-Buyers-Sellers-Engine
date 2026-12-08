@@ -573,6 +573,7 @@ def summarize_events(events: list[ExpansionEvent]) -> dict[str, Any]:
     revised_count = 0
     delayed_or_cancelled = 0
     by_verification_status: dict[str, int] = {}
+    by_analyst_review: dict[str, int] = {}
     accessible_evidence_count = 0
     total_evidence_count = 0
     jobs_realized_sum = 0
@@ -585,6 +586,7 @@ def summarize_events(events: list[ExpansionEvent]) -> dict[str, Any]:
         by_status[ev.status] = by_status.get(ev.status, 0) + 1
         by_type[ev.event_type] = by_type.get(ev.event_type, 0) + 1
         by_verification_status[ev.verification_status] = by_verification_status.get(ev.verification_status, 0) + 1
+        by_analyst_review[ev.analyst_review] = by_analyst_review.get(ev.analyst_review, 0) + 1
         if ev.event_type == "closure":
             closure_count += 1
         total_evidence_count += len(ev.evidence)
@@ -639,6 +641,9 @@ def summarize_events(events: list[ExpansionEvent]) -> dict[str, Any]:
         "investment_realized_verified_count": inv_realized_count,
         "closure_events": closure_count,
         "by_verification_status": dict(sorted(by_verification_status.items())),
+        "verification_basis": "automated source check (cited page reachable and corroborating); not analyst verification",
+        "by_analyst_review": dict(sorted(by_analyst_review.items())),
+        "analyst_confirmed_events": by_analyst_review.get("confirmed", 0) + by_analyst_review.get("corrected", 0),
         "accessible_evidence_count": accessible_evidence_count,
         "total_evidence_count": total_evidence_count,
         "median_days_to_construction": float(np.median(lags_construction)) if lags_construction else None,

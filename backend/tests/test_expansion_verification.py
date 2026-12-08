@@ -67,3 +67,12 @@ def test_register_revised_figures_carry_a_revision_date():
                 assert e.get("revised_on"), e["event_id"]
             if e.get("revised_on") and e.get(cur) is not None:  # else as-of views before the revision show no figure
                 assert e.get(init) is not None, (e["event_id"], init)
+
+
+def test_review_queue_keeps_every_event_pending_until_an_analyst_reviews_it():
+    from scripts.expansion_review_queue import build
+    rows = build()
+    assert rows and all(r["analyst_review"] == "pending" for r in rows)  # automated checks never count as analyst review
+    assert len({r["event_id"] for r in rows}) == len(rows)
+    assert [r["priority"] for r in rows] == sorted(r["priority"] for r in rows)
+    assert all(r["checks_required"] for r in rows)
