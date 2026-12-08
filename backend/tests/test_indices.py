@@ -167,3 +167,27 @@ def test_geography_indices_route(api):
     r = c.get(f"{API}/geographies/metro/{GEOS[3]}/indices", params={"as_of": "2026-04-01"}).json()
     emp = next(x for i in r["data"]["indices"] if i["index"] == "buyer_demand" for x in i["components"] if x["component"] == "employment_growth")
     assert "unavailable" in emp
+
+
+def test_concurrent_first_requests_build_the_index_table_once(monkeypatch):
+    import threading
+    import time
+
+    built = []
+
+    class Slow:
+        def __init__(self, cur, geo_type, as_of):
+            built.append(geo_type)
+            time.sleep(0.05)
+
+    monkeypatch.setattr(ix, "IndexTable", Slow)
+    key = ("snap-concurrency-test", "metro", None)
+    ix._CACHE.pop(key, None)
+    out = []
+    threads = [threading.Thread(target=lambda: out.append(ix.table(key[0], None, "metro", None))) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(built) == 1 and len(out) == 4 and all(o is out[0] for o in out)
+    ix._CACHE.pop(key, None)

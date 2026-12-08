@@ -485,20 +485,28 @@ class IndexTable:
 
 _CACHE: "OrderedDict[tuple, IndexTable]" = OrderedDict()
 _LOCK = threading.Lock()
+_BUILDING: dict[tuple, threading.Lock] = {}
 
 
 def table(snapshot_id: str, cur, geo_type: str, as_of: date | None) -> IndexTable:
-    """Computed once per snapshot, geography type and as-of date (snapshots are immutable)."""
+    """Computed once per snapshot, geography type and as-of date (snapshots are immutable). Concurrent first requests
+    for one key wait for a single build instead of each computing the table (the map and profile ask in parallel)."""
     key = (snapshot_id, geo_type, as_of)
     with _LOCK:
         if key in _CACHE:
             _CACHE.move_to_end(key)
             return _CACHE[key]
-    t = IndexTable(cur, geo_type, as_of)
-    with _LOCK:
-        _CACHE[key] = t
-        while len(_CACHE) > 16:
-            _CACHE.popitem(last=False)
+        build = _BUILDING.setdefault(key, threading.Lock())
+    with build:
+        with _LOCK:
+            if key in _CACHE:
+                return _CACHE[key]
+        t = IndexTable(cur, geo_type, as_of)
+        with _LOCK:
+            _CACHE[key] = t
+            _BUILDING.pop(key, None)
+            while len(_CACHE) > 16:
+                _CACHE.popitem(last=False)
     return t
 
 
