@@ -1,6 +1,8 @@
 # Progress, benchmarks and audit
 
-Updated 2026-12-06 on `alex/development` after an independent audit of the core engine, the merge of Antigravity's final audit (`alex/agy-final-audit`, merge `0505f36`), the resolution of the five core defects its review reported, and a final corrective pass on Antigravity's release audit (below). The technical handover is [handover.md](handover.md). Nothing is pushed; every commit is local only. All owner gates in decision 0001 and proposals P1–P6 are still open; they are summarized in [owner-decisions.md](owner-decisions.md).
+**Status on 2026-12-08.** `alex/development` was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by [PR #4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) (data coverage and explanations for unavailable analytics) and [PR #5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) (CSV export of comparisons, clean-install fixes); see [Merged to main](#merged-to-main-2026-12-07) below. CI passes on `main`. The figures in the sections that follow are dated and were measured on `alex/development` before the merge.
+
+Previously updated 2026-12-06 on `alex/development` after an independent audit of the core engine, the merge of Antigravity's final audit (`alex/agy-final-audit`, merge `0505f36`), the resolution of the five core defects its review reported, and a final corrective pass on Antigravity's release audit (below). The technical handover is [handover.md](handover.md). All owner gates in decision 0001 and proposals P1–P6 are still open; they are summarized in [owner-decisions.md](owner-decisions.md).
 
 ## Status by plan task
 
@@ -23,6 +25,16 @@ Updated 2026-12-06 on `alex/development` after an independent audit of the core 
 **Overall: about 93%** of the planned engineering scope, as the unweighted mean of the 13 rows (88% before the merge; the previous report rounded that to 90%). It is 0% of the required owner approvals.
 
 M1–M3 now have a working UI over the real backend and a passing release validation, so their exit evidence is complete except owner approval.
+
+## Merged to main (2026-12-07)
+
+| Pull request | What it added |
+|---|---|
+| [#3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) | Everything on `alex/development` described in this report |
+| [#4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) | Overview shows HMDA mortgage coverage by release for counties and metros. Forecast and segment routes say why they are empty (no evaluable history, no ACS 5-year release, too few reliable markets) and name the ingest command that fixes it. The installation guide covers starting with Census and IRS sources when a proxy blocks FHFA, HMDA or BLS |
+| [#5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) | CSV export of the compare view. On a clean install, the forecast page counts the first issued forecasts as pending instead of showing an empty record; the overview's coverage table reflows on narrow screens |
+
+**Lint (2026-12-08).** `ruff` is configured in `pyproject.toml`, pinned as a dev dependency and run by CI and `validate.sh`. The 93 existing findings were fixed without behavior changes. `httpx2` is a dev dependency, which removes Starlette's TestClient deprecation warning. 237 backend tests and 25 frontend unit tests pass.
 
 ## Core engine audit (2026-12-06)
 

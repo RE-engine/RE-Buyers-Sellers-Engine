@@ -1,6 +1,6 @@
 # Outstanding owner decisions
 
-Updated 2026-12-06 after the core audit, the merge of Antigravity's final audit and the fixes to the defects it reported, on `alex/development`. **No owner approval is recorded.** Every item below is open. The detailed options and evidence are in [0001](decisions/0001-release-scope.md), [0003](decisions/0003-frontend-stack.md) and [0004](decisions/0004-blocked-work-proposals.md). Every option stays within the $0 budget, aggregate research scope, sub-12-month property-value horizon and experimental labeling of forecasts.
+Updated 2026-12-06 after the core audit, the merge of Antigravity's final audit and the fixes to the defects it reported, on `alex/development`; rechecked 2026-12-08 after that branch was merged into `main` (PR #3). The merge did not record any of these decisions. **No owner approval is recorded.** Every item below is open. The detailed options and evidence are in [0001](decisions/0001-release-scope.md), [0003](decisions/0003-frontend-stack.md) and [0004](decisions/0004-blocked-work-proposals.md). Every option stays within the $0 budget, aggregate research scope, sub-12-month property-value horizon and experimental labeling of forecasts.
 
 ## Needed for an MVP release
 
@@ -38,4 +38,3 @@ Updated 2026-12-06 after the core audit, the merge of Antigravity's final audit 
 
 - Register the BLS key (item 7), if approved. The application never registers credentials itself.
 - Name the analyst who verifies the expansion register (item 14).
-- Approve merging `alex/development` into `main`. Nothing has been pushed or merged.
