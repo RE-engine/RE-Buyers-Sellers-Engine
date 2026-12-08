@@ -27,7 +27,19 @@ states:
   "05": {name: Arkansas, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
   "06": {name: California, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
          next_action: "Survey county recorders and assessors (Los Angeles, San Diego, Orange, Riverside, San Bernardino); assessor rolls are expected to carry no sale price (secondary)."}
-  "08": {name: Colorado, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "08":
+    name: Colorado
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "Adams County Property Sales (ArcGIS item c518fafaabf8476fb83d5a7b7b1aa7be)", scope: "Adams County", evidence: transaction_records,
+         access: open, commercial_use: permitted, history_from: null, update_frequency: weekly (stated), cost_usd: 0, checked: "2026-12-07",
+         note: "771,850 sales; licence CC BY 4.0 (item metadata). Price, deed type and receipt number, but no property class: residential sales need a join to the parcels layer (custom adapter). Grantor and grantee fields exist and would not be requested."}
+      - {name: "Denver Real Property Sales and Transfers (ArcGIS)", scope: "City and County of Denver", evidence: transaction_records,
+         access: open, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
+         note: "Item states use constraints, not a licence: terms review needed."}
+    next_action: "Build the Adams County adapter with a parcel-class join; review Denver's and Douglas County's terms."
   "09":
     name: Connecticut
     disclosure: full
@@ -156,8 +168,16 @@ states:
   "37": {name: North Carolina, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
          next_action: "Survey Wake and Mecklenburg county sales publications."}
   "38": {name: North Dakota, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
-  "39": {name: Ohio, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
-         next_action: "Survey Franklin, Cuyahoga and Hamilton auditor sales files."}
+  "39":
+    name: Ohio
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "Franklin County Auditor ParcelSalePoints (ArcGIS)", scope: "Franklin County", evidence: transaction_records,
+         access: no_license_stated, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0,
+         checked: "2026-12-07", note: "Item last modified 2023; no licence stated."}
+    next_action: "Ask the Franklin County Auditor for terms; survey Cuyahoga and Hamilton."
   "40": {name: Oklahoma, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
   "41": {name: Oregon, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
   "42":
@@ -203,6 +223,9 @@ states:
       - {name: "Norfolk Property Assessment and Sales (data.norfolk.gov, yearly datasets FY19-FY27)", scope: "City of Norfolk",
          evidence: latest_sale_records, access: open, commercial_use: unknown, history_from: null, update_frequency: annual,
          cost_usd: 0, checked: "2026-12-07", note: "Socrata license Public Domain on the FY23 dataset, none stated on others: terms review needed."}
+      - {name: "Fairfax County Tax Administration Real Estate Sales (ArcGIS)", scope: "Fairfax County", evidence: transaction_records,
+         access: open, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
+         note: "Item licence field points to the county maps disclaimer page: terms review needed (1.15 M people)."}
     next_action: "Ask Arlington's open data office (opendata@arlingtonva.us) for the license; review Norfolk's terms."
   "53":
     name: Washington
@@ -212,6 +235,9 @@ states:
     sources:
       - {source_id: king_county_sales, scope: "King County", evidence: transaction_records, access: open, commercial_use: statistics_only,
          history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "Rolling three-year window."}
+      - {name: "Spokane County Property Sales (ArcGIS, yearly layers)", scope: "Spokane County", evidence: transaction_records,
+         access: open, commercial_use: prohibited, history_from: 2015, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
+         note: "CC BY-NC-SA on most layers: non-commercial only, not integrated."}
   "54": {name: West Virginia, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
   "55":
     name: Wisconsin

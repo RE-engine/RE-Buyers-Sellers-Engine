@@ -34,3 +34,14 @@ def test_registry_matches_the_approved_sources_and_build_groups():
         if f in integrated:
             assert any(cfg.get(s.get("source_id"), {}).get("approved") for s in e["sources"]), f
 
+
+
+def test_discovery_filters_keep_sales_and_drop_lookalikes():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("discover", adapters.ROOT / "scripts" / "discover_property_sources.py")
+    d = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(d)
+    assert d.PRICE.search("saleamount") and d.PRICE.search("line_11_full_consideration") and not d.PRICE.search("assessed_value")
+    for t in ("Treasurer - Annual Tax Sale", "Surplus Properties Sold", "Housing Median Sales Prices"):
+        assert d.NOT_SALES.search(t), t
+    assert {"5mzw-sjtu", "it54-y4c6", "wvhk-k5uv"} <= d.known()  # integrated sources are recognised
