@@ -129,12 +129,9 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
         latest = max(months) if months else None
         # One release label per artifact: the latest month it contains. LAUS revises past months, so like FHFA every
         # value carries this vintage, flagged revised_each_release.
-        prov = Provenance.of([m], f"laus_{latest[0]}m{latest[1]:02d}" if latest else "laus_empty", "bls_laus", ["revised_each_release"])
-        if prov.available_from is None:
-            # The API sends no publication or Last-Modified date. The retrieval date is a safe upper bound: the values
-            # were certainly public then, so point-in-time queries never see them earlier than that.
-            prov.available_from = m.retrieved_at.date()
-            prov.flags.append("available_from_retrieval")
+        # The API sends no publication or Last-Modified date: the retrieval date is the safe upper bound.
+        prov = Provenance.of([m], f"laus_{latest[0]}m{latest[1]:02d}" if latest else "laus_empty", "bls_laus",
+                             ["revised_each_release"]).with_retrieval_fallback()
         for s in series:
             seen.add(s["seriesID"])
             geo_type, geo_id, measure = parse_series_id(s["seriesID"])

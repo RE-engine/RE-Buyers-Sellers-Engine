@@ -30,6 +30,11 @@ class Target:
     regime_flags: tuple[str, ...] = ()
 
 
+# Every published forecast must end strictly less than 12 months after both its origin period and the date its
+# information became available (run.py checks both). Annual population targets cannot meet that: even one year ahead
+# ends 12 months after the origin period. They stay available as research only (RESEARCH_TARGETS).
+MAX_MONTHS_AHEAD = 12
+
 TARGETS = {
     # Property value: strictly below 12 months. h quarters after the latest published quarter; with the ~2-month
     # publication lag the 3-quarter target ends about 7 months after the information date.
@@ -38,12 +43,21 @@ TARGETS = {
     "property_value_change_all_transactions": Target(
         "property_value_change_all_transactions", "fhfa_hpi_at_nsa", "quarterly", (1, 2, 3), "quarter",
         4, 20, 4, (0, 1, 2, 3), date(2000, 1, 1), date(2015, 1, 1), 40, ("revised_vintage_values", "not_seasonally_adjusted")),
+    # National purchase-only index, monthly (FHFA publishes monthly indexes for the nation and census divisions only):
+    # 1, 3, 6 and 9 months after the latest published month, i.e. at most about 7 months after the information date.
+    "property_value_change_monthly": Target("property_value_change_monthly", "fhfa_hpi_po_sa", "monthly", (1, 3, 6, 9), "month",
+                                            3, 12, None, (0, 1, 2), date(1993, 1, 1), date(2015, 1, 1), 120, ("revised_vintage_values",)),
+}
+
+# Research only: evaluated when requested (forecasting.run --target), never published.
+RESEARCH_TARGETS = {
     # Population: vintage-aware. Origin = PEP vintage V (its own series through July 1 of V); the truth for year
-    # V+h is its first published estimate, in vintage V+h.
+    # V+h is its first published estimate, in vintage V+h. Horizons of 12 months or more from the origin period.
     "population_growth": Target("population_growth", "pep_population", "", (1, 2, 3, 4, 5), "year",
                                 3, 5, None, (0, 1), date(2013, 1, 1), date(2019, 1, 1), None,
                                 regime_flags=("estimates_base_change", "boundary_change")),
 }
+ALL_TARGETS = {**TARGETS, **RESEARCH_TARGETS}
 
 
 def _qindex(d: date) -> int:
@@ -55,18 +69,29 @@ def _qend(i: int) -> date:
     return date(y + (q == 3), (3 * q + 3) % 12 + 1, 1) - timedelta(days=1)
 
 
+def _mindex(d: date) -> int:
+    return d.year * 12 + d.month - 1
+
+
+def _mend(i: int) -> date:
+    y, m = divmod(i, 12)
+    return date(y + (m == 11), (m + 1) % 12 + 1, 1) - timedelta(days=1)
+
+
 def _geo(gt, gid, gv) -> str:
     return f"{gt}:{gid}:{gv}"
 
 
 def quarterly_cases(con, t: Target) -> Cases:
-    """One revised series per geography; truths come from the same series (revision look-ahead flagged)."""
+    """One revised series per geography; truths come from the same series (revision look-ahead flagged). Quarterly or
+    monthly, by the target's horizon unit."""
+    index, end_of = (_mindex, _mend) if t.horizon_unit == "month" else (_qindex, _qend)
     rows = con.execute("""SELECT geo_type, geo_id, geo_vintage, period_end, value, first_available_from, observation_type FROM observations
                           WHERE metric_code = ? AND category = ? AND value > 0 ORDER BY 1, 2, 3, 4""", [t.metric, t.category]).fetchall()
     series: dict[tuple, list] = {}
     derived: set[tuple] = set()  # metros FHFA publishes only as divisions (pipelines/fhfa/divisions.py)
     for gt, gid, gv, pe, v, fa, ot in rows:
-        series.setdefault((gt, gid, gv), []).append((_qindex(pe), v, fa))
+        series.setdefault((gt, gid, gv), []).append((index(pe), v, fa))
         if ot == "derived":
             derived.add((gt, gid, gv))
     out = []
@@ -79,7 +104,7 @@ def quarterly_cases(con, t: Target) -> Cases:
         for end in [*np.nonzero(np.diff(idx) != 1)[0] + 1, len(idx)]:
             run_i, run_ll, run_fa = idx[start:end], ll[start:end], [p[2] for p in pts[start:end]]
             for j in range(t.long, len(run_i)):
-                if _qend(run_i[j]) < t.first_origin:
+                if end_of(run_i[j]) < t.first_origin:
                     continue
                 for h in t.horizons:
                     f = features(run_ll[: j + 1], h, t.short, t.long, t.season)
@@ -87,7 +112,7 @@ def quarterly_cases(con, t: Target) -> Cases:
                         "geo": _geo(gt, gid, gv), "geo_type": gt, "stratum": "metro" if gt == "metro" else "state_nation",
                         "origin_t": int(run_i[j]), "h": h, "y": run_ll[j + h] - run_ll[j] if j + h < len(run_i) else math.nan,
                         "level0": math.exp(run_ll[j]), **f, "scale": max(f["vol"], 1e-3) * math.sqrt(h),
-                        "origin_period": _qend(run_i[j]), "target_period": _qend(run_i[j] + h),
+                        "origin_period": end_of(run_i[j]), "target_period": end_of(run_i[j] + h),
                         "origin_date": run_fa[j],
                         "flags": flags,
                     })
@@ -142,4 +167,4 @@ def population_cases(con, t: Target) -> Cases:
 
 
 def build_cases(con, t: Target) -> Cases:
-    return quarterly_cases(con, t) if t.horizon_unit == "quarter" else population_cases(con, t)
+    return population_cases(con, t) if t.horizon_unit == "year" else quarterly_cases(con, t)

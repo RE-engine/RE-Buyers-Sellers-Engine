@@ -6,7 +6,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pipelines.geography.keys import canonical_acs_geo, county_geoid, normalize_geoid, parse_acs_geo_id
+from pipelines.geography.keys import ACS_SUMLEVELS, canonical_acs_geo, county_geoid, normalize_geoid, parse_acs_geo_id
 
 _NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 _REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
@@ -108,26 +108,29 @@ class AcsGeo:
     memi: str  # 1 metro, 2 micro, '' otherwise
 
 
-def load_acs_geos(path: Path) -> dict[str, AcsGeo]:
-    """Canonical ACS id (see canonical_acs_geo) -> tracked geography. Micropolitan CBSAs are excluded."""
+def load_acs_geos(path: Path, sumlevels: dict[str, str] = ACS_SUMLEVELS, cbsa_kind: str = "metro") -> dict[str, AcsGeo]:
+    """Canonical ACS id (see canonical_acs_geo) -> tracked geography. CBSA rows (310) are kept only for `cbsa_kind`:
+    metro for the core build, micro for the small-area store."""
     out = {}
     for r in iter_text_table(path):
-        if (r.get("SUMLEVEL") or "").strip() not in ("010", "040", "050", "310", "950", "960", "970"):
+        if (r.get("SUMLEVEL") or "").strip() not in sumlevels:
             continue
         gid = (r.get("DADSID") or r.get("GEO_ID") or r.get("GEOID") or "").strip()
         canon = canonical_acs_geo(gid)
         if canon is None:
             continue
         sumlevel, comp, code = canon[:3], canon[3:5], canon[7:]
-        parsed = parse_acs_geo_id(f"{sumlevel}00{comp}US{code}")
+        parsed = parse_acs_geo_id(f"{sumlevel}00{comp}US{code}", sumlevels)
         if not parsed:
             continue
         gid = canon
         memi = (r.get("MEMI") or "").strip()
         name = (r.get("NAME") or "").strip()
         # MEMI is blank on CBSA rows of the table-based lists; the official name suffix identifies the type.
-        if parsed[0] == "metro" and not (memi == "1" or name.endswith("Metro Area")):
-            continue
+        if sumlevel == "310":
+            is_kind = (memi == "1" or name.endswith("Metro Area")) if cbsa_kind == "metro" else (memi == "2" or name.endswith("Micro Area"))
+            if not is_kind:
+                continue
         out[gid] = AcsGeo(parsed[0], parsed[1], name, memi)
     return out
 

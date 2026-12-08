@@ -11,7 +11,8 @@ A local application for aggregate residential real estate demographic research, 
 - Decisions: [0001 release scope](docs/decisions/0001-release-scope.md) (owner gates open), [0002 data infrastructure](docs/decisions/0002-data-infrastructure.md), [0003 frontend stack](docs/decisions/0003-frontend-stack.md) and [0004 proposals for the blocked work](docs/decisions/0004-blocked-work-proposals.md).
 - [Architecture](docs/architecture.md): layers, data flow, the rules each layer enforces and the merged intelligence modules.
 - [Progress and audit](docs/progress.md): status by milestone, benchmarks, real-data validation, security review and open owner decisions.
-- [Outstanding owner decisions](docs/owner-decisions.md), the [release checklist](docs/release-checklist.md) and the [demonstration workflow](docs/demo.md).
+- [Outstanding owner decisions](docs/owner-decisions.md) and the [decision matrix](docs/owner-decision-matrix.md), the [release checklist](docs/release-checklist.md) and the [demonstration workflow](docs/demo.md).
+- **Release candidate:** [release notes](docs/release-notes.md), [known limitations](docs/known-limitations.md), [user guide](docs/user-guide.md), [API quickstart](docs/api-quickstart.md) and the [technical handover](docs/handover.md).
 
 ## Quick start
 
@@ -34,7 +35,7 @@ bash scripts/benchmark.sh                        # API latency, memory, page and
 - Everything under `data/` is git-ignored.
 - Raw downloads are content-addressed and immutable.
 - A snapshot is promoted atomically only when every release in it validates.
-- Each processed snapshot is written to `data/processed/<snapshot>/v<T>/`, where T is the transform version (now 2).
+- Each processed snapshot is written to `data/processed/<snapshot>/v<T>/`, where T is the transform version (now 5).
 - Operating procedures are in [docs/operations.md](docs/operations.md) and the rules for values, uncertainty and comparability in [docs/methodology.md](docs/methodology.md).
 
 ## What exists

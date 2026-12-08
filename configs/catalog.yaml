@@ -25,6 +25,20 @@ acs:
     B25070: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     B25091: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     B23025: [1, 2, 3, 4, 5, 6, 7]
+    B25064: [1]  # median gross rent (renter-occupied units paying cash rent)
+    B25103: [1]  # median real estate taxes paid (owner-occupied units)
+    # Nationwide expansion (2026-12-07): vacancy status, housing age, structure type, mortgage status, owner and renter
+    # costs, household size. Sizes read by HEAD on 2026-12-07: 5-year 2024 about 290 MB for all ten, 1-year about 4 MB each.
+    B25004: [1, 2, 3, 4, 5, 6, 7, 8]  # vacancy status
+    B25034: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]  # year structure built
+    B25035: [1]  # median year structure built
+    B25024: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]  # units in structure
+    B25081: [1, 2, 9]  # mortgage status
+    B25088: [1, 2, 3]  # median selected monthly owner costs by mortgage status
+    B25058: [1]  # median contract rent
+    B25071: [1]  # median gross rent as a percentage of household income
+    B25105: [1]  # median monthly housing costs
+    B25010: [1, 2, 3]  # average household size by tenure
   core_tables: [B01003, B11001, B25001, B25002, B25003, B19013, B25077]
   releases:
     # cbsa_vintage: OMB delineation used by the release's metro estimates. 2023: ACS 2023 geography-changes page
@@ -71,6 +85,93 @@ fhfa_hpi:
   # Annual county indexes (developmental, all-transactions, NSA), listed on https://www.fhfa.gov/data/hpi/datasets.
   # Published only as .xlsx; the workbook states its own update date.
   county_annual_url: https://www.fhfa.gov/hpi/download/annual/hpi_at_county.xlsx
+  # Nationwide expansion (2026-12-07), same dataset page. Sizes by HEAD on 2026-12-07. All developmental,
+  # all-transactions, not seasonally adjusted, re-estimated each release. ZIP files use USPS ZIP codes, not ZCTAs.
+  small_area:
+    hpi_zip5_annual: {kind: fhfa_zip5_annual, url: "https://www.fhfa.gov/hpi/download/annual/hpi_at_zip5.xlsx", format: xlsx}  # 39.8 MB
+    hpi_zip3_quarterly: {kind: fhfa_zip3_quarterly, url: "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_3zip.xlsx", format: xlsx}  # 3.2 MB
+    hpi_tract_annual: {kind: fhfa_tract_annual, url: "https://www.fhfa.gov/hpi/download/annual/hpi_at_tract.csv", format: csv,
+                       columns: [tract, state_abbr, year, annual_change, hpi, hpi1990, hpi2000]}  # 89.9 MB
+
+fhfa_uad:
+  # FHFA Uniform Appraisal Dataset aggregate statistics (Enterprise single-family appraisals), page
+  # https://www.fhfa.gov/data/uniform-appraisal-dataset-aggregate-statistics (read 2026-12-07; files released 2024-12-18,
+  # no license terms stated on the page). Appraised values are appraisers' opinions of value, never sale prices.
+  # Sizes by HEAD 2026-12-07: tract 144.8 MB, state 81.6 MB, county 27.9 MB, national 2.0 MB (zipped CSV). The
+  # 100-largest-metro file (157.9 MB) is not fetched: it covers 100 CBSAs only. Streamed from the zip, never extracted.
+  terms_url: https://www.fhfa.gov/data/uniform-appraisal-dataset-aggregate-statistics
+  published_at: 2024-12-18
+  publication_evidence: https://www.fhfa.gov/data/uniform-appraisal-dataset-aggregate-statistics
+  base: https://www.fhfa.gov/sites/default/files/2024-12/
+  files:
+    uad_ent_sf_nat: {level: national, file: UADAggs_ent_sf_nat_v3_3}
+    uad_ent_sf_state: {level: state, file: UADAggs_ent_sf_state_v3_3}
+    uad_ent_sf_county: {level: county, file: UADAggs_ent_sf_county_v3_3}
+    uad_ent_sf_tract: {level: tract, file: UADAggs_ent_sf_tract_v3_3}
+
+fhfa_nmdb:
+  # FHFA National Mortgage Database aggregate statistics (5% credit-bureau sample of first-lien closed-end mortgages),
+  # page https://www.fhfa.gov/data/national-mortgage-database-aggregate-statistics (read 2026-12-07; files dated
+  # 2026-09-24, Last-Modified 2026-09-30; U.S. government work, no licence terms stated). Definitions: the data
+  # dictionary and technical notes, nmdb-aggregate-statistics-data-dictionary-technical-notes-2026q1.pdf. Sizes by HEAD
+  # 2026-12-07: outstanding 3.7 MB, performance 1.4 MB, new originations 21.1 MB (zipped CSV; streamed, never extracted).
+  terms_url: https://www.fhfa.gov/data/national-mortgage-database-aggregate-statistics
+  publication_evidence: https://www.fhfa.gov/document/d/nmdb/nmdb-aggregate-statistics-data-dictionary-technical-notes-2026q1.pdf
+  base: https://www.fhfa.gov/document/d/nmdb/
+  files:
+    nmdb_outstanding: nmdb-outstanding-mortgage-statistics-all-quarterly
+    nmdb_performance: nmdb-mortgage-performance-statistics-all-quarterly
+    nmdb_new: nmdb-new-mortgage-statistics-all-annual
+
+fhfa_loan_limits:
+  # FHFA conforming loan limits, full county list (HERA-based), page https://www.fhfa.gov/data/conforming-loan-limit
+  # (read 2026-12-07; U.S. government work, no licence terms stated). Each file covers mortgages acquired in its
+  # calendar year; the 2027 list was announced in November 2026. 2022-2023 are workbooks, 2024 on CSV (about 0.2 MB each).
+  terms_url: https://www.fhfa.gov/data/conforming-loan-limit
+  base: https://www.fhfa.gov/document/d/cll/fullcountyloanlimitlist
+  files: {2022: xlsx, 2023: xlsx, 2024: csv, 2025: csv, 2026: csv, 2027: csv}
+
+fema_nri:
+  # FEMA National Risk Index, counties, from FEMA's own ArcGIS Online layer (pipelines/fema/nri.py). `version` must
+  # match the layer's NRI_VER: a new FEMA release fails validation until it is named here (then set `vintage` too).
+  terms_url: https://www.arcgis.com/home/item.html?id=39485e8035d446a5bff03259508ae355
+  endpoint: https://services.arcgis.com/XG15cJAlne2vxtgt/arcgis/rest/services/National_Risk_Index_Counties/FeatureServer/0
+  version: December 2025
+  vintage: "2025-12"
+
+cfpb_mpt:
+  # CFPB Mortgage Performance Trends, "most recent" files (full series with revisions; pipelines/cfpb/mpt.py).
+  # Advance `through` when CFPB posts a newer file (published November 2026: January 2008 - March 2026).
+  terms_url: https://www.consumerfinance.gov/privacy/website-privacy-policy/
+  base: https://files.consumerfinance.gov/data/mortgage-performance/downloads/
+  through: "2026-03"
+
+hud_fmr_il:
+  # HUD Fair Market Rents and Income Limits by county via the HUD USER API (pipelines/hud/fmr_il.py; owner decision 24
+  # approved 2026-12-07). Needs HUD_API_TOKEN (docs/hud-api-token.md); without it no HUD release is listed. One request
+  # per state, product and fiscal year: 52 x 7 = 364 requests. FY2027 FMRs took effect 2026-10-01; FY2026 income limits
+  # are the latest (FY2027 limits are published about April 2027).
+  terms_url: https://www.huduser.gov/portal/dataset/fmr-api.html
+  fmr_years: [2024, 2025, 2026, 2027]
+  il_years: [2024, 2025, 2026]
+
+fred:
+  # FRED API (Federal Reserve Bank of St. Louis), national monthly series of U.S. government agencies only
+  # (pipelines/fred/series.py). Needs FRED_API_KEY (docs/fred-api-key.md); without it no FRED release is listed.
+  terms_url: https://fred.stlouisfed.org/docs/api/terms_of_use.html
+
+lehd_lodes:
+  # Census LEHD LODES8 Workplace Area Characteristics, all jobs (JT00), all workers (S000), by 2020 block.
+  # https://lehd.ces.census.gov/data/lodes/LODES8/ (Census Bureau public data; tech document LODESTechDoc8.5, rev.
+  # 2026-10-19). No WAC files: Alaska 2017 on, Michigan 2022 on (tech document table; directory listings checked
+  # 2026-12-07), so their latest available years are added. About 4-6 MB per large state-year (gzip CSV).
+  terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
+  base: https://lehd.ces.census.gov/data/lodes/LODES8/
+  years: [2014, 2019, 2024]
+  unavailable: {ak: [2019, 2024], mi: [2024]}
+  latest_available: {ak: 2016, mi: 2021}
+  # Origin-Destination files (commuting flows), summed to county pairs in the stage: about 0.75 GiB for 2024.
+  od_years: [2024]
 
 geography:
   terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
@@ -79,6 +180,18 @@ geography:
     cb_2023_state_20m: {kind: cb_state, url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_20m.zip", members: [cb_2023_us_state_20m.shp, cb_2023_us_state_20m.dbf]}
     cb_2023_county_20m: {kind: cb_county, url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_county_20m.zip", members: [cb_2023_us_county_20m.shp, cb_2023_us_county_20m.dbf]}
     cb_2023_cbsa_20m: {kind: cb_cbsa, url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_cbsa_20m.zip", members: [cb_2023_us_cbsa_20m.shp, cb_2023_us_cbsa_20m.dbf]}
+    # Nationwide expansion (2026-12-07): 2024 Gazetteer files (land and water area, internal point) and the 2020
+    # relationship files that document non-nesting ZCTAs and the 2010 -> 2020 tract redraw. About 32 MB in all.
+    gaz_2024_tracts: {kind: gazetteer_tract, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_tracts_national.zip", members: [2024_Gaz_tracts_national.txt]}
+    gaz_2024_zcta: {kind: gazetteer_zcta, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_zcta_national.zip", members: [2024_Gaz_zcta_national.txt]}
+    gaz_2024_cousubs: {kind: gazetteer_county_subdivision, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_cousubs_national.zip", members: [2024_Gaz_cousubs_national.txt]}
+    gaz_2024_place: {kind: gazetteer_place, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_place_national.zip", members: [2024_Gaz_place_national.txt]}
+    gaz_2024_counties: {kind: gazetteer_county, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_counties_national.zip", members: [2024_Gaz_counties_national.txt]}
+    gaz_2024_cbsa: {kind: gazetteer_cbsa, url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_cbsa_national.zip", members: [2024_Gaz_cbsa_national.txt]}
+    rel2020_zcta_county: {kind: rel_zcta_county, url: "https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt",
+                          delimiter: "|", columns: [GEOID_ZCTA5_20, GEOID_COUNTY_20, AREALAND_PART, AREALAND_ZCTA5_20, AREALAND_COUNTY_20]}
+    rel2020_tract_tract10: {kind: rel_tract20_tract10, url: "https://www2.census.gov/geo/docs/maps-data/data/rel2020/tract/tab20_tract20_tract10_natl.txt",
+                            delimiter: "|", columns: [GEOID_TRACT_20, GEOID_TRACT_10, AREALAND_PART, AREALAND_TRACT_20, AREALAND_TRACT_10]}
 
 hmda:
   terms_url: https://ffiec.cfpb.gov/documentation/
@@ -116,3 +229,293 @@ school_districts:
   decision: "0004 P2 D1"
   terms_url: https://nces.ed.gov/ccd/ccddata.asp
   releases: []
+
+building_permits:
+  # Census Building Permits Survey, annual county files. Census open data (public domain). Release dates are not on
+  # the directory listing; availability is the Last-Modified of the held bytes (strict policy).
+  terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
+  base: https://www2.census.gov/econ/bps/County/
+  annual_years: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+  # Monthly county files coYYMMc.txt, as first published (the annual file supersedes them). Advance `through`
+  # when a month is posted (about 25 days after it ends); a month that is not yet posted would fail the batch.
+  # exclude: months the server will not serve. co1504c.txt is listed in the directory, but every request for it
+  # returns a "Request Rejected" page (checked 2026-12-06). It stays a documented gap (no 2015-04 county
+  # month) and is not worked around. The annual file for 2015 is unaffected.
+  monthly: {from: "2000-01", through: "2026-10", exclude: ["2015-04"]}
+  # Annual permit-office (place-level) files by Census region, about 3 MB per year for all four (HEAD 2026-12-07).
+  # Rows are permit-issuing jurisdictions, which are not Census places: the place and MCD codes they carry are kept
+  # as relationships, never as identities.
+  place:
+    base: https://www2.census.gov/econ/bps/Place/
+    regions: {ne: Northeast Region, mw: Midwest Region, so: South Region, we: West Region}
+    annual_years: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+
+bls_qcew:
+  # QCEW open data slices (no key, no request quota stated). Annual averages, all industries (industry 10).
+  terms_url: https://www.bls.gov/cew/additional-resources/open-data/
+  base: "https://data.bls.gov/cew/data/api/{year}/a/industry/10.csv"
+  annual_years: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+  # Quarterly slices exist from 2014 (earlier years answer 404). Advance `through` about 5 months after a quarter ends.
+  quarterly: {base: "https://data.bls.gov/cew/data/api/{year}/{quarter}/industry/10.csv", from: "2014Q1", through: "2026Q2"}
+
+freddie_pmms:
+  # Freddie Mac PMMS weekly history. The page states: "Information from this document may be used with proper
+  # attribution. Alteration of this document or its content is strictly prohibited." (read 2026-12-06).
+  terms_url: https://www.freddiemac.com/pmms
+  url: https://www.freddiemac.com/pmms/docs/historicalweeklydata.xlsx
+
+realtor_inventory:
+  # Realtor.com Economic Research monthly inventory, full history. The data page (read 2026-12-06) asks users to
+  # "attribute to Realtor.com Economic Research ... when ... using our housing data"; it states no license for
+  # redistribution or commercial use. Not fetched until the owner confirms the terms (owner decision 18).
+  approved: false
+  decision: "owner decision 18"
+  terms_url: https://www.realtor.com/research/data/
+  files:
+    rdc_county: https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_County_History.csv
+    rdc_metro: https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_Metro_History.csv
+
+census_housing:
+  # Census/HUD Survey of Construction (New Residential Sales, New Residential Construction) and CPS/HVS state rates,
+  # as published workbooks (the EITS API now requires a key; none is configured). Census open data (public domain).
+  # The workbooks are revised in place each month: the release id is the file, each revision a new manifest.
+  # New Residential Sales covers NEW single-family houses only: never shown as existing-home or MLS sales.
+  terms_url: https://www.census.gov/about/policies/open-gov/open-data.html
+  files:
+    census_new_residential_sales:
+      nrs_sold: https://www.census.gov/construction/nrs/xls/sold_cust.xlsx
+      nrs_for_sale: https://www.census.gov/construction/nrs/xls/fsale_cust.xlsx
+      nrs_price_region: https://www.census.gov/construction/nrs/xls/pricereg_cust.xlsx
+    census_new_residential_construction:
+      nrc_starts: https://www.census.gov/construction/nrc/xls/starts_cust.xlsx
+      nrc_completions: https://www.census.gov/construction/nrc/xls/comps_cust.xlsx
+      nrc_under_construction: https://www.census.gov/construction/nrc/xls/under_cust.xlsx
+    census_hvs:
+      # Named for the year they run through: advance the file names when the 2027 tables are posted.
+      hvs_state_rental_vacancy: https://www.census.gov/housing/hvs/data/rates/tab1_state05_2026_rvr.xlsx
+      hvs_state_homeowner_vacancy: https://www.census.gov/housing/hvs/data/rates/tab2_state05_2026_hvr.xlsx
+      hvs_state_homeownership: https://www.census.gov/housing/hvs/data/rates/tab3_state05_2026_hmr.xlsx
+
+# Jurisdiction property records from query APIs (pipelines/common/paged.py). A source here is fetched only when
+# configs/property_sources.yaml marks it approved after a terms review. `fields` is the complete request: owner
+# names and mailing addresses are never requested. `vintage` names the retrieval month (one release per month).
+property_records:
+  vintage: "2026-12"
+  sources:
+    fl_dor_sdf:
+      # Florida DOR Sale Data Files, one zip per county (DOR county number 11-77), 2026 final rolls (2026F) except
+      # DeSoto (24), for which only the 2026 preliminary roll is posted (checked 2026-12-07 through the portal's
+      # SharePoint listing). About 41 MB in all. DOR posts only the latest roll: advance these names when the 2027
+      # rolls are posted. Plain file downloads (no fetcher); the payload check reads the zip's one CSV.
+      kind: property_fl_sdf
+      columns: [CO_NO, PARCEL_ID, ASMNT_YR, DOR_UC, SALE_ID_CD, VI_CD, OR_BOOK, OR_PAGE, CLERK_NO, QUAL_CD, SALE_YR, SALE_MO, SALE_PRC, MULTI_PAR_SAL]
+      files:
+        "11": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Alachua%2011%20Final%20SDF%202026.zip"  # Alachua 11 Final SDF 2026.zip, 407,513 bytes
+        "12": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Baker%2012%20Final%20SDF%202026.zip"  # Baker 12 Final SDF 2026.zip, 47,463 bytes
+        "13": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Bay%2013%20Final%20SDF%202026.zip"  # Bay 13 Final SDF 2026.zip, 551,216 bytes
+        "14": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Bradford%2014%20Final%20SDF%202026.zip"  # Bradford 14 Final SDF 2026.zip, 72,687 bytes
+        "15": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Brevard%2015%20Final%20SDF%202026.zip"  # Brevard 15 Final SDF 2026.zip, 1,435,025 bytes
+        "16": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Broward%2016%20Final%20SDF%202026.zip"  # Broward 16 Final SDF 2026.zip, 2,186,585 bytes
+        "17": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Calhoun%2017%20Final%20SDF%202026.zip"  # Calhoun 17 Final SDF 2026.zip, 36,503 bytes
+        "18": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Charlotte%2018%20Final%20SDF%202026.zip"  # Charlotte 18 Final SDF 2026.zip, 888,705 bytes
+        "19": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Citrus%2019%20Final%20SDF%202026.zip"  # Citrus 19 Final SDF 2026.zip, 635,772 bytes
+        "20": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Clay%2020%20Final%20SDF%202026.zip"  # Clay 20 Final SDF 2026.zip, 419,754 bytes
+        "21": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Collier%2021%20Final%20SDF%202026.zip"  # Collier 21 Final SDF 2026.zip, 1,275,369 bytes
+        "22": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Columbia%2022%20Final%20SDF%202026.zip"  # Columbia 22 Final SDF 2026.zip, 124,479 bytes
+        "23": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Dade%2023%20Final%20SDF%202026.zip"  # Dade 23 Final SDF 2026.zip, 2,324,867 bytes
+        "24": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026P/DeSoto%2024%20Preliminary%20SDF%202026.zip"  # DeSoto 24 Preliminary SDF 2026.zip, 49,115 bytes
+        "25": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Dixie%2025%20Final%20SDF%202026.zip"  # Dixie 25 Final SDF 2026.zip, 82,011 bytes
+        "26": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Duval%2026%20Final%20SDF%202026.zip"  # Duval 26 Final SDF 2026.zip, 1,326,551 bytes
+        "27": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Escambia%2027%20Final%20SDF%202026.zip"  # Escambia 27 Final SDF 2026.zip, 779,789 bytes
+        "28": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Flagler%2028%20Final%20SDF%202026.zip"  # Flagler 28 Final SDF 2026.zip, 365,883 bytes
+        "29": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Franklin%2029%20Final%20SDF%202026.zip"  # Franklin 29 Final SDF 2026.zip, 60,261 bytes
+        "30": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Gadsden%2030%20Final%20SDF%202026.zip"  # Gadsden 30 Final SDF 2026.zip, 74,261 bytes
+        "31": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Gilchrist%2031%20Final%20SDF%202026.zip"  # Gilchrist 31 Final SDF 2026.zip, 49,320 bytes
+        "32": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Glades%2032%20Final%20SDF%202026.zip"  # Glades 32 Final SDF 2026.zip, 37,019 bytes
+        "33": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Gulf%2033%20Final%20SDF%202026.zip"  # Gulf 33 Final SDF 2026.zip, 79,029 bytes
+        "34": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hamilton%2034%20Final%20SDF%202026.zip"  # Hamilton 34 Final SDF 2026.zip, 40,119 bytes
+        "35": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hardee%2035%20Final%20SDF%202026.zip"  # Hardee 35 Final SDF 2026.zip, 48,645 bytes
+        "36": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hendry%2036%20Final%20SDF%202026.zip"  # Hendry 36 Final SDF 2026.zip, 118,604 bytes
+        "37": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hernando%2037%20Final%20SDF%202026.zip"  # Hernando 37 Final SDF 2026.zip, 540,418 bytes
+        "38": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Highlands%2038%20Final%20SDF%202026.zip"  # Highlands 38 Final SDF 2026.zip, 422,777 bytes
+        "39": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Hillsborough%2039%20Final%20SDF%202026.zip"  # Hillsborough 39 Final SDF 2026.zip, 1,709,778 bytes
+        "40": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Holmes%2040%20Final%20SDF%202026.zip"  # Holmes 40 Final SDF 2026.zip, 49,612 bytes
+        "41": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Indian%20River%2041%20Final%20SDF%202026.zip"  # Indian River 41 Final SDF 2026.zip, 350,737 bytes
+        "42": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Jackson%2042%20Final%20SDF%202026.zip"  # Jackson 42 Final SDF 2026.zip, 139,838 bytes
+        "43": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Jefferson%2043%20Final%20SDF%202026.zip"  # Jefferson 43 Final SDF 2026.zip, 38,366 bytes
+        "44": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Lafayette%2044%20Final%20SDF%202026.zip"  # Lafayette 44 Final SDF 2026.zip, 30,535 bytes
+        "45": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Lake%2045%20Final%20SDF%202026.zip"  # Lake 45 Final SDF 2026.zip, 972,874 bytes
+        "46": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Lee%2046%20Final%20SDF%202026.zip"  # Lee 46 Final SDF 2026.zip, 2,400,628 bytes
+        "47": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Leon%2047%20Final%20SDF%202026.zip"  # Leon 47 Final SDF 2026.zip, 416,264 bytes
+        "48": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Levy%2048%20Final%20SDF%202026.zip"  # Levy 48 Final SDF 2026.zip, 166,385 bytes
+        "49": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Liberty%2049%20Final%20SDF%202026.zip"  # Liberty 49 Final SDF 2026.zip, 16,344 bytes
+        "50": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Madison%2050%20Final%20SDF%202026.zip"  # Madison 50 Final SDF 2026.zip, 53,978 bytes
+        "51": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Manatee%2051%20Final%20SDF%202026.zip"  # Manatee 51 Final SDF 2026.zip, 965,475 bytes
+        "52": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Marion%2052%20Final%20SDF%202026.zip"  # Marion 52 Final SDF 2026.zip, 1,555,273 bytes
+        "53": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Martin%2053%20Final%20SDF%202026.zip"  # Martin 53 Final SDF 2026.zip, 396,060 bytes
+        "54": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Monroe%2054%20Final%20SDF%202026.zip"  # Monroe 54 Final SDF 2026.zip, 211,218 bytes
+        "55": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Nassau%2055%20Final%20SDF%202026.zip"  # Nassau 55 Final SDF 2026.zip, 228,651 bytes
+        "56": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Okaloosa%2056%20Final%20SDF%202026.zip"  # Okaloosa 56 Final SDF 2026.zip, 402,397 bytes
+        "57": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Okeechobee%2057%20Final%20SDF%202026.zip"  # Okeechobee 57 Final SDF 2026.zip, 128,078 bytes
+        "58": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Orange%2058%20Final%20SDF%202026.zip"  # Orange 58 Final SDF 2026.zip, 1,472,303 bytes
+        "59": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Osceola%2059%20Final%20SDF%202026.zip"  # Osceola 59 Final SDF 2026.zip, 695,735 bytes
+        "60": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Palm%20Beach%2060%20Final%20SDF%202026.zip"  # Palm Beach 60 Final SDF 2026.zip, 2,375,280 bytes
+        "61": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Pasco%2061%20Final%20SDF%202026.zip"  # Pasco 61 Final SDF 2026.zip, 1,473,732 bytes
+        "62": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Pinellas%2062%20Final%20SDF%202026.zip"  # Pinellas 62 Final SDF 2026.zip, 2,221,684 bytes
+        "63": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Polk%2063%20Final%20SDF%202026.zip"  # Polk 63 Final SDF 2026.zip, 1,533,795 bytes
+        "64": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Putnam%2064%20Final%20SDF%202026.zip"  # Putnam 64 Final SDF 2026.zip, 404,812 bytes
+        "65": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Saint%20Johns%2065%20Final%20SDF%202026.zip"  # Saint Johns 65 Final SDF 2026.zip, 638,754 bytes
+        "66": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Saint%20Lucie%2066%20Final%20SDF%202026.zip"  # Saint Lucie 66 Final SDF 2026.zip, 762,356 bytes
+        "67": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Santa%20Rosa%2067%20Final%20SDF%202026.zip"  # Santa Rosa 67 Final SDF 2026.zip, 435,124 bytes
+        "68": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Sarasota%2068%20Final%20SDF%202026.zip"  # Sarasota 68 Final SDF 2026.zip, 1,025,895 bytes
+        "69": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Seminole%2069%20Final%20SDF%202026.zip"  # Seminole 69 Final SDF 2026.zip, 731,553 bytes
+        "70": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Sumter%2070%20Final%20SDF%202026.zip"  # Sumter 70 Final SDF 2026.zip, 565,624 bytes
+        "71": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Suwannee%2071%20Final%20SDF%202026.zip"  # Suwannee 71 Final SDF 2026.zip, 133,727 bytes
+        "72": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Taylor%2072%20Final%20SDF%202026.zip"  # Taylor 72 Final SDF 2026.zip, 61,570 bytes
+        "73": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Union%2073%20Final%20SDF%202026.zip"  # Union 73 Final SDF 2026.zip, 29,783 bytes
+        "74": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Volusia%2074%20Final%20SDF%202026.zip"  # Volusia 74 Final SDF 2026.zip, 1,143,700 bytes
+        "75": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Wakulla%2075%20Final%20SDF%202026.zip"  # Wakulla 75 Final SDF 2026.zip, 105,176 bytes
+        "76": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Walton%2076%20Final%20SDF%202026.zip"  # Walton 76 Final SDF 2026.zip, 400,243 bytes
+        "77": "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/Tax%20Roll%20Data%20Files/SDF/2026F/Washington%2077%20Final%20SDF%202026.zip"  # Washington 77 Final SDF 2026.zip, 106,231 bytes
+    dc_otr_sales:
+      fetcher: arcgis
+      endpoint: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/MapServer/57
+      kind: property_dc_sales
+      fields: [SSL, SALE_DATE, SALE_PRICE, QUALIFIED, SALE_CODE, ROW_NUMBER]
+    dc_cama_residential:
+      fetcher: arcgis
+      endpoint: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/MapServer/25
+      kind: property_dc_cama_residential
+      fields: [SSL, GBA, AYB, EYB, BEDRM, BATHRM, ROOMS, STORIES, STYLE_D, STRUCT_D, GRADE_D, CNDTN_D, USECODE, LANDAREA, NUM_UNITS]
+    nyc_dof_annualized_sales:
+      fetcher: socrata
+      endpoint: https://data.cityofnewyork.us/resource/w2pb-icbu.json
+      kind: property_nyc_sales
+      fields: [borough, block, lot, bbl, building_class_category, tax_class_at_time_of_sale, building_class_at_time_of,
+               zip_code, residential_units, commercial_units, total_units, land_square_feet, gross_square_feet,
+               year_built, sale_price, sale_date, census_tract_2020]
+    nyc_dof_rolling_sales:
+      fetcher: socrata
+      endpoint: https://data.cityofnewyork.us/resource/usep-8jbt.json
+      kind: property_nyc_sales
+      fields: [borough, block, lot, building_class_category, tax_class_at_time_of_sale, building_class_at_time_of,
+               zip_code, residential_units, commercial_units, total_units, land_square_feet, gross_square_feet,
+               year_built, sale_price, sale_date]
+    nyc_dcp_pluto:
+      # PLUTO tax-lot roll (NYC Department of City Planning; about 858,000 lots). Owner name and type are not requested.
+      fetcher: socrata
+      endpoint: https://data.cityofnewyork.us/resource/64uk-42ks.json
+      kind: property_nyc_pluto
+      fields: [borocode, block, lot, bldgclass, landuse, unitsres, bldgarea, lotarea, yearbuilt, assessland, assesstot,
+               bct2020, zipcode, version]
+    md_sdat_parcels:
+      fetcher: arcgis
+      endpoint: https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_PropertyData/MapServer/0
+      kind: property_md_parcels
+      fields: [JURSCODE, ACCTID, CT2020, PREMZIP, RESITYP, LU, YEARBLT, SQFTSTRC, LANDAREA, LUOM, TRADATE, CONSIDR1,
+               CONVEY1, NFMLNDVL, NFMIMPVL, NFMTTLVL, LASTASSD, SDATDATE]
+    nj_modiv_parcels:
+      fetcher: arcgis
+      endpoint: https://maps.nj.gov/arcgis/rest/services/Framework/Cadastral/MapServer/0
+      kind: property_nj_parcels
+      page: 1000
+      fields: [PAMS_PIN, PCL_MUN, COUNTY, PROP_CLASS, BLDG_CLASS, YR_CONSTR, CALC_ACRE, LAND_VAL, IMPRVT_VAL, NET_VALUE,
+               LAST_YR_TX, DEED_DATE, SALE_PRICE, SALES_CODE, PCLLASTUPD]
+    cook_county_sales:
+      # Cook County Assessor parcel sales (Socrata wvhk-k5uv; about 2.7 million rows from 1999). Buyer and seller names
+      # are not requested. The Assessor's own sale filters (deed type, under $10,000, same sale within 365 days) type a
+      # sale non-market.
+      fetcher: socrata
+      endpoint: https://datacatalog.cookcountyil.gov/resource/wvhk-k5uv.json
+      kind: property_cook_sales
+      where: "sale_date >= '2000-01-01'"
+      fields: [pin, year, class, sale_date, sale_price, doc_no, deed_type, is_multisale, num_parcels_sale,
+               sale_filter_same_sale_within_365, sale_filter_less_than_10k, sale_filter_deed_type, row_id]
+    cook_county_parcels:
+      # Assessor parcel universe, current year (pabr-t5kh; about 1.86 million PINs): class, 2020 tract and ZIP per PIN.
+      fetcher: socrata
+      endpoint: https://datacatalog.cookcountyil.gov/resource/pabr-t5kh.json
+      kind: property_cook_parcels
+      fields: [pin, year, class, census_tract_geoid, zip_code]
+    allegheny_county_sales:
+      # Allegheny County real estate sales via WPRDC (CKAN DataStore; about 509,000 rows from 2012). Addresses are not
+      # requested; the file has no buyer or seller names.
+      fetcher: ckan
+      endpoint: https://data.wprdc.org/api/3/action/datastore_search?resource_id=5bbe6c55-bce6-4edb-9d04-68edeb6bf7b1
+      kind: property_allegheny_sales
+      fields: [PARID, PROPERTYZIP, MUNICODE, RECORDDATE, SALEDATE, PRICE, DEEDBOOK, DEEDPAGE, SALECODE, SALEDESC, INSTRTYP]
+    allegheny_county_assessments:
+      # Allegheny County property assessments via WPRDC (about 585,000 parcels). Owner and change-notice address fields
+      # are not requested.
+      fetcher: ckan
+      endpoint: https://data.wprdc.org/api/3/action/datastore_search?resource_id=65855e14-549e-4992-b5be-d629afc676fa
+      kind: property_allegheny_assessments
+      fields: [PARID, PROPERTYZIP, CLASS, USECODE, YEARBLT, FINISHEDLIVINGAREA, LOTAREA, FAIRMARKETLAND,
+               FAIRMARKETBUILDING, FAIRMARKETTOTAL, TAXYEAR]
+    massgis_parcels:
+      # MassGIS standardized Level 3 assessor parcels, all 351 cities and towns (about 2.56 million records), MassGIS's
+      # own ArcGIS Online layer. Owner names and mailing addresses are not requested; LS_* is each parcel's last sale.
+      fetcher: arcgis
+      endpoint: https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0
+      kind: property_ma_parcels
+      fields: [LOC_ID, PROP_ID, TOWN_ID, USE_CODE, FY, YEAR_BUILT, RES_AREA, UNITS, LOT_SIZE, LOT_UNITS, LAND_VAL, BLDG_VAL,
+               TOTAL_VAL, LS_DATE, LS_PRICE, LS_BOOK, LS_PAGE, ZIP]
+    massgis_towns:
+      # MassGIS municipalities (351): TOWN_ID -> county FIPS for the parcel layer.
+      fetcher: arcgis
+      endpoint: https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Municipalities/FeatureServer/1
+      kind: property_ma_towns
+      fields: [TOWN_ID, TOWN, FIPS_STCO]
+    king_county_sales:
+      # King County (WA) parcel sales of the last three years (about 111,000 rows; a rolling window). Buyer and seller
+      # names and addresses are not requested.
+      fetcher: arcgis
+      endpoint: https://gismaps.kingcounty.gov/arcgis/rest/services/Property/KingCo_PropertyInfo/MapServer/3
+      kind: property_king_sales
+      page: 1000
+      fields: [PIN, ExciseTaxNum, SaleDate, SalePrice, Property_Type, Principal_Use, Property_Class]
+    metrogis_parcels:
+      # Metropolitan Council 7-county Twin Cities parcel points, 2025 annual edition (about 1.15 million parcels).
+      # Owner and taxpayer names and addresses are not requested; SALE_* is each parcel's last sale.
+      fetcher: arcgis
+      endpoint: https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcel_Points_2025/FeatureServer/7
+      kind: property_mn_parcels
+      fields: [PIN, CO_CODE, ZIP, USECLASS1, DWELL_TYPE, YEAR_BUILT, FIN_SQ_FT, NUM_UNITS, ACRES_POLY, EMV_LAND, EMV_BLDG,
+               EMV_TOTAL, TAX_YEAR, SALE_DATE, SALE_VALUE]
+    il_ptax_declarations:
+      # Illinois Department of Revenue PTAX-203 transfer declarations since 2013 (illinois-edp Socrata it54-y4c6; about
+      # 1.5 million rows outside Cook). Buyer, seller, agent and preparer names and addresses are not requested.
+      fetcher: socrata
+      endpoint: https://illinois-edp.data.socrata.com/resource/it54-y4c6.json
+      kind: property_il_ptax
+      where: "line_1_county != 'Cook'"
+      fields: [declaration_id, document_number, date_recorded, line_1_county, line_1_primary_pin,
+               line_1_split_parcel, line_2_total_parcels, line_5_instrument_type, line_8_current_use,
+               line_10a_fulfillment_of, line_10b_sale_between_related, line_10c_transfer_of_100,
+               line_10d_court_ordered_sale, line_10e_sale_in_lieu_of, line_10f_condemnation,
+               line_10g_short_sale, line_10h_bank_reo, line_10i_auction_sale, line_10j_seller_buyer_is,
+               line_10k_seller_buyer_is, line_10l_buyer_is_a_real, line_10m_buyer_is_a_pension,
+               line_10n_buyer_is_an_adjacent, line_10o_buyer_is_exercising, line_10p_trade_of_property,
+               line_10q_sale_leaseback, line_10r_other, line_11_full_consideration]
+    adams_county_sales:
+      # Adams County (CO) Assessor property sales (ArcGIS item c518fafaabf8476fb83d5a7b7b1aa7be; about 772,000 rows, CC BY
+      # 4.0). Grantor and grantee names are not requested. docfee is Colorado's documentary fee, used to verify price.
+      fetcher: arcgis
+      endpoint: https://services3.arcgis.com/4PNQOtAivErR7nbT/arcgis/rest/services/Property_Sales/FeatureServer/0
+      kind: property_co_adams_sales
+      fields: [accountno, recptno, deedtype, saledt, salep, docfee]
+    adams_county_values:
+      # Adams County Assessor account values (item a4a9939bd5f2492c94a37366a7985fbe, CC BY 4.0): the account type of
+      # each sales account (about 191,000 accounts; the layer repeats each account about five times).
+      fetcher: arcgis
+      endpoint: https://services3.arcgis.com/4PNQOtAivErR7nbT/arcgis/rest/services/Property_Values/FeatureServer/0
+      kind: property_co_adams_values
+      fields: [ACCOUNTNO, ACCTTYPE]
+    ct_opm_sales:
+      # Connecticut Office of Policy and Management real estate sales of $2,000 or more, every town, grand-list years
+      # 2001-2024 (Socrata 5mzw-sjtu; about 1.19 million rows). Property addresses, remarks and assessed values are
+      # not requested.
+      fetcher: socrata
+      endpoint: https://data.ct.gov/resource/5mzw-sjtu.json
+      kind: property_ct_sales
+      fields: [serialnumber, listyear, daterecorded, town, saleamount, propertytype, residentialtype, nonusecode]

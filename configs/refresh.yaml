@@ -9,3 +9,12 @@ schema_version: 1
 sources:
   bls_laus: {min_interval_hours: 24}
   fhfa_hpi: {min_interval_hours: 24}
+  # FHFA's annual ZIP5/tract and quarterly ZIP3 files (130 MB, no Last-Modified, so every check is a full download)
+  # change a few times a year: checked every 30 days instead of daily. "source/prefix" keys override the source.
+  fhfa_hpi/hpi_zip: {min_interval_hours: 720}
+  fhfa_hpi/hpi_tract: {min_interval_hours: 720}
+  freddie_pmms: {min_interval_hours: 24}
+  # CFPB Mortgage Performance Trends: quarterly files; checked every 30 days.
+  cfpb_mpt: {min_interval_hours: 720}
+  # FRED: monthly series; fetched only when FRED_API_KEY is set (no key, no request).
+  fred: {min_interval_hours: 24}

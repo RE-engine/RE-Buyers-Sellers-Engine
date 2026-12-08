@@ -18,7 +18,7 @@ class ForecastRecord(BaseModel):
     origin_date: datetime | None  # when that information was (first) available
     target_period: datetime
     horizon: int
-    horizon_unit: Literal["quarter", "year"]
+    horizon_unit: Literal["month", "quarter", "year"]
     months_ahead: float | None  # target period end minus origin date
     model: str
     role: Literal["published", "baseline"]

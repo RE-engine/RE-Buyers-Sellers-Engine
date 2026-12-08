@@ -20,48 +20,59 @@ export function Distribution({ rows, title, note }: { rows: Observation[]; title
   const allPublished = sorted.every((r) => r.value !== null);
   const max = Math.max(...sorted.map((r) => r.value ?? 0), 1);
   const head = sorted[0];
+  const modal = allPublished && sorted.length ? sorted.reduce((a, b) => ((b.value ?? 0) > (a.value ?? 0) ? b : a), sorted[0]) : null;
   return (
-    <section className="rounded-lg border border-line bg-surface p-3" aria-label={title}>
-      <h3 className="text-sm font-semibold">{title}</h3>
-      {head && (
-        <p className="text-xs text-ink-2">
-          {productName(head.product)} · {head.period_label} · {head.unit}
-        </p>
-      )}
-      <table className="data mt-2">
-        <thead>
-          <tr>
-            <th scope="col">Category</th>
-            <th scope="col" className="num">
-              Count
-            </th>
-            <th scope="col" className="num">
-              Share
-            </th>
-            <th scope="col" className="w-1/3">
-              <span className="sr-only">Bar</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((r) => (
-            <tr key={r.category}>
-              <th scope="row" className="!font-normal !text-ink">
-                {binLabel(r.category)}
+    <section className="panel overflow-hidden" aria-label={title}>
+      <div className="panel-header">
+        <div>
+          <h3 className="panel-title">{title}</h3>
+          {head && (
+            <p className="text-[11px] text-ink-2">
+              {productName(head.product)} · {head.period_label} · {head.unit}
+              {modal && total > 0 && ` · Modal bracket: ${binLabel(modal.category)} (${((100 * (modal.value ?? 0)) / total).toFixed(1)}%)`}
+            </p>
+          )}
+        </div>
+        {allPublished && total > 0 && (
+          <span className="text-xs font-medium text-ink-2 tabular">Total: {formatValue(total, head?.unit)}</span>
+        )}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="data">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" className="num">
+                Count
               </th>
-              <td className="num">
-                {r.value === null ? <span title={missingReasonText(r.missing_reason)}>Unavailable</span> : formatValue(r.value, r.unit)}
-                {r.moe !== null && <span className="block text-[11px] text-ink-2">{formatMoe(r.moe, r.unit)}</span>}
-              </td>
-              <td className="num">{r.value !== null && allPublished && total > 0 ? `${((100 * r.value) / total).toFixed(1)}%` : "—"}</td>
-              <td aria-hidden="true">
-                <div className="h-2.5 rounded-r bg-series-1" style={{ width: `${((r.value ?? 0) / max) * 100}%` }} />
-              </td>
+              <th scope="col" className="num">
+                Share
+              </th>
+              <th scope="col" className="w-1/3">
+                <span className="sr-only">Bar</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      {note && <p className="mt-2 text-xs italic text-ink-2">{note}</p>}
+          </thead>
+          <tbody>
+            {sorted.map((r) => (
+              <tr key={r.category}>
+                <th scope="row" className="!font-normal !normal-case !tracking-normal !text-ink">
+                  {binLabel(r.category)}
+                </th>
+                <td className="num">
+                  {r.value === null ? <span title={missingReasonText(r.missing_reason)}>Unavailable</span> : formatValue(r.value, r.unit)}
+                  {r.moe !== null && <span className="block text-[11px] text-ink-2">{formatMoe(r.moe, r.unit)}</span>}
+                </td>
+                <td className="num">{r.value !== null && allPublished && total > 0 ? `${((100 * r.value) / total).toFixed(1)}%` : "—"}</td>
+                <td aria-hidden="true">
+                  <div className="h-2 rounded-xs bg-series-1/85" style={{ width: `${((r.value ?? 0) / max) * 100}%` }} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {note && <p className="border-t border-line px-3 py-2 text-[11px] italic text-ink-2">{note}</p>}
     </section>
   );
 }

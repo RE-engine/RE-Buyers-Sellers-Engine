@@ -90,3 +90,52 @@ def mortgage_scenario(
     used_seed = seed is not None and (price is None or income is None)
     return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions(["acs"] if used_seed else []),
                     data=data, notes=NOTES + (SEED_NOTES if used_seed else []))
+
+
+# Calculators: arithmetic on the user's own assumptions only. They read no data, so they answer without a snapshot.
+CALC_NOTES = ["Arithmetic on the assumptions you entered, all echoed in `assumptions`; nothing is taken from data or "
+              "assumed for you. It is not a forecast, an appraisal or financial advice.",
+              "Items listed in `excluded` are not modelled."]
+Pct = Annotated[float, Query(ge=-50, le=50)]
+
+
+def _calc(fn, assumptions: dict) -> dict:
+    try:
+        return {"kind": "calculator", "assumptions": assumptions, "data": fn(**assumptions), "notes": CALC_NOTES}
+    except ScenarioError as e:
+        raise ApiError(422, "invalid_request", str(e)) from None
+
+
+@router.get("/calculators/rent-vs-buy")
+def rent_vs_buy_calculator(
+    price: Annotated[float, Query(gt=0, le=1e10)], monthly_rent: Annotated[float, Query(ge=0, le=1e7)],
+    rate_pct: Annotated[float, Query(ge=0, le=30)], appreciation_pct: Pct, rent_growth_pct: Pct, investment_return_pct: Pct,
+    horizon_years: Annotated[int, Query(ge=1, le=40)], down_payment_pct: Annotated[float, Query(ge=0, le=100)] = 20,
+    term_years: Annotated[int, Query(ge=1, le=40)] = 30, property_tax_rate_pct: Annotated[float, Query(ge=0, le=10)] = 0,
+    insurance_annual: Annotated[float, Query(ge=0, le=1e7)] = 0, maintenance_pct: Annotated[float, Query(ge=0, le=10)] = 0,
+    hoa_monthly: Annotated[float, Query(ge=0, le=1e6)] = 0, buy_closing_pct: Annotated[float, Query(ge=0, le=20)] = 0,
+    sell_cost_pct: Annotated[float, Query(ge=0, le=20)] = 0,
+):
+    """Buying against renting over a horizon: year-by-year net worth and the break-even year. Rates of appreciation,
+    rent growth and investment return are required: the engine never supplies them."""
+    from backend.app.analytics.calculators import rent_vs_buy
+    return _calc(rent_vs_buy, dict(price=price, monthly_rent=monthly_rent, rate_pct=rate_pct, appreciation_pct=appreciation_pct,
+                                   rent_growth_pct=rent_growth_pct, investment_return_pct=investment_return_pct,
+                                   horizon_years=horizon_years, down_payment_pct=down_payment_pct, term_years=term_years,
+                                   property_tax_rate_pct=property_tax_rate_pct, insurance_annual=insurance_annual,
+                                   maintenance_pct=maintenance_pct, hoa_monthly=hoa_monthly, buy_closing_pct=buy_closing_pct,
+                                   sell_cost_pct=sell_cost_pct))
+
+
+@router.get("/calculators/seller-proceeds")
+def seller_proceeds_calculator(
+    sale_price: Annotated[float, Query(gt=0, le=1e10)], loan_payoff: Annotated[float, Query(ge=0, le=1e10)] = 0,
+    commission_pct: Annotated[float, Query(ge=0, le=20)] = 0, closing_costs: Annotated[float, Query(ge=0, le=1e9)] = 0,
+    transfer_tax_pct: Annotated[float, Query(ge=0, le=10)] = 0, concessions: Annotated[float, Query(ge=0, le=1e9)] = 0,
+    other_liens: Annotated[float, Query(ge=0, le=1e10)] = 0,
+):
+    """A seller's net proceeds before income tax. Commission and costs are the user's; zero when not given."""
+    from backend.app.analytics.calculators import seller_net_proceeds
+    return _calc(seller_net_proceeds, dict(sale_price=sale_price, loan_payoff=loan_payoff, commission_pct=commission_pct,
+                                           closing_costs=closing_costs, transfer_tax_pct=transfer_tax_pct, concessions=concessions,
+                                           other_liens=other_liens))

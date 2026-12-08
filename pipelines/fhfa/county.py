@@ -60,6 +60,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
     if prov.available_from is None and updated:
         prov.available_from = updated  # the source's own stated update date
         prov.flags.append("available_from_source_stated")
+        prov.availability_basis = "source_stated_date"
     summary = {"rows": 0, "counties": set(), "missing": 0, "skipped": 0}
     for i, r in enumerate(rows(path)):
         if i <= header_at:

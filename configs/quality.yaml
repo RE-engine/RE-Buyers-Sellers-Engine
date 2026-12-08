@@ -88,3 +88,9 @@ comparability_checks:
   - "HMDA year pairs crossing reporting-threshold changes flagged threshold_change"
   - "IRS matching, geography, disclosure or n2 definition changes across releases flagged"
   - "nominal dollars not compared across years without declared deflator"
+
+# Data quality monitor (GET /api/v1/data/quality), proposed thresholds. A series is the latest release of one
+# metric for one geography type, category and product.
+monitoring:
+  unreliable_share: 0.20     # "unreliable" when more than this share of graded values has CV > 30%
+  published_null_share: 0.10 # "incomplete" when more than this share of published rows is null (suppressed, not computable...)

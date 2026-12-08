@@ -62,7 +62,8 @@ def test_fhfa_periods_lag_and_exclusions(tmp_path, mk):
     assert one(con, "SELECT geo_id, value FROM observations WHERE geo_type='state' AND metric_code='fhfa_hpi_po_sa'") == ("48", 401.0)
     assert one(con, "SELECT period_label, period_end FROM observations WHERE geo_type='nation'") == ("2026-09", date(2026, 9, 30))
     assert one(con, "SELECT value FROM observations WHERE metric_code='fhfa_hpi_at_nsa'") == (300.0,)
-    assert summary["excluded"] == {"msa_not_2023_cbsa": 1, "census_division": 1}
+    assert summary["excluded"] == {"msa_not_2023_cbsa": 1}  # DV_ENC is kept as census_division 3
+    assert con.execute("SELECT count(*) FROM observations WHERE geo_type = 'census_division' AND geo_id = '3'").fetchone()[0] == 1
 
 
 LAR_HDR = ("activity_year,lei,state_code,county_code,derived_dwelling_category,derived_race,derived_sex,action_taken,loan_purpose,lien_status,"
@@ -92,7 +93,7 @@ def test_hmda_filters_medians_and_metro(tmp_path, mk):
     assert q("hmda_median_loan_amount", "metro", "99999")[0] == 305000.0
     assert one(con, "SELECT value FROM observations WHERE metric_code='hmda_applicant_age_distribution' AND geo_id='48001' AND category='35-44' AND period_label='2023'") == (2.0,)
     g, flags = one(con, "SELECT value, quality_flags FROM observations WHERE metric_code='hmda_purchase_origination_growth' AND geo_id='48001'")
-    assert g == pytest.approx(50.0) and flags == []
+    assert g == pytest.approx(50.0) and flags == ["first_published_calendar"]  # hmda_2023 is in configs/release_calendar.yaml
     # metro 2022 lacks member 48003: no metro row rather than a partial sum
     assert one(con, "SELECT count(*) FROM observations WHERE geo_type='metro' AND period_label='2022'") == (0,)
     # protected characteristics never reach outputs
@@ -134,7 +135,9 @@ def test_fhfa_parent_metro_derived_from_its_divisions(tmp_path, mk):
     w.close()
     con = duckdb.connect()
     load_observations(con, tmp_path / "obs.tsv")
-    assert summary["excluded"]["metropolitan_division_for_parent"] == 9
+    assert "metropolitan_division_for_parent" not in summary["excluded"]
+    assert summary["metropolitan_division_rows"] == 9 and summary["metropolitan_divisions"] == 3  # published as metro_division
+    assert con.execute("SELECT count(*) FROM observations WHERE geo_type = 'metro_division' AND geo_vintage = 'cbsa2023'").fetchone()[0] == 9
     assert set(collect["series"][("fhfa_hpi_at_nsa", "quarterly")]) == {"19124", "23104", "99994"}
     assert ("12420", "fhfa_hpi_at_nsa", "quarterly") in collect["published"]
     parents = {"19100": {"19124": {"48113"}, "23104": {"48439"}}, "88888": {"99994": {"48001"}, "99995": {"48003"}},
