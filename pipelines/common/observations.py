@@ -15,7 +15,8 @@ from pipelines.common.snapshot import available_from
 #   republished_file      a publication date exists, but the file was re-posted later and the later date governs
 #   row_release_date      a per-row release date the source publishes with each row (PMMS weekly rates)
 #   source_stated_date    an update date stated inside the file itself (FHFA county workbook), no other date known
-#   retrieval_date        the day the engine downloaded it: an upper bound, never earlier than the truth (BLS LAUS API)
+#   retrieval_date        the day the engine downloaded it: an upper bound, never earlier than the truth (query-generated
+#                         artifacts only: BLS LAUS API, property records, FEMA NRI; Provenance.with_retrieval_fallback)
 #   unknown               no date at all: excluded from every as-of view
 BASIS_ORDER = ("publication_date", "row_release_date", "source_stated_date", "republished_file", "file_last_modified",
                "retrieval_date", "unknown")
@@ -51,6 +52,16 @@ class Provenance:
     lineage: str
     flags: list[str] = field(default_factory=list)
     availability_basis: str = "unknown"
+
+    def with_retrieval_fallback(self) -> "Provenance":
+        """For artifacts a query generates at request time (APIs, ArcGIS, Socrata, CKAN), which never carry a publication
+        date or Last-Modified: the retrieval date is a safe upper bound (the values were certainly public then), so
+        point-in-time views see them from that day instead of never."""
+        if self.available_from is None:
+            self.available_from = self.retrieved_at.date()
+            self.flags.append("available_from_retrieval")
+            self.availability_basis = "retrieval_date"
+        return self
 
     @classmethod
     def of(cls, manifests: list[ReleaseManifest], release_id: str, product: str, flags: list[str] | None = None) -> "Provenance":

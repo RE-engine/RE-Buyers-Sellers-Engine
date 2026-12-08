@@ -169,7 +169,9 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
     scratch.mkdir(parents=True, exist_ok=True)
     vintage = {g: str(ms[0].attributes.get("vintage") or "") for g, ms in groups.items()}
     release = {g: f"property_{g}_{vintage[g]}" for g in groups}
-    prov = {g: replace(Provenance.of(ms, release[g], f"property_{g}", ["records_not_redistributed"]), source_id=SOURCE_ID)
+    # Most jurisdictions are paged queries (no publication date or Last-Modified): available from the retrieval date.
+    prov = {g: replace(Provenance.of(ms, release[g], f"property_{g}", ["records_not_redistributed"]).with_retrieval_fallback(),
+                       source_id=SOURCE_ID)
             for g, ms in groups.items()}
     today = max(m.retrieved_at for ms in groups.values() for m in ms).date()
     sale_cols = ["grp"] + src.PROPERTY_SALE[2:]

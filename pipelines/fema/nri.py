@@ -77,7 +77,7 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w) -> dict:
         per = dict(period_start=date(ver.year, ver.month, 1), period_end=date(ver.year, ver.month, calendar.monthrange(ver.year, ver.month)[1]),
                    period_label=f"{ver.year}-{ver.month:02d}")
         prov = Provenance.of([m], f"fema_nri_{ver.year}_{ver.month:02d}_{m.sha256[:12]}", "fema_nri_counties",
-                             ["planning_index_not_local_assessment"])
+                             ["planning_index_not_local_assessment"]).with_retrieval_fallback()  # ArcGIS query: no file dates
         summary["version"] = m.attributes["version"]
 
         def add(county, metric, v, unit, category=""):

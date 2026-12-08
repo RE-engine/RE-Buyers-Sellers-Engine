@@ -73,6 +73,9 @@ def test_county_onset_drops_years_before_electronic_filing(tmp_path, mk):
                          WHERE metric_code = 'property_recorded_sales' GROUP BY 1 ORDER BY 1""").fetchall()
     assert [g[:3] for g in got] == [("17043", "2018", "2022"), ("17167", "2017", "2022")]  # DuPage's partial 2017 dropped
     assert "county_filing_onset" in got[0][3]
+    # a paged query has no file dates: rows are available from the retrieval day (never earlier), not dropped from as-of views
+    av = con.execute("SELECT DISTINCT available_from, availability_basis FROM observations").fetchall()
+    assert av == [(m.retrieved_at.date(), "retrieval_date")] and "available_from_retrieval" in got[0][3]
 
 
 def test_parse_specs_feed_the_stage_key():
