@@ -103,3 +103,49 @@ def transactions(snap: Snap, state: Annotated[str | None, Query(pattern=r"^[0-9]
         "coverage: shares of national denominators for the 50 states and DC at current county-equivalents: population (Census "
         "PEP), housing units (ACS 5-year) and home-purchase loan originations (HMDA; a proxy for transaction volume that "
         "leaves out cash sales). latest_sale_records counties cover only each parcel's latest sale."])
+
+
+JURISDICTIONS = REGISTER.parent / "jurisdiction_registry.yaml"
+PROPERTY_SOURCES = REGISTER.parent / "property_sources.yaml"
+
+
+@router.get("/jurisdictions")
+def jurisdictions(snap: Snap, status: Code = None, disclosure: Code = None):
+    """Per state and DC: price disclosure, what was checked about its sale records and the result, the next action, and
+    the transaction coverage this snapshot actually measures (counties and population covered, by evidence level)."""
+    reg = yaml.safe_load(JURISDICTIONS.read_text())
+    terms = yaml.safe_load(PROPERTY_SOURCES.read_text())["sources"]
+    measured: dict[str, dict] = {}
+    if snap.has("transaction_coverage"):
+        cur = snap.cursor()
+        tc = rows(cur, "SELECT * FROM transaction_coverage", [])
+        pop = {}
+        if snap.has("coverage_denominators"):
+            per = cur.execute("SELECT period_end FROM coverage_denominators WHERE measure = 'population'").fetchone()
+            if per:
+                pop = dict(cur.execute("""SELECT geo_id, value FROM observations WHERE geo_type = 'state' AND source_id = 'population_estimates'
+                                          AND metric_code = 'pep_population' AND period_end = ? AND value IS NOT NULL""", [per[0]]).fetchall())
+        for r in tc:
+            m = measured.setdefault(r["state_fips"], {"counties": 0, "population_covered": 0.0, "by_evidence": {}})
+            m["counties"] += 1
+            m["by_evidence"][r["evidence_level"]] = m["by_evidence"].get(r["evidence_level"], 0) + 1
+            m["population_covered"] += r.get("population") or 0
+        for st, m in measured.items():
+            m["population_share"] = round(m["population_covered"] / pop[st], 4) if pop.get(st) else None
+    out = []
+    for fips, e in sorted(reg["states"].items()):
+        if (status and e.get("status") != status) or (disclosure and e.get("disclosure") != disclosure):
+            continue
+        srcs = [{**s, **({k: terms[s["source_id"]].get(k) for k in ("category", "approved", "terms_url", "attribution")}
+                         if s.get("source_id") in terms else {})} for s in e.get("sources") or []]
+        out.append({"state_fips": fips, **{k: v for k, v in e.items() if k != "sources"}, "sources": srcs,
+                    "measured": measured.get(fips)})
+    summary = {k: {} for k in ("status", "disclosure")}
+    for e in reg["states"].values():
+        for k in summary:
+            summary[k][e[k]] = summary[k].get(e[k], 0) + 1
+    return Envelope(snapshot_id=snap.snapshot_id, data={"checked": reg["checked"], "summary": summary, "states": out,
+                                                       "commercial": reg.get("commercial", [])}, notes=[
+        "status and sources are what was checked (configs/jurisdiction_registry.yaml); measured is computed from this snapshot.",
+        "disclosure_basis 'secondary' means the state's disclosure status comes from common industry lists, not a statute read here.",
+        "access no_license_stated, login_required, interactive_only or http_403 is not integrated: public availability is not permission."])

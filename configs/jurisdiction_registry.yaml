@@ -1,0 +1,233 @@
+# Property-transaction jurisdiction registry: one entry per state and DC (GET /api/v1/coverage/jurisdictions).
+# It records what was checked about each jurisdiction's sale records, the result, and what would close the gap.
+# Measured coverage (counties, population and housing shares) is computed from the build, never typed here.
+#
+# disclosure: full (sale prices are public record) | nondisclosure (no general public disclosure of prices) | partial
+#   disclosure_basis: verified (statute or agency page read, cited) | secondary (common industry list; statute not
+#   read in this pass)
+# status:
+#   integrated_statewide  every county has transaction-level or latest-sale statistics
+#   integrated_partial    some counties do
+#   candidate             a source exists and needs a terms review or an owner decision
+#   blocked               every source checked is closed to automated access, paid, or prohibits our use
+#   nondisclosure         no public price records to integrate
+#   not_surveyed          not yet checked; nothing is claimed
+# sources[]: source_id (an entry of configs/property_sources.yaml, whose terms the API attaches) or name, plus scope,
+#   evidence (transaction_records | latest_sale_records | aggregate_only), access (open | http_403 | login_required |
+#   interactive_only | paid | no_license_stated | prohibited), commercial_use (permitted | statistics_only | prohibited
+#   | unknown), history_from, update_frequency (as stated or observed; null if unknown), cost_usd (0, a quoted price, or
+#   null when not published), checked (date) and note.
+schema_version: 1
+checked: "2026-12-07"
+states:
+  "01": {name: Alabama, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "02": {name: Alaska, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+  "04": {name: Arizona, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
+         next_action: "Survey Maricopa and Pima assessor sales publications and terms."}
+  "05": {name: Arkansas, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "06": {name: California, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
+         next_action: "Survey county recorders and assessors (Los Angeles, San Diego, Orange, Riverside, San Bernardino); assessor rolls are expected to carry no sale price (secondary)."}
+  "08": {name: Colorado, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "09":
+    name: Connecticut
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_statewide
+    sources:
+      - {source_id: ct_opm_sales, scope: "169 towns", evidence: transaction_records, access: open, commercial_use: permitted,
+         history_from: 2007, update_frequency: annual (grand-list year), cost_usd: 0, checked: "2026-12-07",
+         note: "List years 2001-2005 untyped; multi-parcel rule audited (docs/nationwide/ct-dedup-audit.md)."}
+  "10": {name: Delaware, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "11":
+    name: District of Columbia
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_statewide
+    sources:
+      - {source_id: dc_otr_sales, scope: "District", evidence: transaction_records, access: open, commercial_use: permitted,
+         history_from: 2000, update_frequency: null, cost_usd: 0, checked: "2026-12-07"}
+  "12":
+    name: Florida
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_statewide
+    sources:
+      - {source_id: fl_dor_sdf, scope: "67 counties", evidence: transaction_records, access: open, commercial_use: permitted,
+         history_from: null, update_frequency: annual (roll year), cost_usd: 0, checked: "2026-12-07",
+         note: "One roll year's sales per file: only the latest year is published."}
+  "13": {name: Georgia, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
+         next_action: "Survey Fulton, Gwinnett, Cobb and DeKalb assessor sales."}
+  "15": {name: Hawaii, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "16": {name: Idaho, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+  "17":
+    name: Illinois
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_statewide
+    sources:
+      - {source_id: cook_county_sales, scope: "Cook County", evidence: transaction_records, access: open, commercial_use: statistics_only,
+         history_from: 2000, update_frequency: null, cost_usd: 0, checked: "2026-12-07"}
+      - {source_id: il_ptax_declarations, scope: "101 counties outside Cook", evidence: transaction_records, access: open,
+         commercial_use: permitted, history_from: 2014, update_frequency: weekly (stated), cost_usd: 0, checked: "2026-12-07",
+         note: "Electronic declarations only: each county published from its filing onset."}
+  "18": {name: Indiana, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
+         next_action: "Check Indiana's statewide sales disclosure form data (DLGF) for bulk terms."}
+  "19": {name: Iowa, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "20": {name: Kansas, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+  "21": {name: Kentucky, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "22": {name: Louisiana, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+  "23": {name: Maine, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "24":
+    name: Maryland
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_statewide
+    sources:
+      - {source_id: md_sdat_parcels, scope: "24 counties", evidence: latest_sale_records, access: open, commercial_use: permitted,
+         history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07"}
+  "25":
+    name: Massachusetts
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_statewide
+    sources:
+      - {source_id: massgis_parcels, scope: "351 cities and towns", evidence: latest_sale_records, access: open,
+         commercial_use: permitted, history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
+         note: "mass.gov answers HTTP 403 to automated requests; the MassGIS feature service is used."}
+  "26":
+    name: Michigan
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "Detroit Office of the Assessor property sales (ArcGIS item d26fda1e80b04630a6e56627e6fbceb8)", scope: "City of Detroit",
+         evidence: transaction_records, access: no_license_stated, commercial_use: unknown, history_from: 2018,
+         update_frequency: null, cost_usd: 0, checked: "2026-12-07",
+         note: "546,124 rows with term of sale and multi-parcel flag; Hub and DCAT metadata state no license (license: none). Needs written terms from the City."}
+    next_action: "Ask Detroit's open data team for the license of the property sales layer."
+  "27":
+    name: Minnesota
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_partial
+    sources:
+      - {source_id: metrogis_parcels, scope: "7 Twin Cities counties", evidence: latest_sale_records, access: open,
+         commercial_use: permitted, history_from: null, update_frequency: annual, cost_usd: 0, checked: "2026-12-07"}
+    next_action: "Check the Minnesota Department of Revenue eCRV (certificate of real estate value) data for public bulk terms."
+  "28": {name: Mississippi, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+  "29":
+    name: Missouri
+    disclosure: partial
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "City of St. Louis Property Sales (stlouis-mo.gov dataset 31)", scope: "City of St. Louis", evidence: transaction_records,
+         access: no_license_stated, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0,
+         checked: "2026-12-07", note: "DCAT metadata states no license; the terms page did not answer automated requests."}
+  "30": {name: Montana, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+  "31": {name: Nebraska, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "32": {name: Nevada, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
+         next_action: "Survey Clark County assessor sales."}
+  "33": {name: New Hampshire, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "34":
+    name: New Jersey
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_statewide
+    sources:
+      - {source_id: nj_modiv_parcels, scope: "21 counties", evidence: latest_sale_records, access: open, commercial_use: permitted,
+         history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07"}
+  "35": {name: New Mexico, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+  "36":
+    name: New York
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_partial
+    sources:
+      - {source_id: nyc_dof_annualized_sales, scope: "New York City (5 counties)", evidence: transaction_records, access: open,
+         commercial_use: permitted, history_from: 2016, update_frequency: annual, cost_usd: 0, checked: "2026-12-07"}
+      - {source_id: nyc_dof_rolling_sales, scope: "New York City (5 counties)", evidence: transaction_records, access: open,
+         commercial_use: permitted, history_from: null, update_frequency: monthly, cost_usd: 0, checked: "2026-12-07",
+         note: "The last twelve months."}
+      - {name: "ORPTS SalesWeb (tax.ny.gov Municipal Data Portal)", scope: "57 counties outside New York City", evidence: transaction_records,
+         access: interactive_only, commercial_use: unknown, history_from: null, update_frequency: weekly (stated), cost_usd: 0,
+         checked: "2026-12-07", note: "Ten years of RP-5217 transfers; search results download one query at a time, no bulk file or reuse terms found. Automating the search would be scraping: not done."}
+    next_action: "Ask ORPTS whether a bulk RP-5217 extract and reuse terms are available."
+  "37": {name: North Carolina, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
+         next_action: "Survey Wake and Mecklenburg county sales publications."}
+  "38": {name: North Dakota, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+  "39": {name: Ohio, disclosure: full, disclosure_basis: secondary, status: not_surveyed,
+         next_action: "Survey Franklin, Cuyahoga and Hamilton auditor sales files."}
+  "40": {name: Oklahoma, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "41": {name: Oregon, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "42":
+    name: Pennsylvania
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_partial
+    sources:
+      - {source_id: allegheny_county_sales, scope: "Allegheny County", evidence: transaction_records, access: open,
+         commercial_use: permitted, history_from: 2012, update_frequency: null, cost_usd: 0, checked: "2026-12-07"}
+      - {source_id: philadelphia_opa, scope: "Philadelphia", evidence: latest_sale_records, access: prohibited,
+         commercial_use: prohibited, history_from: null, update_frequency: null, cost_usd: null, checked: "2026-12-07",
+         note: "Commercial use requires the City's prior written permission."}
+      - {name: "Lancaster County sales file", scope: "Lancaster County", evidence: transaction_records, access: paid,
+         commercial_use: unknown, history_from: null, update_frequency: monthly, cost_usd: 300, checked: "2026-12-07",
+         note: "$300 for the prior year's file and for the monthly subscription (county page); not bought."}
+  "44": {name: Rhode Island, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "45": {name: South Carolina, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "46": {name: South Dakota, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "47": {name: Tennessee, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "48": {name: Texas, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure,
+         next_action: "Prices exist only in MLS and private sources (commercial licence); keep aggregates (FHFA, HMDA, ACS, Census) for Texas."}
+  "49": {name: Utah, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+  "50":
+    name: Vermont
+    disclosure: full
+    disclosure_basis: verified
+    status: blocked
+    sources:
+      - {name: "Department of Taxes weekly property transfer tax (PTT) data", scope: "every town", evidence: transaction_records,
+         access: http_403, commercial_use: unknown, history_from: null, update_frequency: weekly (stated), cost_usd: 0,
+         checked: "2026-12-07", note: "tax.vermont.gov answered HTTP 403 to automated requests (not worked around). data.vermont.gov holds town and county PTT aggregates for 2019 only."}
+    next_action: "Ask the Department of Taxes (tax.rett@vermont.gov) for automated access and reuse terms."
+  "51":
+    name: Virginia
+    disclosure: full
+    disclosure_basis: secondary
+    status: candidate
+    sources:
+      - {name: "Arlington County Property Sale History (data.arlingtonva.us dataset 104)", scope: "Arlington County", evidence: transaction_records,
+         access: no_license_stated, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0,
+         checked: "2026-12-07", note: "DCAT metadata states no license."}
+      - {name: "Norfolk Property Assessment and Sales (data.norfolk.gov, yearly datasets FY19-FY27)", scope: "City of Norfolk",
+         evidence: latest_sale_records, access: open, commercial_use: unknown, history_from: null, update_frequency: annual,
+         cost_usd: 0, checked: "2026-12-07", note: "Socrata license Public Domain on the FY23 dataset, none stated on others: terms review needed."}
+    next_action: "Ask Arlington's open data office (opendata@arlingtonva.us) for the license; review Norfolk's terms."
+  "53":
+    name: Washington
+    disclosure: full
+    disclosure_basis: verified
+    status: integrated_partial
+    sources:
+      - {source_id: king_county_sales, scope: "King County", evidence: transaction_records, access: open, commercial_use: statistics_only,
+         history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07", note: "Rolling three-year window."}
+  "54": {name: West Virginia, disclosure: full, disclosure_basis: secondary, status: not_surveyed}
+  "55":
+    name: Wisconsin
+    disclosure: full
+    disclosure_basis: verified
+    status: blocked
+    sources:
+      - {name: "Department of Revenue Real Estate Transfer Return (RETR) data", scope: "every county", evidence: transaction_records,
+         access: login_required, commercial_use: unknown, history_from: null, update_frequency: null, cost_usd: 0, checked: "2026-12-07",
+         note: "Since 12 January 2026 the RETR system and property sales search are in My Tax Account; the historical download page requires cookies and a session."}
+    next_action: "Ask the Department of Revenue (RETR@wisconsin.gov) whether a public bulk RETR extract remains available."
+  "56": {name: Wyoming, disclosure: nondisclosure, disclosure_basis: secondary, status: nondisclosure}
+commercial:
+  - {name: "ATTOM / CoreLogic deed and assessor data", scope: nationwide, evidence: transaction_records, access: paid,
+     commercial_use: permitted, cost_usd: null, decision: "N2: not bought (owner: no purchases)"}
+  - {name: "Regrid parcels", scope: nationwide, evidence: latest_sale_records, access: paid, commercial_use: permitted,
+     cost_usd: null, decision: "N2: not bought"}
+  - {name: "MLS / RESO Web API", scope: "by MLS", evidence: transaction_records, access: paid, commercial_use: permitted,
+     cost_usd: null, decision: "Only route to prices in nondisclosure states; requires MLS membership or licence"}

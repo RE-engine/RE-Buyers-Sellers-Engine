@@ -285,6 +285,13 @@ def test_property_api_serves_aggregates_and_refuses_records(tmp_path, mk):
     assert ("property_median_sale_price", "transaction_records") in levels and ("property_residential_parcels", "parcel_roll") in levels
     agg = c.get("/api/v1/coverage/registry", params={"evidence_level": "published_aggregate"}).json()["data"]
     assert agg and all(x["source_id"] != "property_records" for x in agg)
+    j = c.get("/api/v1/coverage/jurisdictions").json()["data"]
+    assert len(j["states"]) == 51 and sum(j["summary"]["status"].values()) == 51
+    dcs = next(x for x in j["states"] if x["state_fips"] == "11")
+    assert dcs["measured"]["counties"] == 1 and dcs["measured"]["by_evidence"] == {"transaction_records": 1}
+    assert dcs["sources"][0]["category"] == "A" and dcs["sources"][0]["terms_url"]
+    tx = c.get("/api/v1/coverage/jurisdictions", params={"disclosure": "nondisclosure"}).json()["data"]["states"]
+    assert "48" in {x["state_fips"] for x in tx} and all(x["measured"] is None for x in tx)
 
 
 def _fl_zip(rows: list[str]) -> bytes:

@@ -1,0 +1,36 @@
+"""The 50-state jurisdiction registry (configs/jurisdiction_registry.yaml) is complete and consistent with the build."""
+import yaml
+
+from pipelines.geography.keys import STATES_AND_DC
+from pipelines.property import adapters
+from pipelines.property import build as pb
+
+REG = yaml.safe_load((adapters.ROOT / "configs" / "jurisdiction_registry.yaml").read_text())
+STATUS = {"integrated_statewide", "integrated_partial", "candidate", "blocked", "nondisclosure", "not_surveyed"}
+ACCESS = {"open", "http_403", "login_required", "interactive_only", "paid", "no_license_stated", "prohibited"}
+USE = {"permitted", "statistics_only", "prohibited", "unknown"}
+
+
+def test_every_state_and_dc_once_with_known_vocabulary():
+    assert set(REG["states"]) == set(STATES_AND_DC)
+    for fips, e in REG["states"].items():
+        assert e["status"] in STATUS and e["disclosure"] in {"full", "nondisclosure", "partial"}, fips
+        assert e["disclosure_basis"] in {"verified", "secondary"}, fips
+        assert (e["status"] == "nondisclosure") == (e["disclosure"] == "nondisclosure"), fips
+        for s in e.get("sources") or []:
+            assert ("source_id" in s) != ("name" in s) and s["access"] in ACCESS and s["commercial_use"] in USE, (fips, s)
+            assert s["evidence"] in {"transaction_records", "latest_sale_records", "aggregate_only"} and s["checked"]
+
+
+def test_registry_matches_the_approved_sources_and_build_groups():
+    cfg = adapters.config()
+    listed = {s["source_id"] for e in REG["states"].values() for s in e.get("sources") or [] if "source_id" in s}
+    sale_sources = {k for k, v in cfg.items() if v.get("approved") and v.get("kind") in ("transactions", "parcels_and_last_sale")}
+    assert sale_sources <= listed and listed <= set(cfg)  # every integrated sale source is accounted for, nothing invented
+    integrated = {f for f, e in REG["states"].items() if e["status"].startswith("integrated")}
+    group_states = {st for _, st in pb.GROUPS.values() if st} | {"17", "36", "42", "53", "27"}
+    assert group_states == integrated
+    for f, e in REG["states"].items():  # an integrated state lists an open, approved source
+        if f in integrated:
+            assert any(cfg.get(s.get("source_id"), {}).get("approved") for s in e["sources"]), f
+
