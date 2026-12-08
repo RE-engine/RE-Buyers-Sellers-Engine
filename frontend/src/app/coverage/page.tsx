@@ -75,6 +75,7 @@ const JURISDICTION_STATUS_LABEL: Record<string, string> = {
   candidate: "Open Candidate",
   blocked: "Blocked / Terms",
   nondisclosure: "Non-Disclosure State",
+  no_source_found: "Surveyed (No Free Feed Found)",
   not_surveyed: "Not Surveyed",
 };
 
@@ -1192,13 +1193,18 @@ export default function CoverageCommandCenterPage() {
                     header: "Sources, Terms & Cadence",
                     render: (s) => (
                       <div className="space-y-1 text-[11px] text-ink-2 max-w-md">
+                        {s.survey?.result && (
+                          <p className="text-[10px] text-ink-2">
+                            Survey ({s.survey.checked ?? "2026-12"}): {s.survey.result}
+                          </p>
+                        )}
                         {s.sources.length === 0 ? (
-                          <span>No public statewide feed surveyed</span>
+                          <span>{s.status === "no_source_found" ? "Catalog search found no open feed (not proof of absence)" : "No public statewide feed surveyed"}</span>
                         ) : (
                           s.sources.map((src, i) => (
                             <div key={`${src.source_id ?? src.name ?? i}`}>
                               <strong className="text-ink">{src.source_id ?? src.name}</strong>:{" "}
-                              {src.access ?? "checked"} · {src.commercial_use ?? "terms n/a"}
+                              {src.access ?? src.status ?? "checked"} · {src.commercial_use ?? "terms n/a"}
                               {src.history_from ? ` · from ${src.history_from}` : ""}
                               {src.update_frequency ? ` · ${src.update_frequency}` : ""}
                               {src.cost_usd !== undefined && src.cost_usd !== null ? ` · $${src.cost_usd}` : ""}
@@ -1221,6 +1227,20 @@ export default function CoverageCommandCenterPage() {
                   {env.data.commercial
                     .map((c) => `${c.vendor ?? c.name ?? "Vendor"} (${c.cost_usd ?? "paid"}, ${c.terms ?? "commercial license"})`)
                     .join(" · ")}
+                </div>
+              )}
+              {env.data.nondisclosure_alternatives && env.data.nondisclosure_alternatives.length > 0 && (
+                <div className="border-t border-line bg-surface p-3 text-xs space-y-1.5">
+                  <h3 className="font-semibold text-ink">Verified Nationwide Alternatives for Non-Disclosure States (Never Recorded Sale Prices)</h3>
+                  <ul className="grid gap-2 sm:grid-cols-2">
+                    {env.data.nondisclosure_alternatives.map((alt) => (
+                      <li key={alt.name} className="rounded border border-line bg-surface-2 p-2 text-[11px] text-ink-2">
+                        <strong className="text-ink">{alt.name}</strong>
+                        {alt.coverage ? ` · ${alt.coverage}` : ""}
+                        <span className="block text-warn mt-0.5">Is not: {alt.is_not}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
               <div className="px-3 pb-3">

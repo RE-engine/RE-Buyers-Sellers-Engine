@@ -322,6 +322,10 @@ const FLAG_TEXT: Record<string, string> = {
   incomplete_town_reporting: "Some Connecticut towns omitted in this year; CT OPM lacks assessor parcel IDs",
   rolling_window_sales_file: "Rolling multi-year sales window (only complete covered years published)",
   county_filing_onset: "County starts at its property-transfer e-filing onset",
+  first_available_capped: "Estimated first-release date capped at verified held-file availability",
+  first_published_calendar: "First-available date set from verified publisher release calendar",
+  first_publication: "Uses publisher first-publication clock for research timing (subject to later revisions)",
+  co_adams_current_use: "Residential class uses current Adams County Property Values lookup (historical use may differ)",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */

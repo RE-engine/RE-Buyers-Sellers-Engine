@@ -566,6 +566,8 @@ export interface PropertyStatusJurisdiction {
   usable?: number;
   usable_residential?: number;
   duplicates?: number;
+  duplicate_records?: number;
+  duplicate_sales?: number;
   excluded_missing_date?: number;
   excluded_missing_price?: number;
   excluded_nominal_price?: number;
@@ -971,6 +973,8 @@ export interface PropertyStatusJurisdiction {
   usable?: number;
   usable_residential?: number;
   duplicates?: number;
+  duplicate_records?: number;
+  duplicate_sales?: number;
   excluded_missing_date?: number;
   excluded_missing_price?: number;
   excluded_nominal_price?: number;
@@ -1283,6 +1287,7 @@ export interface CoverageJurisdictionSource {
   update_frequency?: string | null;
   cost_usd?: number | null;
   checked?: string | null;
+  status?: string | null;
   category?: string | null;
   approved?: boolean | null;
   terms_url?: string | null;
@@ -1297,12 +1302,19 @@ export interface CoverageJurisdictionMeasured {
   by_evidence: Record<string, number>;
 }
 
+export interface CoverageJurisdictionSurvey {
+  checked?: string | null;
+  method?: string | null;
+  result?: string | null;
+}
+
 export interface CoverageJurisdictionRow {
   state_fips: string;
   name: string;
   disclosure: string;
   disclosure_basis: string;
   status: string;
+  survey?: CoverageJurisdictionSurvey | null;
   sources: CoverageJurisdictionSource[];
   next_action: string | null;
   measured: CoverageJurisdictionMeasured | null;
@@ -1323,6 +1335,58 @@ export interface CoverageJurisdictionsResponse {
     note?: string;
     [k: string]: unknown;
   }[];
+  nondisclosure_alternatives?: {
+    name: string;
+    coverage?: string | null;
+    metric_code?: string | null;
+    is_not: string;
+    note?: string | null;
+  }[];
+}
+
+export interface FeaturePanelFeature {
+  feature: string;
+  family: string;
+  value: number | null;
+  period_end: string;
+  release_id: string;
+  known_from: string;
+  clock: string;
+}
+
+export interface FeaturePanelData {
+  geo_id: string;
+  as_of: string;
+  features: FeaturePanelFeature[];
+}
+
+export interface FeatureBacktestModel {
+  cases: number;
+  mae: number | null;
+  rmse: number | null;
+  mae_skill_vs_persistence: number | null;
+  dm_stat: number | null;
+  dm_p: number | null;
+  dm_origins: number;
+}
+
+export interface FeatureBacktestData {
+  panel_version: string;
+  snapshot_id: string;
+  clock: string;
+  rows: number;
+  coverage: Record<string, { counties: number; first_as_of: string }>;
+  backtest: {
+    cases: number;
+    counties: number;
+    origins: number;
+    test_from: string;
+    horizon_quarters: number;
+    features: string[];
+    models: Record<string, FeatureBacktestModel>;
+    notes: string[];
+  };
+  seconds: number;
 }
 
 export interface CoverageSourceEntry {

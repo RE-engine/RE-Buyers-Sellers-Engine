@@ -101,7 +101,7 @@ export default function PropertyTransactionsPage() {
 
       <Notice kind="warning" title="Strict Price & Transaction Semantics">
         <strong>Assessed values, UAD appraisals, NMDB/CFPB 5%-sampled mortgage figures (<code>not_sale_price</code>), asking prices, and ACS owner estimates are never treated as recorded sale prices.</strong>{" "}
-        Approved recorded sale statistics cover 12 public jurisdiction groups across 11 states + D.C. (<strong>full history</strong>: D.C., Cook IL, IL PTAX-203 excl. Cook, Allegheny PA, CT, NYC;{" "}
+        Approved recorded sale statistics cover 13 public jurisdiction groups across 12 states + D.C. (<strong>full history</strong>: Adams CO, D.C., Cook IL, IL PTAX-203 excl. Cook, Allegheny PA, CT, NYC;{" "}
         <strong>rolling window</strong>: King WA; <strong>roll year / latest-sale-only</strong>: FL, MD, MA, MN, NJ) after cleaning duplicates,
         nominal transfers (&lt; $1,000), non-market deeds, and multi-parcel sales; individual rows stay local (<code>403 records_not_served</code>).
       </Notice>
@@ -166,6 +166,7 @@ export default function PropertyTransactionsPage() {
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2 pt-1">
           <span>Approved recorded-sale jurisdictions:</span>
           {[
+            ["county:08001", "Adams CO (08001)"],
             ["county:11001", "Washington D.C. (11001)"],
             ["county:12086", "Miami-Dade FL (12086)"],
             ["county:24031", "Montgomery MD (24031)"],

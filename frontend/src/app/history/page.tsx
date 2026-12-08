@@ -459,7 +459,11 @@ export default function HistoricalIntelligencePage() {
         <div className="panel-header">
           <div>
             <h2 className="panel-title">Source Release Publication &amp; Availability Timeline</h2>
-            <p className="text-[11px] text-ink-2">Chronological record of source releases, publication dates, and HTTP Last-Modified fallbacks.</p>
+            <p className="text-[11px] text-ink-2">
+              Chronological record of source releases, strict <code>available_from</code> dates (used for exact replay), and V13{" "}
+              <code>first_available_from</code> release-calendar clocks (capped at verified availability; flagged <code>first_published_calendar</code> or{" "}
+              <code>first_available_capped</code>).
+            </p>
           </div>
           <select aria-label="Filter timeline by source" className="control-input text-xs" value={relFilter} onChange={(e) => setRelFilter(e.target.value)}>
             <option value="">All sources</option>

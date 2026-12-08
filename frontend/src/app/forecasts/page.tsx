@@ -11,7 +11,7 @@ import { buildCsv, downloadCsv } from "@/lib/export";
 import { formatDate, formatGrowth, formatValue, GEO_TYPE_LABEL } from "@/lib/format";
 import { useSelection, type GeoRef } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
-import type { Envelope, ForecastRecord, ForecastTarget, GeoType, Series } from "@/types/api";
+import type { Envelope, FeatureBacktestData, FeaturePanelData, ForecastRecord, ForecastTarget, GeoType, Series } from "@/types/api";
 
 const STATUS_LABEL: Record<string, string> = {
   passes_backtest_pending_approval: "Passed backtest · pending approval",
@@ -190,6 +190,8 @@ export default function ForecastsPage() {
       </Async>
 
       <Prospective />
+
+      <FeaturePanelResearch geo={sel.geo} />
 
       <ForecastEvaluationPanel />
 
@@ -375,6 +377,130 @@ type ProspectiveData = {
   first_snapshot: string | null;
   integrity_problems?: { file: string; problem: string }[];
 };
+
+function FeaturePanelResearch({ geo }: { geo: GeoRef | null }) {
+  const sel = useSelection();
+  const countyId = geo?.type === "county" ? geo.id : "48453";
+  const panelRes = useApi<Envelope<FeaturePanelData>>(
+    apiUrl("/features/panel", { geo_id: countyId, as_of: sel.asOf, snapshot_id: sel.snapshot }),
+  );
+  const btRes = useApi<Envelope<FeatureBacktestData>>(apiUrl("/features/backtest", { snapshot_id: sel.snapshot }));
+
+  if (panelRes.error?.code === "no_feature_panel" && btRes.error?.code === "no_feature_panel") {
+    return null;
+  }
+
+  return (
+    <section aria-label="V13 Point-in-Time County Feature Panel and Research Backtest" className="panel p-4 space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2">
+        <div>
+          <h2 className="panel-title">Point-in-Time County Feature Panel &amp; Exploratory Backtest (V13 Research)</h2>
+          <p className="text-xs text-ink-2">
+            10 county covariates across 5 families computed strictly from releases known on the as-of date.{" "}
+            <strong>Research only — not a live forecast.</strong>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-xs">
+          {[
+            ["county:48453", "Travis TX (48453)"],
+            ["county:17043", "DuPage IL (17043)"],
+            ["county:08001", "Adams CO (08001)"],
+          ].map(([g, lbl]) => (
+            <button key={g} type="button" className="btn-terminal py-0.5 text-[11px]" onClick={() => sel.update({ geo: g })}>
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <Async state={panelRes} empty="No point-in-time county feature values for this geography at the selected as-of date.">
+        {(env) => (
+          <div className="space-y-2">
+            <p className="text-xs text-ink-2">
+              County <code>{env.data.geo_id}</code> · Panel date <strong className="text-ink">{formatDate(env.data.as_of)}</strong> (
+              {env.data.features.length} features observed on or before cut-off)
+            </p>
+            <div className="overflow-x-auto">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th scope="col">Family</th>
+                    <th scope="col">Feature</th>
+                    <th scope="col" className="num">Value</th>
+                    <th scope="col">Data Period</th>
+                    <th scope="col">Known From</th>
+                    <th scope="col">Clock</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {env.data.features.map((ft) => (
+                    <tr key={ft.feature}>
+                      <td className="text-xs text-ink-2">{ft.family.replaceAll("_", " ")}</td>
+                      <td className="font-mono text-xs">{ft.feature}</td>
+                      <td className="num tabular text-xs font-semibold">{ft.value !== null ? ft.value.toFixed(2) : "—"}</td>
+                      <td className="tabular text-xs">{formatDate(ft.period_end)}</td>
+                      <td className="tabular text-xs">{formatDate(ft.known_from)}</td>
+                      <td className="font-mono text-[11px] text-ink-2">{ft.clock}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </Async>
+
+      <Async state={btRes} empty="">
+        {(env) => (
+          <div className="space-y-2 border-t border-line pt-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+              <span className="font-semibold text-ink">
+                QCEW Employment Growth (+{env.data.backtest.horizon_quarters}Q) Research Backtest — {env.data.backtest.cases.toLocaleString()} cases across{" "}
+                {env.data.backtest.counties.toLocaleString()} counties ({env.data.backtest.origins} origins from {env.data.backtest.test_from})
+              </span>
+              <span className="font-mono text-[11px] text-ink-2">clock: {env.data.clock} · v{env.data.panel_version}</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th scope="col">Model</th>
+                    <th scope="col" className="num">Cases</th>
+                    <th scope="col" className="num">MAE (pp)</th>
+                    <th scope="col" className="num">RMSE (pp)</th>
+                    <th scope="col" className="num">Skill vs Persistence</th>
+                    <th scope="col" className="num">DM p-value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(env.data.backtest.models).map(([name, m]) => (
+                    <tr key={name}>
+                      <td className="font-mono text-xs">{name}</td>
+                      <td className="num tabular">{m.cases.toLocaleString()}</td>
+                      <td className="num tabular">{m.mae !== null ? m.mae.toFixed(3) : "—"}</td>
+                      <td className="num tabular">{m.rmse !== null ? m.rmse.toFixed(3) : "—"}</td>
+                      <td className="num tabular font-semibold">
+                        {m.mae_skill_vs_persistence !== null ? `${(m.mae_skill_vs_persistence * 100).toFixed(1)}%` : "—"}
+                      </td>
+                      <td className="num tabular">{pval(m.dm_p)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Notice kind="warning" title="Exploratory Backtest &amp; Revision Clock Disclosure">
+              <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+                {env.data.backtest.notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </Notice>
+          </div>
+        )}
+      </Async>
+    </section>
+  );
+}
 
 function Prospective() {
   const sel = useSelection();
