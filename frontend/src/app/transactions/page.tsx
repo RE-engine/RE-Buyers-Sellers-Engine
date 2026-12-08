@@ -101,7 +101,7 @@ export default function PropertyTransactionsPage() {
 
       <Notice kind="warning" title="Strict Price & Transaction Semantics">
         <strong>Assessed values, UAD appraisals, NMDB/CFPB 5%-sampled mortgage figures (<code>not_sale_price</code>), asking prices, and ACS owner estimates are never treated as recorded sale prices.</strong>{" "}
-        Approved recorded sale statistics cover 11 public jurisdictions (<strong>full history</strong>: D.C., Cook IL, Allegheny PA, CT, NYC;{" "}
+        Approved recorded sale statistics cover 12 public jurisdiction groups across 11 states + D.C. (<strong>full history</strong>: D.C., Cook IL, IL PTAX-203 excl. Cook, Allegheny PA, CT, NYC;{" "}
         <strong>rolling window</strong>: King WA; <strong>roll year / latest-sale-only</strong>: FL, MD, MA, MN, NJ) after cleaning duplicates,
         nominal transfers (&lt; $1,000), non-market deeds, and multi-parcel sales; individual rows stay local (<code>403 records_not_served</code>).
       </Notice>
@@ -109,8 +109,8 @@ export default function PropertyTransactionsPage() {
       {sel.asOf && (
         <Notice kind="warning" title={`Historical as-of limit active (${sel.asOf}) — Summary Endpoint Limitation`}>
           <code>/api/v1/transactions/summary</code> does not filter by <code>available_from</code> and reflects snapshot-current clean totals. Area profile
-          cards below obey strict <code>as_of={sel.asOf}</code> filtering (Florida transfers became available Dec 3, 2026; jurisdictions without verified
-          source publication dates are withheld under strict historical cutoffs).
+          cards below obey strict <code>as_of={sel.asOf}</code> filtering (V12 assigns retrieval-date <code>available_from</code> to property &amp; FEMA
+          series, e.g. FL Dec 3, 2026 and other rolls Dec 7–8, 2026, excluding them only before their retrieval date).
         </Notice>
       )}
 

@@ -367,7 +367,7 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
   });
 
   it("provides human-readable labels and deferred adapter entries for V9 and V10 readiness", () => {
-    expect(sourceName("property_records")).toContain("DC, FL, MD, NJ, NYC");
+    expect(sourceName("property_records")).toContain("12 Groups");
     expect(sourceName("census_new_residential_construction")).toBe("Census New Residential Construction");
     expect(sourceName("fhfa_nmdb")).toContain("National Mortgage Database");
     expect(sourceName("cook_county_sales")).toContain("Cook County, IL");
@@ -382,6 +382,7 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
     expect(byId.get("lehd_lodes")?.accessClass).toBe("public_integrated");
     expect(byId.get("fema_nri")?.accessClass).toBe("public_integrated");
     expect(byId.get("cfpb_mpt")?.accessClass).toBe("public_integrated");
+    expect(byId.get("il_ptax_declarations")?.accessClass).toBe("public_integrated");
     expect(byId.get("hud_fmr_il")?.accessClass).toBe("public_key_needed");
     expect(byId.get("fred")?.accessClass).toBe("public_key_needed");
     for (const integratedProp of [
@@ -400,6 +401,8 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
     expect(sourceName("cfpb_mpt")).toContain("CFPB Mortgage Performance Trends");
     expect(sourceName("hud_fmr_il")).toContain("HUD Fair Market Rents");
     expect(sourceName("fred")).toContain("FRED API");
+    expect(productName("property_il")).toContain("Illinois DOR PTAX-203");
+    expect(flagText("county_filing_onset")).toContain("e-filing onset");
     expect(formatValue(97.74, "score_0_100")).toBe("97.7 / 100");
     expect(formatValue(376349275, "USD_per_year")).toBe("$376,349,275/yr");
     expect(flagText("planning_index_not_local_assessment")).toContain("relative planning index");
@@ -463,6 +466,7 @@ describe("Nationwide pages explicit unavailable/gated rendering (Phases 2, 5-10)
     ]);
     expect(merged.some((m) => m.spec.id === "dc" && m.live?.usable_residential === 112056)).toBe(true);
     expect(merged.some((m) => m.spec.id === "cook" && m.live === null)).toBe(true);
+    expect(merged.some((m) => m.spec.id === "il" && m.live === null)).toBe(true);
     expect(merged.some((m) => m.spec.id === "ct" && m.live === null)).toBe(true);
     expect(merged.some((m) => m.spec.id === "future_tx_travis" && m.live?.parcel_count === 410000)).toBe(true);
 

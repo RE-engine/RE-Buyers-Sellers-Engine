@@ -1,6 +1,6 @@
 import type { PropertyStatusJurisdiction } from "@/types/api";
 
-export type AdapterIntegrationState = "integrated_v9" | "integrated_v11" | "adapter_ready_v12";
+export type AdapterIntegrationState = "integrated_v9" | "integrated_v11" | "integrated_v12" | "adapter_ready_v13";
 
 export interface JurisdictionAdapterSpec {
   id: string;
@@ -103,6 +103,20 @@ export const JURISDICTION_ADAPTERS: JurisdictionAdapterSpec[] = [
     endpointNote: "V11 integrated: complete multi-decade deed history (`2000–2025`)",
   },
   {
+    id: "il",
+    jurisdictionName: "Illinois Statewide PTAX-203 Declarations (excl. Cook)",
+    stateFips: "17",
+    coverageScope: "101 Illinois counties outside Cook (2015–2025 full history)",
+    sourceProduct: "property_il",
+    deedHistoryMode: "full_history",
+    armsLengthClassification: "source_coded",
+    hasSqftPpsf: false,
+    defaultState: "integrated_v12",
+    storageEstimate: "~32.7 MB raw CSV (~1.52M declarations)",
+    licenseAndPii: "IL Dept. of Revenue PTAX-203 public declarations; no owner names stored",
+    endpointNote: "V12 integrated: starts at each county's e-filing onset (`county_filing_onset`; `available_from=2026-12-08`)",
+  },
+  {
     id: "allegheny",
     jurisdictionName: "Allegheny County, PA Sales & Assessments",
     stateFips: "42",
@@ -181,7 +195,7 @@ export const JURISDICTION_ADAPTERS: JurisdictionAdapterSpec[] = [
     deedHistoryMode: "latest_sale_per_parcel",
     armsLengthClassification: "unclassified_roll",
     hasSqftPpsf: true,
-    defaultState: "adapter_ready_v12",
+    defaultState: "adapter_ready_v13",
     storageEstimate: "~120 MB selective Parquet",
     licenseAndPii: "Philadelphia CARTO CSV/SQL open data; PII excluded",
     endpointNote: "Adapter ready; awaiting backend ingestion & contract verification",

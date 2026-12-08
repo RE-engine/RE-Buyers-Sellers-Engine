@@ -139,6 +139,7 @@ const PRODUCTS: Record<string, string> = {
   property_nj: "New Jersey MOD-IV Tax Lists",
   property_nyc: "NYC DOF Sales & DCP PLUTO",
   property_cook: "Cook County, IL Assessor Sales & Parcels",
+  property_il: "Illinois DOR PTAX-203 Declarations (excl. Cook)",
   property_allegheny: "Allegheny County, PA Sales & Assessments",
   property_ct: "Connecticut OPM Sales (Planning Regions)",
   property_king: "King County, WA Sales & Parcels",
@@ -173,7 +174,7 @@ const SOURCES: Record<string, string> = {
   attom_property: "ATTOM Property & Deeds (Licensed)",
   ml_residential: "ML / Commercial",
   mls_reso: "RESO Web API MLS Feeds (Licensed)",
-  property_records: "Public Recorder / Assessor Rolls (DC, FL, MD, NJ, NYC)",
+  property_records: "Public Recorder / Assessor Rolls (12 Groups)",
   census_new_residential_sales: "Census / HUD Survey of Construction (New Sales)",
   census_new_residential_construction: "Census New Residential Construction",
   census_hvs: "Census Housing Vacancies & Homeownership (CPS/HVS)",
@@ -320,6 +321,7 @@ const FLAG_TEXT: Record<string, string> = {
   commuting_flows: "LODES8 workplace-to-residence commuting flow counts",
   incomplete_town_reporting: "Some Connecticut towns omitted in this year; CT OPM lacks assessor parcel IDs",
   rolling_window_sales_file: "Rolling multi-year sales window (only complete covered years published)",
+  county_filing_onset: "County starts at its property-transfer e-filing onset",
 };
 
 /** Human text for a quality flag; cv:* is shown as reliability elsewhere, vintage_* and counters are dropped. */

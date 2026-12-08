@@ -1179,7 +1179,13 @@ export interface SmallAreaRankingsData {
   rows: SmallAreaRankingRow[];
 }
 
-export type CoverageEvidenceLevel = "transaction_records" | "parcel_roll" | "loan_records" | "published_aggregate";
+export type CoverageEvidenceLevel =
+  | "transaction_records"
+  | "latest_sale_records"
+  | "parcel_roll"
+  | "loan_records"
+  | "published_aggregate"
+  | "modeled_estimate";
 
 export interface CoverageRegistryRow {
   source_id: string;
@@ -1219,12 +1225,29 @@ export interface TransactionCoverageCountyRow {
   county_fips: string;
   state_fips: string;
   jurisdiction_group: string;
+  evidence_level?: CoverageEvidenceLevel;
   history: TransactionHistoryMode | string;
   first_year: number | null;
   last_year: number | null;
   years_published: number;
   latest_year_sales: number | null;
   tract_statistics: boolean;
+  population?: number | null;
+  housing_units?: number | null;
+  hmda_purchase_originations?: number | null;
+}
+
+export interface TransactionCoverageDenominator {
+  period_label: string;
+  period_end: string;
+  counties: number;
+  total: number;
+}
+
+export interface TransactionCoverageMeasureSlice {
+  covered: number;
+  share: number;
+  unmatched?: number;
 }
 
 export interface TransactionCoverageSummary {
@@ -1233,11 +1256,73 @@ export interface TransactionCoverageSummary {
   county_universe: number;
   county_share: number | null;
   by_history: Record<string, number>;
+  by_evidence?: Record<string, number>;
+  denominators?: Record<string, TransactionCoverageDenominator>;
+  coverage?: Record<
+    string,
+    {
+      all: TransactionCoverageMeasureSlice;
+      transaction_records?: TransactionCoverageMeasureSlice;
+      latest_sale_records?: TransactionCoverageMeasureSlice;
+    }
+  >;
 }
 
 export interface TransactionCoverageResponse {
   summary: TransactionCoverageSummary;
   counties: TransactionCoverageCountyRow[];
+}
+
+export interface CoverageJurisdictionSource {
+  source_id?: string | null;
+  name?: string | null;
+  url?: string | null;
+  access?: string | null;
+  commercial_use?: string | null;
+  history_from?: string | number | null;
+  update_frequency?: string | null;
+  cost_usd?: number | null;
+  checked?: string | null;
+  category?: string | null;
+  approved?: boolean | null;
+  terms_url?: string | null;
+  attribution?: string | null;
+  note?: string | null;
+}
+
+export interface CoverageJurisdictionMeasured {
+  counties: number;
+  population_covered: number;
+  population_share: number | null;
+  by_evidence: Record<string, number>;
+}
+
+export interface CoverageJurisdictionRow {
+  state_fips: string;
+  name: string;
+  disclosure: string;
+  disclosure_basis: string;
+  status: string;
+  sources: CoverageJurisdictionSource[];
+  next_action: string | null;
+  measured: CoverageJurisdictionMeasured | null;
+}
+
+export interface CoverageJurisdictionsResponse {
+  checked: string;
+  summary: {
+    status: Record<string, number>;
+    disclosure: Record<string, number>;
+  };
+  states: CoverageJurisdictionRow[];
+  commercial: {
+    vendor?: string;
+    name?: string;
+    cost_usd?: string | number;
+    terms?: string;
+    note?: string;
+    [k: string]: unknown;
+  }[];
 }
 
 export interface CoverageSourceEntry {

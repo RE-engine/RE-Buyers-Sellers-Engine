@@ -15,6 +15,7 @@ import { apiUrl, useApi } from "@/services/api";
 import type {
   Coverage,
   CoverageEvidenceLevel,
+  CoverageJurisdictionsResponse,
   CoverageRegistryRow,
   CoverageSourceEntry,
   DataQualityResponse,
@@ -61,9 +62,20 @@ const ACCESS_LABEL: Record<AccessClassification, string> = {
 
 const EVIDENCE_LABEL: Record<CoverageEvidenceLevel, string> = {
   transaction_records: "Transaction Records (Deed Sales)",
+  latest_sale_records: "Latest-Sale-Only Roll (Property Roll)",
   parcel_roll: "Parcel Roll (Tax Assessments)",
   loan_records: "Loan Records (HMDA)",
   published_aggregate: "Published Aggregate / Index",
+  modeled_estimate: "Modeled Estimate / Index (PEP, FEMA NRI)",
+};
+
+const JURISDICTION_STATUS_LABEL: Record<string, string> = {
+  integrated_statewide: "Integrated (Statewide)",
+  integrated_partial: "Integrated (Partial)",
+  candidate: "Open Candidate",
+  blocked: "Blocked / Terms",
+  nondisclosure: "Non-Disclosure State",
+  not_surveyed: "Not Surveyed",
 };
 
 const HISTORY_MODE_LABEL: Record<string, string> = {
@@ -99,12 +111,16 @@ export default function CoverageCommandCenterPage() {
   const [regQuery, setRegQuery] = useState("");
   const [txGroupFilter, setTxGroupFilter] = useState("");
   const [txHistoryFilter, setTxHistoryFilter] = useState("");
+  const [txEvidenceFilter, setTxEvidenceFilter] = useState("");
+  const [jurStatusFilter, setJurStatusFilter] = useState("");
+  const [jurDisclosureFilter, setJurDisclosureFilter] = useState("");
 
   const health = useApi<Health>(apiUrl("/health"));
   const freshness = useApi<Envelope<FreshnessData>>(apiUrl("/data/freshness", { snapshot_id: sel.snapshot }));
   const quality = useApi<Envelope<DataQualityResponse>>(apiUrl("/data/quality", { snapshot_id: sel.snapshot }));
   const coverageRegistry = useApi<Envelope<CoverageRegistryRow[]>>(apiUrl("/coverage/registry", { snapshot_id: sel.snapshot }));
   const txCoverage = useApi<Envelope<TransactionCoverageResponse>>(apiUrl("/coverage/transactions", { snapshot_id: sel.snapshot }));
+  const jurisdictionCoverage = useApi<Envelope<CoverageJurisdictionsResponse>>(apiUrl("/coverage/jurisdictions", { snapshot_id: sel.snapshot }));
   const coverageSources = useApi<{ data: CoverageSourceEntry[]; notes: string[] }>(apiUrl("/coverage/sources"));
   const smallAreaTypes = useApi<Envelope<SmallAreaTypeInfo[]>>(apiUrl("/small-areas/types", { snapshot_id: sel.snapshot }));
   const parcelsStatus = useApi<Envelope<PropertyStatusResponse>>(apiUrl("/parcels/status", { snapshot_id: sel.snapshot }));
@@ -204,9 +220,23 @@ export default function CoverageCommandCenterPage() {
       txRowsAll.filter((r) => {
         if (txGroupFilter && r.jurisdiction_group !== txGroupFilter) return false;
         if (txHistoryFilter && r.history !== txHistoryFilter) return false;
+        if (txEvidenceFilter && r.evidence_level !== txEvidenceFilter) return false;
         return true;
       }),
-    [txRowsAll, txGroupFilter, txHistoryFilter],
+    [txRowsAll, txGroupFilter, txHistoryFilter, txEvidenceFilter],
+  );
+
+  const jurStatesAll = jurisdictionCoverage.data?.data.states ?? [];
+  const jurStatusOptions = useMemo(() => [...new Set(jurStatesAll.map((s) => s.status))].sort(), [jurStatesAll]);
+  const jurDisclosureOptions = useMemo(() => [...new Set(jurStatesAll.map((s) => s.disclosure))].sort(), [jurStatesAll]);
+  const filteredJurisdictions = useMemo(
+    () =>
+      jurStatesAll.filter((s) => {
+        if (jurStatusFilter && s.status !== jurStatusFilter) return false;
+        if (jurDisclosureFilter && s.disclosure !== jurDisclosureFilter) return false;
+        return true;
+      }),
+    [jurStatesAll, jurStatusFilter, jurDisclosureFilter],
   );
 
   const regGeoOptions = useMemo(() => [...new Set(allRegistry.map((r) => r.geo_type))].sort(), [allRegistry]);
@@ -546,54 +576,58 @@ export default function CoverageCommandCenterPage() {
             </thead>
             <tbody>
               <tr>
-                <td className="font-medium">1. Statewide Parcel Coverage</td>
+                <td className="font-medium">1. Statewide Parcel &amp; Roll Coverage</td>
                 <td className="text-xs">
-                  {integratedJurisdictions.some((j) => ["12", "24", "34"].includes(j.fips ?? ""))
-                    ? `${integratedJurisdictions.filter((j) => ["12", "24", "34"].includes(j.fips ?? "")).length} states integrated (FL, MD, NJ)`
-                    : "Not ingested in active snapshot (requires V9+)"}
+                  {integratedJurisdictions.length > 0
+                    ? `${integratedJurisdictions.length} public groups (${txCoverage.data?.data.summary.counties ?? 0} counties/regions in snapshot)`
+                    : "Not ingested in active snapshot"}
                 </td>
-                <td className="text-xs text-ink-2">16+ standardized state portals verified (MA 2.56M, FL, MD, NJ, CT, VT, NC, MT, TX, UT, etc.)</td>
-                <td className="text-xs text-ink-2">Assessor rolls stay aggregate-only (403 on row search).</td>
+                <td className="text-xs text-ink-2">51-jurisdiction registry in `/coverage/jurisdictions` (FL, IL, MD, NJ, MA, CT, DC, Cook, Allegheny, King, MN, NYC live)</td>
+                <td className="text-xs text-ink-2">Assessor rolls stay aggregate-only (403 on row search); latest-sale-only rolls marked `latest_sale_records`.</td>
               </tr>
               <tr>
                 <td className="font-medium">2. County-Specific Parcel Coverage</td>
                 <td className="text-xs">
                   {propParcelReg
                     ? `${propParcelReg.latest_with_value.toLocaleString()} counties (${propParcelReg.observations_with_value.toLocaleString()} obs)`
-                    : "DC & NYC integrated in V9+ (0 in V8)"}
+                    : "Parcel rolls inactive in this snapshot"}
                 </td>
-                <td className="text-xs text-ink-2">Verified county portals: Cook IL, Philadelphia/Allegheny PA, King WA, SF CA, Twin Cities MN</td>
-                <td className="text-xs text-ink-2">Owner PII stripped prior to download; no nationwide bulk dump.</td>
+                <td className="text-xs text-ink-2">Integrated county rolls (DC, FL, MD, NJ, NYC, Cook, Allegheny, King, MA, MN); CT OPM has no parcel roll</td>
+                <td className="text-xs text-ink-2">Owner PII stripped prior to ingestion; no nationwide bulk commercial dump.</td>
               </tr>
               <tr>
                 <td className="font-medium">3. Actual Recorded Transactions</td>
                 <td className="text-xs">
-                  {propSalesReg
-                    ? `${propSalesReg.latest_with_value.toLocaleString()} counties (DC, FL, MD, NJ, NYC)`
-                    : "0 deed sale counties in active snapshot (HMDA loans + UAD live nationwide)"}
+                  {txCoverage.data?.data.counties
+                    ? `${txCoverage.data.data.counties.filter((c) => c.evidence_level !== "latest_sale_records").length} deed-record counties + ${txCoverage.data.data.counties.filter((c) => c.evidence_level === "latest_sale_records").length} latest-sale counties`
+                    : propSalesReg
+                      ? `${propSalesReg.latest_with_value.toLocaleString()} counties`
+                      : "0 deed sale counties in active snapshot"}
                 </td>
-                <td className="text-xs text-ink-2">12 states/anchors verified with recorded sale price; 12 states non-disclosure (no public deed price)</td>
+                <td className="text-xs text-ink-2">Full 50-state + D.C. disclosure, access, commercial terms &amp; licensing checks below</td>
                 <td className="text-xs text-ink-2">Requires &gt;= 30 single-parcel non-nominal sales before median/quartiles publish.</td>
               </tr>
               <tr>
                 <td className="font-medium">4. Property Assessments</td>
                 <td className="text-xs">
                   {integratedJurisdictions.length > 0
-                    ? `${integratedJurisdictions.map((j) => j.fips).filter(Boolean).join(", ")} roll medians`
+                    ? `${integratedJurisdictions.map((j) => j.group).join(", ")} roll medians`
                     : "0 assessment rolls ingested (ACS owner values & UAD appraisals separate)"}
                 </td>
-                <td className="text-xs text-ink-2">Widely available across state/county GIS (incl. non-disclosure TX, UT, MT)</td>
-                <td className="text-xs text-ink-2">Assessed values &amp; UAD appraisals are NEVER substituted for recorded sale prices.</td>
+                <td className="text-xs text-ink-2">Widely available across state/county GIS (incl. non-disclosure states)</td>
+                <td className="text-xs text-ink-2">Assessed values, UAD appraisals &amp; NMDB values are NEVER substituted for recorded sale prices.</td>
               </tr>
               <tr>
                 <td className="font-medium">5. Historical Sales Depth</td>
                 <td className="text-xs">
-                  {integratedJurisdictions.length > 0
-                    ? "Full (DC/NYC 2000+) · Last covered year (MD/NJ/FL)"
-                    : "No deed history in V8 (HMDA 2018+ & FHFA HPI 1975+)"}
+                  {txCoverage.data?.data.summary.by_history
+                    ? Object.entries(txCoverage.data.data.summary.by_history)
+                        .map(([k, v]) => `${HISTORY_MODE_LABEL[k] ?? k}: ${v}`)
+                        .join(" · ")
+                    : "HMDA 2018+ & FHFA HPI 1975+"}
                 </td>
-                <td className="text-xs text-ink-2">Cook IL (`1971–2026`), DC/NYC (`2000+`), MD/NJ/MA (`last_sale_per_parcel`), Wayback FHFA (`2014–2025`)</td>
-                <td className="text-xs text-ink-2">Single-year rolls (`MD`, `NJ`, `FL`) publish latest covered year only.</td>
+                <td className="text-xs text-ink-2">Full (`dc`, `nyc`, `cook`, `il`, `allegheny`, `ct`), Rolling (`king`), Latest-sale/roll-yr (`fl`, `md`, `nj`, `ma`, `mn`)</td>
+                <td className="text-xs text-ink-2">Latest-sale-only rolls (`latest_sale_records`) publish only latest covered year, never multi-year history.</td>
               </tr>
               <tr>
                 <td className="font-medium">6. Current Housing Listings / DOM</td>
@@ -761,17 +795,35 @@ export default function CoverageCommandCenterPage() {
               disabled={filteredTxRows.length === 0}
               onClick={() => {
                 const csv = buildCsv(
-                  ["county_fips", "state_fips", "jurisdiction_group", "history", "first_year", "last_year", "years_published", "latest_year_sales", "tract_statistics"],
+                  [
+                    "county_fips",
+                    "state_fips",
+                    "jurisdiction_group",
+                    "evidence_level",
+                    "history",
+                    "first_year",
+                    "last_year",
+                    "years_published",
+                    "latest_year_sales",
+                    "tract_statistics",
+                    "population",
+                    "housing_units",
+                    "hmda_purchase_originations",
+                  ],
                   filteredTxRows.map((r) => [
                     r.county_fips,
                     r.state_fips,
                     r.jurisdiction_group,
+                    r.evidence_level ?? "",
                     r.history,
                     r.first_year,
                     r.last_year,
                     r.years_published,
                     r.latest_year_sales,
                     r.tract_statistics,
+                    r.population ?? null,
+                    r.housing_units ?? null,
+                    r.hmda_purchase_originations ?? null,
                   ]),
                   {
                     snapshotId: txCoverage.data?.snapshot_id ?? sel.snapshot,
@@ -788,7 +840,82 @@ export default function CoverageCommandCenterPage() {
         </div>
         <Async state={txCoverage} empty="Transaction coverage table not built in this snapshot (requires transform v11+).">
           {(env) => (
-            <div className="space-y-2">
+            <div className="space-y-3">
+              {env.data.summary.denominators && env.data.summary.coverage && (
+                <div className="grid gap-3 border-b border-line p-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {(() => {
+                    const cAll = env.data.summary.counties;
+                    const cUniv = env.data.summary.county_universe;
+                    const cDeed = env.data.counties.filter((r) => r.evidence_level !== "latest_sale_records").length;
+                    const cLast = env.data.counties.filter((r) => r.evidence_level === "latest_sale_records").length;
+                    return (
+                      <div className="rounded border border-line bg-surface-2 p-2.5 text-xs space-y-1">
+                        <div className="flex items-baseline justify-between gap-1">
+                          <span className="font-semibold text-ink">Aligned U.S. Counties (50+DC)</span>
+                        </div>
+                        <p className="text-base font-semibold tabular text-ink">
+                          {cUniv > 0 ? `${((100 * cAll) / cUniv).toFixed(1)}%` : "—"}{" "}
+                          <span className="text-[11px] font-normal text-ink-2">
+                            ({cAll.toLocaleString()} / {cUniv.toLocaleString()})
+                          </span>
+                        </p>
+                        <div className="text-[11px] text-ink-2 tabular space-y-0.5">
+                          <div>
+                            Deed records (<code>transaction_records</code>):{" "}
+                            <strong className="text-good">{cUniv > 0 ? `${((100 * cDeed) / cUniv).toFixed(1)}%` : cDeed}</strong> ({cDeed})
+                          </div>
+                          <div>
+                            Latest-sale rolls (<code>latest_sale_records</code>):{" "}
+                            <strong className="text-warn">{cUniv > 0 ? `${((100 * cLast) / cUniv).toFixed(1)}%` : cLast}</strong> ({cLast})
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  {(
+                    [
+                      ["population", "Resident Population (PEP)", false],
+                      ["housing_units", "Housing Inventory (ACS 5-Yr Units)", false],
+                      ["hmda_purchase_originations", "Purchase Loans (HMDA Proxy — excl. cash)", true],
+                    ] as const
+                  ).map(([key, title, isProxy]) => {
+                    const den = env.data.summary.denominators?.[key];
+                    const cov = env.data.summary.coverage?.[key];
+                    if (!cov) return null;
+                    return (
+                      <div key={key} className="rounded border border-line bg-surface-2 p-2.5 text-xs space-y-1">
+                        <div className="flex items-baseline justify-between gap-1">
+                          <span className="font-semibold text-ink">{title}</span>
+                          {isProxy && (
+                            <span className="rounded border border-warn/40 bg-warn-soft px-1 text-[10px] text-warn">Proxy</span>
+                          )}
+                        </div>
+                        <p className="text-base font-semibold tabular text-ink">
+                          {(cov.all.share * 100).toFixed(1)}%{" "}
+                          <span className="text-[11px] font-normal text-ink-2">
+                            ({Math.round(cov.all.covered).toLocaleString()} / {Math.round(den?.total ?? 0).toLocaleString()})
+                          </span>
+                        </p>
+                        <div className="text-[11px] text-ink-2 tabular space-y-0.5">
+                          <div>
+                            Deed records (<code>transaction_records</code>):{" "}
+                            <strong className="text-good">
+                              {((cov.transaction_records?.share ?? 0) * 100).toFixed(1)}%
+                            </strong>
+                          </div>
+                          <div>
+                            Latest-sale rolls (<code>latest_sale_records</code>):{" "}
+                            <strong className="text-warn">
+                              {((cov.latest_sale_records?.share ?? 0) * 100).toFixed(1)}%
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2 px-3 py-2 text-xs">
                 <div className="flex flex-wrap gap-3 tabular">
                   <span>
@@ -831,6 +958,16 @@ export default function CoverageCommandCenterPage() {
                       </option>
                     ))}
                   </select>
+                  <select
+                    aria-label="Filter transaction evidence level"
+                    className="control-input py-1 text-xs"
+                    value={txEvidenceFilter}
+                    onChange={(e) => setTxEvidenceFilter(e.target.value)}
+                  >
+                    <option value="">All evidence levels</option>
+                    <option value="transaction_records">Transaction Records (Deeds)</option>
+                    <option value="latest_sale_records">Latest-Sale-Only Rolls</option>
+                  </select>
                 </div>
               </div>
               <VirtualTable
@@ -856,17 +993,24 @@ export default function CoverageCommandCenterPage() {
                   },
                   {
                     key: "history",
-                    header: "History Semantics",
+                    header: "Evidence & History",
                     render: (r) => (
-                      <span
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
-                          r.history === "full"
-                            ? "border-good/50 bg-good-soft text-good"
-                            : "border-warn/50 bg-warn-soft text-warn"
-                        }`}
-                      >
-                        {HISTORY_MODE_LABEL[r.history] ?? r.history}
-                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                            r.evidence_level === "latest_sale_records" || r.history !== "full"
+                              ? "border-warn/50 bg-warn-soft text-warn"
+                              : "border-good/50 bg-good-soft text-good"
+                          }`}
+                        >
+                          {HISTORY_MODE_LABEL[r.history] ?? r.history}
+                        </span>
+                        {r.evidence_level && (
+                          <span className="rounded border border-line bg-surface-2 px-1 py-0.5 font-mono text-[10px] text-ink-2">
+                            {r.evidence_level}
+                          </span>
+                        )}
+                      </div>
                     ),
                   },
                   {
@@ -881,21 +1025,204 @@ export default function CoverageCommandCenterPage() {
                   },
                   {
                     key: "sales",
-                    header: "Latest Yr Sales",
+                    header: "Latest Yr Sales / Loans",
                     className: "num",
                     render: (r) => (
                       <span className="tabular text-xs">
                         {r.latest_year_sales !== null ? r.latest_year_sales.toLocaleString() : "—"}
+                        {r.hmda_purchase_originations !== undefined && r.hmda_purchase_originations !== null && (
+                          <span className="block text-[10px] text-ink-2">HMDA loans: {r.hmda_purchase_originations.toLocaleString()}</span>
+                        )}
                       </span>
                     ),
                   },
                   {
-                    key: "tracts",
-                    header: "Tract Stats",
-                    render: (r) => <span className="text-xs text-ink-2">{r.tract_statistics ? "Published" : "County/region only"}</span>,
+                    key: "pop",
+                    header: "Pop & Units",
+                    className: "num",
+                    render: (r) => (
+                      <span className="tabular text-xs text-ink-2">
+                        {r.population != null ? `${Math.round(r.population).toLocaleString()} pop` : "—"}
+                        {r.housing_units != null && <span className="block text-[10px]">{Math.round(r.housing_units).toLocaleString()} units</span>}
+                      </span>
+                    ),
                   },
                 ]}
               />
+              <div className="px-3 pb-3">
+                <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
+              </div>
+            </div>
+          )}
+        </Async>
+      </section>
+
+      {/* 50-State + D.C. Property Jurisdiction & Licensing Registry (/api/v1/coverage/jurisdictions) */}
+      <section className="panel overflow-hidden" aria-label="50 state and DC property jurisdiction registry">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">50-State &amp; D.C. Property Disclosure &amp; Licensing Registry (<code>/api/v1/coverage/jurisdictions</code>)</h2>
+            <p className="text-[11px] text-ink-2">
+              Checked licensing terms, statutory price-disclosure classification, source history depth, update cadence, and snapshot-measured coverage per state.
+            </p>
+          </div>
+          {jurisdictionCoverage.data && (
+            <button
+              type="button"
+              className="btn-terminal py-1 text-xs"
+              disabled={filteredJurisdictions.length === 0}
+              onClick={() => {
+                const csv = buildCsv(
+                  ["state_fips", "name", "disclosure", "disclosure_basis", "status", "measured_counties", "measured_pop_share", "sources", "next_action"],
+                  filteredJurisdictions.map((s) => [
+                    s.state_fips,
+                    s.name,
+                    s.disclosure,
+                    s.disclosure_basis,
+                    s.status,
+                    s.measured?.counties ?? 0,
+                    s.measured?.population_share ?? null,
+                    s.sources.map((src) => `${src.source_id ?? src.name ?? "?"}:${src.access ?? "?"}`).join("; "),
+                    s.next_action ?? "",
+                  ]),
+                  { snapshotId: jurisdictionCoverage.data?.snapshot_id ?? sel.snapshot, disclaimer: "50_state_jurisdiction_licensing_registry" },
+                );
+                downloadCsv(`jurisdiction-registry-${filteredJurisdictions.length}.csv`, csv);
+              }}
+            >
+              Export States CSV ({filteredJurisdictions.length})
+            </button>
+          )}
+        </div>
+        <Async state={jurisdictionCoverage} empty="Jurisdiction registry unavailable (requires transform v12+).">
+          {(env) => (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2 px-3 py-2 text-xs">
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(env.data.summary.status).map(([st, cnt]) => (
+                    <span key={st} className="rounded border border-line bg-surface px-1.5 py-0.5 text-[11px] tabular">
+                      {JURISDICTION_STATUS_LABEL[st] ?? st}: <strong>{cnt}</strong>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    aria-label="Filter jurisdiction status"
+                    className="control-input py-1 text-xs"
+                    value={jurStatusFilter}
+                    onChange={(e) => setJurStatusFilter(e.target.value)}
+                  >
+                    <option value="">All statuses ({jurStatusOptions.length})</option>
+                    {jurStatusOptions.map((st) => (
+                      <option key={st} value={st}>
+                        {JURISDICTION_STATUS_LABEL[st] ?? st}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filter price disclosure status"
+                    className="control-input py-1 text-xs"
+                    value={jurDisclosureFilter}
+                    onChange={(e) => setJurDisclosureFilter(e.target.value)}
+                  >
+                    <option value="">All disclosure classes</option>
+                    {jurDisclosureOptions.map((d) => (
+                      <option key={d} value={d}>
+                        {d.replaceAll("_", " ")}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <VirtualTable
+                rows={filteredJurisdictions}
+                rowKey={(s) => s.state_fips}
+                maxHeight={420}
+                virtualizeThreshold={55}
+                caption="50 states and District of Columbia property sale disclosure, source licensing, and snapshot coverage"
+                columns={[
+                  {
+                    key: "state",
+                    header: "State / D.C.",
+                    render: (s) => (
+                      <div>
+                        <span className="font-medium text-xs">{s.name}</span>
+                        <span className="block font-mono text-[10px] text-ink-2">
+                          FIPS {s.state_fips} · {s.disclosure} ({s.disclosure_basis})
+                        </span>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "status",
+                    header: "Registry Status",
+                    render: (s) => (
+                      <span
+                        className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                          s.status.startsWith("integrated")
+                            ? "border-good/50 bg-good-soft text-good"
+                            : s.status === "candidate"
+                              ? "border-accent/50 bg-accent-soft text-accent"
+                              : "border-line bg-surface-2 text-ink-2"
+                        }`}
+                      >
+                        {JURISDICTION_STATUS_LABEL[s.status] ?? s.status}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "measured",
+                    header: "Measured in Snapshot",
+                    className: "num",
+                    render: (s) =>
+                      s.measured ? (
+                        <span className="tabular text-xs">
+                          {s.measured.counties} counties
+                          <span className="block text-[10px] text-ink-2">
+                            {s.measured.population_share !== null ? `${(s.measured.population_share * 100).toFixed(1)}% pop` : ""} ·{" "}
+                            {Object.keys(s.measured.by_evidence).join(", ")}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-ink-2">0 integrated</span>
+                      ),
+                  },
+                  {
+                    key: "sources",
+                    header: "Sources, Terms & Cadence",
+                    render: (s) => (
+                      <div className="space-y-1 text-[11px] text-ink-2 max-w-md">
+                        {s.sources.length === 0 ? (
+                          <span>No public statewide feed surveyed</span>
+                        ) : (
+                          s.sources.map((src, i) => (
+                            <div key={`${src.source_id ?? src.name ?? i}`}>
+                              <strong className="text-ink">{src.source_id ?? src.name}</strong>:{" "}
+                              {src.access ?? "checked"} · {src.commercial_use ?? "terms n/a"}
+                              {src.history_from ? ` · from ${src.history_from}` : ""}
+                              {src.update_frequency ? ` · ${src.update_frequency}` : ""}
+                              {src.cost_usd !== undefined && src.cost_usd !== null ? ` · $${src.cost_usd}` : ""}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "next",
+                    header: "Next Action",
+                    render: (s) => <span className="text-xs text-ink-2">{s.next_action ?? "—"}</span>,
+                  },
+                ]}
+              />
+              {env.data.commercial.length > 0 && (
+                <div className="border-t border-line bg-surface-2 px-3 py-2 text-[11px] text-ink-2">
+                  <strong className="text-ink">Commercial bulk options excluded by budget/terms:</strong>{" "}
+                  {env.data.commercial
+                    .map((c) => `${c.vendor ?? c.name ?? "Vendor"} (${c.cost_usd ?? "paid"}, ${c.terms ?? "commercial license"})`)
+                    .join(" · ")}
+                </div>
+              )}
               <div className="px-3 pb-3">
                 <QualityNotice notes={env.notes} attribution={env.attribution} snapshotId={env.snapshot_id} />
               </div>

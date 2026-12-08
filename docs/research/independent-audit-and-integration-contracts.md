@@ -92,3 +92,59 @@ Independent read-only DuckDB & Python checks reconciled raw files under `data/ra
    - **Censoring flags:** Zero `unrecognized_censoring_code` rows across core `observations.parquet` (`2,462` `top_coded`, `381` `bottom_coded`) and `small_area` (`97,060` `top_coded`, `36,817` `bottom_coded`).
    - **Connecticut & Puerto Rico coverage:** Core and small-area tables cleanly retain both CT legacy counties (`09001..09015`) and CT planning regions (`09110..09190`). Puerto Rico (`state_fips='72'`) is covered in `small_area_geographies` (940 ZCTAs, 1,926 tracts, 5,149 block groups, 575 places, 1,878 county subdivisions) and `small_area_relationships` (957 ZCTA-to-county, 1,460 tract-to-tract).
    - **Historical `available_from` audit:** `property_fl` carries `available_from = 2026-12-03` (`476` rows), whereas `property_dc` (372), `property_md` (300), `property_nj` (242), and `property_nyc` (370) carry `available_from = NULL`, and `fhfa_hpi` master (`96,258` rows) + `fhfa_hpi_tract`/`fhfa_hpi_zip3` releases also carry `available_from = NULL`. Frontend `/parcels/` and `/transactions/` now surface explicit `as_of` limitation notices alongside existing `/zcta/`, `/tracts/`, `/explore/`, and `/reports/` disclosures.
+
+
+---
+
+## V12 Independent Verification, CT Collision Audit & Coverage Contracts (`5e94931` / `snap-8b62cf97eecf1956`)
+
+- **Pinned Backend Revision:** `alex/nationwide-backend` commit `5e94931`
+- **Pinned Snapshot:** `snap-8b62cf97eecf1956` (`v12/`, `transform_version: 12`, `built_at: 2026-12-08T00:14:39.639448+00:00`)
+
+### 1. Illinois Statewide PTAX-203 Declarations Reconciliation (`il`)
+
+- **Raw Source Artifact:** `il_ptax_declarations/il_ptax_declarations_2026-12/f5e1...csv.gz` (`32.68 MB`, `1,518,030` declarations; statewide excluding Cook County, `101` counties covered).
+- **V12 `property_sales.parquet` (`grp='il'`) Disposition Breakdown:**
+  - Usable transactions: `1,166,497` (`1,026,754` residential)
+  - Excluded non-market: `196,279`
+  - Excluded multi-parcel: `130,821`
+  - Excluded nominal price: `10,858`
+  - Excluded missing price: `4,799`
+- **Representative County Reconciliation (2025 Residential Single-Parcel `>=$1k`):**
+  - **DuPage County (`17043`):** Raw CSV contains `143,428` total rows (`12,804` in `2025`, `11,881` residential `line_8_current_use='B'`, `11,520` single-parcel `>=$1k`). V12 usable residential = `10,906` (+ `539` non-market, `422` multi-parcel, `1` missing price), median sale price **`$406,955.0`**.
+  - **Lake County (`17097`):** `8,470` usable residential transactions in `2025`, median sale price **`$381,500.0`**.
+  - **Flags & Availability:** `['available_from_retrieval', 'county_filing_onset', 'records_not_redistributed']`, `available_from: 2026-12-08`.
+
+### 2. Connecticut Synthetic `parcel_id` Collision Audit (`ct_opm_sales`)
+
+- **Implementation Inspected:** `pipelines/property/sources.py:565` (`"parcel_id": f"{ly}-{serial}", "transaction_id": f"{town}|{ly}|{serial}"`) and `pipelines/property/build.py:203-207`.
+- **Measured Collision Profile in V12 (`1,188,996` CT rows):**
+  - Unique `transaction_id`: `1,188,996` (`0` duplicates).
+  - Unique `parcel_id`: `111,868` (`0` blank).
+  - Because OPM `serialnumber` restarts per town per list year (`40001..`), omitting `town` from synthetic `parcel_id` causes `parcel_id` to collide across up to **`150` towns statewide** (e.g., `'2004-40024'`: `150` towns; `'2004-40017'`: `149` towns) and creates **`202,367` distinct `(county_fips, parcel_id)` intra-planning-region collision pairs** (up to `33` towns sharing a single `(county_fips, parcel_id)` such as `('09110', '2004-40017')`).
+- **Impact Assessment & Mitigation:**
+  - `pipelines/property/build.py:203` `d2` deduplicates partitioned by `(county_fips, jurisdiction, parcel_id, sale_date, sale_price)` where `jurisdiction = "ct_town_" + town`, preventing cross-town false deduplication in transaction counts; `docs/nationwide/ct-dedup-audit.md` (`5d89078`) bounds residual intra-town multi-parcel undercounting (`<= 2.5%` upper bound / `~0.2%` plausible / `<= 1%` median delta).
+  - **Confirmed Backend Defect for Downstream Indexing:** Any future parcel-level join or index keyed by `(county_fips, parcel_id)` instead of `transaction_id` will conflate up to `33` unrelated properties. Backend should prefix town (`f"{town}|{ly}-{serial}"`) or set `parcel_id = null` for town-scoped list-year serials.
+
+### 3. Retrieval-Date `available_from`, Coverage Denominators & Jurisdiction Registry
+
+- **Strict Historical `as_of` Filtering (`county/17043/profile`):**
+  - `as_of=2026-12-06` (`45.9 ms`): excludes `fema_nri` (`available_from = 2026-12-07`) and `property_records` (`2026-12-08`).
+  - `as_of=2026-12-08` (`28.1 ms`): includes both `fema_nri` and `property_records`.
+- **`/api/v1/coverage/transactions` (`41.5 ms`, `80.8 KiB`):**
+  - `252 / 3,144` aligned counties (`8.02%`), partitioned explicitly by `evidence_level` (`transaction_records: 186`, `latest_sale_records: 66`) and `by_history` (`full: 118`, `last_sale_per_parcel: 66`, `roll_year_sales_file: 67`, `rolling_window: 1`).
+  - Nationwide denominators: resident population `341,784,857`, housing units `143,775,355`, HMDA home-purchase loan originations proxy (`661,577 / 3,039,681` = `21.76%`, explicitly labeled as financed-purchase proxy excluding all-cash sales).
+- **`/api/v1/coverage/jurisdictions` (`41.3 ms`, `22.4 KiB`):**
+  - All `51` jurisdictions (50 states + DC): `status` (`integrated_statewide: 7`, `integrated_partial: 4`, `candidate: 5`, `blocked: 2`, `nondisclosure: 11`, `not_surveyed: 22`) and `disclosure` (`full: 39`, `nondisclosure: 11`, `partial: 1`), exposing licensing/redistribution status, evidence level, historical depth, cadence, and commercial cost exclusions.
+
+### 4. Baseline Endpoint Latency Sample (`snap-8b62cf97eecf1956`, Local Loopback)
+
+- `/api/v1/health`: `227.8 ms`
+- `/api/v1/coverage/transactions`: `41.5 ms` (`80.8 KiB`)
+- `/api/v1/coverage/jurisdictions`: `41.3 ms` (`22.4 KiB`)
+- `/api/v1/parcels/status`: `473.4 ms` (`92.3 KiB`)
+- `/api/v1/parcels/transactions/summary?county=17043`: `28.0 ms`
+- `/api/v1/small-areas/geographies/county/17043/profile?as_of=2026-12-06`: `45.9 ms`
+- `/api/v1/small-areas/geographies/county/17043/profile?as_of=2026-12-08`: `28.1 ms`
+- `/api/v1/small-areas/boundaries/county`: `7.1 ms` (`1479.0 KiB`)
+- `/api/v1/small-areas/geographies` (map county ACS): `132.0 ms` (`150.9 KiB`)

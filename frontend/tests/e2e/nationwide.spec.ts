@@ -81,7 +81,7 @@ test.describe("Nationwide platform workflows across diverse U.S. regions", () =>
 
     await page.goto("/parcels/");
     await expect(page.getByText(/Owner names, mailing addresses, phone numbers/i)).toBeVisible();
-    await expect(page.getByText(/Authorized Parcel Rolls Active \(11 Jurisdictions\)/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Authorized Parcel Rolls Active \(12 Jurisdictions\)/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Connecticut OPM Sales Limitation: No Persistent Parcel ID/i)).toBeVisible();
 
     await page.goto("/explore/?geo=region:3&tab=housing");
@@ -118,10 +118,24 @@ test.describe("Nationwide platform workflows across diverse U.S. regions", () =>
     await expect(page.getByText(/Recorded Deed Summary Active/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/NMDB\/CFPB 5%-sampled mortgage figures/i).first()).toBeVisible();
 
+    // V12 Illinois statewide PTAX-203 (excl. Cook) + strict retrieval-date as_of verification
+    await page.goto("/transactions/?geo=county:17043");
+    await expect(page.getByText(/Recorded Deed Summary Active/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("$406,955").first()).toBeVisible();
+
+    await page.goto("/explore/?geo=county:17043&tab=housing&as_of=2026-12-08");
+    await expect(page.getByRole("heading", { name: /FEMA National Risk Index/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("$406,955").first()).toBeVisible();
+
     await page.goto("/coverage/");
     await expect(page.getByRole("heading", { name: /Transaction-Level Recorded Sales Coverage/i })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/Full Deed History:/i)).toBeVisible();
-    await expect(page.getByText(/Latest-Sale-Only Roll:/i)).toBeVisible();
+    await expect(page.getByText(/Aligned U\.S\. Counties/i)).toBeVisible();
+    await expect(page.getByText(/Resident Population \(PEP\)/i)).toBeVisible();
+    await expect(page.getByText(/Housing Inventory \(ACS 5-Yr Units\)/i)).toBeVisible();
+    await expect(page.getByText(/Purchase Loans \(HMDA Proxy/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /50-State & D\.C\. Property Disclosure & Licensing Registry/i })).toBeVisible();
+    await expect(page.getByText(/Full Deed History:/i).first()).toBeVisible();
+    await expect(page.getByText(/Latest-Sale-Only Roll:/i).first()).toBeVisible();
   });
 
   test("V10/V11 overview, explore housing, and coverage maintain zero 320px horizontal overflow", async ({ page }) => {
