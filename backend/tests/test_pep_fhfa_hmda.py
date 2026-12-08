@@ -93,7 +93,7 @@ def test_hmda_filters_medians_and_metro(tmp_path, mk):
     assert q("hmda_median_loan_amount", "metro", "99999")[0] == 305000.0
     assert one(con, "SELECT value FROM observations WHERE metric_code='hmda_applicant_age_distribution' AND geo_id='48001' AND category='35-44' AND period_label='2023'") == (2.0,)
     g, flags = one(con, "SELECT value, quality_flags FROM observations WHERE metric_code='hmda_purchase_origination_growth' AND geo_id='48001'")
-    assert g == pytest.approx(50.0) and flags == []
+    assert g == pytest.approx(50.0) and flags == ["first_published_calendar"]  # hmda_2023 is in configs/release_calendar.yaml
     # metro 2022 lacks member 48003: no metro row rather than a partial sum
     assert one(con, "SELECT count(*) FROM observations WHERE geo_type='metro' AND period_label='2022'") == (0,)
     # protected characteristics never reach outputs

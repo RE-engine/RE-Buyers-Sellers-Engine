@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # Bump a stage's version when its code or output changes; the key changes and the stage is recomputed.
-STAGE_VERSIONS = {"small_area": "8", "property": "4", "lodes": "3"}
+STAGE_VERSIONS = {"small_area": "8", "property": "5", "lodes": "3"}
 STAGE_SOURCES = {
     "small_area": lambda m: m.source_id in {"acs", "fhfa_hpi", "fhfa_uad", "building_permits", "geography"},
     "property": lambda m: str(m.attributes.get("kind") or "").startswith("property_"),

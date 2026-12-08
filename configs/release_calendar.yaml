@@ -1,0 +1,33 @@
+# Verified original publication dates of releases whose held files carry only a later date (a re-posted archive's
+# Last-Modified, or a current re-download). Used for first_available_from only ("when this release's values were
+# first public"); available_from stays the strict date of the held bytes. Only dates read in a publisher's own
+# announcement are listed: a release missing here keeps its strict date. precision: day, or month (then the last
+# day of the month is used, which can only be late, never early).
+schema_version: 1
+checked: "2026-12-07"
+releases:
+  # Census Bureau county population totals (Vintage V): press releases on census.gov.
+  - {source_id: population_estimates, release_id: pep_v2021, first_published: "2022-03-24", precision: day,
+     evidence: "https://www.census.gov/newsroom/press-releases/2022/population-estimates-counties-decrease.html"}
+  - {source_id: population_estimates, release_id: pep_v2022, first_published: "2023-03-30", precision: day,
+     evidence: "https://www.census.gov/newsroom/press-releases/2023/population-estimates-counties.html"}
+  - {source_id: population_estimates, release_id: pep_v2023, first_published: "2024-03-14", precision: day,
+     evidence: "https://www.census.gov/newsroom/press-releases/2024/population-estimates-more-counties-population-gains-2023.html"}
+  - {source_id: population_estimates, release_id: pep_v2024, first_published: "2025-03-31", precision: month,
+     evidence: "https://www.census.gov/newsroom/press-kits/2025/population-estimates-components-change-counties-metro-micro-puerto-rico.html"}
+  - {source_id: population_estimates, release_id: pep_v2025, first_published: "2026-03-26", precision: day,
+     evidence: "https://www.census.gov/newsroom/press-kits/2026/counties-metro-micro-population-estimates.html"}
+  # HMDA: the year's Snapshot National Loan-Level Dataset (FFIEC announcements). The held file may be a later
+  # dataset of the same year (one-year or three-year), so values can be revisions of the first publication.
+  - {source_id: hmda, release_id: hmda_2020, first_published: "2021-06-17", precision: day,
+     evidence: "https://www.consumerfinance.gov/archive/newsroom/ffiec-announces-availability-of-2020-data-on-mortgage-lending/"}
+  - {source_id: hmda, release_id: hmda_2021, first_published: "2022-06-16", precision: day,
+     evidence: "https://www.consumerfinance.gov/archive/newsroom/ffiec-announces-availability-of-2021-data-on-mortgage-lending/"}
+  - {source_id: hmda, release_id: hmda_2022, first_published: "2023-06-29", precision: day,
+     evidence: "https://www.ffiec.gov/news/press-releases/2023/pr-06-29"}
+  - {source_id: hmda, release_id: hmda_2023, first_published: "2024-07-11", precision: day,
+     evidence: "https://www.consumerfinance.gov/archive/newsroom/ffiec-publishes-2023-data-on-mortgage-lending/"}
+  - {source_id: hmda, release_id: hmda_2024_one_year, first_published: "2025-07-07", precision: day,
+     evidence: "https://www.ffiec.gov/news/press-releases/2025/an-07-07"}
+  - {source_id: hmda, release_id: hmda_2025, first_published: "2026-06-23", precision: day,
+     evidence: "https://www.ffiec.gov/news/press-releases/2026/an-06-23"}

@@ -1,5 +1,6 @@
 """Processed observation rows: streamed to TSV by transforms, loaded and checked in DuckDB, written to Parquet."""
 import csv
+import functools
 import gzip
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -94,6 +95,24 @@ def _fmt(v) -> str:
     return s
 
 
+CALENDAR = Path(__file__).resolve().parents[2] / "configs" / "release_calendar.yaml"
+
+
+@functools.cache
+def release_calendar(path: Path = CALENDAR) -> dict[tuple[str, str], date]:
+    """(source_id, release_id) -> verified original publication date (configs/release_calendar.yaml); a month-precision
+    date is the month's last day."""
+    import calendar as cal
+    import yaml
+    out = {}
+    for e in yaml.safe_load(path.read_text())["releases"]:
+        d = date.fromisoformat(e["first_published"])
+        if e.get("precision") == "month":
+            d = d.replace(day=cal.monthrange(d.year, d.month)[1])
+        out[(e["source_id"], e["release_id"])] = d
+    return out
+
+
 class ObservationWriter:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -115,11 +134,21 @@ class ObservationWriter:
             raise ValueError(f"{metric_code}: value with missing_reason")
         if value is not None and value != value:  # NaN must never stand in for missing
             raise ValueError(f"{metric_code}: NaN value")
-        all_flags = sorted(set(prov.flags + (flags or [])))
+        avail = available_from or prov.available_from
+        extra = list(flags or [])
+        if first_available_from is None and (cal := release_calendar().get((prov.source_id, prov.release_id))):
+            first_available_from = cal
+            extra.append("first_published_calendar")
+        # A period cannot first appear after the held revision was already public: an estimated first-release date
+        # (period end + a typical lag) later than the verified availability of the held bytes is capped at it.
+        if first_available_from and avail and first_available_from > avail:
+            first_available_from = avail
+            extra.append("first_available_capped")
+        all_flags = sorted(set(prov.flags + extra))
         self._w.writerow([_fmt(x) for x in (
             geo_type, geo_id, geo_vintage, metric_code, category, period_start, period_end, period_label,
             None if value is None else float(value), None if moe is None else float(moe), unit, prov.source_id,
-            prov.release_id, prov.product, prov.published_at, available_from or prov.available_from,
+            prov.release_id, prov.product, prov.published_at, avail,
             first_available_from, prov.retrieved_at, observation_type, ";".join(all_flags), missing_reason, prov.lineage,
             "row_release_date" if available_from else prov.availability_basis,
         )])
