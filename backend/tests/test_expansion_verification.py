@@ -76,3 +76,19 @@ def test_review_queue_keeps_every_event_pending_until_an_analyst_reviews_it():
     assert len({r["event_id"] for r in rows}) == len(rows)
     assert [r["priority"] for r in rows] == sorted(r["priority"] for r in rows)
     assert all(r["checks_required"] for r in rows)
+
+
+def test_calendar_hac_weights_overlapping_windows():
+    import math
+
+    from backend.app.intelligence.expansion import _calendar_hac
+    far = [{"t0": 10 * i, "abnormal": a} for i, a in enumerate([0.01, -0.02, 0.03, 0.00, 0.02, -0.01])]
+    m = sum(r["abnormal"] for r in far) / len(far)
+    se, p = _calendar_hac(far, m, post=4, n_clusters=6)
+    # windows that do not overlap are treated as independent: Var = sum e^2 / n^2
+    assert math.isclose(se, math.sqrt(sum((r["abnormal"] - m) ** 2 for r in far)) / len(far))
+    near = [{"t0": i, "abnormal": r["abnormal"]} for i, r in enumerate(sorted(far, key=lambda r: r["abnormal"]))]
+    se_near, _ = _calendar_hac(near, m, post=4, n_clusters=6)
+    assert se_near > se  # adjacent, positively correlated residuals widen the interval
+    assert _calendar_hac(far[:3], m, post=4, n_clusters=3) == (None, None)
+    assert 0 <= p <= 1

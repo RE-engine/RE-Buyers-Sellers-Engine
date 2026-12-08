@@ -254,6 +254,27 @@ def _pre_feature_vector(y: np.ndarray, base: int, pre: int, cov: np.ndarray | No
     return np.asarray(feats, dtype=float)
 
 
+def _calendar_hac(per_event: list[dict[str, Any]], mean_ab: float, post: int, n_clusters: int) -> tuple[float | None, float | None]:
+    """Variance of the mean abnormal change allowing correlation between events whose outcome windows overlap.
+
+    Clustering by exact event period treats events one period apart as independent although their post windows share
+    post - 1 of post increments. Here Var(mean) = sum_ij w(|t_i - t_j|) e_i e_j / n^2 with Bartlett weights
+    w(d) = max(0, 1 - d / post): the share of overlapping increments, which is the correlation of two overlapping sums of
+    independent increments. The triangular kernel is positive definite on irregular times, so the variance is >= 0.
+    Diagnostic only: inference stays with the placebo p-value; df = calendar clusters - 1 as for the cluster SE.
+    """
+    if n_clusters < 5 or post < 1:
+        return None, None
+    t = np.array([float(row["t0"]) for row in per_event])
+    e = np.array([float(row["abnormal"]) for row in per_event]) - mean_ab
+    w = np.clip(1.0 - np.abs(t[:, None] - t[None, :]) / post, 0.0, None)
+    var = float(e @ w @ e) / len(e) ** 2
+    se = math.sqrt(max(var, 0.0))
+    if se <= 1e-12:
+        return se, 1.0
+    return se, float(2 * t_sf(abs(mean_ab / se), n_clusters - 1))
+
+
 def _evaluate_predictive_usefulness(per_event: list[dict[str, Any]], post: int) -> dict[str, Any]:
     """Chronological leave-future-out test of whether historical abnormal shift improves post-period prediction.
 
@@ -496,6 +517,8 @@ def advanced_event_study(
         else:
             cal_p = 1.0
 
+    hac_se, hac_p = _calendar_hac(per_event, mean_ab, post, n_cal_clusters)
+
     if n_ev > 1:
         loo_means = [float(np.delete(abs_arr, i).mean()) for i in range(n_ev)]
         loo_range = [round(min(loo_means), 6), round(max(loo_means), 6)]
@@ -525,6 +548,8 @@ def advanced_event_study(
         warnings.append(f"pre-trend imbalance detected (p={pre_p_val:.3f}): parallel trends assumption is strained")
     if cal_p is not None and p_val < 0.10 and cal_p >= 0.10:
         warnings.append(f"calendar-clustered SE attenuates significance (cluster p={cal_p:.3f}): cross-sectional correlation across event cohorts")
+    if hac_p is not None and p_val < 0.10 and hac_p >= 0.10:
+        warnings.append(f"overlapping-window calendar HAC SE attenuates significance (HAC p={hac_p:.3f})")
     warnings.append("association only: event locations are chosen, not randomly assigned")
     warnings.append("research only: owner decisions D1-D5 remain open")
 
@@ -544,6 +569,8 @@ def advanced_event_study(
         "calendar_clustered_se": round(cal_se, 6) if cal_se is not None else None,
         "calendar_clustered_p_value": round(cal_p, 4) if cal_p is not None else None,
         "calendar_clusters": n_cal_clusters,
+        "calendar_hac_se": round(hac_se, 6) if hac_se is not None else None,
+        "calendar_hac_p_value": round(hac_p, 4) if hac_p is not None else None,
         "contaminated_controls_filtered": contaminated_controls_filtered,
         "mean_pre_gap": round(mean_pre, 6),
         "pre_trend_p_value": round(pre_p_val, 4),
