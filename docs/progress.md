@@ -44,7 +44,13 @@ None of these is a pipeline defect. The ACS 1-year 65,000-population threshold i
 
 The membership parser now streams the 648 MB CSV member instead of loading it. An approved directory release sets each district's unified, elementary or secondary type from its grade span in the build.
 
-GRF24 dry run: 27,655 links in 0.6 s with 190 MB peak, 13,362 districts in 3,235 counties, every district's land shares summing to 1. NCES serves files slowly (about 12 minutes for 60 MB).
+Dry runs on the real files, outside the snapshot:
+
+- GRF24: 27,655 links in 0.6 s with 190 MB peak, 13,362 districts in 3,235 counties, every district's land shares summing to 1.
+- CCD directory: 19,637 districts in 0.4 s (13,717 unified, 4,373 elementary, 1,547 secondary).
+- CCD membership: 18,546 districts and 49.7M students in 15.6 s with 154 MB peak. 39 districts are suppressed by NCES, and all of them are in the directory. Austin ISD has 72,830 students.
+
+The GRF24 and both CCD archives are pinned by sha256. NCES serves files slowly (about 12 minutes for 60 MB).
 
 **Frontend review.** The 10 key pages were screenshotted at 1440×900 and 390×844, with no horizontal overflow. The console errors were expected 403 (research gate) and 404 (no series) responses, which the pages handle. Fixes:
 

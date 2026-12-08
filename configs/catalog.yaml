@@ -266,7 +266,8 @@ school_districts:
   # Pinned 2026-12-08 (HEAD, ZIP central directory by HTTP range; links from the EDGE relationship-file page and the
   # CCD file API /ccd/datatables/api/File/0/0/38/7/0/0). Each ZIP also holds a .sas7bdat copy, which is not read.
   # sha256 is recorded where the file was downloaded and parsed in a dry run outside the snapshot (GRF24: 0.6 s,
-  # 190 MB peak, 13,362 districts in 3,235 counties, every district's land shares summing to 1). Nothing is fetched
+  # 190 MB peak, 13,362 districts in 3,235 counties, every district's land shares summing to 1; CCD 029: 19,637 LEAs in 0.4 s; CCD 052 streamed: 18,546 districts,
+  # 49.7M students, 39 suppressed, 15.6 s, 154 MB peak). Nothing is fetched
   # while approved is false. NCES serves these slowly (about 12 minutes for 60 MB on 2026-12-08).
   releases:
     - {release_id: grf_county_2024, kind: edge_grf_county, vintage: sd2024, url: "https://nces.ed.gov/programs/edge/data/GRF24.zip",
@@ -274,9 +275,11 @@ school_districts:
     - {release_id: grf_county_2025, kind: edge_grf_county, vintage: sd2025, url: "https://nces.ed.gov/programs/edge/data/GRF25.zip",
        member: GRF25/grf25_lea_county.xlsx}
     - {release_id: ccd_lea_029_2324, kind: ccd_directory, school_year: "2023-2024",
-       url: "https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2324_w_1a_073124.zip", member: ccd_lea_029_2324_w_1a_073124.csv}
+       url: "https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2324_w_1a_073124.zip", member: ccd_lea_029_2324_w_1a_073124.csv,
+       sha256: f6b87458dbffc68bf94ac2633f8b4b6dcaa68171912aed77d828d18e5581d6e8}
     - {release_id: ccd_lea_052_2324, kind: ccd_membership, school_year: "2023-2024",
-       url: "https://nces.ed.gov/ccd/Data/zip/ccd_lea_052_2324_l_1a_073124.zip", member: ccd_lea_052_2324_l_1a_073124.csv}
+       url: "https://nces.ed.gov/ccd/Data/zip/ccd_lea_052_2324_l_1a_073124.zip", member: ccd_lea_052_2324_l_1a_073124.csv,
+       sha256: 17295c0147bafb251d0d5382c252303f1757111c3ce03a1c018e0b4d195a79c5}
 
 building_permits:
   # Census Building Permits Survey, annual county files. Census open data (public domain). Release dates are not on
