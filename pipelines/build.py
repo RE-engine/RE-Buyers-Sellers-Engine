@@ -40,7 +40,7 @@ from pipelines.realtor import inventory
 from pipelines import coverage, small_area, stages
 from pipelines.property import adapters as property_adapters, build as property_build
 
-TRANSFORM_VERSION = "13"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
+TRANSFORM_VERSION = "14"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS, Realtor.com; 4: monthly BPS, quarterly QCEW;
 # 5: CV reliability flags on derived ACS rates and ratios; 6: small-area store (pipelines/small_area.py), new ACS housing
 # tables, FHFA ZIP and tract indexes, Gazetteer and relationship files, coverage registry; 7: FHFA UAD, BPS permit
 # offices, coverage registry keyed by product (ACS 1-year and 5-year apart); 8: permit offices' county in geographies;
@@ -50,6 +50,7 @@ TRANSFORM_VERSION = "13"  # 2: FHFA division-derived metros; 3: BPS, QCEW, PMMS,
 # LODES commuting flows; coverage evidence levels and transaction_coverage.parquet
 # 12: latest_sale_records and modeled_estimate evidence levels; aligned coverage denominators (coverage_denominators.parquet)
 # 13: first_available_from capped at verified availability; property dedup keeps shared instruments (multi-parcel); Adams County CO
+# 14: Connecticut parcel_id null (no assessor id in the source); spec quality flags; complete_years_only (source_data_ends); Sarpy County NE
 ROOT = Path(__file__).resolve().parents[1]
 
 

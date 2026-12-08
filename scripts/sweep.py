@@ -188,7 +188,8 @@ def v13_requests(has_panel: bool) -> list[tuple[str, dict]]:
            ("/coverage/transactions", {"state": "08"}), ("/transactions/summary", {"geo_type": "county", "geo_id": "08001"})]
     if has_panel:
         out += [("/features/panel", {"geo_id": "08001"}), ("/features/panel", {"geo_id": "48201", "as_of": "2022-06-30"}),
-                ("/features/panel", {"geo_id": "17031", "feature": "employment_change"}), ("/features/backtest", {})]
+                ("/features/panel", {"geo_id": "17031", "feature": "employment_change"}), ("/features/backtest", {}), ("/features/schema", {}),
+                ("/features/panel", {"geo_id": "08001", "feature": "recorded_sales_change"})]
     return out
 
 

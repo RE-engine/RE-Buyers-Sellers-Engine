@@ -48,6 +48,7 @@ GROUPS = {  # jurisdiction group -> (kinds, whole-state FIPS or None)
     "ct": (("property_ct_sales",), "09"),
     "il": (("property_il_ptax",), None),  # declarative (parse: in configs/property_sources.yaml); Cook stays with the Assessor
     "co_adams": (("property_co_adams_sales", "property_co_adams_values"), None),  # declarative, with a lookup join
+    "ne_sarpy": (("property_ne_sarpy_sales",), None),  # declarative; latest sale per parcel, layer no longer updated
 }
 # Counties that joined an electronic filing system at different times (Illinois MyDec): a county's years start at its
 # onset, the first year whose usable residential sales reach ONSET_RATIO of the median of that and every later year.
@@ -207,7 +208,7 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
             -- across parcels are one instrument on several parcels: kept and typed multi-parcel below, never collapsed
             -- into one row that would carry the whole price.
             d1 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, transaction_id, parcel_id ORDER BY sale_date, sale_price) AS r1 FROM t),
-            d2 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, jurisdiction, parcel_id, sale_date, sale_price
+            d2 AS (SELECT *, row_number() OVER (PARTITION BY county_fips, jurisdiction, coalesce(parcel_id, transaction_id), sale_date, sale_price
                                                 ORDER BY transaction_id) AS r2 FROM d1 WHERE r1 = 1),
             -- one price on several parcels in one recorded instrument (or, without an instrument id, on one date)
             m AS (SELECT *, count(*) OVER (PARTITION BY county_fips, jurisdiction, coalesce(instrument, CAST(sale_date AS VARCHAR)),
@@ -268,7 +269,9 @@ def build(manifests, data_dir: Path, out: Path, scratch: Path) -> dict:
         con.execute(f"COPY s TO {path_literal(out / 'property_sales.parquet')} (FORMAT parquet, COMPRESSION zstd)")
         con.execute(f"COPY p TO {path_literal(out / 'property_parcels.parquet')} (FORMAT parquet, COMPRESSION zstd)")
         onset_groups = {g for g, ms in groups.items() if any((specs.get(m.source_id) or {}).get("onset") == "county" for m in ms)}
-        stats = _statistics(con, groups, vintage, onset_groups)
+        spec_flags = {g: sorted({f for m in ms for f in (specs.get(m.source_id) or {}).get("quality_flags") or []}) for g, ms in groups.items()}
+        ended = {g for g, ms in groups.items() if any((specs.get(m.source_id) or {}).get("complete_years_only") for m in ms)}
+        stats = _statistics(con, groups, vintage, onset_groups, spec_flags, ended)
     finally:
         con.close()
         for f in ("property.duckdb", "sales.tsv.gz", "parcels.tsv.gz"):
@@ -315,7 +318,8 @@ def _onsets(con, g: str, years: tuple[int, int]) -> dict[str, int]:
                     years[1] + 1) for c, n in by.items()}
 
 
-def _statistics(con, groups: dict, vintage: dict, onset_groups: frozenset | set = frozenset()) -> list[dict]:
+def _statistics(con, groups: dict, vintage: dict, onset_groups: frozenset | set = frozenset(), spec_flags: dict | None = None,
+                ended_groups: set | None = None) -> list[dict]:
     """State, county and tract statistics for each published (group, year)."""
     rows = []
     q_list = list(QUANTILES.values())
@@ -323,7 +327,13 @@ def _statistics(con, groups: dict, vintage: dict, onset_groups: frozenset | set 
         state = GROUPS[g][1]
         last_year = int(vintage[g][:4]) - 1  # the retrieval year is incomplete
         hist = con.execute("SELECT any_value(history) FROM s WHERE grp = ?", [g]).fetchone()[0]
-        base_flags = flags = HISTORY_FLAGS[hist]
+        base_flags = flags = HISTORY_FLAGS[hist] + list((spec_flags or {}).get(g) or [])
+        # A source that stopped updating (spec complete_years_only): a year counts only if the source has a usable sale
+        # in its December or later. Opt-in, because a current source can simply have had no recent sale.
+        last = con.execute("SELECT max(sale_date) FROM s WHERE grp = ? AND status = 'usable'", [g]).fetchone()[0]
+        if last and g in (ended_groups or set()) and (last.year if last.month == 12 else last.year - 1) < last_year:
+            last_year = last.year if last.month == 12 else last.year - 1
+            base_flags = flags = flags + ["source_data_ends"]
         if hist != "full":
             # A roll lags the recorder: its latest year can be nearly empty (New Jersey's 2026 composite holds deeds
             # through 2024). Publish the latest complete year with at least COVERAGE_RATIO of the prior year's sales.

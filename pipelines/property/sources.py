@@ -561,8 +561,10 @@ def ct_sales(path: Path):
         transfer = "unknown" if code is None or code in CT_ASSESSMENT_ONLY or code == CT_TWO_TOWNS else "non_market"
         rtype = (r["residentialtype"] or "").strip()
         ptype = (r["propertytype"] or "").strip()
+        # OPM's file has no assessor parcel id: parcel_id stays null (a list-year serial number identifies the sale
+        # record, not the property), so no repeat-sale link or parcel join can be made from it.
         yield {"county_fips": county, "jurisdiction": "ct_town_" + town.lower().replace(" ", "_"),
-               "parcel_id": f"{ly}-{serial}", "transaction_id": f"{town}|{ly}|{serial}", "sale_date": sale,
+               "parcel_id": None, "transaction_id": f"{town}|{ly}|{serial}", "sale_date": sale,
                "sale_price": _num(r["saleamount"]), "transfer_type": transfer,
                "source_code": (r["nonusecode"] or "").strip() or None, "residential": rtype in CT_HOMES,
                "property_type": rtype or ptype or None, "building_area_sqft": None, "tract": None, "zip": None,

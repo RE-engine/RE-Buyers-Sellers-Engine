@@ -52,3 +52,40 @@ def test_revision_is_used_only_after_it_became_known():
 
 def test_quarter_ends():
     assert P.quarter_ends(date(2015, 3, 31), date(2015, 12, 30)) == [date(2015, 3, 31), date(2015, 6, 30), date(2015, 9, 30)]
+
+
+def test_export_reasons_validation_and_drift(tmp_path):
+    rows = []
+    for g in ("01001", "01003"):
+        for y in (2022, 2023):
+            for q in (1, 2, 3, 4):
+                pe = _q(y, q)
+                rows.append(("county", g, "qcew_employment", "quarterly", "qcew", pe, 100.0 + (y - 2022) * (5 if g == "01001" else 1),
+                             f"r{y}{q}", pe + timedelta(days=100), None))
+    rows.append(("county", "01001", "acs_median_gross_rent", "", "acs5", date(2023, 12, 31), 1200.0, "acs5", date(2024, 12, 1), None))
+    con = _con(rows)
+    P.build_panel(con, [date(2023, 12, 31), date(2024, 12, 31)], "strict")
+    P.export(con, tmp_path, "strict")
+    ex = duckdb.connect().execute(f"""SELECT geo_id, as_of, employment_change, gross_rent, gross_rent__missing, hpi_annual_change__missing,
+                                      schema_version FROM '{tmp_path / "feature_training.parquet"}' ORDER BY 1, 2""").fetchall()
+    assert len(ex) == 4 and all(r[6] == P.FEATURE_SCHEMA_VERSION for r in ex)
+    by = {(r[0], r[1]): r for r in ex}
+    assert by[("01001", date(2023, 12, 31))][4] == "not_yet_published"          # no county had rent by then
+    assert by[("01001", date(2024, 12, 31))][3] == 1200.0
+    assert by[("01003", date(2024, 12, 31))][4] == "not_published_for_geography"  # never published for 01003
+    assert all(r[5] == "not_yet_published" for r in ex)
+    inf = duckdb.connect().execute(f"SELECT DISTINCT as_of FROM '{tmp_path / 'feature_inference.parquet'}'").fetchall()
+    assert inf == [(date(2024, 12, 31),)]
+    con.execute("UPDATE ex SET gross_rent__missing = 'not_yet_published' WHERE gross_rent IS NOT NULL")
+    with pytest.raises(AssertionError):
+        P.validate(con, "ex")  # a value with a missing reason
+    assert P.drift(con)["employment_change"]["reason"].startswith("fewer than 100")
+
+
+def test_schema_lists_lineage_and_unavailable_families():
+    con = _con([("county", "01001", "acs_median_gross_rent", "", "acs5", date(2023, 12, 31), 1.0, "r", date(2024, 1, 1), None)])
+    sc = P.schema(con)
+    assert sc["schema_version"] == P.FEATURE_SCHEMA_VERSION and "inventory" in sc["unavailable_families"]
+    assert sc["features"]["loan_to_income"]["inputs"] == ["hmda_median_loan_amount", "hmda_median_applicant_income"]
+    assert sc["features"]["recorded_sales_change"]["evidence_level"] == "transaction_records"
+    assert sc["features"]["gross_rent"]["evidence_level"] == "published_aggregate"
