@@ -182,6 +182,16 @@ def v12_requests() -> list[tuple[str, dict]]:
     return out
 
 
+def v13_requests(has_panel: bool) -> list[tuple[str, dict]]:
+    """Transform v13: Adams County, survey statuses, nondisclosure alternatives, the research feature panel."""
+    out = [("/coverage/jurisdictions", {"status": "no_source_found"}), ("/coverage/jurisdictions", {"status": "candidate"}),
+           ("/coverage/transactions", {"state": "08"}), ("/transactions/summary", {"geo_type": "county", "geo_id": "08001"})]
+    if has_panel:
+        out += [("/features/panel", {"geo_id": "08001"}), ("/features/panel", {"geo_id": "48201", "as_of": "2022-06-30"}),
+                ("/features/panel", {"geo_id": "17031", "feature": "employment_change"}), ("/features/backtest", {})]
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", type=Path, default=Path(os.environ.get("RE_DATA_DIR", ROOT / "data")))
@@ -213,6 +223,7 @@ def main() -> int:
             extra += v11_requests()
         if snap.has("coverage_denominators"):
             extra += v12_requests()
+            extra += v13_requests(snap.has("feature_panel"))
     for path, params in requests(geos, snap.snapshot_id) + extra:
         template = next((t for t in takes_as_of if _matches(t, path)), None)
         for as_of in AS_OF if template and takes_as_of[template] else (None,):

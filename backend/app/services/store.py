@@ -65,7 +65,7 @@ PRODUCT_RANK = product_rank_sql()
 PRODUCT_RANK_O = product_rank_sql("o.product")
 
 VIEWS = ("observations", "observations_by_metric", "geographies", "metro_members", "series_breaks", "forecasts",
-         "forecast_evaluations", "segments")
+         "forecast_evaluations", "segments", "feature_panel")
 # Small-area store (pipelines/small_area.py, transform version 6+): one hive-partitioned observation set plus tables.
 SMALL_AREA_TABLES = ("small_area_releases", "small_area_geographies", "small_area_members", "small_area_relationships",
                      "coverage_registry", "property_releases", "property_sales", "property_parcels", "lodes_releases", "transaction_coverage",

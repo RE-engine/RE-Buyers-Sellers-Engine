@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.app.api import (admin, analytics, expansion, forecasts, freshness, indices, property, quality, reports, risk, scenarios,
+from backend.app.api import (admin, analytics, expansion, features, forecasts, freshness, indices, property, quality, reports, risk, scenarios,
                              school_districts, screening, segments, small_areas, coverage_registry)
 from backend.app.api.v1 import ApiError, router
 from backend.app.services import http
@@ -62,6 +62,7 @@ def create_app(data_dir: Path | None = None, ui_dir: Path | None = None) -> Fast
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts.split(",") if hosts else DEFAULT_HOSTS)
     app.include_router(router)
     app.include_router(forecasts.router)
+    app.include_router(features.router)
     app.include_router(scenarios.router)
     app.include_router(segments.router)
     app.include_router(reports.router)
