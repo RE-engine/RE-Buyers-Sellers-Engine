@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { apiUrl, useApi } from "@/services/api";
 import { geoKey, useSelection } from "@/lib/selection";
 import { GEO_TYPE_LABEL } from "@/lib/format";
@@ -99,6 +99,48 @@ function ShellInner({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [quickOpen]);
   const norm = (p: string) => (p.endsWith("/") ? p : `${p}/`);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const activeGroup = NAV_GROUPS.find((g) => g.links.some(([h]) => h === norm(path)))?.title;
+  useEffect(() => {
+    setOpenGroup(null);
+    setMenuOpen(false);
+  }, [path]);
+  useEffect(() => {
+    if (!openGroup) return;
+    const onDown = (e: MouseEvent) => {
+      if (!navRef.current?.contains(e.target as Node)) setOpenGroup(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [openGroup]);
+  /** Disclosure navigation: Arrow keys open a category and move through its links; Escape closes it and returns focus. */
+  const onGroupKey = (e: ReactKeyboardEvent<HTMLLIElement>, title: string) => {
+    const el = e.currentTarget;
+    const trigger = el.querySelector<HTMLButtonElement>(".topnav-trigger");
+    const links = () => [...el.querySelectorAll<HTMLAnchorElement>(".nav-drop a")];
+    const i = links().indexOf(document.activeElement as HTMLAnchorElement);
+    if (e.key === "Escape" && openGroup === title) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpenGroup(null);
+      trigger?.focus();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (openGroup !== title) {
+        setOpenGroup(title);
+        requestAnimationFrame(() => links()[0]?.focus());
+      } else links()[Math.min(i + 1, links().length - 1)]?.focus();
+    } else if (e.key === "ArrowUp" && openGroup === title) {
+      e.preventDefault();
+      if (i <= 0) trigger?.focus();
+      else links()[i - 1]?.focus();
+    } else if ((e.key === "Home" || e.key === "End") && i >= 0) {
+      e.preventDefault();
+      const all = links();
+      all[e.key === "Home" ? 0 : all.length - 1]?.focus();
+    }
+  };
   const activeSnap = sel.snapshot ?? health.data?.current_snapshot;
   const statusOk = health.data?.data_status === "ready";
 
@@ -107,67 +149,117 @@ function ShellInner({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-surface focus:p-2">
         Skip to content
       </a>
-      <div className="workspace">
+      <div className="app-shell">
         <header
-          className="rail"
+          className="topnav no-print"
           onKeyDown={(event) => {
-            if (menuOpen && event.key === "Escape") {
+            if (menuOpen && !openGroup && event.key === "Escape") {
               setMenuOpen(false);
               menuButton.current?.focus();
             }
           }}
         >
-          <Link href={sel.href("/")} className="brand">
-            <span className="monogram" aria-hidden="true">RE</span>
-            <span>
-              RE Intelligence
-              <span className="block text-[10px] font-medium uppercase tracking-wider text-ink-2">Institutional Engine</span>
-            </span>
-          </Link>
-          <button
-            ref={menuButton}
-            className="menu-toggle"
-            aria-controls="workspace-nav"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            {menuOpen ? "Close menu" : "Menu"}
-          </button>
-          <nav id="workspace-nav" aria-label="Main" className={menuOpen ? "nav-open" : ""}>
-            {NAV_GROUPS.map(({ title, links }) => (
-              <div className="nav-group" key={title}>
-                <p>{title}</p>
-                <ul>
-                  {links.map(([href, label]) => (
-                    <li key={href}>
-                      <Link
-                        href={sel.href(href)}
-                        aria-current={norm(path) === href ? "page" : undefined}
-                        onClick={() => setMenuOpen(false)}
+          <div className="topnav-row">
+            <Link href={sel.href("/")} className="brand">
+              <span className="monogram" aria-hidden="true">RE</span>
+              <span>
+                RE Intelligence
+                <span className="block text-[10px] font-medium uppercase tracking-wider text-ink-2">Institutional Engine</span>
+              </span>
+            </Link>
+            <nav ref={navRef} id="workspace-nav" aria-label="Main" className={`topnav-nav ${menuOpen ? "nav-open" : ""}`}>
+              <ul className="topnav-groups">
+                {NAV_GROUPS.map(({ title, links }) => {
+                  const id = `nav-${title.replace(/[^a-z]+/gi, "-").toLowerCase()}`;
+                  const open = openGroup === title;
+                  return (
+                    <li
+                      key={title}
+                      className="topnav-group"
+                      onKeyDown={(e) => onGroupKey(e, title)}
+                      onBlur={(e) => {
+                        if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOpenGroup(null);
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="topnav-trigger"
+                        aria-expanded={open}
+                        aria-controls={id}
+                        data-active={activeGroup === title ? "true" : undefined}
+                        onClick={() => setOpenGroup(open ? null : title)}
                       >
-                        <span>{label}</span>
-                        {href === "/expansion/" && (
-                          <span className="rounded border border-axis px-1 py-0.5 text-[9px] font-semibold uppercase text-warn">
-                            R&amp;D
-                          </span>
-                        )}
-                        {(href === "/listings/" || href === "/parcels/") && (
-                          <span className="rounded border border-axis px-1 py-0.5 text-[9px] font-semibold uppercase text-ink-2">
-                            Gated
-                          </span>
-                        )}
-                      </Link>
+                        {title}
+                        <span aria-hidden="true" className="topnav-caret" />
+                      </button>
+                      {open && (
+                        <ul id={id} className="nav-drop">
+                          {links.map(([href, label]) => (
+                            <li key={href}>
+                              <Link
+                                href={sel.href(href)}
+                                aria-current={norm(path) === href ? "page" : undefined}
+                                onClick={() => {
+                                  setOpenGroup(null);
+                                  setMenuOpen(false);
+                                }}
+                              >
+                                <span>{label}</span>
+                                {href === "/expansion/" && <span className="nav-tag">R&amp;D</span>}
+                                {(href === "/listings/" || href === "/parcels/") && <span className="nav-tag">Gated</span>}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
+                  );
+                })}
+              </ul>
+            </nav>
+            <div className="topnav-tools">
+                  <button
+                    type="button"
+                    className="btn-terminal"
+                    onClick={() => setQuickOpen(true)}
+                    title="Global market search and route palette (Shortcut: / or Ctrl/Cmd+K)"
+                  >
+                    Search<span className="kbd-hint">markets (/)</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-terminal"
+                    onClick={() => {
+                      const cite = `RE Buyers & Sellers Intelligence Engine · Snapshot ${activeSnap ?? "current"} · As-of ${sel.asOf ?? "latest"}${activeGeoKey ? ` · ${geoName ?? activeGeoKey} (${activeGeoKey})` : ""} · Path ${norm(path)}`;
+                      navigator.clipboard?.writeText(cite);
+                      setCopiedCite(true);
+                      setTimeout(() => setCopiedCite(false), 2000);
+                    }}
+                  >
+                    {copiedCite ? "Copied" : "Copy Cite"}
+                  </button>
+                  <Link href={sel.href("/workspace/")} className="btn-terminal">
+                    Watchlist ({ws.state.watchlist.length})
+                  </Link>
+              <button
+                ref={menuButton}
+                type="button"
+                className="menu-toggle"
+                aria-controls="workspace-nav"
+                aria-expanded={menuOpen}
+                onClick={() => {
+                  setMenuOpen(!menuOpen);
+                  setOpenGroup(menuOpen ? null : activeGroup ?? null);
+                }}
+              >
+                {menuOpen ? "Close" : "Menu"}
+              </button>
+            </div>
+          </div>
         </header>
 
-        <div className="min-w-0 flex flex-col">
           <div className="context-bar">
-            <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-2.5 sm:px-6 text-xs text-ink-2">
+            <div className="mx-auto flex max-w-[110rem] flex-wrap items-center justify-between gap-x-5 gap-y-1.5 px-4 py-1.5 sm:px-6 text-xs text-ink-2">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
                 <span className="flex items-center gap-1.5">
                   <span className="uppercase tracking-wider text-[10px] font-semibold">Market</span>
@@ -232,29 +324,6 @@ function ShellInner({ children }: { children: ReactNode }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  className="btn-terminal"
-                  onClick={() => setQuickOpen(true)}
-                  title="Global market search and route palette (Shortcut: / or Ctrl/Cmd+K)"
-                >
-                  Search (/)
-                </button>
-                <button
-                  type="button"
-                  className="btn-terminal"
-                  onClick={() => {
-                    const cite = `RE Buyers & Sellers Intelligence Engine · Snapshot ${activeSnap ?? "current"} · As-of ${sel.asOf ?? "latest"}${activeGeoKey ? ` · ${geoName ?? activeGeoKey} (${activeGeoKey})` : ""} · Path ${norm(path)}`;
-                    navigator.clipboard?.writeText(cite);
-                    setCopiedCite(true);
-                    setTimeout(() => setCopiedCite(false), 2000);
-                  }}
-                >
-                  {copiedCite ? "Copied" : "Copy Cite"}
-                </button>
-                <Link href={sel.href("/workspace/")} className="btn-terminal">
-                  Watchlist ({ws.state.watchlist.length})
-                </Link>
                 {sel.geo && (
                   <>
                     <Link href={sel.href("/explore/")} className="btn-terminal">
@@ -287,7 +356,7 @@ function ShellInner({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          <main id="main" className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-5 sm:px-6">
+          <main id="main" className="mx-auto w-full max-w-[110rem] flex-1 px-4 py-5 sm:px-6">
             {children}
           </main>
 
@@ -331,11 +400,10 @@ function ShellInner({ children }: { children: ReactNode }) {
             </div>
           )}
 
-          <footer className="mx-auto w-full max-w-[90rem] border-t border-line px-4 py-4 sm:px-6 text-xs text-ink-2">
+          <footer className="mx-auto w-full max-w-[110rem] border-t border-line px-4 py-4 sm:px-6 text-xs text-ink-2">
             Aggregate public statistics for institutional market research. Not for targeting individual sellers, lending eligibility, underwriting, or property appraisal.
             Forecasts are experimental and not approved for decisions.
           </footer>
-        </div>
       </div>
     </MetricsProvider>
   );
