@@ -42,6 +42,7 @@ export interface Selection {
   /** Params every API call takes: the snapshot and, where supported, the availability cutoff. */
   apiParams: { snapshot_id: string | null; as_of: string | null };
   get: (key: string) => string | null;
+  getAll: (key: string) => string[];
   /** Replace query params on the current page (null removes). */
   update: (changes: Record<string, string | null>) => void;
   /** A link to another page that carries the shared selection along. */
@@ -93,7 +94,7 @@ export function useSelection(): Selection {
   );
 
   return useMemo(
-    () => ({ geo, asOf, snapshot, apiParams: { snapshot_id: snapshot, as_of: asOf }, get: (k: string) => params.get(k), update, href }),
+    () => ({ geo, asOf, snapshot, apiParams: { snapshot_id: snapshot, as_of: asOf }, get: (k: string) => params.get(k), getAll: (k: string) => params.getAll(k), update, href }),
     // geo, asOf and snapshot are derived from params, whose identity changes whenever the URL does.
     [params, update, href],
   );

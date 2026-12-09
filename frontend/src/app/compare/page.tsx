@@ -123,7 +123,13 @@ export default function ComparePage() {
   const [saveLabel, setSaveLabel] = useState("");
   const saved = ws.state.savedComparisons;
 
-  const geos = parseGeoList(sel.get("geos") ?? (sel.geo ? geoKey(sel.geo) : null));
+  // Canonical form is ?geos=a,b,c. Links written in the API's form (?geo=a&geo=b&geo=c) are accepted too: without
+  // this, the repeated geo parameter collapsed to the active market and the other markets were silently dropped.
+  const repeated = sel.getAll("geo");
+  const geos = parseGeoList(sel.get("geos") ?? (repeated.length > 1 ? repeated.join(",") : sel.geo ? geoKey(sel.geo) : null));
+  useEffect(() => {
+    if (!sel.get("geos") && repeated.length > 1 && geos.length > 1) sel.update({ geos: geos.join(","), geo: geos[0] });
+  }, [repeated.join(","), geos.join(",")]);
   const metric = sel.get("metric") ?? "acs_homeownership_rate";
   const freqOptions = FREQUENCY_OPTIONS_BY_METRIC[metric] ?? null;
   const category = defaultCategoryForMetric(metric, sel.get("category"));
