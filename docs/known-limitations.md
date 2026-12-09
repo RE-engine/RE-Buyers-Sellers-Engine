@@ -1,4 +1,4 @@
-# Known limitations (release candidate v3, 2026-12-06)
+# Known limitations (release candidate v1, 2026-12-08)
 
 Limits a user, demo audience or buyer of this MVP should know. Each links to the decision or evidence behind it.
 
@@ -35,8 +35,11 @@ Limits a user, demo audience or buyer of this MVP should know. Each links to the
 ## Data coverage
 
 - **Geography.**
-  - Nation, state, county, OMB 2023 metro and school districts only.
-  - No tracts, ZCTAs, ZIP codes or parcels; no individual records by design.
+  - Nation, states, counties, OMB 2023 metros and micros, divisions, places, county subdivisions and school
+    districts.
+  - Tracts, block groups and ZCTAs (ACS 5-year only), and FHFA ZIP5 and ZIP3 indices.
+  - Parcels and deeds as aggregates for 14 approved jurisdiction groups. No individual records are served
+    (`serve_records=false`).
 - **ACS.**
   - Sampling error is large for small areas (graded; CV over 30% excluded by default).
   - The 1-year release covers areas of 65,000 people or more only.
@@ -46,9 +49,30 @@ Limits a user, demo audience or buyer of this MVP should know. Each links to the
   tenancies. Taxes are owner-reported.
 - **No sale prices or transaction counts.** FHFA is a repeat-sales index of conforming loans. HMDA counts loans,
   not sales, and misses cash purchases ([plans](research/acquisition-plans.md)).
-- **BLS LAUS** covers states plus a sample without a registered key (decision 7).
+- **BLS LAUS** covers states plus a sample (0.2% of current counties). Nationwide coverage needs either a key or
+  approved flat files with a project contact in `BLS_CONTACT` (decision 7). Both paths are built; neither is
+  configured.
+- **HMDA** is national for 2024 only. The 2018–2023 national files are pinned and dry-run tested, awaiting
+  decision 8 (2018 uses FFIEC's three-year file, flagged in growth rates).
+- **Publisher gaps, not pipeline gaps.**
+  - Of the 3,144 current counties, 346 are absent from FHFA's county HPI file and 82 from the Census BPS county
+    files.
+  - CFPB MPT publishes only counties with at least 1,000 sampled mortgages (16%).
+  - Each source's missing counties are classified in `/api/v1/coverage/diagnostics`.
+- **School districts** use ACS district profiles only. NCES CCD and EDGE files are pinned and dry-run tested,
+  awaiting P2 D1.
 - **FHFA has no publication date.** It is hidden in every as-of view until decision 9.
 - **Series breaks.** County changes (Connecticut 2022) and the 2020 PEP base break series. Nothing is spliced.
+
+## Scope against the PRD
+
+- **API paths differ from PRD section 16.** The same functions are under `/geographies/{type}/{id}/...`; see the
+  [mapping](api-quickstart.md#prd-endpoints-and-where-they-are-implemented). Scenarios and reports are GET
+  requests.
+- **Report formats.** Reports export as HTML and JSON, values as CSV, and PDF through the browser's print. There
+  is no Parquet export (PRD section 13).
+- **No separate Settings page.** The as-of date, snapshot and watchlist are global controls in the top bar and
+  the context strip; saved screens and comparisons are on the Research workspace page.
 
 ## Operations
 
@@ -56,3 +80,4 @@ Limits a user, demo audience or buyer of this MVP should know. Each links to the
   configured.
 - **The fresh-install check from a clean clone has one open item:** the BLS keyless quota on 2026-12-06.
 - **Census Data API** requests now need a key. The engine uses the summary files, which do not.
+- **NCES downloads are slow.** On 2026-12-08 the 60 MB files took 12–45 minutes each.

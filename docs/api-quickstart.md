@@ -58,6 +58,32 @@ curl "$API/screen?geo_type=county&filter=acs_median_gross_rent:gte:1500&column=a
 curl "$API/data/quality?state=unreliable"
 ```
 
+## PRD endpoints and where they are implemented
+
+The PRD (section 16) sketches `/markets/{id}/...` routes. The API serves the same functions under
+`/geographies/{geo_type}/{geo_id}/...`, because a bare ID is ambiguous: county 48453 and a school district can
+share digits. No alias routes are provided. Interactive documentation is at `/api/v1/docs`.
+
+| PRD | Implemented (prefix `/api/v1`) |
+|---|---|
+| `GET /geographies` | `GET /geographies?q=` (search) |
+| `GET /markets/{id}/profile`, `/demographics`, `/buyers`, `/housing` | `GET /geographies/{type}/{id}/profile`: every latest value, grouped by source (ACS, HMDA, BLS, FHFA, IRS and others); the web app arranges them into buyer, homeowner, housing and migration tabs |
+| `GET /markets/{id}/mobility`, `/migration` | `GET /geographies/{type}/{id}/migration`; ACS mobility rows are in `/profile` |
+| `GET /markets/{id}/forecasts` | `GET /geographies/{type}/{id}/forecasts` |
+| `GET /markets/{id}/indices` | `GET /geographies/{type}/{id}/indices`, `GET /indices/{index}` |
+| `GET /markets/{id}/segments` | `GET /geographies/{type}/{id}/segment`, `GET /segments` |
+| `GET /markets/compare` | `GET /compare?geo=a&geo=b` (CSV: `/compare/export.csv`) |
+| `GET /markets/rankings` | `GET /rankings` |
+| `GET /models`, `/models/{id}/evaluation` | `GET /forecasts/targets`, `GET /forecasts/evaluations` |
+| `GET /sources` | `GET /coverage/sources`, `GET /snapshots/{id}/releases` |
+| `POST /scenarios` | `GET /scenarios/mortgage` (stateless arithmetic, so GET) |
+| `POST /reports` | `GET /reports/market/{type}/{id}?format=html\|json` |
+| `POST /data/refresh` | `POST /data/refresh` (loopback and token restricted) |
+| `GET /health` | `GET /health` |
+
+In the web app, a comparison link is `/compare/?geos=a,b,c`. The API's repeated form `?geo=a&geo=b&geo=c` is
+also accepted and is rewritten to `geos`.
+
 ## Rules a client should follow
 
 - Treat forecasts, indices and segments as experimental; their notes say so and the UI must too.

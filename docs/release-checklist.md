@@ -56,8 +56,15 @@ Run on the declared hardware. Record the output in `docs/progress.md`. Owner dec
 - [x] Forecasts and segments rerun with the integrated code reproduce the snapshot's results exactly.
 - [x] Benchmarks within targets on an Apple M2 (all API p95 < 1 s, map 0.99 s warm, peak RSS 312 MB).
 - [x] Research gates checked by direct API requests with `RE_RESEARCH_PREVIEW` unset (expansion 403, school premium 403).
+- [x] Consolidated (fast-forward, no force-push) with `alex/v1-followup` and `alex/ui-institutional` at `4bf414c`. Final
+  `validate.sh --audit`: 421 backend tests, 61 unit tests, typecheck, build, 456-request sweep with no server errors,
+  92 browser tests including axe accessibility, audits clean. Benchmarks: all API p95 < 1 s, map 0.93 s warm, peak
+  RSS 286 MB ([release notes](release-notes.md#validation)).
+- [x] Branches reconciled. `origin/claude/sharp-johnson-2b2m5k` has the same tree as `main`. `build/foundation` and
+  `task/irs-county-ingestion` (2026-11-30 to 12-02) are a superseded prototype whose IRS ingestion lives in
+  `pipelines/irs`. `backup/*` branches are preserved, not merged.
 - [ ] Analyst review of the 87 expansion events (`docs/research/expansion-review-queue.csv`; 0 confirmed).
-- [ ] Nationwide BLS LAUS (needs `BLS_API_KEY`) and nationwide HMDA 2018–2023.
+- [ ] Nationwide BLS LAUS (needs `BLS_API_KEY`, or approved flat files with `BLS_CONTACT`) and nationwide HMDA 2018–2023 (pinned; decision 8).
 - [ ] Clean-clone install on a second machine and human stakeholder walkthrough.
 - [ ] Human approval to merge the pull request into `main`.
 

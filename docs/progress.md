@@ -1,8 +1,18 @@
 # Progress, benchmarks and audit
 
-**Status on 2026-12-08.** Release candidate v1 is on `alex/release-v1`; follow-up work is on `alex/v1-followup` (sections below). `alex/development` was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by [PR #4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) (data coverage and explanations for unavailable analytics) and [PR #5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) (CSV export of comparisons, clean-install fixes); see [Merged to main](#merged-to-main-2026-12-07) below. CI passes on `main`. The figures in the sections that follow are dated and were measured on `alex/development` before the merge.
+**Status on 2026-12-08.** The consolidated release candidate v1 is on `alex/release-v1` (PR #7, not merged); it includes the follow-up work and the interface redesign (sections below). `alex/development` was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by [PR #4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) (data coverage and explanations for unavailable analytics) and [PR #5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) (CSV export of comparisons, clean-install fixes); see [Merged to main](#merged-to-main-2026-12-07) below. CI passes on `main`. The figures in the sections that follow are dated and were measured on `alex/development` before the merge.
 
 Previously updated 2026-12-06 on `alex/development` after an independent audit of the core engine, the merge of Antigravity's final audit (`alex/agy-final-audit`, merge `0505f36`), the resolution of the five core defects its review reported, and a final corrective pass on Antigravity's release audit (below). The technical handover is [handover.md](handover.md). All owner gates in decision 0001 and proposals P1–P6 are still open; they are summarized in [owner-decisions.md](owner-decisions.md).
+
+## Consolidated release candidate (2026-12-08, `alex/release-v1` at `4bf414c` + docs)
+
+`alex/release-v1` was fast-forwarded through `alex/v1-followup` (PR #8, whose commits are now all in PR #7) and
+`alex/ui-institutional`, the monochrome design and top navigation. History was linear, so nothing was rewritten.
+One defect was fixed: comparison links in the repeated `geo` form dropped markets. A regression test covers it.
+
+PRD review: the definition of done (section 27) and the P0 interface requirements are met. Three differences are
+recorded in [known limitations](known-limitations.md#scope-against-the-prd): the API path naming, no Parquet
+report export, and no separate Settings page. Measurements are in the [release notes](release-notes.md#validation).
 
 ## V1 follow-up (2026-12-08, `alex/v1-followup`)
 

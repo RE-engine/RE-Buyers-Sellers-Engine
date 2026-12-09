@@ -1,4 +1,71 @@
-# Release notes: internal MVP, release candidate v3 (2026-12-06)
+# Release notes: V1 release candidate (2026-12-08)
+
+**Branch:** `alex/release-v1` ([PR #7](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/7) into
+`main`; not merged, needs owner approval). It is the consolidated candidate: `7221c35` fast-forwarded with the
+follow-up work (`alex/v1-followup`, [PR #8](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/8)) and the
+interface redesign (`alex/ui-institutional`). No commit was rewritten and nothing was force-pushed.
+
+**Data:** snapshot `snap-588c3d291113130f` (transform version 14, 10.4M observations), reused, not re-ingested.
+
+**Status:** an internal research MVP on free public data. No owner decision is approved. Forecasts, indices and
+segments are experimental; corporate expansion is research-only.
+
+## New since `7221c35`
+
+- **Interface.**
+  - A monochrome institutional design: white surfaces, black type, grayscale only, serif page titles, ruled
+    sections instead of cards.
+  - Chart series differ by shade, dash and marker; maps use a gray ramp with white for unavailable areas.
+  - A sticky top navigation bar with category dropdowns replaces the left sidebar. It is usable from the
+    keyboard and collapses to an accordion on tablets and phones.
+- **Fixes.**
+  - Coverage headline counts read the oldest release (838 counties); they now use the newest release of the
+    widest product (3,217).
+  - Comparison links in the API's repeated form (`?geo=a&geo=b&geo=c`) dropped all but one market. They now
+    compare every market and are rewritten to `?geos=`, with a regression test.
+  - Overview rows no longer show duplicate-looking ACS signals, and national gaps read "County/metro only".
+- **Approval-ready data paths, all `approved: false`.**
+  - National HMDA 2018–2023 (decision 8).
+  - BLS LAUS flat files with an owner-supplied contact (decision 7).
+  - NCES EDGE and CCD school-district files (P2 D1).
+  - Each is pinned and dry-run tested outside the snapshot.
+- **Coverage diagnostics.** Every missing county is classified per source, separating publisher eligibility and
+  boundary vintages from real gaps.
+- **Docs.**
+  - [Known limitations](known-limitations.md).
+  - The PRD-to-API [endpoint mapping](api-quickstart.md#prd-endpoints-and-where-they-are-implemented).
+  - [Follow-up measurements](progress.md#v1-follow-up-2026-12-08-alexv1-followup).
+
+## Validation
+
+`bash scripts/validate.sh --audit` and `bash scripts/benchmark.sh` on `4bf414c`, against snapshot
+`snap-588c3d291113130f` (Apple M2, Python 3.12.16, Node 22.22.2):
+
+| Check | Result |
+|---|---|
+| Lint, lockfile, typecheck, production build | pass |
+| Backend tests | 421 passed |
+| Frontend unit tests | 61 passed |
+| Real-data route sweep | 456 requests, 0 server errors (315 × 200, 125 × 404 no data, 13 × 403 research gate, 3 × 422 invalid input) |
+| Browser journeys, including axe accessibility | 92 passed, 1 skipped (the performance file, run separately) |
+| Python and npm dependency audits | 0 known vulnerabilities |
+| API latency, 32 routes | every p95 under 1 s; slowest is the gated event study at 706 ms; peak RSS 286 MB |
+| Page loads, cold / warm | profile 353 / 209 ms; three-metro comparison 431 / 316 ms; forecasts 188 / 139 ms; county map 960 / 931 ms (targets 2 s, 3 s for the map) |
+
+Gates were checked by direct requests to the served app with `RE_RESEARCH_PREVIEW` unset. Corporate expansion and
+the school premium study answer 403. NCES, BLS flat files and HMDA 2018–2023 stay `approved: false`; only the
+approved national HMDA 2024 is offered. The launch check served the app from the `alex/release-v1` worktree on
+127.0.0.1:8000, with the snapshot ready.
+
+## Outstanding before `main`
+
+Owner decisions: items 7 (BLS), 8 (HMDA years), 9 (FHFA availability date), P1 D1–D5 (corporate expansion, 0 of
+87 events analyst-confirmed) and P2 D1–D3 (school districts). Also: a clean-clone install on a second machine, a
+cofounder walkthrough, and approval to merge PR #7.
+
+---
+
+# Previous: internal MVP, release candidate v3 (2026-12-06)
 
 **Branch:** `alex/integration-2026-12-06-v3`. Local only; not pushed or merged.
 
