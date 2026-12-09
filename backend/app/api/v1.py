@@ -90,7 +90,7 @@ def health(store: Annotated[Store, Depends(store)]):
     try:
         snap = store.get(cur)
         snap.cursor().execute("SELECT 1 FROM observations LIMIT 1").fetchall()
-        return HealthOut(status="ok", data_status="ready", current_snapshot=cur, built=True, checked_at=now)
+        return HealthOut(status="ok", data_status="ready", current_snapshot=cur, built=True, checked_at=now, **store.snapshot_dates(cur))
     except SnapshotNotBuilt as e:
         return HealthOut(status="ok", data_status="not_built", current_snapshot=cur, built=False, detail=str(e), checked_at=now)
     except Exception as e:  # corrupt or unreadable processed data must not look healthy
@@ -131,7 +131,8 @@ def metrics(store: Annotated[Store, Depends(store)], snap: Snap):
                     "aggregation": d.get("aggregation"), "observation_type": d.get("observation_type"),
                     "priority": d.get("priority"), "caveat": d.get("caveat"), "label": d.get("label"),
                     "name": store.display_names.get(code, code),
-                    "status": d.get("status", "proposed"), "observations": have.get(code, 0)})
+                    "status": d.get("status", "proposed"), "observations": have.get(code, 0),
+                    "geographies": d.get("geographies"), "frequencies": d.get("frequencies"), **store.metric_evidence(code)})
     return Envelope(snapshot_id=snap.snapshot_id, data=out,
                     notes=["Definitions are from configs/metrics.yaml (status: proposed until owner approval)."])
 
@@ -607,7 +608,8 @@ def map_values(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: Li
 @router.get("/geographies/{geo_type}/{geo_id}/series", tags=["profiles"])
 def series(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: GEO_TYPES, geo_id: str, metric: str,
            category: Annotated[str, Query(max_length=200)] = "",
-           product: Annotated[str | None, Query(pattern=r"^[a-z0-9_]{1,20}$")] = None, as_of: AsOf = None):
+           product: Annotated[str | None, Query(pattern=r"^[a-z0-9_]{1,20}$")] = None, as_of: AsOf = None,
+           period_from: Annotated[date | None, Query(description="Only periods ending on or after this date")] = None):
     """Time series of one metric, split into segments that are safe to draw as one line.
 
     A segment has one product and one geography vintage. Single-period releases (ACS, IRS, HMDA) are chained by period.
@@ -616,12 +618,14 @@ def series(store: Annotated[Store, Depends(store)], snap: Snap, geo_type: GEO_TY
     _validate_metric(store, metric, snap)
     extra, params = _release_filters(as_of, product, None)
     cur = snap.cursor()
-    obs = rows(cur, f"""SELECT o.product, o.geo_vintage, o.release_id, o.period_label, o.period_start, o.period_end, o.value, o.moe, o.unit,
+    # period_from filters after the window count, so a multi-period release is still recognised as one (no splicing).
+    obs = rows(cur, f"""SELECT * FROM (SELECT o.product, o.geo_vintage, o.release_id, o.period_label, o.period_start, o.period_end, o.value, o.moe, o.unit,
                         o.observation_type, o.missing_reason, o.quality_flags, o.source_id, o.available_from,
                         count(*) OVER (PARTITION BY o.release_id, o.product) AS periods_in_release
-                        FROM observations o WHERE o.geo_type = ? AND o.geo_id = ? AND o.metric_code = ? AND o.category = ? {extra}
-                        ORDER BY o.product, o.period_end, o.available_from DESC NULLS LAST, o.release_id DESC""",
-               [geo_type, geo_id, metric, category] + params)
+                        FROM observations o WHERE o.geo_type = ? AND o.geo_id = ? AND o.metric_code = ? AND o.category = ? {extra})
+                        WHERE ?::DATE IS NULL OR period_end >= ?::DATE
+                        ORDER BY product, period_end, available_from DESC NULLS LAST, release_id DESC""",
+               [geo_type, geo_id, metric, category] + params + [period_from, period_from])
     if not obs:
         raise ApiError(404, "no_data", f"no {metric} observations for {geo_type} {geo_id}")
     segments: dict[tuple, dict] = {}

@@ -2,6 +2,27 @@
 
 These rules hold across the API, the UI and exports. Definitions live in `configs/metrics.yaml`; all are *proposed* until approved under decision 0001.
 
+## Evidence classes
+
+Every metric has one evidence class, set in `configs/metrics.yaml` under `evidence` (per-metric overrides, then a default per source; platform-computed metrics default to *derived*). `/api/v1/metrics` returns it with `proxy_for` and `not_a_measure_of`, and the UI shows it as a badge on KPI tiles, metric rows and metric cards.
+
+| Class | Meaning | Examples |
+|---|---|---|
+| Directly observed | Counted or surveyed by the publisher for this concept; survey estimates carry a 90% MOE | ACS median household income, BPS permits, IRS SOI flows, PMMS rates, recorded sales |
+| Indirect proxy | Measures a related quantity used as a signal | Gross vacancy (housing slack, not liquidity), residential mobility (turnover, not seller activity), HMDA purchase originations (financed purchases, not all transactions), HMDA median loan amount (not sale price), household growth (not purchase demand) |
+| Derived statistic | Computed here from published inputs with a documented formula | Price-to-income, cost-burden shares, homeownership rate, housing stock growth |
+| Model-based estimate | The publisher's model, index method or weighted sample | PEP population, BLS LAUS substate rates, FHFA HPI, NMDB, FEMA NRI, LODES |
+| Predictive forecast | Experimental out-of-sample prediction, walk-forward evaluated | `/forecasts` outputs |
+| Scenario projection | Deterministic result of user-chosen assumptions | `/scenarios` outputs |
+
+The ACS median home value is the owner's own estimate pooled over the survey period, not a recorded sale price; housing stock growth is not listing inventory; homeownership rate is not buyer demand. A change "significant at 90%" passes an ACS sampling-error test; it is not a forecast confidence.
+
+## Display rules
+
+- A value that rounds to zero at display precision is shown unsigned (`0.0 pp`, never `-0.0 pp` or `+0.0 pp`); stored values keep full precision.
+- KPI changes compare like with like: year over year for weekly, monthly and quarterly series (so not-seasonally-adjusted data are not compared across seasons); for ACS 5-year only a non-overlapping window five or more years earlier; otherwise the preceding annual value, naming any multi-year gap. Rates change in percentage points, never as a relative percent.
+- Sparklines need at least four real observations in the last ten years; nothing is interpolated.
+
 ## Values and missingness
 
 - **A missing value is null with a `missing_reason`, never zero.** The reasons are:

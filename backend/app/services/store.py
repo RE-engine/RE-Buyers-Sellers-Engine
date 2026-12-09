@@ -180,6 +180,36 @@ class Store:
         return doc["metrics"]
 
     @cached_property
+    def evidence(self) -> dict:
+        return yaml.safe_load((ROOT / "configs" / "metrics.yaml").read_text()).get("evidence", {})
+
+    def metric_evidence(self, code: str) -> dict:
+        """Evidence class and interpretation limits for one metric (configs/metrics.yaml `evidence`)."""
+        ev, d = self.evidence, self.metric_catalog.get(code, {})
+        o = ev.get("overrides", {}).get(code, {})
+        cls = o.get("class") or ("derived" if d.get("observation_type") == "derived" else None) \
+            or ev.get("source_defaults", {}).get(d.get("source"), "observed")
+        meta = ev.get("classes", {}).get(cls, {})
+        return {"evidence_class": cls, "evidence_label": meta.get("label", cls), "evidence_note": meta.get("note"),
+                "proxy_for": o.get("proxy_for"), "not_a_measure_of": o.get("not_a_measure_of")}
+
+    def snapshot_dates(self, sid: str) -> dict:
+        """Snapshot build time and the newest release publication and retrieval dates, cached per snapshot."""
+        cache = self.__dict__.setdefault("_snapshot_dates", {})
+        if sid not in cache:
+            from pipelines.common.snapshot import available_from
+            rels = self.releases(sid)
+            avail = [a for r in rels if (a := available_from(r)) is not None]
+            retrieved = [r.retrieved_at for r in rels if getattr(r, "retrieved_at", None)]
+            built = None
+            bj = output_dir(self.data_dir, sid) / "build.json"
+            if bj.is_file():
+                built = json.loads(bj.read_text()).get("built_at")
+            cache[sid] = {"snapshot_built_at": built, "latest_release_available": max(avail).isoformat() if avail else None,
+                          "latest_retrieved_at": max(retrieved).isoformat() if retrieved else None, "releases": len(rels)}
+        return cache[sid]
+
+    @cached_property
     def display_names(self) -> dict[str, str]:
         return yaml.safe_load((ROOT / "configs" / "metrics.yaml").read_text()).get("display_names", {})
 

@@ -801,22 +801,22 @@ display_names:
   acs_housing_units: "Housing units"
   acs_owner_occupied_units: "Owner-occupied units"
   acs_homeownership_rate: "Homeownership rate"
-  acs_vacancy_rate: "Vacancy rate"
+  acs_vacancy_rate: "Gross vacancy rate (all vacant units)"
   acs_owner_age_distribution: "Owner householders by age"
   acs_year_moved_in_distribution: "Owner units by year householder moved in"
   acs_median_household_income: "Median household income"
   acs_median_home_value: "Median home value (owner-reported)"
   acs_median_gross_rent: "Median gross rent (renters paying cash rent)"
   acs_median_real_estate_taxes: "Median real estate taxes paid (owners)"
-  acs_moved_past_year_rate: "Moved in the past year"
+  acs_moved_past_year_rate: "Residential mobility (moved in past year)"
   acs_mobility_by_tenure: "Movers by tenure"
   acs_price_to_income: "Home value to income ratio"
   acs_owner_cost_burden_share: "Owner cost burden (30%+ of income)"
   acs_renter_cost_burden_share: "Renter cost burden (30%+ of income)"
   household_growth_rate: "Household growth"
-  housing_unit_growth_rate: "Housing unit growth"
+  housing_unit_growth_rate: "Housing stock growth"
   demand_pressure: "Household vs housing-unit growth gap"
-  hmda_purchase_originations: "Home-purchase mortgage originations"
+  hmda_purchase_originations: "Home-purchase mortgage originations (financed only)"
   hmda_owner_occupied_share: "Owner-occupied share of purchase loans"
   hmda_purchase_origination_growth: "Purchase origination growth"
   hmda_median_applicant_income: "Median purchase-loan applicant income"
@@ -976,3 +976,75 @@ forecast_targets:
   # Requested 2026-12-05: property-value change with horizons strictly below 12 months.
   property_value_change: {metric: fhfa_hpi_po_sa, priority: P1, horizons_quarters: [1, 2, 3], decision: evaluation_only, note: "FHFA HPI; final-vintage values with first-publication timing (revision look-ahead disclosed)"}
   property_value_change_all_transactions: {metric: fhfa_hpi_at_nsa, priority: P1, horizons_quarters: [1, 2, 3], decision: evaluation_only, note: "FHFA all-transactions (not seasonally adjusted) for metros without a purchase-only index; same caveats"}
+
+# Evidence classes: how each number is produced, relative to the market concept the platform shows it for. One
+# registry for the API (/metrics), the UI badges and exports. A metric's class comes from, in order: its entry in
+# evidence.overrides, its source in evidence.source_defaults (observation_type "derived" becomes "derived"), else
+# "observed". Statistical significance of an ACS change is a sampling test; it is never a forecast confidence.
+evidence:
+  classes:
+    observed: {label: "Directly observed", note: "Counted or surveyed by the publisher for this concept (survey estimates carry a 90% margin of error)."}
+    proxy: {label: "Indirect proxy", note: "Measures a related quantity; the platform uses it as an indirect signal, not as a measurement of the concept."}
+    derived: {label: "Derived statistic", note: "Computed by this platform from published inputs with a documented formula."}
+    model_estimate: {label: "Model-based estimate", note: "Produced by the publisher's statistical model, index method or weighted sample, not a direct count."}
+    forecast: {label: "Predictive forecast", note: "Experimental out-of-sample prediction with walk-forward evaluation; not approved for decisions."}
+    scenario: {label: "Scenario projection", note: "Deterministic result of user-chosen assumptions; conditional, not a prediction."}
+  source_defaults:
+    acs: observed
+    population_estimates: model_estimate
+    irs_soi_migration: observed
+    hmda: observed
+    fhfa_hpi: model_estimate
+    bls_laus: model_estimate
+    building_permits: observed
+    bls_qcew: observed
+    census_new_residential_sales: observed
+    census_new_residential_construction: observed
+    census_hvs: observed
+    freddie_pmms: observed
+    realtor_inventory: observed
+    fhfa_uad: observed
+    fhfa_nmdb: model_estimate
+    fhfa_loan_limits: observed
+    fema_nri: model_estimate
+    cfpb_mpt: model_estimate
+    hud_fmr_il: model_estimate
+    fred: observed
+    lehd_lodes: model_estimate
+    property_records: observed
+  overrides:
+    acs_vacancy_rate:
+      class: proxy
+      proxy_for: housing slack
+      not_a_measure_of: "market liquidity or for-sale inventory: gross vacancy includes seasonal, held-off-market and 'other vacant' units"
+    acs_rental_vacancy_rate: {class: derived, not_a_measure_of: "asking-rent market tightness or listing inventory"}
+    acs_homeowner_vacancy_rate: {class: derived, not_a_measure_of: "active for-sale listing inventory"}
+    acs_moved_past_year_rate:
+      class: proxy
+      proxy_for: household turnover
+      not_a_measure_of: "home sales or seller activity: renters and owners who moved, including within the same county"
+    acs_moved_from_different_state_rate: {class: proxy, proxy_for: interstate in-migration, not_a_measure_of: "home purchases by movers"}
+    acs_homeownership_rate: {class: derived, not_a_measure_of: "buyer demand: the share of occupied units that are owner-occupied"}
+    household_growth_rate: {class: proxy, proxy_for: household formation, not_a_measure_of: "purchase demand: net change in households includes renters"}
+    housing_unit_growth_rate: {class: derived, not_a_measure_of: "active listing inventory: change in the total housing stock"}
+    demand_pressure: {class: proxy, proxy_for: household growth relative to supply growth, not_a_measure_of: "a housing shortage or purchase demand"}
+    hmda_purchase_originations:
+      class: proxy
+      proxy_for: financed home-purchase activity
+      not_a_measure_of: "all property transactions: excludes cash purchases and lenders below HMDA reporting thresholds"
+    hmda_purchase_origination_growth: {class: proxy, proxy_for: change in financed purchase activity, not_a_measure_of: "change in all transactions"}
+    hmda_median_loan_amount: {class: proxy, proxy_for: financed purchase size, not_a_measure_of: "median sale price: loan amounts exclude down payments and cash buyers"}
+    hmda_median_applicant_income: {class: observed, not_a_measure_of: "household income of all buyers"}
+    acs_median_home_value: {class: observed, not_a_measure_of: "recorded sale prices: owners' own estimates of value, pooled over the survey period"}
+    uad_median_appraised_value: {class: proxy, proxy_for: purchase prices of Enterprise-financed homes, not_a_measure_of: "recorded sale prices"}
+    uad_p25_appraised_value: {class: proxy, proxy_for: purchase prices of Enterprise-financed homes, not_a_measure_of: "recorded sale prices"}
+    uad_p75_appraised_value: {class: proxy, proxy_for: purchase prices of Enterprise-financed homes, not_a_measure_of: "recorded sale prices"}
+    uad_contract_to_appraised_ratio: {class: proxy, proxy_for: bidding pressure}
+    acs_unemployment_rate: {class: derived, not_a_measure_of: "current monthly unemployment (pooled survey period)"}
+    bls_unemployment_rate: {class: model_estimate, not_a_measure_of: "a seasonally adjusted rate"}
+    acs_owner_cost_burden_share: {class: derived, not_a_measure_of: "household distress or willingness to sell"}
+    acs_renter_cost_burden_share: {class: derived, not_a_measure_of: "household distress or willingness to move"}
+    property_turnover_rate: {class: derived}
+    rdc_median_listing_price: {class: observed, not_a_measure_of: "sale prices: asking prices"}
+    census_new_home_median_price: {class: observed, not_a_measure_of: "existing-home sale prices"}
+    nmdb_share_90_plus_days_past_due: {class: model_estimate, not_a_measure_of: "confirmed willingness to sell"}

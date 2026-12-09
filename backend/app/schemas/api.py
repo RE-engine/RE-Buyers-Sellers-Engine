@@ -65,3 +65,7 @@ class HealthOut(BaseModel):
     built: bool
     detail: str | None = None
     checked_at: datetime
+    snapshot_built_at: datetime | None = None
+    latest_release_available: date | None = None
+    latest_retrieved_at: datetime | None = None
+    releases: int | None = None
