@@ -11,9 +11,10 @@ const NO_DATA_CODES = new Set(["no_data", "no_common_release", "no_forecasts", "
 export function Async<T>({ state, children, empty }: { state: Loadable<T>; children: (data: T) => ReactNode; empty?: ReactNode }) {
   if (state.loading) {
     return (
-      <p role="status" className="py-6 text-sm text-ink-2">
-        Loading…
-      </p>
+      <div role="status" className="loading-state flex items-center gap-2 text-xs text-ink-2">
+        <span className="inline-block h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+        <span>Loading market data…</span>
+      </div>
     );
   }
   if (state.error) return <ErrorNotice error={state.error} empty={empty} />;
@@ -29,9 +30,26 @@ export function ErrorNotice({ error, empty }: { error: ApiError; empty?: ReactNo
       </Notice>
     );
   }
+  if (error.status === 403 || error.status === 429) {
+    return (
+      <Notice kind="warning" title={error.status === 429 ? "Rate limited" : `Restricted (${error.code})`}>
+        <p>{error.message}</p>
+        {error.requestId && (
+          <p className="mt-1 text-[11px] text-ink-2">
+            Request ID: <code>{error.requestId}</code>
+          </p>
+        )}
+      </Notice>
+    );
+  }
   return (
     <Notice kind="error" title={error.code === "api_unreachable" ? "API not reachable" : `Request failed (${error.code})`}>
-      {error.message}
+      <p>{error.message}</p>
+      {error.requestId && (
+        <p className="mt-1 text-[11px] text-ink-2">
+          Support Request ID: <code>{error.requestId}</code>
+        </p>
+      )}
     </Notice>
   );
 }

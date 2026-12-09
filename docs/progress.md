@@ -1,8 +1,150 @@
 # Progress, benchmarks and audit
 
-**Status on 2026-12-08.** `alex/development` was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by [PR #4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) (data coverage and explanations for unavailable analytics) and [PR #5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) (CSV export of comparisons, clean-install fixes); see [Merged to main](#merged-to-main-2026-12-07) below. CI passes on `main`. The figures in the sections that follow are dated and were measured on `alex/development` before the merge.
+**Status on 2026-12-08.** The consolidated release candidate v1 is on `alex/release-v1` (PR #7, not merged); it includes the follow-up work and the interface redesign (sections below). `alex/development` was merged into `main` through [PR #3](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/3) on 2026-12-07, followed by [PR #4](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/4) (data coverage and explanations for unavailable analytics) and [PR #5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) (CSV export of comparisons, clean-install fixes); see [Merged to main](#merged-to-main-2026-12-07) below. CI passes on `main`. The figures in the sections that follow are dated and were measured on `alex/development` before the merge.
 
 Previously updated 2026-12-06 on `alex/development` after an independent audit of the core engine, the merge of Antigravity's final audit (`alex/agy-final-audit`, merge `0505f36`), the resolution of the five core defects its review reported, and a final corrective pass on Antigravity's release audit (below). The technical handover is [handover.md](handover.md). All owner gates in decision 0001 and proposals P1–P6 are still open; they are summarized in [owner-decisions.md](owner-decisions.md).
+
+## Consolidated release candidate (2026-12-08, `alex/release-v1` at `4bf414c` + docs)
+
+`alex/release-v1` was fast-forwarded through `alex/v1-followup` (PR #8, whose commits are now all in PR #7) and
+`alex/ui-institutional`, the monochrome design and top navigation. History was linear, so nothing was rewritten.
+One defect was fixed: comparison links in the repeated `geo` form dropped markets. A regression test covers it.
+
+PRD review: the definition of done (section 27) and the P0 interface requirements are met. Three differences are
+recorded in [known limitations](known-limitations.md#scope-against-the-prd): the API path naming, no Parquet
+report export, and no separate Settings page. Measurements are in the [release notes](release-notes.md#validation).
+
+## V1 follow-up (2026-12-08, `alex/v1-followup`)
+
+Work on top of release candidate `7221c35`, which is unchanged. Nothing new is ingested into the snapshot, and no source is activated: every new release is `approved: false`.
+
+**Nationwide HMDA 2018–2023 (owner item 8).** The national LAR files are pinned in `configs/catalog.yaml`: 2019–2023 one-year, and the 2018 three-year file, because FFIEC's 2018 one-year URL answers 404. The existing pipeline streams each CSV once, keeps 11 projected columns in a cached Parquet extract keyed by sha256, and aggregates in DuckDB (1 GB memory limit, 2 threads). macOS `__MACOSX/` resource forks are ignored. Growth from 2018 to 2019 is flagged `endpoints_from_different_files`.
+
+Dry run on 2023, outside the snapshot:
+
+- 11.56M records, 3.02M eligible loans.
+- 62 s to extract, 0.9 s to aggregate, 478 MB peak RSS.
+- 3,224 counties, 54 states and territories, 387 metros.
+- Seven sample counties and the Austin metro (33,269) equal the existing county extracts exactly. The nation equals the sum of states plus 856 loans with no state.
+- Metros with an absent member county are dropped, not understated: Connecticut (legacy county codes in the file), Kahului (Kalawao has no records) and Worcester (a Connecticut member).
+
+**BLS LAUS flat files (owner item 7).** `download.bls.gov/pub/time.series/la/` serves every county (`la.data.64.County`) and metro (`la.data.60.Metro`) series with no quota. It answers 403 without a contact User-Agent. The catalog entry `bls_laus.bulk` is `approved: false`. When it is approved, the downloader requires `BLS_CONTACT` from the environment, sends it only as the User-Agent, and never stores it. Validation checks the header, the LAUS series ids and the area type. The transform streams the file, and a series held by both an API response and a flat file is taken once, from the newest retrieval. No contact is configured, so nothing is fetched.
+
+**Coverage gaps (diagnostics).** Each missing county is now classified per source in `/api/v1/coverage/diagnostics` (`county_gaps`) and in the coverage center. The non-current codes are Puerto Rico, territories, non-standard codes and retired codes. For the 3,144 current counties (50 states and D.C.) the classes are published without a value, a newer code absent from the source, and absent from the source.
+
+| Source | Current counties with a value | Cause of the gap |
+|---|---|---|
+| ACS, PEP, FEMA NRI, FHFA loan limits | 100% | None |
+| QCEW, IRS | 99.97% | Kalawao, HI (about 80 residents) is absent from both files |
+| HMDA | 99.9% | 15005, 46017, 48269 have no records |
+| LODES | 99.7% | Connecticut planning regions (boundary vintage) |
+| Building permits | 97.3% | 82 counties are absent from the BPS county files (publisher coverage) |
+| FHFA county HPI | 88.9% | 346 counties are absent from FHFA's file (publisher eligibility) |
+| FHFA UAD | 97.7% | 60 suppressed by the publisher |
+| CFPB MPT | 16.2% | Publisher rule: at least 1,000 sampled mortgages |
+| LAUS | 0.2% | Ingestion scope: states and samples until item 7 is decided |
+
+None of these is a pipeline defect. The ACS 1-year 65,000-population threshold is a product rule; the coverage center now reports ACS 5-year coverage.
+
+**NCES school districts (P2 D1).** The approval-ready releases are pinned:
+
+- EDGE GRF 2024 and 2025 county relationship files (GRF24 with sha256).
+- CCD 2023–24 LEA directory (029).
+- CCD 2023–24 LEA membership (052).
+
+The membership parser now streams the 648 MB CSV member instead of loading it. An approved directory release sets each district's unified, elementary or secondary type from its grade span in the build.
+
+Dry runs on the real files, outside the snapshot:
+
+- GRF24: 27,655 links in 0.6 s with 190 MB peak, 13,362 districts in 3,235 counties, every district's land shares summing to 1.
+- CCD directory: 19,637 districts in 0.4 s (13,717 unified, 4,373 elementary, 1,547 secondary).
+- CCD membership: 18,546 districts and 49.7M students in 15.6 s with 154 MB peak. 39 districts are suppressed by NCES, and all of them are in the directory. Austin ISD has 72,830 students.
+
+The GRF24 and both CCD archives are pinned by sha256. NCES serves files slowly (about 12 minutes for 60 MB).
+
+**Frontend review.** The 10 key pages were screenshotted at 1440×900 and 390×844, with no horizontal overflow. The console errors were expected 403 (research gate) and 404 (no series) responses, which the pages handle. Fixes:
+
+- The coverage center's headline counts read the oldest release; they now use the newest release of the widest product (counties: 3,217 of 3,287 known, ACS 5-year 2024).
+- The overview's ACS signal rows are labeled 1-year or 5-year (they looked like duplicates).
+- Sources not published nationally show "County/metro only" with an explanation.
+
+**Remaining blockers (owner).**
+
+- Item 8: approve each HMDA year.
+- Item 7: either a BLS key or an approved `BLS_CONTACT` for flat files.
+- P2 D1: NCES sources.
+- FHFA county HPI and BPS gaps can only be closed by the publishers.
+
+## Release candidate v1 (2026-12-08, `alex/release-v1`)
+
+Engineering candidate only: no owner decision is recorded and nothing is merged into `main`. Data: `snap-588c3d291113130f`
+(transform version 14, 10.4M observations), reused, not re-ingested.
+
+**Integration.** `main` (`c78ea76`, PRs #3–#6) + `alex/integration-v13` (`65078c0`, Antigravity's V13 backend and V12
+release) + `alex/nationwide-backend` (`e6d0a00`, v14 feature schema, CT parcel fix, Sarpy County NE) + Antigravity's
+uncommitted v13 worktree (research suite, expansion/school/opportunity research libraries, frontend refinements). The
+uncommitted work and an earlier half-finished merge were preserved first as `backup/agy-v13-wip-20261208` and
+`backup/claude-release-final-merge-wip-20261208`; no worktree or branch was reset. Redundant and not merged:
+`origin/claude/sharp-johnson-2b2m5k` (same tree as `main`) and `alex/integration-nationwide-2026-12-07` (its parents are
+in v13). Eleven conflicts were resolved by meaning: `main`'s shared CSV helper with v13's `availability_basis` column,
+`main`'s ruff style, v13's research targets and prefixed outputs, v13's overview and forecast pages with `main`'s
+per-release HMDA table and clean-install empty states. Antigravity's research libraries are not wired to any route;
+`scripts/run_master_research.py` reproduces `docs/research/v13-backtest-matrix.json` byte for byte.
+
+**Changes in this pass.**
+
+- Fixes: WCAG AA contrast of the compare CSV button under the v13 theme; the e2e journey no longer fixes the parcel
+  jurisdiction count (v14 has 14); the research script's hard-coded local path; 76 lint findings in merged code
+  (closures now bind loop variables explicitly; no behaviour change).
+- `/coverage/diagnostics` and a coverage-page panel: per source, geography type and boundary vintage, expected and
+  actual geographies, newest-period share, periods, missing values by reason, publisher suppressions, CV grades,
+  publication dates, usage terms, and registered sources absent from the snapshot.
+- Indices: concurrent first requests share one table build (two parallel cold requests 2.45 s and 2.41 s, now 1.10 s
+  each), and the served process builds the metro and county tables at start (first request 21–38 ms, was 1.1–1.4 s).
+- Corporate expansion: the register's tiers are automated source checks, but the UI said "Primary verified". Events
+  now carry `analyst_review` (pending), the summary counts analyst-confirmed events (0 of 87), and
+  `scripts/expansion_review_queue.py` writes the analyst queue (75 event-study-eligible events first). The repeated
+  organization-county pairs (TSMC Fab 1/2, FUJIFILM phase 2, SK Siltron opening and closure, Ericsson, Mercedes-Benz)
+  are distinct phases. The event study gains an overlapping-window calendar HAC standard error (Bartlett weights
+  equal to the share of shared increments); the primary specification is unchanged.
+
+**Validation** (`bash scripts/validate.sh --audit`, Apple M2, Node 22.22.2, Python 3.12.16): all checks passed. Lint
+clean; 414 backend tests passed, 0 failed, 0 skipped; branch coverage 92% (backend and pipelines, `pytest-cov` run
+ad hoc); 61 frontend unit tests; typecheck; production build; real-data sweep 456 requests (315×200, 13×403 gated,
+125×404 no data, 3×422 invalid input), 0 failures; 91 browser tests passed, 1 skipped by design (`perf.spec.ts` runs
+under `benchmark.sh`); `pip-audit` and `npm audit`: no known vulnerabilities. A further probe of 17 geographies (New
+York, Chicago, Casper WY, Fairbanks AK, Loving County TX, Kalawao HI, Bethel AK, San Juan PR, CT planning region 09110
+and legacy county 09001, Oglala Lakota SD 46102 and retired 46113, Miami-Dade, Vermont, DC, an invalid id and an
+invalid type) across 9 routes plus compare, reports, export, search, map and as-of returned no 5xx.
+
+**Forecasts and segments** rerun with the integrated code reproduce the snapshot's results exactly (only timestamps and
+run times differ); forecast version 6, no ledger integrity problems. Property-value targets keep status
+`passes_retrospective_backtest_pending_approval`; nothing is approved.
+
+**Event study** (research gate on, same snapshot): 386 metros, 56 events, +0.64%, placebo p = 0.075, calendar-cluster
+p = 0.090, HAC p = 0.207, pre-trend p = 0.031 (failed), MDE 1.01%, out-of-sample MAE 15% worse than the matched-control
+baseline (`no_out_of_sample_gain`). The earlier report (57 events, p = 0.087) used an earlier snapshot.
+
+**Benchmarks** (`bash scripts/benchmark.sh`, Apple M2): every API route p95 under 1 s (slowest: research-only event
+study 747 ms, data quality 581 ms, HTML report 203 ms; coverage diagnostics 19 ms warm, 0.90 s once per snapshot);
+pages warm/cold: profile 234/437 ms, comparison 277/365 ms, forecasts 105/319 ms, map of 3,222 counties 985/1,072 ms
+(target 3 s); peak RSS 312 MB (target 4 GB).
+
+**Security.** With the research flag unset, every corporate expansion route answers 403 and school premium analysis 403;
+the operator refresh answers 404 unless `RE_ADMIN_TOKEN` is set (Bearer, constant-time compare); a foreign Host header
+gets 400; the API binds 127.0.0.1. Only Playwright and the benchmark set `RE_RESEARCH_PREVIEW=1`. CSV cells are
+formula-neutralized, including the new exports. No key is set in the shell and none is committed.
+
+**Measured nationwide coverage** (`/coverage/diagnostics`; counties against the 3,287-entry census list incl. Puerto
+Rico): ACS 98.3%, QCEW 98.4%, FHFA loan limits 98.3%, FEMA NRI 98.3%, HMDA 98.1% (2024 only), PEP 96.0%, IRS SOI
+95.9%, LODES 95.6%, building permits 93.7%, FHFA HPI annual 85.0%, CFPB mortgage performance 15.5%, property records
+7.7% (254 counties), BLS LAUS 0.2% (7 counties; 52 states). Metros (393, OMB 2023): ACS, QCEW, HMDA, FHFA HPI, PEP and
+IRS 98–100%; LAUS 2.
+
+**Not done in this pass (P1/P2).** Nationwide HMDA 2018–2023 (each year is 7 sample counties; the 2024 path is the
+template, but the multi-GB yearly LAR files were not downloaded during release work); nationwide LAUS (needs the free
+`BLS_API_KEY`, an owner registration; batching, quota limits and quarantine of truncated answers already exist); NCES
+ingestion (catalog entry stays gated); new expansion events; human stakeholder acceptance.
 
 ## Status by plan task
 
@@ -35,6 +177,73 @@ M1–M3 now have a working UI over the real backend and a passing release valida
 | [#5](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/5) | CSV export of the compare view. On a clean install, the forecast page counts the first issued forecasts as pending instead of showing an empty record; the overview's coverage table reflows on narrow screens |
 
 **Lint (2026-12-08).** `ruff` is configured in `pyproject.toml`, pinned as a dev dependency and run by CI and `validate.sh`. The 93 existing findings were fixed without behavior changes. `httpx2` is a dev dependency, which removes Starlette's TestClient deprecation warning. 237 backend tests and 25 frontend unit tests pass.
+
+## Third backend pass (2026-12-06, `alex/backend-intelligence`)
+
+Summary: [handover](handover.md#third-backend-pass-2026-12-06-branch-alexbackend-intelligence). Benchmarks (warm, in
+process, 15 runs, snapshot `snap-ad524afffd000e96`, transform version 5, Apple arm64):
+
+| Route | p95 ms |
+|---|---|
+| Screen, counties, 2 filters and a sort | 71 |
+| Screen, metros, as of 2025-06-30 | 41 (p50) |
+| Distribution (3,201 counties) | 29 |
+| Relationship with 3,196 scatter points | 99 |
+| Data quality (398 series) | 256 |
+| Price-risk history, one metro | 70 (single request) |
+| School district detail (was 80 ms before the narrowed query) | 18 |
+| School district rankings, Texas | 35 |
+
+- The slowest route is still the expansion event study, at 708 ms (unchanged, research gate).
+- Peak RSS is 233 MB (195 MB before; the larger set of routes exercised).
+
+## Second backend pass (2026-12-06, `alex/backend-intelligence`)
+
+Summary and integration status: [handover](handover.md#second-backend-pass-2026-12-06-branch-alexbackend-intelligence).
+
+Benchmarks (warm, in process, 20 runs, snapshot `snap-ad524afffd000e96`):
+
+| Route | p95 ms |
+|---|---|
+| Index rankings | 5.5 |
+| Opportunity for counties as of 2024-06-30 | 9.1 |
+| One geography's indices | 5.4 |
+| Freshness | 77 |
+
+- The first index request per snapshot builds the table, in about 0.7 s.
+- Other routes are unchanged; the slowest is the expansion event study, at 726 ms.
+- Peak RSS is 195 MB.
+
+Other results:
+
+- **Covariate research:** about 8 s for four covariate sets.
+- **Backup verify:** 2.3 s over 2.4 GB.
+- **Leakage checks:**
+  - Walk-forward truths are observed by the origin.
+  - Covariates enter only by their first-availability date.
+  - Expansion revisions count from their revision date (enforced by a register test).
+  - Forecasts stay under 12 months on both clocks (asserted at run time and in the sweep).
+
+## Backend intelligence pass (2026-12-06, `alex/backend-intelligence`)
+
+| Commit | Area | Result |
+|---|---|---|
+| `e931d89` | Data | BPS, QCEW and PMMS ingested through the existing validated, content-addressed pipeline. Realtor.com gated. Transform version 3: 123,375 BPS, 132,114 QCEW and 4,747 PMMS rows |
+| `6e7c4f3` | Indices | Buyer demand, seller pressure, liquidity, migration, affordability, supply-demand imbalance, risk and opportunity; 0.3–0.8 s per geography type cold, under 10 ms cached |
+| `feede63` | Validation | 8 June origins for buyer demand, 2018–2025 (the inputs are not available as of earlier origins). Mean Spearman with later 9-month FHFA change: buyer demand 0.160 (95% CI −0.073 to 0.394); momentum baseline 0.431 (0.300 to 0.562). Difference −0.197 (−0.365 to −0.028) |
+| `b5eb8ea` | Operations | Freshness monitor and proposed thresholds |
+| `aebf011` | Docs | Architecture, methodology, operations, owner items 13, 18 and 19, frontend API note |
+| `17b4ef2` | Expansion | Citation corroboration and county outcome comparison |
+
+Forecast evaluation on the new snapshot, unchanged in method (test window, selected models, 80% intervals):
+
+- Property-value change, purchase-only:
+  - skill against no change: 0.40, 0.47 and 0.47 at 1, 2 and 3 quarters;
+  - Diebold–Mariano p < 0.001, 0.0009 and 0.006;
+  - coverage 0.80, 0.76 and 0.75 (SE 0.03 to 0.08).
+- All-transactions: skill 0.24 to 0.40, p ≤ 0.006, coverage 0.76 to 0.78.
+- Population, one year: skill 0.11 and coverage 0.63 on 4 origins. That is under-covered, so it stays experimental;
+  2 to 5 years have too few test origins.
 
 ## Core engine audit (2026-12-06)
 
@@ -280,6 +489,7 @@ Uncovered lines that remain are mostly defensive branches for source layouts no 
 | 12 | Core audit changes (2026-12-06) | The comparison overlap lookup binds its metro ids; the metric-ordered view name is fixed; `scripts/sweep.py` runs in-process with no network. No new route or mutation. | OK, tested |
 | 13 | Integration changes (2026-12-06) | No new route or mutation. The FHFA derivation reads only the snapshot's own files. Metric codes are now checked against the catalog before any query, so a code outside `configs/metrics.yaml` never reaches SQL. File paths are bound or quoted (row 9). The research gate (403 without `RE_RESEARCH_PREVIEW=1`), the premium study's 403 and NCES `approved: false` are unchanged and checked by tests and the sweep. | OK, tested |
 | 11 | Intelligence modules (merged) | Routes use bound parameters, regex-checked or enum parameters, bounded `q`, `limit` and `trials`, and make no network calls. Expansion is behind a server-side research gate. The school premium study is disabled (steering risk). NCES enrollment parsers keep only totals and grade bands, never race, ethnicity or sex | OK, tested |
+| 14 | Third pass (2026-12-06): screen, analytics, quality, risk, calculators, rollback | Read-only GET routes. Metric tokens are regex-checked (`[a-z0-9_]` with an optional `@category`) and catalog-checked before any query; thresholds are parsed numbers; every value is bound. Bounded: at most 6 filters, 8 metrics, 3 sort keys and 5 shocks, `limit` ≤ 500, CSV ≤ 10,000 rows (formula-safe). Calculators read no data. Rollback is a CLI under the ingest lock, re-verifies hashes and deletes nothing. The as-of disclosure rewrites only this API's own JSON envelopes. No new mutation route, no network call, no secret. | OK, tested |
 
 ## Interface changes in this stage
 
@@ -337,14 +547,14 @@ All are additive. No field was removed or renamed, and existing clients keep wor
 The one-page summary with recommendations is [owner-decisions.md](owner-decisions.md). Specific options and evidence for each blocked item are in [0004](decisions/0004-blocked-work-proposals.md). New since the last report: whether to accept the retrieval date as FHFA's availability date (owner item 9), since FHFA publishes no date the strict as-of rule can use.
 
 - **Decision 0001 gates:** sample markets, hardware and budget, MVP split, credential registration, metric and display policies, and the workflow benchmark.
-- **Credentials.** A free BLS API key unlocks BLS LAUS for every county and metro. The registration steps, which use an email address and an organization name, and the configuration are ready in [bls-api-key.md](bls-api-key.md). Nothing has been registered. BLS flat files would need a contact User-Agent; no personal contact is sent without approval.
+- **Credentials.** A free BLS API key unlocks BLS LAUS for every county and metro. The registration steps, which use an email address and an organization name, and the configuration are ready in [bls-api-key.md](bls-api-key.md). Nothing has been registered. The alternative is BLS flat files, which need a contact User-Agent. That path is implemented behind `bls_laus.bulk.approved` and `BLS_CONTACT`, and no contact is sent without approval.
 - **Forecast targets.**
   - Approve or reject property-value change, which has retrospective evidence only.
   - Population growth at one year passes on 3 test origins (coverage 0.74 against 0.80) once base-change cases are reported separately. Two years and beyond lack test origins.
   - Real-time FHFA evaluation. Each daily refresh now stores every distinct FHFA release (content-addressed raw files), so a vintage archive accrues from 2026-12. Decide whether to evaluate on it once a year of vintages exists.
   - Decide whether to splice PEP across the 2010 and 2020 estimates bases.
 - **Reliability display policy** (`configs/quality.yaml`, proposed). Rankings currently exclude CV above 30% by default.
-- **Data scope.** National HMDA 2024 is built as proposed in P3. Confirm that scope, and whether to add earlier years. Crosswalk approvals.
+- **Data scope.** National HMDA 2024 is built as proposed in P3. Confirm that scope. The 2018–2023 national files are pinned and dry-run tested; each year needs `approved: true`. Crosswalk approvals.
 - **Indices.** The PRD's buyer demand index is a weighted score. Signals are descriptive with no scores by policy, so publishing an index needs an owner decision on scoring.
 - **Corporate expansion D1–D5** (P1):
   - Event source. The 87-event register cites a specific release for every event (Antigravity's audit), but no analyst has verified it.
@@ -353,7 +563,7 @@ The one-page summary with recommendations is [owner-decisions.md](owner-decision
   - Display of announced jobs and investment.
   - UI exposure. The API enforces research-only; `RE_RESEARCH_PREVIEW=1` is for local review only.
 - **School districts D1–D3** (P2):
-  - NCES and relationship-file sources. Pin the file URLs in `configs/catalog.yaml` and set `approved: true`.
+  - NCES and relationship-file sources. The file URLs are pinned in `configs/catalog.yaml`; set `approved: true`.
   - Military and group-quarters flagging: add B26001; the flag then shows its 10% proposal.
   - Exclusion of school performance data.
   - **New:** the merged home-value "premium" study is disabled as outside the spec (steering risk). Enabling it would need an explicit owner and legal decision.

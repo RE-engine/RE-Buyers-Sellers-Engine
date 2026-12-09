@@ -1,0 +1,2356 @@
+{
+ "checked_at": "2026-12-07T05:23:09+00:00",
+ "register_generated_on": "2026-12-05",
+ "events": 87,
+ "sources": 153,
+ "classification_counts": {
+  "confirmed_announcement": 82,
+  "reported_only": 5
+ },
+ "fetch_outcomes": {
+  "ok": 136,
+  "blocked": 12,
+  "non_html": 3,
+  "error": 2
+ },
+ "method": "automated text corroboration of cited pages; not an analyst verification of the underlying facts",
+ "results": [
+  {
+   "event_id": "toyota-na-hq-plano-2014",
+   "organization": "Toyota Motor North America",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://pressroom.toyota.com/toyota-new-north-american-headquarters/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "volvo-ridgeville-2015",
+   "organization": "Volvo Car Group",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.sccommerce.com/newsroom/volvo-cars-selects-south-carolina-first-american-plant",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.volvocars.com/us/media/press-releases/7A9263C1A7ECB097/",
+     "source_type": "company_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "mbusa-hq-sandy-springs-2015",
+   "organization": "Mercedes-Benz USA",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.prnewswire.com/news-releases/mercedes-benz-usa-announces-move-of-corporate-headquarters-to-atlanta-300016748.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "kubota-na-hq-grapevine-2015",
+   "organization": "Kubota Tractor Corporation",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://gov.texas.gov/news/post/governor_abbott_announces_kubota_tractor_headquarters_relocation_to_texas",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.kubotausa.com/docs/default-source/press-kit/kubota-headquarters.pdf?sfvrsn=85a74a6f_2",
+     "source_type": "company_release",
+     "outcome": "non_html",
+     "http_status": 200,
+     "detail": "application/pdf"
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "daikin-waller-texas-park-2015",
+   "organization": "Daikin Industries",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://businessintexas.com/success-stories/daikin/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.daikin.com/press/2017/170525",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "infosys-indianapolis-hub-2017",
+   "organization": "Infosys Limited",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.newswire.ca/news-releases/infosys-to-hire-10000-american-workers-over-the-next-two-years-and-establish-four-technology-and-innovation-hubs-in-the-united-states-620969193.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "foxconn-mount-pleasant-2017",
+   "organization": "Foxconn Technology Group",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://wedc.org/wedc-foxconn-announce-additional-569-million-investment-in-racine-county/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://dnr.wisconsin.gov/Business/Foxconn.html",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "ultium-cells-warren-oh-2019",
+   "organization": "Ultium Cells (GM / LG Energy Solution)",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.lgcorp.com/media/release/21399",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.ultiumcell.com/our-locations/warren-ohio",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "ericsson-lewisville-5g-factory-2019",
+   "organization": "Ericsson",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.prnewswire.com/news-releases/ericsson-extends-global-supply-chain-with-companys-first-smart-factory-in-the-us-300875136.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.ericsson.com/en/blog/2021/1/smart-factory-of-the-future",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "tsmc-phoenix-fab1-2020",
+   "organization": "TSMC (Taiwan Semiconductor Manufacturing Company)",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://pr.tsmc.com/english/news/2033",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "tesla-gigafactory-austin-2020",
+   "organization": "Tesla, Inc.",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://gov.texas.gov/news/post/governor-abbott-welcomes-tesla-to-texas",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "fujifilm-holly-springs-2021",
+   "organization": "FUJIFILM Diosynth Biotechnologies",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://fujifilmbiotechnologies.fujifilm.com/about/news/fujifilm-selects-north-carolina-as-the-location-to-build-the-largest-cell-culture-biopharmaceutical-cdmo-facility-in-north-america/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "ultium-cells-spring-hill-tn-2021",
+   "organization": "Ultium Cells (GM / LG Energy Solution)",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.tn.gov/ecd/news/2021/4/16/governor-lee--commissioner-rolfe-announce-general-motors-and-lg-energy-solution-to-invest--2-3-billion-to-build-ultium-cells-manufacturing-plant-in-spring-hill.html",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "kore-power-buckeye-2021",
+   "organization": "KORE Power",
+   "register_status": "cancelled",
+   "register_verification_status": "secondary_verified",
+   "sources": [
+    {
+     "url": "https://www.enr.com/articles/60273-contractor-yates-says-canceled-battery-plant-owner-owes-it-104m",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.manufacturingdive.com/news/kore-power-nixes-plans-for-1-25-billion-battery-cell-plant-buckeye-arizona/739430/",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "reported_only",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "sk-siltron-bay-city-2021",
+   "organization": "SK Siltron CSS",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.michiganbusiness.org/press-releases/2022/09/tji-sk-siltron-css-new-manufacturing-facility-bay-city-strengthens-michigans-semiconductor-sector-leadership/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "blueoval-sk-glendale-ky-2021",
+   "organization": "BlueOval SK (Ford / SK On)",
+   "register_status": "delayed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.kentucky.gov/Pages/Activity-stream.aspx?n=GovernorBeshear&prId=981",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.fordenergy.com/newsroom/kentucky-gigafactory",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://corporate.ford.com/articles/electrification/blue-oval-city.html",
+     "source_type": "company_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "saab-west-lafayette-2021",
+   "organization": "Saab, Inc.",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.saab.com/newsroom/press-releases/2019/saab-announces-new-u.s.-site-for-advanced-manufacturing-and-production",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.saab.com/newsroom/press-kits/grand-opening-of-new-us-facility",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "samsung-taylor-tx-2021",
+   "organization": "Samsung Electronics",
+   "register_status": "delayed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.nist.gov/chips/samsung-electronics-texas-taylor",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "http://www.taylortx.gov/m/newsflash/Archive/Item/1588?arcId=2617",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://news.samsung.com/us/samsung-new-advanced-semiconductor-fab-site-taylor-texas/",
+     "source_type": "company_release",
+     "outcome": "error",
+     "http_status": null,
+     "detail": "ReadTimeout"
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "transcom-hq-greenville-2021",
+   "organization": "Transcom Worldwide AB",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.sccommerce.com/newsroom/transcom-establishing-operations-greenville-county",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "toyota-liberty-nc-2021",
+   "organization": "Toyota Motor Corporation",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.commerce.nc.gov/news/press-releases/governor-cooper-announces-toyota-will-build-company%E2%80%99s-first-north-american",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "evolt-hq-north-charleston-2021",
+   "organization": "Evolt",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.sccommerce.com/news/evolt-establishing-operations-charleston-county",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "hapag-lloyd-hq-dunwoody-2021",
+   "organization": "Hapag-Lloyd AG",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://rebusinessonline.com/logistics-firm-signs-127000-sf-lease-at-three-ravinia-office-building-in-atlanta/",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.hapag-lloyd.com/en/company/about-us/newsletter/2022/02/hapag-lloyd-to-move-its-us-headquarter-to-atlanta-this-summer.html",
+     "source_type": "company_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "reported_only",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "rivian-stanton-springs-ga-2021",
+   "organization": "Rivian Automotive",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://rivian.com/newsroom/article/rivian-holds-kickoff-ceremony-for-georgia-plant-accelerating-american-manufacturing-growth",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://georgia.org/rivian",
+     "source_type": "government_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "intel-new-albany-oh-2022",
+   "organization": "Intel Corporation",
+   "register_status": "delayed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.nist.gov/chips/intel-corporation-ohio-new-albany",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://download.intel.com/newsroom/archive/2025/de-de-2022-01-21-intel-announces-next-us-site-with-landmark-investment-in-ohio.pdf",
+     "source_type": "company_release",
+     "outcome": "non_html",
+     "http_status": 200,
+     "detail": "application/pdf"
+    },
+    {
+     "url": "https://www.wosu.org/news/2022-01-21/dewine-confirms-intel-plans-for-semiconductor-chip-factories-in-licking-county",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "ultium-cells-lansing-mi-2022",
+   "organization": "Ultium Cells (GM / LG Energy Solution)",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://news.gm.com/home.detail.html/Pages/news/us/en/2022/jan/0125-gmandlg.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://news.gm.com/home.detail.html/Pages/news/us/en/2024/dec/1202-lansing.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "lg-energy-queen-creek-az-2022",
+   "organization": "LG Energy Solution",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://news.lgensol.com/company-news/press-releases/1168/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "vinfast-chatham-nc-2022",
+   "organization": "VinFast Auto",
+   "register_status": "delayed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://governor.nc.gov/news/press-releases/2022/03/29/governor-cooper-announces-vinfast-automotive-selects-north-carolina-electric-vehicle-assembly-plant",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://vinfastauto.us/newsroom/press-release/vinfast-receives-12-billion-in-incentives-for-us-manufacturing-hub-in-north",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "ecopol-hq-griffin-ga-2022",
+   "organization": "Ecopol S.p.A.",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://gov.georgia.gov/press-releases/2022-04-12/gov-kemp-ecopol-establish-manufacturing-plant-north-american-headquarters",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://georgia.org/press-releases/2022/ecopol-establish-manufacturing-plant-north-american-headquarters-spalding-county",
+     "source_type": "government_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "envision-aesc-bowling-green-2022",
+   "organization": "Envision AESC",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://ced.ky.gov/Newsroom/NewsPage/20220413_EnvisionAESC",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://us.aesc-group.com/gov-beshear-aesc-break-ground-on-electric-vehicle-battery-factory-in-bowling-green/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "eli-lilly-lebanon-in-2022",
+   "organization": "Eli Lilly and Company",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://events.in.gov/event/iedc_lilly_chooses_indiana_for_21b_investment_in_two_new_manufacturing_sites",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "hyundai-metaplant-bryan-ga-2022",
+   "organization": "Hyundai Motor Group",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://gov.georgia.gov/press-releases/2022-05-20/gov-kemp-hyundai-motor-group-invest-554-billion-georgia-first-fully",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.hyundainews.com/releases/hyundai-motor-group-to-establish-first-dedicated-ev-plant-and-battery-manufacturing-facility-in-the-us",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": false,
+     "corroborates": false
+    },
+    {
+     "url": "https://www.hyundainews.com/releases/hyundai-motor-group-metaplant-america-celebrates-grand-opening-powering-us-economic-growth",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": false,
+     "corroborates": false
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "asml-wilton-ct-2022",
+   "organization": "ASML Holding N.V.",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.advancect.org/news-and-media/p/item/43734/asml-investing-200-million-in-connecticut-facility-adding-1000-jobs",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "ti-sherman-tx-2022",
+   "organization": "Texas Instruments",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.nist.gov/chips/texas-instruments-texas-sherman",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://investor.ti.com/news-releases/news-release-details/texas-instruments-breaks-ground-new-300-mm-semiconductor-wafer",
+     "source_type": "company_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "panasonic-desoto-ks-2022",
+   "organization": "Panasonic Energy",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.kansascommerce.gov/2022/07/kansas-lands-4b-4000-job-panasonic-energy-electric-vehicle-battery-plant/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://energy.na.panasonic.com/news/powering-progress-panasonics-new-ev-battery-facility",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "wolfspeed-siler-city-2022",
+   "organization": "Wolfspeed, Inc.",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://governor.nc.gov/news/press-releases/2022/09/09/governor-cooper-announces-wolfspeed-selects-north-carolina-445-acre-manufacturing-campus",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://investor.wolfspeed.com/news/news-details/2022/Wolfspeed-Selects-North-Carolina-for-Worlds-Largest-Silicon-Carbide-Materials-Facility/default.aspx",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "micron-clay-ny-2022",
+   "organization": "Micron Technology",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.nist.gov/chips/micron-new-york-clay",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.micron.com/content/micron/us/en/manufacturing-expansion/ny.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "honda-lg-fayette-oh-2022",
+   "organization": "Honda / LG Energy Solution JV",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://global.honda/en/newsroom/news/2022/c221011aeng.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://news.lgensol.com/company-news/press-releases/1547/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "bmw-woodruff-sc-2022",
+   "organization": "BMW Group",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://governor.sc.gov/news/2022-10/bmw-investing-17-billion-expand-sc-manufacturing-capacity-and-footprint",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "bosch-charleston-sc-2022",
+   "organization": "Robert Bosch GmbH",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.sccommerce.com/newsroom/bosch-expanding-dorchester-county-operations-launch-electric-motor-production",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://us.bosch-press.com/pressportal/us/en/press-release-19392.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "freyr-coweta-ga-2022",
+   "organization": "FREYR Battery",
+   "register_status": "cancelled",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://gov.georgia.gov/press-releases/2022-11-11/gov-kemp-battery-manufacturer-invest-257b-create-over-700-jobs-coweta",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.enr.com/articles/60309-battery-maker-cancels-26b-plant-near-atlanta",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "lg-chem-clarksville-tn-2022",
+   "organization": "LG Chem",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.lgcorp.com/media/release/25594",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.clarksvilletned.com/news/2022/11/21/econdev/governor-lee-commissioner-mcwhorter-announce-lg-chem-to-invest-more-than-3-billion-to-establish-manufacturing-operations-in-clarksville/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "tsmc-phoenix-fab2-2022",
+   "organization": "TSMC (Taiwan Semiconductor Manufacturing Company)",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://pr.tsmc.com/english/news/2977",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "envision-aesc-florence-sc-2022",
+   "organization": "Envision AESC",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.sccommerce.com/newsroom/envision-aesc-establish-florence-county-electric-vehicle-battery-gigafactory",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://us.aesc-group.com/aescs-investment-in-30gwh-south-carolina-gigafactory-creates-1170-new-jobs-and-cements-the-states-reputation-as-an-automotive-hub/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "qcells-cartersville-ga-2023",
+   "organization": "Hanwha Qcells",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://us.qcells.com/blog/qcells-invests-2-5-billion-in-building-complete-solar-supply-chain-in-u-s/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://georgia.org/press-releases/2023/qcells-more-double-production-georgia-create-2500-new-jobs",
+     "source_type": "government_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "ford-marshall-mi-2023",
+   "organization": "Ford Motor Company",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.michiganbusiness.org/press-releases/2023/02/marshall-ford-investment/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.fromtheroad.ford.com/us/en/articles/2023/ford-taps-michigan-for-new-lfp-battery-plant--new-battery-chemis",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "scout-motors-blythewood-2023",
+   "organization": "Scout Motors (Volkswagen Group)",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://governor.sc.gov/news/2023-03/scout-motors-selects-south-carolina-production-site-plans-create-4000-jobs",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.scoutmotors.com/newsroom/scout-motors-breaks-ground-on-production-center-in-south-carolina",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "siemens-mobility-lexington-2023",
+   "organization": "Siemens Mobility",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://governor.nc.gov/news/press-releases/2023/03/07/governor-cooper-announces-500-new-jobs-siemens-mobility-selects-davidson-county-major-east-coast-0",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.mobility.siemens.com/us/en/company/newsroom/press-releases/siemens-marks-new-era-in-american-rail-manufacturing-with-opening-of-north-carolina-facility.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "samsung-sdi-new-carlisle-2023",
+   "organization": "Samsung SDI",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://iedc.in.gov/events/news/details/2023/06/13/gov.-holcomb-announces-largest-ev-investment-in-state-history-attracting-a-more-than-3b-battery-plant",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.samsungsdi.com/sdi-now/sdi-news/4982.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "kia-west-point-ev9-2023",
+   "organization": "Kia Corporation",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.kiamedia.com/us/en/media/pressreleases/20791/kia-georgia-plans-expansion-to-accommodate-ev9-production",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://georgia.org/press-releases/2023/kia-invest-over-200-million-ev9-production-expansion",
+     "source_type": "government_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "meyer-burger-colorado-springs-2023",
+   "organization": "Meyer Burger Technology AG",
+   "register_status": "cancelled",
+   "register_verification_status": "secondary_verified",
+   "sources": [
+    {
+     "url": "https://www.constructiondive.com/news/solar-cell-manufacturer-meyer-burger-colorado-plant/725419/",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.manufacturingdive.com/news/meyer-burger-cancels-colorado-springs-solar-cell-plant-goodyear-arizona/725357/",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "reported_only",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "gotion-manteno-il-2023",
+   "organization": "Gotion Inc.",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://gov.illinois.gov/news/press-release.26993.html",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://capitolnewsillinois.com/news/battery-manufacturing-plant-coming-to-illinois-with-530m-incentive-deal/",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "samsung-sdi-kokomo-plant2-2023",
+   "organization": "StarPlus Energy (Stellantis / Samsung SDI)",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://iedc.in.gov/events/news/details/2023/10/11/gov-holcomb-announces-second-stellantis-samsung-sdi-ev-battery-manufacturing-facility-3b-investment",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.stellantis.com/en/news/press-releases/2023/october/stellantis-samsung-sdi-announce-kokomo-indiana-as-site-for-second-us-starplus-energy-gigafactory",
+     "source_type": "company_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "globalfoundries-malta-ny-2024",
+   "organization": "GlobalFoundries",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.nist.gov/document/globalfoundries-amendment-chips-release",
+     "source_type": "government_release",
+     "outcome": "non_html",
+     "http_status": 200,
+     "detail": "application/pdf"
+    },
+    {
+     "url": "https://gf.com/manufacturing/malta/malta-expansion/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "siemens-energy-charlotte-2024",
+   "organization": "Siemens Energy",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://governor.nc.gov/news/press-releases/2024/02/13/governor-cooper-announces-559-new-jobs-north-carolina-siemens-energy-expands-mecklenburg-county",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "fujifilm-holly-springs-exp-2024",
+   "organization": "FUJIFILM Diosynth Biotechnologies",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://fujifilmbiotechnologies.fujifilm.com/about/news/fujifilm-to-invest-additional-1-2-billion-to-expand-its-large-scale-cell-culture-cdmo-business-in-north-carolina/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://governor.nc.gov/news/press-releases/2024/04/11/fujifilm-diosynth-biotechnologies-expands-holly-springs-facility-create-one-largest-end-end-cell",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "tesa-hq-grand-rapids-2024",
+   "organization": "tesa SE",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.rightplace.org/news/the-right-place-assists-tesa-tape-with-grand-rapids-expansion",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "ericsson-lewisville-exp-2024",
+   "organization": "Ericsson",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.ericsson.com/en/press-releases/6/2024/ericsson-propels-5g-made-in-the-usa-at-expanded-smart-factory-in-texas",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "novo-nordisk-clayton-nc-2024",
+   "organization": "Novo Nordisk A/S",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://edpnc.com/news/june-2024-novo-nordisk-announcement/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.novonordisk-us.com/about/perspectives/building-the-future-for-patients.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "sk-hynix-west-lafayette-2024",
+   "organization": "SK hynix Inc.",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.nist.gov/chips/sk-hynix-indiana-west-lafayette",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://news.skhynix.com/en/preliminary-mou-terms-signed-with-us-doc-for-advanced-packaging-facility-in-indiana/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "bosch-roseville-ca-2024",
+   "organization": "Robert Bosch GmbH",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.nist.gov/chips/bosch-california-roseville",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "siemens-pomona-ca-2025",
+   "organization": "Siemens AG",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://press.siemens.com/global/en/pressrelease/siemens-boosting-us-investments-more-10-billion-american-manufacturing-jobs-software",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.siemens.com/en-us/company/about/siemens-usa/southern-california/manufacturing/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "schneider-mt-juliet-tn-2025",
+   "organization": "Schneider Electric SE",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.prnewswire.com/news-releases/schneider-electric-plans-to-invest-over-700-million-in-the-us-supporting-energy--ai-sectors-and-job-growth-302409612.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.prnewswire.com/news-releases/schneider-electric-opens-new-energy-manufacturing-facility-in-middle-tennessee-302611965.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "roche-holly-springs-nc-2025",
+   "organization": "Roche / Genentech",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://governor.nc.gov/news/press-releases/2025/05/12/governor-stein-announces-genentech-will-build-new-manufacturing-plant-wake-county-creating-400-jobs",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.gene.com/media/press-releases/15074/2025-08-25/genentech-and-roche-break-ground-on-stat",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "tokyo-electron-austin-rd-2025",
+   "organization": "Tokyo Electron Limited",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://gov.texas.gov/news/post/governor-abbott-announces-texas-semiconductor-innovation-fund-grant-to-tokyo-electron-u.s-holdings-inc",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "mbusa-rd-consolidation-ga-2025",
+   "organization": "Mercedes-Benz USA",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.sandyspringsga.gov/news/mercedes-benz-expands-sandy-springs/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://georgia.org/press-releases/2025/mercedes-benz-establishing-north-american-headquarters-new-research-development-hub",
+     "source_type": "government_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "vikan-hq-westfield-in-2025",
+   "organization": "Vikan A/S",
+   "register_status": "confirmed",
+   "register_verification_status": "partially_verified",
+   "sources": [
+    {
+     "url": "https://www.westfieldin.gov/CivicAlerts.asp?AID=129",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "astrazeneca-albemarle-va-2025",
+   "organization": "AstraZeneca plc",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://vedp.org/press-release/2025-10/astrazeneca-alebemarle-county",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.astrazeneca.com/content/astraz/media-centre/press-releases/2025/astrazeneca-plans-to-increase-investment-and-scope-of-its-virginia-manufacturing-facility-to-dollar45-billion-creating-3600-new-jobs.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.astrazeneca.com/media-centre/press-releases/2025/astrazeneca-plans-to-invest-50-billion-in-america-for-medicines-manufacturing-and-rd.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": false,
+     "corroborates": false
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "hitachi-rail-hagerstown-2025",
+   "organization": "Hitachi Rail",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.hitachi.com/en-us/press/hitachi-rail-opens-lighthouse-digital-factory-in-the-us/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://governor.maryland.gov/news/press-releases/hitachi-rail-digital-rail-factory-grand-opening-create-more-500-direct-advanced-manufacturing-jobs",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://business.maryland.gov/news/hitachi-rail-bringing-hundreds-jobs-hagerstown/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "novartis-durham-nc-2025",
+   "organization": "Novartis AG",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://governor.nc.gov/news/press-releases/2025/11/19/novartis-expand-us-manufacturing-footprint-durham-and-wake-counties-adding-700-jobs-771-million",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.novartis.com/news/media-releases/novartis-announces-plans-build-flagship-manufacturing-hub-north-carolina",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "nokia-allentown-pa-2026",
+   "organization": "Nokia Corporation",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.pa.gov/governor/newsroom/2026-press-releases/gov-shapiro-announces--30-million-investment-from-nokia-in-penns",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.nokia.com/newsroom/nokia-announces-major-expansion-of-us-semiconductor-advanced-test-and-packaging-in-pennsylvania-to-bolster-ai-growth/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "airbus-mobile-cdc-2026",
+   "organization": "Airbus SE",
+   "register_status": "reported",
+   "register_verification_status": "secondary_verified",
+   "sources": [
+    {
+     "url": "https://thebusinessview.com/airbus-projects-to-generate-82-million-in-investment-and-50-new-jobs-in-mobile/",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "reported_only",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "rolls-royce-indianapolis-2026",
+   "organization": "Rolls-Royce Holdings plc",
+   "register_status": "operational",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.rolls-royce.com/media/press-releases/2026/27-08-2026-rr-completes-dollars-1-billion-investment-in-indiana.aspx",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://iedc.in.gov/events/news/details/2026/08/27/gov.-braun-powers-indiana-defense-industry-with-1b-rolls-royce-investment",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "roche-hillsboro-or-2026",
+   "organization": "Roche / Genentech",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.gene.com/media/press-releases/15123/2026-08-20/genentech-announces-manufacturing-expans",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.gene.com/media/press-releases/15129/2026-09-28/genentech-breaks-ground-on-750-million-m",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "lonza-bend-or-2026",
+   "organization": "Lonza Group AG",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://apps.oregon.gov/oregon-newsroom/OR/GOV/Posts/Post/governor-kotek-breaks-ground-on-new-facility-for-advanced-manufacturing-in-bend",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.lonza.com/news/2026-09-10-07-00",
+     "source_type": "company_release",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "hitachi-energy-gallman-ms-2026",
+   "organization": "Hitachi Energy",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.hitachienergy.com/us/en/news-and-events/press-releases/2026/09/hitachi-deepens-commitment-to-u-s-manufacturing-with-528-million-mississippi-transformer-factory",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "gsk-upper-merion-pa-2026",
+   "organization": "GSK plc",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.pa.gov/governor/newsroom/2026-press-releases/gov--shapiro-secures-investment-from-gsk-growing-life-sciences-i",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.fiercepharma.com/pharma/gsk-commits-800m-rd-manufacturing-hub-pennsylvania-bonds-deepen",
+     "source_type": "news_report",
+     "outcome": "blocked",
+     "http_status": 403
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "lg-energy-holland-mi-2022",
+   "organization": "LG Energy Solution Michigan",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://news.lgensol.com/company-news/supplementary-stories/681/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "lego-chesterfield-va-2022",
+   "organization": "The LEGO Group",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.vedp.org/press-release/2022-06/lego-group-chesterfield-county",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.lego.com/en-us/aboutus/news/2022/june/the-lego-group-to-build-us-1-billion-carbon-neutral-run-factory-in-virginia-usa",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "honda-ohio-ev-hub-2022",
+   "organization": "Honda Development & Manufacturing of America",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://global.honda/en/newsroom/news/2023/c230315aeng.html",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "abb-auburn-hills-mi-2023",
+   "organization": "ABB Robotics",
+   "register_status": "operational",
+   "register_verification_status": "secondary_verified",
+   "sources": [
+    {
+     "url": "https://www.signatureassociates.com/abb-opens-20m-robotics-center-at-its-auburn-hills-headquarters/",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://new.abb.com/news/detail/100845/abb-to-expand-robotics-factory-in-us",
+     "source_type": "company_release",
+     "outcome": "error",
+     "http_status": null,
+     "detail": "RemoteProtocolError"
+    }
+   ],
+   "classification": "reported_only",
+   "unchecked_sources": 1
+  },
+  {
+   "event_id": "abb-new-berlin-wi-2024",
+   "organization": "ABB Motion",
+   "register_status": "operational",
+   "register_verification_status": "secondary_verified",
+   "sources": [
+    {
+     "url": "https://www.plantservices.com/industry-news/news/55242701/abb-invests-100m-to-open-industrial-electric-drive-manufacturing-campus-in-wisconsin",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://mkeregion.com/news/2023/04/04/business-success-stories/construction-well-underway-on-a-new-100-million-plant-and-offices-for-global-manufacturer/",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "toyota-georgetown-ky-ev-2024",
+   "organization": "Toyota Motor Manufacturing Kentucky",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://pressroom.toyota.com/toyota-bringing-battery-electric-vehicle-production-to-kentucky/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.kentucky.gov/Pages/Activity-stream.aspx?n=GovernorBeshear&prId=2090",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "astrazeneca-rockville-md-2024",
+   "organization": "AstraZeneca",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://governor.maryland.gov/news/press-releases/governor-moore-announces-astrazeneca-expand-manufacturing-operations-montgomery-county",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "tsmc-phoenix-fab3-2024",
+   "organization": "TSMC Arizona",
+   "register_status": "confirmed",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://pr.tsmc.com/english/news/3122",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://www.nist.gov/news-events/news/2024/04/biden-harris-administration-announces-preliminary-terms-tsmc-expanded",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": null,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "polar-bloomington-mn-2024",
+   "organization": "Polar Semiconductor",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.nist.gov/news-events/news/2024/09/biden-harris-administration-announces-first-chips-commercial-fabrication",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://polarsemi.com/news/polar-semiconductor-receives-chips-award/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "gsk-marietta-pa-2024",
+   "organization": "GSK",
+   "register_status": "under_construction",
+   "register_verification_status": "primary_verified",
+   "sources": [
+    {
+     "url": "https://www.pa.gov/governor/newsroom/2024-press-releases/pa-gsd--gov-shapiro--gsk-leadership-announce-global-biopharma-in",
+     "source_type": "government_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://us.gsk.com/en-us/media/press-releases/gsk-invests-up-to-800-million-in-pennsylvania-site-largest-manufacturing-investment-in-us/",
+     "source_type": "company_release",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  },
+  {
+   "event_id": "sk-siltron-bay-city-closure-2026",
+   "organization": "SK Siltron CSS",
+   "register_status": "confirmed",
+   "register_verification_status": "secondary_verified",
+   "sources": [
+    {
+     "url": "https://www.upjohn.org/research-highlights/michigan-layoff-tracker-2899-jobs-affected-warn-notices-third-quarter-2026",
+     "source_type": "regulatory_filing",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": false,
+     "names_place": true,
+     "corroborates": true
+    },
+    {
+     "url": "https://compoundsemiconductor.net/article/124743/SK_Siltron_to_close_Michigan_SiC_fab",
+     "source_type": "news_report",
+     "outcome": "ok",
+     "http_status": 200,
+     "names_organization": true,
+     "states_job_figure": true,
+     "names_place": true,
+     "corroborates": true
+    }
+   ],
+   "classification": "confirmed_announcement",
+   "unchecked_sources": 0
+  }
+ ]
+}

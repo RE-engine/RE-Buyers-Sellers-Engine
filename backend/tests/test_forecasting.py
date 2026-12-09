@@ -17,7 +17,7 @@ from backend.app.forecasting.backtest import (
     walk_forward,
 )
 from backend.app.forecasting.baselines import features
-from backend.app.forecasting.targets import TARGETS, _qend, population_cases, quarterly_cases
+from backend.app.forecasting.targets import RESEARCH_TARGETS, TARGETS, _mend, _qend, population_cases, quarterly_cases
 from backend.app.schemas.forecasts import ForecastRecord
 from pipelines.build import TRANSFORM_VERSION
 
@@ -198,6 +198,22 @@ def test_cases_of_a_derived_metro_say_so():
     assert "derived_from_metropolitan_divisions" not in flags["metro:12420:cbsa2023"].split(";")
 
 
+def test_monthly_cases_stay_under_twelve_months():
+    t = TARGETS["property_value_change_monthly"]
+    assert t.horizon_unit == "month" and max(t.horizons) < 12
+    ms = range(1995 * 12, 2010 * 12)
+    con = _obs_con([("nation", "1", "census", t.metric, "monthly", "fhfa_hpi_master", _mend(i), 100 + i % 9, None,
+                     _mend(i) + timedelta(days=60)) for i in ms])
+    c = quarterly_cases(con, t)
+    assert set(c.h) == set(t.horizons)
+    span = (c.target_period - c.origin_period).astype("timedelta64[D]").astype(float) / 30.4375
+    assert span.max() < 9.5
+    i = int(np.flatnonzero((c.h == 3) & np.isfinite(c.y))[0])
+    o = int(c.origin_t[i])
+    assert str(c.origin_period[i])[:10] == str(_mend(o)) and str(c.target_period[i])[:10] == str(_mend(o + 3))
+    assert abs(c.y[i] - (np.log(100 + (o + 3) % 9) - np.log(100 + o % 9))) < 1e-12
+
+
 def test_quarterly_series_gap_is_never_spanned():
     t = TARGETS["property_value_change"]
     qs = [i for i in range(2000 * 4, 2014 * 4) if i != 2005 * 4 + 1]  # 2005Q2 missing
@@ -213,7 +229,7 @@ def test_quarterly_series_gap_is_never_spanned():
 
 
 def test_population_truth_is_first_published_vintage():
-    t = TARGETS["population_growth"]
+    t = RESEARCH_TARGETS["population_growth"]
     vint = {2020: {2017: 90, 2018: 95, 2019: 100, 2020: 110}, 2021: {2020: 111, 2021: 121}, 2022: {2020: 111, 2021: 130, 2022: 140}}
     con = _obs_con([("county", "48453", "census", "pep_population", "", f"pep_v{v}", date(y, 7, 1), val, date(v + 1, 3, 1), None)
                     for v, s in vint.items() for y, val in s.items()])
@@ -230,7 +246,7 @@ def test_population_truth_is_first_published_vintage():
 
 
 def test_population_cases_across_a_code_preserving_boundary_change_are_break_cases():
-    t = TARGETS["population_growth"]
+    t = RESEARCH_TARGETS["population_growth"]
     rows = [("county", g, "census", "pep_population", "", f"pep_v{v}", date(y, 7, 1), 100 + y - 2010 + (6 if g == "51019" and v >= 2014 else 0),
              date(v + 1, 3, 1), None) for g in ("51019", "48453") for v in range(2011, 2017) for y in range(2010, v + 1)]
     con = _obs_con(rows)
@@ -263,6 +279,12 @@ def _fixture_series(w):
             w.add(prov, geo_type="metro", geo_id=gid, geo_vintage="cbsa2023", metric_code="fhfa_hpi_po_sa", category="quarterly",
                   period_start=_qend(i - 1) + timedelta(days=1), period_end=_qend(i), period_label=str(_qend(i)), value=math.exp(ll),
                   unit="index", observation_type="index", first_available_from=_qend(i) + timedelta(days=63))
+    ll = 4.6
+    for i in range(1991 * 12, 2024 * 12 + 9):  # national monthly purchase-only index
+        ll += 0.003 + 0.004 * rng.standard_normal()
+        w.add(prov, geo_type="nation", geo_id="1", geo_vintage="census", metric_code="fhfa_hpi_po_sa", category="monthly",
+              period_start=_mend(i - 1) + timedelta(days=1), period_end=_mend(i), period_label=str(_mend(i)), value=math.exp(ll),
+              unit="index", observation_type="index", first_available_from=_mend(i) + timedelta(days=60))
     for v in range(2011, 2026):
         pm = make_manifest(data_dir, "population_estimates", f"co_est{v}", f"pep{v}", published_at=date(v + 1, 3, 15))
         pp = Provenance.of([pm], f"pep_v{v}", "pep")
@@ -304,8 +326,12 @@ def test_end_to_end_forecasts_and_api(tmp_path):
     cols = [d[0] for d in duckdb.connect().execute(f"DESCRIBE SELECT * FROM '{out / 'forecasts.parquet'}'").fetchall()]
     parsed = [ForecastRecord(**{k: (None if isinstance(v, float) and v != v else v) for k, v in zip(cols, r)}) for r in recs]
     prop = [p for p in parsed if p.target == "property_value_change"]
+    monthly = [p for p in parsed if p.target == "property_value_change_monthly"]
+    assert {p.horizon for p in monthly} == {1, 3, 6, 9} and {p.horizon_unit for p in monthly} == {"month"}
     assert prop and all(p.months_ahead < 12 and p.horizon in (1, 2, 3) for p in prop)
-    assert {p.horizon for p in parsed if p.target == "population_growth"} == {1, 2, 3, 4, 5}
+    assert not [p for p in parsed if p.target == "population_growth"]  # research only: 12 months or more ahead
+    span = [(p.target_period - p.origin_period).days / 30.4375 for p in parsed]
+    assert all(p.months_ahead < 12 for p in parsed) and max(span) < 11.5
     assert all("revised_vintage_values" in p.flags for p in prop)
     assert all(p.validation_status != "passes_backtest_pending_approval" for p in prop)  # revised data is retrospective only
     c = TestClient(create_app(tmp_path))  # a new process picks up the forecast files
@@ -327,7 +353,7 @@ def test_end_to_end_forecasts_and_api(tmp_path):
     assert early["error"]["code"] == "forecasts_postdate_as_of"
     assert c.get("/api/v1/forecasts/targets", params={"as_of": str(newest - timedelta(days=1))}).status_code == 404
     assert c.get("/api/v1/geographies/metro/10000/forecasts", params={"as_of": str(newest)}).status_code == 200
-    ev = c.get("/api/v1/forecasts/evaluations", params={"target": "population_growth", "split": "test", "limit": 5}).json()
+    ev = c.get("/api/v1/forecasts/evaluations", params={"target": "property_value_change", "split": "test", "limit": 5}).json()
     assert ev["page"]["total"] > 5 and len(ev["data"]) == 5
     # Coverage carries its clustered standard error wherever the test window has three origins.
     assert all(r["test_interval_coverage_se"] is not None for r in t["data"] if (r["test_origins"] or 0) >= 3 and r["test_interval_coverage"] is not None)
@@ -353,6 +379,10 @@ def test_forecast_cli(tmp_path, monkeypatch, capsys):
     assert run_mod.main() == 0
     out = _json.loads(capsys.readouterr().out)
     assert out["snapshot_id"] == sid and list(out["targets"]) == ["population_growth"] and out["forecast_version"] == run_mod.FORECAST_VERSION
+    built = tmp_path / "processed" / sid / f"v{TRANSFORM_VERSION}"
+    assert (built / "research_forecast_evaluations.parquet").is_file() and not (built / "forecasts.parquet").exists()
+    with pytest.raises(ValueError):
+        run_mod.run(sid, tmp_path, ["population_growth", "property_value_change"])
 
 
 def test_forecast_run_is_reproducible(tmp_path):

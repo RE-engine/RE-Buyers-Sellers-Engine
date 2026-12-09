@@ -1,0 +1,51 @@
+# Data freshness policy (GET /api/v1/data/freshness, scripts/sweep.py). Proposed, not an approved operating schedule.
+# max_period_age_days: the newest period in the current snapshot is older than this many days -> stale_period
+#   (the publisher has most likely released a newer period; set from each publisher's usual lag plus one cycle).
+# max_retrieval_age_days: the newest download of the source is older than this -> refresh_overdue.
+schema_version: 1
+sources:
+  acs:                  {cadence: annual,    max_period_age_days: 700,  max_retrieval_age_days: 400}   # 1-year: period end + ~9-10 months
+  population_estimates: {cadence: annual,    max_period_age_days: 640,  max_retrieval_age_days: 400}   # July 1 + ~9 months
+  irs_soi_migration:    {cadence: annual,    max_period_age_days: 1200, max_retrieval_age_days: 400}   # ~27 months after year 2 ends
+  hmda:                 {cadence: annual,    max_period_age_days: 820,  max_retrieval_age_days: 400}
+  fhfa_hpi:             {cadence: monthly,   max_period_age_days: 160,  max_retrieval_age_days: 35}
+  bls_laus:             {cadence: monthly,   max_period_age_days: 100,  max_retrieval_age_days: 35}
+  building_permits:     {cadence: annual,    max_period_age_days: 560,  max_retrieval_age_days: 400}   # annual county file ~May of the next year
+  bls_qcew:             {cadence: annual,    max_period_age_days: 640,  max_retrieval_age_days: 400}   # annual averages ~September of the next year
+  freddie_pmms:         {cadence: weekly,    max_period_age_days: 14,   max_retrieval_age_days: 10}
+  realtor_inventory:    {cadence: monthly,   max_period_age_days: 60,   max_retrieval_age_days: 35}    # approval-gated (owner decision 18)
+  fhfa_uad:             {cadence: annual,    max_period_age_days: 640,  max_retrieval_age_days: 400}   # files 2024-12-18 cover through 2024Q3 (annual through 2023)
+  fhfa_nmdb:            {cadence: quarterly, max_period_age_days: 270,  max_retrieval_age_days: 120}   # quarterly; 2026-09 files reach 2026Q2 (outstanding, performance), 2025 (new, annual)
+  fhfa_loan_limits:     {cadence: annual,    max_period_age_days: 0,    max_retrieval_age_days: 400}   # next year's limits announced each November: the latest period is the coming year
+  fhfa_conforming_loan_limits: {superseded_by: fhfa_loan_limits}   # first id of the loan-limit files (2026-12-07); renamed to match the frontend
+  fema_nri:             {cadence: irregular, max_period_age_days: 760,  max_retrieval_age_days: 400}   # versions roughly yearly (December 2025 = 1.20.0)
+  cfpb_mpt:             {cadence: quarterly, max_period_age_days: 330,  max_retrieval_age_days: 120}   # Nov 2026 file reaches 2026-03 (~7 month lag)
+  hud_fmr_il:           {cadence: annual,    max_period_age_days: 400,  max_retrieval_age_days: 400}   # FY FMRs from Oct 1 (announced ~Sep); IL ~Apr; needs HUD_API_TOKEN
+  fred:                 {cadence: monthly,   max_period_age_days: 75,   max_retrieval_age_days: 35}    # needs FRED_API_KEY; CPI ~2 weeks after the month
+  lehd_lodes:           {cadence: annual,    max_period_age_days: 1100, max_retrieval_age_days: 400}   # LODES8 year Y is released about two years after Y
+  census_new_residential_sales:        {cadence: monthly,   max_period_age_days: 75,  max_retrieval_age_days: 35}    # month M published ~25 days after; prices quarterly
+  census_new_residential_construction: {cadence: monthly,   max_period_age_days: 75,  max_retrieval_age_days: 35}    # ~17 business days after month end
+  census_hvs:                          {cadence: quarterly, max_period_age_days: 150, max_retrieval_age_days: 100}   # ~4 weeks after quarter end
+  property_records:                    {cadence: annual,    max_period_age_days: 760, max_retrieval_age_days: 400}   # latest covered year; roll sources lag (NJ 2026 roll: 2024)
+  # Approved adapters of configs/property_sources.yaml: periods are judged under property_records, downloads here.
+  fl_dor_sdf:               &adapter {cadence: annual, part_of: property_records, max_retrieval_age_days: 400}
+  dc_otr_sales:             *adapter
+  dc_cama_residential:      *adapter
+  nyc_dof_annualized_sales: *adapter
+  nyc_dof_rolling_sales:    *adapter
+  nyc_dcp_pluto:            *adapter
+  md_sdat_parcels:          *adapter
+  nj_modiv_parcels:         *adapter
+  cook_county_sales:        *adapter
+  cook_county_parcels:      *adapter
+  allegheny_county_sales:   *adapter
+  allegheny_county_assessments: *adapter
+  massgis_parcels:          *adapter
+  massgis_towns:            *adapter
+  king_county_sales:        *adapter
+  metrogis_parcels:         *adapter
+  ct_opm_sales:             *adapter
+  il_ptax_declarations:     *adapter
+  adams_county_sales:       *adapter
+  adams_county_values:      *adapter
+  sarpy_county_sales:       *adapter

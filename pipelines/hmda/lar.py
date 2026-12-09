@@ -180,7 +180,8 @@ def transform(manifests: list[ReleaseManifest], data_dir: Path, w: ObservationWr
             if gt in ("state", "nation"):
                 extra.append(f"loans_without_county:{no_county.get(gid, 0) if gt == 'state' else sum(no_county.values())}")
             _emit(w, prov, gt, gid, "cbsa2023" if gt == "metro" else "census", year, sm, extra)
-            counts.setdefault((gt, gid), {})[year] = (float(sm.eligible), prov, "national_file")
+            # the dataset is part of the kind: a 2018 Three Year to 2019 One Year growth rate is flagged as mixing files
+            counts.setdefault((gt, gid), {})[year] = (float(sm.eligible), prov, f"national_file:{m.attributes.get('dataset')}")
         recon = []
         for (y, county), c in sorted(cohorts.items()):
             if y != year:

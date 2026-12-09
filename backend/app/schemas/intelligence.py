@@ -77,6 +77,12 @@ class ExpansionEvent(BaseModel):
     status_history: list[tuple[EventStatus, date]] = []
     verification_status: Literal["primary_verified", "secondary_verified", "partially_verified", "unverified"] = "unverified"
     verified_on: date | None = None
+    # verification_status grades the cited sources as checked by an automated/agent pass (page reachable, text
+    # corroborates the announcement). Only an independent analyst review moves analyst_review off "pending"; the D5
+    # threshold (40 verified events) counts analyst-confirmed events only.
+    analyst_review: Literal["pending", "confirmed", "corrected", "rejected"] = "pending"
+    analyst_reviewed_on: date | None = None
+    analyst_reviewer: str | None = Field(default=None, max_length=80)
     jobs_realized: int | None = Field(default=None, ge=0)
     investment_realized_usd: int | None = Field(default=None, ge=0)
     realized_as_of: date | None = None

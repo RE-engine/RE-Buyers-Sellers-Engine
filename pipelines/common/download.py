@@ -28,6 +28,11 @@ API_MIN_INTERVAL = 0.25
 _last_api_call: dict[str, float] = {}
 
 
+def _redact(message: str, secret: str | None) -> str:
+    """An error message without the credential (httpx errors quote the full request URL, query included)."""
+    return message.replace(secret, "***") if secret else message
+
+
 def _pace(host: str, interval: float) -> None:
     wait = _last_api_call.get(host, -interval) + interval - time.monotonic()
     if wait > 0:
@@ -36,11 +41,12 @@ def _pace(host: str, interval: float) -> None:
 
 
 def _download_to_temp(client: httpx.Client, url: str, tmp_dir: Path, headers: dict | None = None, method: str = "GET",
-                      body: dict | None = None) -> tuple[Path, str, int, datetime | None]:
+                      body: dict | None = None, params: dict | None = None) -> tuple[Path, str, int, datetime | None]:
     fd, tmp = tempfile.mkstemp(dir=tmp_dir, prefix=".part-")
     h, n = hashlib.sha256(), 0
+    target = httpx.URL(url).copy_merge_params(params) if params else url  # keep the URL's own query (series_id, ...)
     try:
-        with os.fdopen(fd, "wb") as f, client.stream(method, url, headers=headers or {}, json=body) as r:
+        with os.fdopen(fd, "wb") as f, client.stream(method, target, headers=headers or {}, json=body) as r:
             if r.status_code == 304:
                 raise NotModified()
             r.raise_for_status()
@@ -91,13 +97,38 @@ def fetch_release(
         body = dict(spec.body or {})
         if spec.key_env and spec.key_field and os.environ.get(spec.key_env):
             body[spec.key_field] = os.environ[spec.key_env]
+    params, secret = None, None
+    if spec.method == "GET" and spec.key_env and (spec.key_param or spec.key_header):
+        secret = os.environ.get(spec.key_env) or None
+        if secret is None:
+            raise DownloadError(f"{spec.source_id}/{spec.release_id}: {spec.key_env} is not set (see .env.example)")
+        if spec.key_param:
+            params = {spec.key_param: secret}
+        else:
+            headers = {**headers, spec.key_header: f"Bearer {secret}"}
+    elif spec.method == "POST" and spec.key_env and spec.key_field:
+        secret = os.environ.get(spec.key_env) or None
+    ua = {}
+    if spec.contact_env:
+        contact = os.environ.get(spec.contact_env) or None
+        if contact is None:
+            raise DownloadError(f"{spec.source_id}/{spec.release_id}: {spec.contact_env} is not set (owner-approved contact "
+                                "for the publisher's User-Agent rule)")
+        ua = {"User-Agent": f"re-engine/1.0 ({contact})"}
+    if spec.attributes.get("fetcher"):
+        try:
+            return _fetch_paged(spec, data_dir, release_dir, client)
+        finally:
+            if own:
+                client.close()
     try:
         tmp, last = None, None
         for attempt in range(retries):
             try:
-                if spec.method == "POST":
+                if spec.method == "POST" or secret:  # keyed APIs (BLS, FRED, HUD) are paced per host
                     _pace(urlsplit(spec.url).netloc, API_MIN_INTERVAL)
-                tmp, sha, n, last_modified = _download_to_temp(client, spec.url, release_dir, headers, spec.method, body)
+                tmp, sha, n, last_modified = _download_to_temp(client, spec.url, release_dir, {**headers, **ua}, spec.method, body,
+                                                               params)
                 break
             except NotModified:
                 stored = data_dir / prior.artifact_path
@@ -112,7 +143,7 @@ def fetch_release(
                 if attempt + 1 < retries:
                     time.sleep(backoff * 2**attempt)
         if tmp is None:
-            raise DownloadError(f"{spec.source_id}/{spec.release_id}: {type(last).__name__}: {last}") from last
+            raise DownloadError(_redact(f"{spec.source_id}/{spec.release_id}: {type(last).__name__}: {last}", secret)) from (None if secret else last)
     finally:
         if own:
             client.close()
@@ -125,6 +156,38 @@ def fetch_release(
     else:
         os.replace(tmp, final)
     return _record(spec, data_dir, sha, n, last_modified, final)
+
+
+def _fetch_paged(spec: SourceSpec, data_dir: Path, release_dir: Path, client: httpx.Client) -> ReleaseManifest:
+    """ArcGIS/Socrata query APIs (pipelines/common/paged.py): one gzip CSV of the selected columns per release.
+
+    The release id names its retrieval month, so a release already held with an intact artifact is that month's copy
+    and is reused, not fetched again: a rerun after a failure resumes with the releases that are still missing."""
+    from pipelines.common import paged
+    prior = _latest_manifest(data_dir, spec)
+    if prior is not None:
+        stored = data_dir / prior.artifact_path
+        if stored.is_file() and sha256_file(stored) == prior.sha256:
+            return _record(spec, data_dir, prior.sha256, prior.bytes, prior.last_modified, stored)
+    a = spec.attributes
+    fd, name = tempfile.mkstemp(dir=release_dir, prefix=".part-")
+    os.close(fd)
+    tmp = Path(name)
+    try:
+        paged.fetch_to(tmp, client, str(a["fetcher"]), spec.url, str(a["fields"]).split(","), a.get("where") or None,
+                       int(a["page"]) if a.get("page") else None, f"{spec.source_id}/{spec.release_id}")
+    except BaseException as e:
+        tmp.unlink(missing_ok=True)
+        if isinstance(e, (paged.PagedError, httpx.HTTPError)):
+            raise DownloadError(f"{spec.source_id}/{spec.release_id}: {e}") from e
+        raise
+    sha, n = sha256_file(tmp), tmp.stat().st_size
+    final = release_dir / f"{sha}.csv.gz"
+    if final.is_file() and sha256_file(final) == sha:
+        tmp.unlink()
+    else:  # absent, or a damaged copy under the same name
+        os.replace(tmp, final)
+    return _record(spec, data_dir, sha, n, None, final)
 
 
 def _latest_manifest(data_dir: Path, spec: SourceSpec) -> ReleaseManifest | None:

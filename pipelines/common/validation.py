@@ -50,6 +50,62 @@ def validate_release(manifest: ReleaseManifest, spec: SourceSpec, data_dir: Path
     if path.is_file() and spec.attributes.get("kind") == "bls_laus_api":
         from pipelines.bls.laus import payload_errors
         errors += payload_errors(path, str(spec.attributes.get("series") or "").split(","))
+    if path.is_file() and spec.attributes.get("kind") == "bls_laus_bulk":
+        from pipelines.bls.laus import bulk_payload_errors
+        errors += bulk_payload_errors(path, str(spec.attributes["area_type"]))
+    kind = spec.attributes.get("kind")
+    if path.is_file() and not errors and kind == "bps_place_annual":
+        from pipelines.census.bps_place import payload_errors as place_errors
+        errors += place_errors(path, int(spec.attributes["year"]))
+    if path.is_file() and not errors and kind in ("bps_county_annual", "bps_county_monthly"):
+        from pipelines.census.bps import payload_errors as bps_errors
+        errors += bps_errors(path, int(spec.attributes["year"]), spec.attributes.get("month"))
+    if path.is_file() and not errors and kind == "bls_qcew_quarterly":
+        from pipelines.bls.qcew import payload_errors_quarterly
+        errors += payload_errors_quarterly(path, int(spec.attributes["year"]), int(spec.attributes["quarter"]))
+    if path.is_file() and not errors and kind == "bls_qcew_annual":
+        from pipelines.bls.qcew import payload_errors as qcew_errors
+        errors += qcew_errors(path, int(spec.attributes["year"]))
+    if path.is_file() and not errors and kind == "freddie_pmms_weekly":
+        from pipelines.freddie.pmms import payload_errors as pmms_errors
+        errors += pmms_errors(path)
+    if path.is_file() and not errors and spec.source_id in ("census_new_residential_sales",
+                                                            "census_new_residential_construction", "census_hvs"):
+        from pipelines.census.newhomes import payload_errors as census_housing_errors
+        errors += census_housing_errors(path, str(kind))
+    if path.is_file() and not errors and spec.source_id == "fhfa_loan_limits":
+        from pipelines.fhfa.loan_limits import payload_errors as cll_errors
+        errors += cll_errors(path)
+    if path.is_file() and not errors and spec.source_id == "fema_nri":
+        from pipelines.fema.nri import payload_errors as nri_errors
+        errors += nri_errors(path, str(spec.attributes["version"]))
+    if path.is_file() and not errors and spec.source_id == "cfpb_mpt":
+        from pipelines.cfpb.mpt import payload_errors as mpt_errors
+        errors += mpt_errors(path, str(spec.attributes["level"]), str(spec.attributes["through"]))
+    if path.is_file() and not errors and spec.source_id == "hud_fmr_il":
+        from pipelines.geography.keys import STATE_FIPS
+        from pipelines.hud.fmr_il import payload_errors as hud_errors
+        errors += hud_errors(path, str(kind), STATE_FIPS[str(spec.attributes["state"])])
+    if path.is_file() and not errors and spec.source_id == "fred":
+        from pipelines.fred.series import payload_errors as fred_errors
+        errors += fred_errors(path, str(kind), str(spec.attributes.get("series")))
+    if path.is_file() and not errors and spec.source_id == "lehd_lodes":
+        from pipelines.census.lodes import payload_errors as lodes_errors
+        from pipelines.geography.keys import STATE_FIPS
+        if kind == "lodes_od":
+            from pipelines.census.lodes import od_payload_errors
+            errors += od_payload_errors(path, STATE_FIPS[str(spec.attributes["state"]).upper()], str(spec.attributes["part"]))
+        else:
+            errors += lodes_errors(path, STATE_FIPS[str(spec.attributes["state"]).upper()])
+    if path.is_file() and not errors and spec.source_id == "fhfa_nmdb":
+        from pipelines.fhfa.nmdb import payload_errors as nmdb_errors
+        errors += nmdb_errors(path, str(kind))
+    if path.is_file() and not errors and str(kind or "").startswith("property_"):
+        from pipelines.property.sources import payload_errors as property_errors
+        errors += property_errors(path, str(spec.attributes.get("fields") or "").split(","))
+    if path.is_file() and not errors and kind in ("rdc_county", "rdc_metro"):
+        from pipelines.realtor.inventory import payload_errors as rdc_errors
+        errors += rdc_errors(path, str(kind))
     report = ValidationReport(
         source_id=manifest.source_id,
         release_id=manifest.release_id,

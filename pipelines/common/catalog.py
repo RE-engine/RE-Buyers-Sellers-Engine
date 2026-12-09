@@ -92,12 +92,18 @@ def _fhfa(cfg: dict) -> list[SourceSpec]:
         attributes={"kind": "fhfa_master", "release_lag_days": cfg["release_lag_days"], "release_lag_evidence": cfg["release_lag_evidence"]})] + (
         [SourceSpec(source_id="fhfa_hpi", release_id="hpi_county_annual", url=cfg["county_annual_url"], terms_url=cfg["terms_url"],
                     required_members=["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"],
-                    attributes={"kind": "fhfa_county_annual"})] if cfg.get("county_annual_url") else [])
+                    attributes={"kind": "fhfa_county_annual"})] if cfg.get("county_annual_url") else []) + [
+        SourceSpec(source_id="fhfa_hpi", release_id=k, url=a["url"], terms_url=cfg["terms_url"],
+                   required_members=["xl/worksheets/sheet1.xml"] if a["format"] == "xlsx" else None,
+                   required_columns=a.get("columns"), attributes={"kind": a["kind"]})
+        for k, a in (cfg.get("small_area") or {}).items()]
 
 
 def _geography(cfg: dict) -> list[SourceSpec]:
+    """Zip archives are checked by member; plain text files (relationship files) by header columns."""
     return [SourceSpec(source_id="geography", release_id=k, url=a["url"], terms_url=cfg["terms_url"],
-                       required_members=a["members"], attributes={"kind": a["kind"]})
+                       required_members=a.get("members"), required_columns=a.get("columns"),
+                       delimiter=a.get("delimiter", ","), attributes={"kind": a["kind"]})
             for k, a in cfg["artifacts"].items()]
 
 
@@ -109,7 +115,8 @@ def _hmda(cfg: dict) -> list[SourceSpec]:
         [SourceSpec(source_id="hmda", release_id=f"lar_{y}_national_{n['dataset']}", url=n["url"], terms_url=cfg["terms_url"],
                     required_members=[n["member"]],
                     attributes={"kind": "hmda_lar_national", "year": int(y), "dataset": n["dataset"], "member": n["member"]})
-         for y, n in sorted((cfg.get("national") or {}).items())]
+         for y, n in sorted((cfg.get("national") or {}).items())
+         if n.get("approved", True) is True]  # approved: false = pinned and checked, not fetched until the owner decides
 
 
 def _bls(cfg: dict) -> list[SourceSpec]:
@@ -126,7 +133,12 @@ def _bls(cfg: dict) -> list[SourceSpec]:
     else:
         chosen = [("state", s, None) for s in areas["states"]] + [("county", c, None) for c in cfg["sample_counties"]] + \
                  [("metro", m, areas["metros"][m]) for m in cfg["sample_metros"]]
-    return laus.build_specs(chosen, "national" if keyed else "sample", keyed, date.today())
+    bulk = cfg.get("bulk") or {}
+    bulk_specs = [] if bulk.get("approved") is not True else [  # owner decision: contact for BLS's User-Agent rule
+        SourceSpec(source_id="bls_laus", release_id=f"laus_bulk_{area_type}", url=bulk["base"] + name, terms_url=laus.TERMS_URL,
+                   contact_env=bulk["contact_env"], attributes={"kind": "bls_laus_bulk", "area_type": area_type})
+        for area_type, name in sorted(bulk["files"].items())]
+    return laus.build_specs(chosen, "national" if keyed else "sample", keyed, date.today()) + bulk_specs
 
 
 def _school_districts(cfg: dict) -> list[SourceSpec]:
@@ -134,7 +146,8 @@ def _school_districts(cfg: dict) -> list[SourceSpec]:
     (0004 P2 D1) by setting approved: true; each release must then pin its file URL."""
     if cfg.get("approved") is not True:
         return []
-    kinds = {"edge_grf_county": "nces_edge_grf_county", "ccd_membership": "nces_ccd_membership"}
+    kinds = {"edge_grf_county": "nces_edge_grf_county", "ccd_membership": "nces_ccd_membership",
+             "ccd_directory": "nces_ccd_directory"}
     out = []
     for r in cfg.get("releases") or []:
         out.append(SourceSpec(source_id="school_districts", release_id=r["release_id"], url=r["url"],
@@ -145,9 +158,158 @@ def _school_districts(cfg: dict) -> list[SourceSpec]:
     return out
 
 
-BUILDERS = {"acs": _acs, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
+def _bps(cfg: dict) -> list[SourceSpec]:
+    cols = ["Survey", "FIPS", "County", "1-unit", "5+ units"]
+    pl = cfg.get("place") or {}
+    place_specs = [SourceSpec(source_id="building_permits", release_id=f"{r}{y}a",
+                              url=f"{pl['base']}{name.replace(' ', '%20')}/{r}{y}a.txt", terms_url=cfg["terms_url"],
+                              required_columns=["Survey", "State", "6-Digit", "County", "FIPS Place", "FIPS MCD"],
+                              attributes={"kind": "bps_place_annual", "year": y, "region": r})
+                   for y in pl.get("annual_years", []) for r, name in pl.get("regions", {}).items()]
+    specs = place_specs + [SourceSpec(source_id="building_permits", release_id=f"co{y}a", url=f"{cfg['base']}co{y}a.txt",
+                        terms_url=cfg["terms_url"], required_columns=cols, attributes={"kind": "bps_county_annual", "year": y})
+             for y in cfg["annual_years"]]
+    mo = cfg.get("monthly")
+    if mo:
+        specs += [SourceSpec(source_id="building_permits", release_id=f"co{y % 100:02d}{m:02d}c",
+                             url=f"{cfg['base']}co{y % 100:02d}{m:02d}c.txt", terms_url=cfg["terms_url"], required_columns=cols,
+                             attributes={"kind": "bps_county_monthly", "year": y, "month": m})
+                  for y, m in _months(mo["from"], mo["through"]) if f"{y}-{m:02d}" not in mo.get("exclude", [])]
+    return specs
+
+
+def _months(first: str, last: str) -> list[tuple[int, int]]:
+    y, m = map(int, first.split("-"))
+    ly, lm = map(int, last.split("-"))
+    out = []
+    while (y, m) <= (ly, lm):
+        out.append((y, m))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def _qcew(cfg: dict) -> list[SourceSpec]:
+    from pipelines.bls.qcew import REQUIRED, REQUIRED_Q
+    specs = [SourceSpec(source_id="bls_qcew", release_id=f"qcew_{y}_annual", url=cfg["base"].format(year=y),
+                        terms_url=cfg["terms_url"], required_columns=REQUIRED,
+                        attributes={"kind": "bls_qcew_annual", "year": y})
+             for y in cfg["annual_years"]]
+    q = cfg.get("quarterly")
+    if q:
+        fy, fq = map(int, q["from"].split("Q"))
+        ly, lq = map(int, q["through"].split("Q"))
+        y, qq = fy, fq
+        while (y, qq) <= (ly, lq):
+            specs.append(SourceSpec(source_id="bls_qcew", release_id=f"qcew_{y}_q{qq}", url=q["base"].format(year=y, quarter=qq),
+                                    terms_url=cfg["terms_url"], required_columns=REQUIRED_Q,
+                                    attributes={"kind": "bls_qcew_quarterly", "year": y, "quarter": qq}))
+            y, qq = (y + 1, 1) if qq == 4 else (y, qq + 1)
+    return specs
+
+
+def _pmms(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="freddie_pmms", release_id="pmms_weekly", url=cfg["url"], terms_url=cfg["terms_url"],
+                       required_members=["xl/worksheets/sheet1.xml"], attributes={"kind": "freddie_pmms_weekly"})]
+
+
+def _realtor(cfg: dict) -> list[SourceSpec]:
+    """Approval-gated (owner decision 18): nothing is fetched unless approved: true."""
+    if cfg.get("approved") is not True:
+        return []
+    return [SourceSpec(source_id="realtor_inventory", release_id=kind, url=url, terms_url=cfg["terms_url"],
+                       required_columns=["month_date_yyyymm", "quality_flag"], attributes={"kind": kind})
+            for kind, url in cfg["files"].items()]
+
+
+def _uad(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="fhfa_uad", release_id=k, url=f"{cfg['base']}{f['file']}.zip", terms_url=cfg["terms_url"],
+                       published_at=cfg.get("published_at"), publication_evidence=cfg.get("publication_evidence"),
+                       required_members=[f"{f['file']}.csv"], attributes={"kind": "fhfa_uad", "level": f["level"]})
+            for k, f in cfg["files"].items()]
+
+
+def _nmdb(cfg: dict) -> list[SourceSpec]:
+    """FHFA NMDB zipped CSVs, revised in place each quarter: the release id is the file kind, each revision a manifest."""
+    return [SourceSpec(source_id="fhfa_nmdb", release_id=kind, url=f"{cfg['base']}{f}.zip", terms_url=cfg["terms_url"],
+                       publication_evidence=cfg.get("publication_evidence"), required_members=[f"{f}.csv"],
+                       attributes={"kind": kind}) for kind, f in cfg["files"].items()]
+
+def _loan_limits(cfg: dict) -> list[SourceSpec]:
+    return [SourceSpec(source_id="fhfa_loan_limits", release_id=f"cll_{y}",
+                       url=f"{cfg['base']}{y}_hera-based_final_flat.{ext}", terms_url=cfg["terms_url"],
+                       attributes={"kind": "fhfa_loan_limits", "year": str(y)}) for y, ext in cfg["files"].items()]
+
+def _fema_nri(cfg: dict) -> list[SourceSpec]:
+    from pipelines.fema import nri
+    return nri.specs(cfg)
+
+
+def _cfpb_mpt(cfg: dict) -> list[SourceSpec]:
+    from pipelines.cfpb import mpt
+    return mpt.specs(cfg)
+
+
+def _hud_fmr_il(cfg: dict) -> list[SourceSpec]:
+    import os
+
+    from pipelines.geography.keys import STATE_FIPS
+    from pipelines.hud import fmr_il
+    return fmr_il.specs(cfg, STATE_FIPS) if os.environ.get("HUD_API_TOKEN") else []  # tokenless: nothing to fetch
+
+
+def _fred(cfg: dict) -> list[SourceSpec]:
+    import os
+
+    from pipelines.fred import series
+    return series.specs(cfg["terms_url"]) if os.environ.get("FRED_API_KEY") else []  # keyless: nothing to fetch
+
+
+def _lodes(cfg: dict) -> list[SourceSpec]:
+    from pipelines.census.lodes import od_specs_for, specs_for
+    return [SourceSpec(source_id="lehd_lodes", release_id=rid, url=f"{cfg['base']}{st}/wac/{st}_wac_S000_JT00_{y}.csv.gz",
+                       terms_url=cfg["terms_url"], attributes={"kind": "lodes_wac", "state": st, "year": str(y)})
+            for rid, st, y in specs_for(cfg)] + \
+        [SourceSpec(source_id="lehd_lodes", release_id=rid, url=f"{cfg['base']}{st}/od/{st}_od_{part}_JT00_{y}.csv.gz",
+                    terms_url=cfg["terms_url"], attributes={"kind": "lodes_od", "state": st, "part": part, "year": str(y)})
+         for rid, st, part, y in od_specs_for(cfg)]
+
+def _census_housing(cfg: dict) -> list[SourceSpec]:
+    from pipelines.census.newhomes import HVS, LAYOUTS
+    out = []
+    for source_id, files in cfg["files"].items():
+        for kind, url in files.items():
+            sheet = LAYOUTS[kind][0] if kind in LAYOUTS else "sheet1"
+            assert kind in LAYOUTS or kind in HVS, kind
+            out.append(SourceSpec(source_id=source_id, release_id=kind, url=url, terms_url=cfg["terms_url"],
+                                  required_members=[f"xl/worksheets/{sheet}.xml"], attributes={"kind": kind}))
+    return out
+
+
+def _property(cfg: dict) -> list[SourceSpec]:
+    """Jurisdiction property records, each fetched only when approved in configs/property_sources.yaml."""
+    from pipelines.property import adapters
+    out = []
+    for sid, s in cfg["sources"].items():
+        if not adapters.enabled(sid):
+            continue
+        entry = adapters.require(sid)
+        if "files" in s:  # plain downloads, one per county file (no paged fetcher)
+            out += [SourceSpec(source_id=sid, release_id=f"{sid}_{part}_{cfg['vintage']}", url=url, terms_url=entry["terms_url"],
+                               attributes={"kind": s["kind"], "fields": ",".join(s["columns"]), "part": str(part),
+                                           "vintage": cfg["vintage"]})
+                    for part, url in sorted(s["files"].items())]
+            continue
+        out.append(SourceSpec(source_id=sid, release_id=f"{sid}_{cfg['vintage']}", url=s["endpoint"],
+                              terms_url=entry["terms_url"],
+                              attributes={"kind": s["kind"], "fetcher": s["fetcher"], "fields": ",".join(s["fields"]),
+                                          "where": s.get("where"), "page": s.get("page"), "vintage": cfg["vintage"]}))
+    return out
+
+
+BUILDERS = {"property_records": _property, "acs": _acs, "fhfa_uad": _uad, "fhfa_nmdb": _nmdb, "fhfa_loan_limits": _loan_limits, "lehd_lodes": _lodes, "fred": _fred, "hud_fmr_il": _hud_fmr_il, "fema_nri": _fema_nri, "cfpb_mpt": _cfpb_mpt, "irs_soi_migration": _irs, "population_estimates": _pep, "fhfa_hpi": _fhfa,
             "geography": _geography, "hmda": _hmda, "bls_laus": _bls,
-            "school_districts": _school_districts}
+            "school_districts": _school_districts, "building_permits": _bps, "bls_qcew": _qcew,
+            "freddie_pmms": _pmms, "realtor_inventory": _realtor, "census_housing": _census_housing}
 
 
 def catalog_specs(path: Path = ROOT / "configs" / "catalog.yaml") -> list[SourceSpec]:

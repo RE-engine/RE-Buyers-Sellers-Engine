@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 GeographyType = Literal[
-    "nation", "state", "county", "metro", "tract", "place", "zcta", "block_group",
+    "nation", "region", "census_division", "state", "county", "metro", "metro_division", "tract", "place", "zcta", "block_group",
     "school_district_unified", "school_district_elementary", "school_district_secondary",
 ]
 

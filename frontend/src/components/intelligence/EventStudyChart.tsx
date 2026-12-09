@@ -98,7 +98,7 @@ export function EventStudyChart({
             <text x={M.left - 6} y={sy(yMin)} textAnchor="end" fontSize="11" fill="var(--color-ink-2)" className="tabular">
               {yMin.toFixed(1)}%
             </text>
-            <path d={areaPath} fill="#cce3fd" opacity="0.65" />
+            <path d={areaPath} fill="var(--color-axis)" opacity="0.65" />
             <path d={linePath} fill="none" stroke="var(--color-series-1)" strokeWidth="2.2" />
             {points.map((p) => (
               <g key={p.event_time}>

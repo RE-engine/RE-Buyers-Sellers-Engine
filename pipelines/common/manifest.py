@@ -39,6 +39,14 @@ class SourceSpec(BaseModel):
     body: dict | None = None
     key_env: str | None = None
     key_field: str | None = None
+    # GET APIs: the credential goes in a query parameter (key_param, FRED `api_key`) or a bearer header (key_header,
+    # HUD USER `Authorization`), again only at request time: spec.url never holds it and errors are redacted.
+    key_param: str | None = None
+    key_header: str | None = None
+    # Publishers that refuse anonymous bulk downloads (BLS download.bls.gov answers 403 without a contact in the
+    # User-Agent): contact_env names the environment variable holding the owner-approved contact. It is added at
+    # request time only, like key_env, and a missing value stops the download instead of sending an anonymous request.
+    contact_env: str | None = None
 
 
 class ValidationReport(BaseModel):

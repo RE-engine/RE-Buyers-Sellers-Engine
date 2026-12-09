@@ -56,6 +56,10 @@ def test_rates_moe_special_values_and_types(tmp_path, mk):
     assert v == pytest.approx(60.0) and moe == pytest.approx(100 * (40**2 - 0.36 * 50**2) ** 0.5 / 1000)
     v, moe = one(con, "SELECT value, moe FROM observations WHERE metric_code='acs_price_to_income' AND geo_id='48453'")
     assert v == pytest.approx(4.0) and moe == pytest.approx((5000**2 + 16 * 1000**2) ** 0.5 / 75000)
+    # derived rates and ratios are graded from their propagated MOE, like survey estimates (CV about 2.7% and 1.3%)
+    for metric in ("acs_homeownership_rate", "acs_price_to_income"):
+        flags = one(con, f"SELECT quality_flags FROM observations WHERE metric_code='{metric}' AND geo_id='48453'")[0]
+        assert "cv:reliable" in flags, (metric, flags)
     # special estimate codes become null with the source reason, never zero
     assert one(con, "SELECT value, missing_reason FROM observations WHERE metric_code='acs_median_household_income' AND geo_type='state'") == (None, "not_computable")
     # top-coded median is flagged and blocks the ratio of medians
@@ -180,3 +184,75 @@ def test_home_value_codes_from_2025_and_unknown_codes_block_the_ratio(tmp_path, 
     assert "top_coded" in one(con, q, "48453")[0] and "unrecognized_censoring_code" in one(con, q, "48")[0]
     for g in ("48453", "48"):
         assert one(con, "SELECT value, quality_flags FROM observations WHERE metric_code='acs_price_to_income' AND geo_id=?", g) == (None, ["censored_input"])
+
+
+def test_rent_and_tax_medians_flag_cap_codes_and_unknown_open_intervals(tmp_path, mk):
+    # Codes read from the held 2021-2025 summary files: rent 3,501/99, taxes 10,001/199 (MOE -333333333 on each).
+    assert acs.censoring("B25064", 3501) == acs.censoring("B25103", 10001) == "top_coded"
+    assert acs.censoring("B25064", 99) == acs.censoring("B25103", 199) == "bottom_coded"
+    assert acs.censoring("B25064", 3476) is None and acs.censoring("B25103", 9999) is None  # real values below the caps
+    assert acs.censoring("B25064", 4001, open_interval=True) == "unrecognized_censoring_code"  # a future cap change
+    assert acs.censoring("B25077", 3000001, open_interval=True) == "top_coded"
+    assert acs.decode("3501", "-333333333").open_interval and not acs.decode("3501", "-222222222").open_interval
+    v = base_values()
+    v["B25064"] = {"0500000US48453": [(1500, 40)], "0400000US48": [(3501, "-333333333")], "310M700US12420": [(4001, "-333333333")]}
+    v["B25103"] = {"0500000US48453": [(6200, 300)], "0400000US48": [(199, "-333333333")]}
+    shells = {"B25064": [(1, 0, "Median gross rent")], "B25103": [(1, 1, "Total:")]}
+    ms = release(mk, "acs5_2024", "acs5", 2024, v, shells_override=shells)
+    con = run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
+    q = "SELECT value, quality_flags FROM observations WHERE metric_code=? AND geo_id=?"
+    assert one(con, q, "acs_median_gross_rent", "48453") == (1500, ["cv:reliable"])
+    assert "top_coded" in one(con, q, "acs_median_gross_rent", "48")[1]
+    assert "unrecognized_censoring_code" in one(con, q, "acs_median_gross_rent", "12420")[1]
+    assert one(con, q, "acs_median_real_estate_taxes", "48453")[0] == 6200
+    assert "bottom_coded" in one(con, q, "acs_median_real_estate_taxes", "48")[1]
+
+
+def test_rent_label_mismatch_withholds_values(tmp_path, mk):
+    v = base_values()
+    v["B25064"] = {"0500000US48453": [(1500, 40)]}
+    ms = release(mk, "acs5_2024", "acs5", 2024, v, shells_override={"B25064": [(1, 0, "Aggregate gross rent")]})
+    con = run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
+    assert one(con, "SELECT value, missing_reason FROM observations WHERE metric_code='acs_median_gross_rent' AND geo_id='48453'") == (None, "schema_drift")
+
+
+def test_shell_header_row_without_id_does_not_nest_siblings(tmp_path):
+    # B25010 shell: a header row with no Unique ID at indent 0, then Total (1) and two siblings (2). Before the fix the
+    # renter row was labelled "Total!!Owner occupied!!Renter occupied".
+    p = tmp_path / "shells.txt"
+    p.write_text(SHELLS_HDR + "\nB25010|0.5|0||Average household size --|T|U|\nB25010|1.0|1|B25010_001|Total:|T|U|float\n"
+                 "B25010|2.0|2|B25010_002|Owner occupied|T|U|float\nB25010|3.0|2|B25010_003|Renter occupied|T|U|float\n"
+                 "B25003|1.0|0|B25003_001|Total:|T|U|int\nB25003|2.0|1|B25003_002|Owner occupied|T|U|int\n")
+    labels = acs.read_shells(p)
+    assert labels["B25010_003"] == "Estimate!!Total:!!Renter occupied"
+    assert labels["B25010_001"] == "Estimate!!Total:"
+    assert labels["B25003_002"] == "Estimate!!Total:!!Owner occupied"  # a later table starts without the shift
+
+
+def test_line_specific_censoring_codes():
+    assert acs.censoring("B25088", 1501, True, 3) == "top_coded"
+    assert acs.censoring("B25088", 1501, False, 1) is None  # a real $1,501 median on the all-owners line
+    assert acs.censoring("B25088", 4001, True, 1) == "top_coded"
+    assert acs.censoring("B25035", 1938, True) == "bottom_coded"
+    assert acs.censoring("B25071", 7, True) == "unrecognized_censoring_code"
+
+
+def test_cross_table_vacancy_rates_and_withheld_year_codes(tmp_path, mk):
+    vals = base_values()
+    # B25003 total 1000, owners 600, renters 400; B25004 for rent 20, rented not occupied 5, for sale 10, sold not occupied 5
+    vals["B25004"] = {"0500000US48453": [(60, 9), (20, 4), (5, 2), (10, 3), (5, 2), (10, 3), (0, 1), (10, 3)]}
+    vals["B25035"] = {"0500000US48453": [(1938, "-333333333")], "0400000US48": [(1987, 1)]}
+    ms = release(mk, "acs5_2024", "acs5", 2024, vals, shells_override={
+        "B25004": [(1, 0, "Total:"), (2, 1, "For rent"), (3, 1, "Rented, not occupied"), (4, 1, "For sale only"),
+                   (5, 1, "Sold, not occupied"), (6, 1, "Seasonal"), (7, 1, "Migrant"), (8, 1, "Other vacant")],
+        "B25035": [(1, 0, "Median year structure built")]})
+    con = run_transform(tmp_path, lambda w: acs.transform(ms, tmp_path, w, {}))
+    v, moe, flags = one(con, "SELECT value, moe, quality_flags FROM observations WHERE metric_code='acs_rental_vacancy_rate' AND geo_id='48453'")
+    assert v == pytest.approx(100 * 20 / 425) and moe is not None and "moe_approximate" in flags
+    v, = one(con, "SELECT value FROM observations WHERE metric_code='acs_homeowner_vacancy_rate' AND geo_id='48453'")
+    assert v == pytest.approx(100 * 10 / 615)
+    # no B25004 row for Texas: the cross rate is absent there, never a zero
+    assert one(con, "SELECT count(*) FROM observations WHERE metric_code='acs_rental_vacancy_rate' AND geo_id='48'")[0] == 0
+    v, reason, flags = one(con, "SELECT value, missing_reason, quality_flags FROM observations WHERE metric_code='acs_median_year_built' AND geo_id='48453'")
+    assert v is None and reason == "not_computable" and "bottom_coded" in flags
+    assert one(con, "SELECT value FROM observations WHERE metric_code='acs_median_year_built' AND geo_id='48'")[0] == 1987

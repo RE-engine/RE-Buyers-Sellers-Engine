@@ -154,12 +154,12 @@
       "headquarters_country": "JP",
       "event_type": "headquarters_relocation",
       "sector": "Industrial Machinery",
-      "announced_on": "2015-05-01",
-      "date_precision": "month",
+      "announced_on": "2015-05-14",
+      "date_precision": "day",
       "opened_on": "2017-04-01",
       "operational_on": "2017-04-01",
-      "jobs_announced": 340,
-      "investment_usd": 50000000.0,
+      "jobs_announced": 344,
+      "investment_usd": 51000000.0,
       "state": "48",
       "county": "48439",
       "metro": "19100",
@@ -168,7 +168,7 @@
       "status_history": [
         [
           "confirmed",
-          "2015-05-01"
+          "2015-05-14"
         ],
         [
           "operational",
@@ -177,9 +177,20 @@
       ],
       "evidence": [
         {
+          "source_type": "government_release",
+          "url": "https://gov.texas.gov/news/post/governor_abbott_announces_kubota_tractor_headquarters_relocation_to_texas",
+          "published_on": "2015-05-14",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Texas Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
           "source_type": "company_release",
           "url": "https://www.kubotausa.com/docs/default-source/press-kit/kubota-headquarters.pdf?sfvrsn=85a74a6f_2",
-          "published_on": "2015-05-01",
+          "published_on": "2015-05-14",
           "retrieved_on": "2026-12-06",
           "publisher_name": "Kubota Tractor Corporation",
           "url_granularity": "primary_article",
@@ -188,7 +199,7 @@
           "verified_on": "2026-12-06"
         }
       ],
-      "project_notes": "North American headquarters relocation from Torrance, CA to Grapevine, TX; $50M facility opened April 2017.",
+      "project_notes": "North American headquarters relocation from Torrance, CA to Grapevine, TX. Texas Enterprise Fund release (2015-05-14): at least 344 new jobs and $51M capital investment; facility opened April 2017.",
       "verified_on": "2026-12-06",
       "verification_status": "primary_verified"
     },
@@ -817,7 +828,9 @@
       "revised_on": "2025-12-01",
       "delay_reason": "Ford and SK On dissolved the BlueOval SK joint venture in Dec 2025; EV cell production halted (~1,600 layoffs) as Ford pivoted the Glendale facility toward stationary energy storage (~2027).",
       "verified_on": "2026-12-06",
-      "verification_status": "primary_verified"
+      "verification_status": "primary_verified",
+      "initial_jobs_announced": 5000,
+      "initial_investment_usd": 5800000000.0
     },
     {
       "event_id": "saab-west-lafayette-2021",
@@ -1235,11 +1248,23 @@
           "accessibility_status": "timeout_or_error",
           "http_status": null,
           "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "news_report",
+          "url": "https://www.wosu.org/news/2022-01-21/dewine-confirms-intel-plans-for-semiconductor-chip-factories-in-licking-county",
+          "published_on": "2022-01-21",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "WOSU Public Media",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
         }
       ],
       "project_notes": "Domestic semiconductor megasite in Licking County, OH; delayed timeline announced Feb/Mar 2025.",
       "verified_on": "2026-12-06",
-      "verification_status": "primary_verified"
+      "verification_status": "primary_verified",
+      "initial_jobs_announced": 3000
     },
     {
       "event_id": "ultium-cells-lansing-mi-2022",
@@ -1294,7 +1319,9 @@
       "revised_on": "2024-12-02",
       "revision_notes": "GM announced agreement on Dec 2, 2024 to sell its 50% stake in Ultium Cells Lansing to JV partner LG Energy Solution.",
       "verified_on": "2026-12-06",
-      "verification_status": "primary_verified"
+      "verification_status": "primary_verified",
+      "initial_jobs_announced": 1700,
+      "initial_investment_usd": 2600000000.0
     },
     {
       "event_id": "lg-energy-queen-creek-az-2022",
@@ -1556,7 +1583,7 @@
       "announced_on": "2022-05-20",
       "date_precision": "day",
       "construction_started_on": "2022-10-25",
-      "jobs_announced": 8500,
+      "jobs_announced": 8100,
       "investment_usd": 5540000000.0,
       "state": "13",
       "county": "13029",
@@ -1574,6 +1601,17 @@
         ]
       ],
       "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://gov.georgia.gov/press-releases/2022-05-20/gov-kemp-hyundai-motor-group-invest-554-billion-georgia-first-fully",
+          "published_on": "2022-05-20",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Office of the Georgia Governor",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
         {
           "source_type": "company_release",
           "url": "https://www.hyundainews.com/releases/hyundai-motor-group-to-establish-first-dedicated-ev-plant-and-battery-manufacturing-facility-in-the-us",
@@ -1597,7 +1635,7 @@
           "verified_on": "2026-12-06"
         }
       ],
-      "project_notes": "Hyundai Motor Group Metaplant America (HMGMA) dedicated EV and battery campus in Bryan County, GA.",
+      "project_notes": "Hyundai Motor Group Metaplant America (HMGMA) dedicated EV and battery campus in Bryan County, GA. 8,100 jobs per the 2022-05-20 announcement; Georgia's economic development site later cites 8,500 on-site jobs (page blocks automated checks; no revision date, so not recorded as a revision).",
       "opened_on": "2025-03-26",
       "operational_on": "2025-03-26",
       "initial_jobs_announced": 8100,
@@ -2450,7 +2488,7 @@
       "announced_on": "2023-06-13",
       "date_precision": "day",
       "revised_on": "2026-06-01",
-      "revision_notes": "June 13, 2023 IEDC release cited up to 1,700 jobs; GM later exited its JV stake in 2026 as Samsung SDI pivoted planned lines toward ESS batteries.",
+      "revision_notes": "June 13, 2023 IEDC release cited up to 1,700 jobs; GM later exited its JV stake in 2026 as Samsung SDI pivoted planned lines toward ESS batteries. Initial investment: 'more than $3 billion' (IEDC, 2023-06-13), recorded as $3B; $3.5B is a later figure.",
       "jobs_announced": 1700,
       "investment_usd": 3500000000.0,
       "state": "18",
@@ -2494,7 +2532,9 @@
       ],
       "project_notes": "St. Joseph County battery plant; restructured ownership in 2026.",
       "verified_on": "2026-12-06",
-      "verification_status": "primary_verified"
+      "verification_status": "primary_verified",
+      "initial_jobs_announced": 1700,
+      "initial_investment_usd": 3000000000.0
     },
     {
       "event_id": "kia-west-point-ev9-2023",
@@ -3133,7 +3173,6 @@
         }
       ],
       "project_notes": "Siemens March 4, 2025 $285M US electrical manufacturing announcement split across Pomona CA ($95M) and Fort Worth TX ($190M); register assigns Pomona site amount ($95M) to avoid double-counting.",
-      "initial_investment_usd": 285000000,
       "verified_on": "2026-12-06",
       "verification_status": "primary_verified"
     },
@@ -3254,8 +3293,8 @@
       "headquarters_country": "JP",
       "event_type": "regional_office",
       "sector": "Semiconductor Equipment & R&D",
-      "announced_on": "2025-05-01",
-      "date_precision": "month",
+      "announced_on": "2025-05-22",
+      "date_precision": "day",
       "jobs_announced": null,
       "investment_usd": 30000000.0,
       "state": "48",
@@ -3266,14 +3305,14 @@
       "status_history": [
         [
           "confirmed",
-          "2025-05-01"
+          "2025-05-22"
         ]
       ],
       "evidence": [
         {
           "source_type": "government_release",
-          "url": "https://gov.texas.gov/news/P1063",
-          "published_on": "2025-05-01",
+          "url": "https://gov.texas.gov/news/post/governor-abbott-announces-texas-semiconductor-innovation-fund-grant-to-tokyo-electron-u.s-holdings-inc",
+          "published_on": "2025-05-22",
           "retrieved_on": "2026-12-06",
           "publisher_name": "Office of the Texas Governor",
           "url_granularity": "primary_article",
@@ -3282,7 +3321,7 @@
           "verified_on": "2026-12-06"
         }
       ],
-      "project_notes": "$30M+ R&D, software and training expansion in Travis County, TX backed by Texas Semiconductor Innovation Fund.",
+      "project_notes": "Tokyo Electron U.S. Holdings (subsidiary of Tokyo Electron Limited): Texas Semiconductor Innovation Fund grant (2025-05-22) for a technical training and R&D center in Austin; more than $30M company investment. No job figure announced.",
       "verified_on": "2026-12-06",
       "verification_status": "primary_verified"
     },
@@ -3380,7 +3419,7 @@
       "headquarters_country": "GB",
       "event_type": "new_facility",
       "sector": "Biopharmaceuticals",
-      "announced_on": "2025-07-21",
+      "announced_on": "2025-10-09",
       "date_precision": "day",
       "construction_started_on": "2025-10-09",
       "jobs_announced": 600,
@@ -3393,7 +3432,7 @@
       "status_history": [
         [
           "confirmed",
-          "2025-07-21"
+          "2025-10-09"
         ],
         [
           "under_construction",
@@ -3401,6 +3440,28 @@
         ]
       ],
       "evidence": [
+        {
+          "source_type": "government_release",
+          "url": "https://vedp.org/press-release/2025-10/astrazeneca-alebemarle-county",
+          "published_on": "2025-10-09",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "Virginia Economic Development Partnership",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
+        {
+          "source_type": "company_release",
+          "url": "https://www.astrazeneca.com/content/astraz/media-centre/press-releases/2025/astrazeneca-plans-to-increase-investment-and-scope-of-its-virginia-manufacturing-facility-to-dollar45-billion-creating-3600-new-jobs.html",
+          "published_on": "2025-10-09",
+          "retrieved_on": "2026-12-06",
+          "publisher_name": "AstraZeneca",
+          "url_granularity": "primary_article",
+          "accessibility_status": "accessible",
+          "http_status": 200,
+          "verified_on": "2026-12-06"
+        },
         {
           "source_type": "company_release",
           "url": "https://www.astrazeneca.com/media-centre/press-releases/2025/astrazeneca-plans-to-invest-50-billion-in-america-for-medicines-manufacturing-and-rd.html",
@@ -3413,7 +3474,7 @@
           "verified_on": "2026-12-06"
         }
       ],
-      "project_notes": "$4.5B manufacturing facilities in Albemarle County, VA (600 initial direct roles; broke ground Oct 9, 2025).",
+      "project_notes": "$4.5B manufacturing facilities at Rivanna Futures, Albemarle County, VA; 600 direct jobs (3,000 more indirect or construction). The 2025-07-21 US investment plan named Virginia but no site or job figure; the county and figures were announced 2025-10-09.",
       "verified_on": "2026-12-06",
       "verification_status": "primary_verified"
     },
@@ -4308,5 +4369,5 @@
     }
   ],
   "audited_on": "2026-12-06",
-  "notes": "Independently audited corporate expansion register (87 events: 76 audited + 11 newly verified, including 1 closure). All generic news-index URLs replaced with direct primary-source releases, official project pages, or WARN/ENR/reporting links with live HTTP accessibility recorded."
+  "notes": "Independently audited corporate expansion register (87 events: 76 audited + 11 newly verified, including 1 closure). All generic news-index URLs replaced with direct primary-source releases, official project pages, or WARN/ENR/reporting links with live HTTP accessibility recorded. 2026-12-06 second audit: Kubota (344 jobs, 2015-05-14), Tokyo Electron (grant release 2025-05-22), Hyundai (8,100 jobs at announcement) and AstraZeneca Albemarle (county announced 2025-10-09) corrected against reachable primary sources; Intel initial job figure and Siemens initial-investment field fixed so as-of views do not show later figures."
 }

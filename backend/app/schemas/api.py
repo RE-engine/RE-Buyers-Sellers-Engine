@@ -43,11 +43,15 @@ class ObservationOut(BaseModel):
     published_at: date | None
     available_from: date | None
     first_available_from: date | None
+    availability_basis: str | None = None  # see pipelines/common/observations.py BASIS_ORDER
 
 
 class Envelope(BaseModel):
     snapshot_id: str
     available_as_of: date | None = None
+    # Filled on as_of requests only: releases held in the snapshot that no as-of view can include, because their
+    # availability date is unknown (for example FHFA and HMDA files served without a publication or Last-Modified date).
+    excluded_undated_releases: list[dict] | None = None
     attribution: list[str] = []
     data: Any
     page: Page | None = None

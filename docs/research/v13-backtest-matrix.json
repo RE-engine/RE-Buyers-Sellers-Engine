@@ -1,0 +1,479 @@
+{
+ "snapshot_id": "snap-b7fce948a2a9c8ba",
+ "v13_employment_audit": {
+  "full_test_window": {
+   "from": "2021-03-31",
+   "origins": 22,
+   "cases": 70827,
+   "metrics": {
+    "zero": {
+     "cases": 70827,
+     "mae": 3.33,
+     "rmse": 5.233,
+     "directional_accuracy": 0.6624,
+     "mae_skill_vs_persistence": 0.0315,
+     "dm_stat_hac": 0.3372,
+     "dm_p_hac": 0.367976,
+     "dm_origins": 22,
+     "state_cluster_error_se": 0.0925,
+     "conformal_80_coverage": 0.9005,
+     "bh_q_value": 0.367976,
+     "bh_significant_5pct": false
+    },
+    "persistence": {
+     "cases": 70827,
+     "mae": 3.438,
+     "rmse": 5.919,
+     "directional_accuracy": 0.7006,
+     "mae_skill_vs_persistence": 0.0,
+     "dm_stat_hac": 0.0,
+     "dm_p_hac": 0.5,
+     "dm_origins": 22,
+     "state_cluster_error_se": 0.0273,
+     "conformal_80_coverage": 0.9186
+    },
+    "hist_avg": {
+     "cases": 70827,
+     "mae": 3.308,
+     "rmse": 5.236,
+     "directional_accuracy": 0.5721,
+     "mae_skill_vs_persistence": 0.0379,
+     "dm_stat_hac": 0.4522,
+     "dm_p_hac": 0.325555,
+     "dm_origins": 22,
+     "state_cluster_error_se": 0.0925,
+     "conformal_80_coverage": 0.9042,
+     "bh_q_value": 0.367976,
+     "bh_significant_5pct": false
+    },
+    "ridge_expanding": {
+     "cases": 70827,
+     "mae": 2.906,
+     "rmse": 4.916,
+     "directional_accuracy": 0.6864,
+     "mae_skill_vs_persistence": 0.1548,
+     "dm_stat_hac": 2.8073,
+     "dm_p_hac": 0.002498,
+     "dm_origins": 22,
+     "state_cluster_error_se": 0.0566,
+     "conformal_80_coverage": 0.9113,
+     "bh_q_value": 0.006916,
+     "bh_significant_5pct": true
+    },
+    "ridge_rolling_12q": {
+     "cases": 70827,
+     "mae": 3.151,
+     "rmse": 5.131,
+     "directional_accuracy": 0.6439,
+     "mae_skill_vs_persistence": 0.0834,
+     "dm_stat_hac": 1.6907,
+     "dm_p_hac": 0.045449,
+     "dm_origins": 22,
+     "state_cluster_error_se": 0.0559,
+     "conformal_80_coverage": 0.9195,
+     "bh_q_value": 0.063629,
+     "bh_significant_5pct": false
+    },
+    "lasso_expanding": {
+     "cases": 70827,
+     "mae": 2.908,
+     "rmse": 4.913,
+     "directional_accuracy": 0.6874,
+     "mae_skill_vs_persistence": 0.1543,
+     "dm_stat_hac": 2.7518,
+     "dm_p_hac": 0.002964,
+     "dm_origins": 22,
+     "state_cluster_error_se": 0.0575,
+     "conformal_80_coverage": 0.9116,
+     "bh_q_value": 0.006916,
+     "bh_significant_5pct": true
+    },
+    "stump_gbm": {
+     "cases": 70827,
+     "mae": 2.977,
+     "rmse": 5.022,
+     "directional_accuracy": 0.6813,
+     "mae_skill_vs_persistence": 0.1342,
+     "dm_stat_hac": 2.4015,
+     "dm_p_hac": 0.008163,
+     "dm_origins": 22,
+     "state_cluster_error_se": 0.0665,
+     "conformal_80_coverage": 0.9135,
+     "bh_q_value": 0.014285,
+     "bh_significant_5pct": true
+    },
+    "ridge_geo_holdout": {
+     "cases": 70827,
+     "mae": 2.906,
+     "rmse": 4.917,
+     "directional_accuracy": 0.6867,
+     "mae_skill_vs_persistence": 0.1548,
+     "dm_stat_hac": 2.8043,
+     "dm_p_hac": 0.002521,
+     "dm_origins": 22,
+     "state_cluster_error_se": 0.0571,
+     "conformal_80_coverage": 0.9116,
+     "bh_q_value": 0.006916,
+     "bh_significant_5pct": true
+    }
+   }
+  },
+  "frozen_post_tuning_window": {
+   "from": "2023-03-31",
+   "origins": 14,
+   "cases": 45064,
+   "metrics": {
+    "zero": {
+     "cases": 45064,
+     "mae": 2.737,
+     "rmse": 4.509,
+     "directional_accuracy": 0.6216,
+     "mae_skill_vs_persistence": -0.0438,
+     "dm_stat_hac": -0.9812,
+     "dm_p_hac": 0.836754,
+     "dm_origins": 14,
+     "state_cluster_error_se": 0.0648,
+     "conformal_80_coverage": 0.8399,
+     "bh_q_value": 0.836754,
+     "bh_significant_5pct": false
+    },
+    "persistence": {
+     "cases": 45064,
+     "mae": 2.622,
+     "rmse": 4.663,
+     "directional_accuracy": 0.7164,
+     "mae_skill_vs_persistence": 0.0,
+     "dm_stat_hac": 0.0,
+     "dm_p_hac": 0.5,
+     "dm_origins": 14,
+     "state_cluster_error_se": 0.0243,
+     "conformal_80_coverage": 0.8155
+    },
+    "hist_avg": {
+     "cases": 45064,
+     "mae": 2.671,
+     "rmse": 4.455,
+     "directional_accuracy": 0.6216,
+     "mae_skill_vs_persistence": -0.0185,
+     "dm_stat_hac": -0.4687,
+     "dm_p_hac": 0.680352,
+     "dm_origins": 14,
+     "state_cluster_error_se": 0.0648,
+     "conformal_80_coverage": 0.8312,
+     "bh_q_value": 0.793744,
+     "bh_significant_5pct": false
+    },
+    "ridge_expanding": {
+     "cases": 45064,
+     "mae": 2.299,
+     "rmse": 3.988,
+     "directional_accuracy": 0.7013,
+     "mae_skill_vs_persistence": 0.1232,
+     "dm_stat_hac": 4.674,
+     "dm_p_hac": 1e-06,
+     "dm_origins": 14,
+     "state_cluster_error_se": 0.0351,
+     "conformal_80_coverage": 0.819,
+     "bh_q_value": 5e-06,
+     "bh_significant_5pct": true
+    },
+    "ridge_rolling_12q": {
+     "cases": 45064,
+     "mae": 2.453,
+     "rmse": 4.1,
+     "directional_accuracy": 0.6724,
+     "mae_skill_vs_persistence": 0.0645,
+     "dm_stat_hac": 2.5915,
+     "dm_p_hac": 0.004777,
+     "dm_origins": 14,
+     "state_cluster_error_se": 0.0401,
+     "conformal_80_coverage": 0.8185,
+     "bh_q_value": 0.006688,
+     "bh_significant_5pct": true
+    },
+    "lasso_expanding": {
+     "cases": 45064,
+     "mae": 2.303,
+     "rmse": 3.992,
+     "directional_accuracy": 0.7022,
+     "mae_skill_vs_persistence": 0.1219,
+     "dm_stat_hac": 4.5945,
+     "dm_p_hac": 2e-06,
+     "dm_origins": 14,
+     "state_cluster_error_se": 0.0348,
+     "conformal_80_coverage": 0.8197,
+     "bh_q_value": 5e-06,
+     "bh_significant_5pct": true
+    },
+    "stump_gbm": {
+     "cases": 45064,
+     "mae": 2.348,
+     "rmse": 4.119,
+     "directional_accuracy": 0.7044,
+     "mae_skill_vs_persistence": 0.1046,
+     "dm_stat_hac": 3.775,
+     "dm_p_hac": 8e-05,
+     "dm_origins": 14,
+     "state_cluster_error_se": 0.039,
+     "conformal_80_coverage": 0.82,
+     "bh_q_value": 0.00014,
+     "bh_significant_5pct": true
+    },
+    "ridge_geo_holdout": {
+     "cases": 45064,
+     "mae": 2.299,
+     "rmse": 3.989,
+     "directional_accuracy": 0.7016,
+     "mae_skill_vs_persistence": 0.1231,
+     "dm_stat_hac": 4.667,
+     "dm_p_hac": 2e-06,
+     "dm_origins": 14,
+     "state_cluster_error_se": 0.0354,
+     "conformal_80_coverage": 0.8188,
+     "bh_q_value": 5e-06,
+     "bh_significant_5pct": true
+    }
+   }
+  }
+ },
+ "target_feasibility_matrix": [
+  {
+   "id": "housing_appreciation",
+   "label": "Housing Appreciation (FHFA HPI PO SA / County HPI)",
+   "metric_code": "fhfa_hpi_po_sa",
+   "geo_type": "metro",
+   "horizons": "3m/6m/9m (1-3Q)",
+   "feasibility": "validated",
+   "ground_truth_source": "fhfa_hpi",
+   "observed_geos": 77,
+   "observed_periods": 143,
+   "period_span": "1991-03-31..2026-09-30",
+   "eligible_non_latest_sale_rows": 11011,
+   "meets_min_history": true,
+   "production_backtest_summary": {
+    "selected_eval_mae": 0.016,
+    "selected_skill_vs_naive": 0.4857,
+    "selected_80_coverage": 0.7589,
+    "min_dm_p": 0.0
+   },
+   "limitations": "Forecasts constrained <12m; county HPI is annual only."
+  },
+  {
+   "id": "employment_growth",
+   "label": "Employment Growth (BLS QCEW / LAUS)",
+   "metric_code": "qcew_employment",
+   "geo_type": "county",
+   "horizons": "3m/6m/12m",
+   "feasibility": "partially_supported",
+   "ground_truth_source": "bls_qcew",
+   "observed_geos": 3235,
+   "observed_periods": 50,
+   "period_span": "2014-03-31..2026-06-30",
+   "eligible_non_latest_sale_rows": 161136,
+   "meets_min_history": true,
+   "production_backtest_summary": null,
+   "limitations": "V13 Ridge beats persistence (~15% MAE skill) on revised truths; exploratory pending strict clock."
+  },
+  {
+   "id": "population_migration",
+   "label": "Population Migration (PEP / IRS SOI)",
+   "metric_code": "pep_population",
+   "geo_type": "metro",
+   "horizons": "12m (annual)",
+   "feasibility": "partially_supported",
+   "ground_truth_source": "population_estimates",
+   "observed_geos": 387,
+   "observed_periods": 16,
+   "period_span": "2010-07-01..2025-07-01",
+   "eligible_non_latest_sale_rows": 32560,
+   "meets_min_history": true,
+   "production_backtest_summary": null,
+   "limitations": "Annual cadence only; no 3m or 6m official ground truth."
+  },
+  {
+   "id": "mortgage_demand",
+   "label": "Mortgage Demand (HMDA / NMDB Originations)",
+   "metric_code": "hmda_purchase_originations",
+   "geo_type": "county",
+   "horizons": "12m (annual/quarterly)",
+   "feasibility": "partially_supported",
+   "ground_truth_source": "hmda",
+   "observed_geos": 3224,
+   "observed_periods": 8,
+   "period_span": "2018-12-31..2025-12-31",
+   "eligible_non_latest_sale_rows": 3272,
+   "meets_min_history": true,
+   "production_backtest_summary": null,
+   "limitations": "HMDA annual lag & NMDB 5% sample suppression limit short-horizon 3m/6m training."
+  },
+  {
+   "id": "buyer_demand_proxies",
+   "label": "Buyer Demand Proxies (UAD Appraisals / Demand Index)",
+   "metric_code": "uad_appraisal_count",
+   "geo_type": "county",
+   "horizons": "3m/6m/12m",
+   "feasibility": "partially_supported",
+   "ground_truth_source": "fhfa_uad",
+   "observed_geos": 3009,
+   "observed_periods": 44,
+   "period_span": "2013-03-31..2023-12-31",
+   "eligible_non_latest_sale_rows": 109946,
+   "meets_min_history": true,
+   "production_backtest_summary": null,
+   "limitations": "Covers conforming/FHA mortgage appraisals only; excludes cash transactions."
+  },
+  {
+   "id": "rental_market_pressure",
+   "label": "Rental Market Pressure (ACS Gross Rent / HVS Vacancy)",
+   "metric_code": "acs_median_gross_rent",
+   "geo_type": "metro",
+   "horizons": "12m (annual/quarterly)",
+   "feasibility": "partially_supported",
+   "ground_truth_source": "acs",
+   "observed_geos": 408,
+   "observed_periods": 5,
+   "period_span": "2021-12-31..2025-12-31",
+   "eligible_non_latest_sale_rows": 2356,
+   "meets_min_history": false,
+   "production_backtest_summary": null,
+   "limitations": "ACS 1y/5y measures contract rent + utilities of sitting tenants, not vacant asking rent."
+  },
+  {
+   "id": "housing_affordability",
+   "label": "Housing Affordability (Price-to-Income / Cost Burden)",
+   "metric_code": "acs_price_to_income",
+   "geo_type": "county",
+   "horizons": "12m (annual)",
+   "feasibility": "partially_supported",
+   "ground_truth_source": "acs",
+   "observed_geos": 3229,
+   "observed_periods": 7,
+   "period_span": "2018-12-31..2025-12-31",
+   "eligible_non_latest_sale_rows": 12379,
+   "meets_min_history": true,
+   "production_backtest_summary": null,
+   "limitations": "Top-coded incomes/values require excluding censored counties."
+  },
+  {
+   "id": "mortgage_delinquency",
+   "label": "Mortgage Delinquency (CFPB MPT / NMDB 90+ DPD)",
+   "metric_code": "cfpb_mortgages_90_plus_days_delinquent_pct",
+   "geo_type": "county",
+   "horizons": "3m/6m/12m",
+   "feasibility": "partially_supported",
+   "ground_truth_source": "cfpb_mpt",
+   "observed_geos": 509,
+   "observed_periods": 219,
+   "period_span": "2008-01-31..2026-03-31",
+   "eligible_non_latest_sale_rows": 111471,
+   "meets_min_history": true,
+   "production_backtest_summary": null,
+   "limitations": "Reported only for ~509 counties with >= 1,000 sampled NMDB mortgages; never zero-filled elsewhere."
+  },
+  {
+   "id": "regional_market_acceleration",
+   "label": "Regional Market Acceleration (2nd Diff of 4Q HPI Growth)",
+   "metric_code": "fhfa_hpi_po_sa",
+   "geo_type": "metro",
+   "horizons": "3m/6m",
+   "feasibility": "partially_supported",
+   "ground_truth_source": "fhfa_hpi",
+   "observed_geos": 77,
+   "observed_periods": 143,
+   "period_span": "1991-03-31..2026-09-30",
+   "eligible_non_latest_sale_rows": 11011,
+   "meets_min_history": true,
+   "production_backtest_summary": {
+    "selected_eval_mae": 0.016,
+    "selected_skill_vs_naive": 0.4857,
+    "selected_80_coverage": 0.7589,
+    "min_dm_p": 0.0
+   },
+   "limitations": "Second-difference noise amplifies weak signal vs persistence zero-acceleration."
+  },
+  {
+   "id": "residential_tx_volume",
+   "label": "Residential Transaction Volume (Public Deeds)",
+   "metric_code": "property_recorded_sales",
+   "geo_type": "county",
+   "horizons": "12m (annual)",
+   "feasibility": "unsupported",
+   "ground_truth_source": "property_records",
+   "observed_geos": 253,
+   "observed_periods": 26,
+   "period_span": "2000-12-31..2025-12-31",
+   "eligible_non_latest_sale_rows": 1089,
+   "meets_min_history": true,
+   "production_backtest_summary": null,
+   "limitations": "Only 13 approved jurisdiction groups (excluded latest-sale-only rolls FL/MD/NJ/MA/MN lack time series)."
+  },
+  {
+   "id": "seller_pressure_proxies",
+   "label": "Seller Pressure Proxies (Months Supply / Inventory / DOM)",
+   "metric_code": "census_new_homes_months_supply",
+   "geo_type": "region",
+   "horizons": "3m/6m/12m",
+   "feasibility": "unsupported",
+   "ground_truth_source": "census_new_residential_sales",
+   "observed_geos": 0,
+   "observed_periods": 0,
+   "period_span": "none",
+   "eligible_non_latest_sale_rows": 0,
+   "meets_min_history": false,
+   "production_backtest_summary": null,
+   "limitations": "Active resale listings/DOM (Realtor/Redfin/Zillow) gated by owner decisions/commercial terms."
+  },
+  {
+   "id": "market_liquidity",
+   "label": "Market Liquidity (Property Turnover / DOM)",
+   "metric_code": "property_turnover_rate",
+   "geo_type": "county",
+   "horizons": "12m (annual)",
+   "feasibility": "unsupported",
+   "ground_truth_source": "property_records",
+   "observed_geos": 69,
+   "observed_periods": 2,
+   "period_span": "2024-12-31..2025-12-31",
+   "eligible_non_latest_sale_rows": 3,
+   "meets_min_history": false,
+   "production_backtest_summary": null,
+   "limitations": "Only published for latest covered roll year with parcel roll denominator; insufficient historical panel."
+  }
+ ],
+ "opportunity_cluster_weights": {
+  "weights": {
+   "buyer_demand_momentum": 0.142857,
+   "seller_pressure": 0.142857,
+   "employment_growth": 0.142857,
+   "affordability_deterioration": 0.142857,
+   "mortgage_sensitivity": 0.142857,
+   "population_migration": 0.142857,
+   "housing_supply": 0.142857
+  },
+  "clusters": [
+   [
+    "buyer_demand_momentum"
+   ],
+   [
+    "seller_pressure"
+   ],
+   [
+    "employment_growth"
+   ],
+   [
+    "affordability_deterioration"
+   ],
+   [
+    "mortgage_sensitivity"
+   ],
+   [
+    "population_migration"
+   ],
+   [
+    "housing_supply"
+   ]
+  ],
+  "max_pairwise_abs_corr": 0.5957,
+  "scored_counties": 3181
+ }
+}

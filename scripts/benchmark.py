@@ -41,6 +41,16 @@ ROUTES = [
     "/api/v1/intelligence/expansion/event-study",
     "/api/v1/intelligence/school-districts/rankings?state=48",
     "/api/v1/intelligence/school-districts/school_district_unified/4808940/detail",
+    "/api/v1/indices/buyer_demand?geo_type=metro",
+    "/api/v1/indices/opportunity?geo_type=county&as_of=2024-06-30",
+    "/api/v1/geographies/metro/12420/indices",
+    "/api/v1/data/freshness",
+    "/api/v1/data/quality",
+    "/api/v1/coverage/diagnostics",
+    "/api/v1/analytics/distribution?metric=acs_median_home_value",
+    "/api/v1/analytics/relationship?x=acs_median_home_value&y=acs_median_household_income",
+    "/api/v1/screen?geo_type=county&filter=acs_median_home_value:lt:400000&filter=pep_population:gte:50000&sort=acs_median_home_value:asc",
+    "/api/v1/screen?geo_type=metro&filter=acs_median_household_income:gt:60000&column=acs_median_home_value&as_of=2025-06-30",
 ]
 
 
@@ -52,6 +62,7 @@ def main() -> int:
     t = time.perf_counter()
     os.environ.setdefault("RE_RESEARCH_PREVIEW", "1")  # benchmark only; the served app keeps the owner gate
     c = TestClient(create_app(a.data_dir.resolve()))
+    __import__("logging").getLogger("re").setLevel("WARNING")  # no per-request access lines in the report
     first = c.get(ROUTES[0])
     print(f"# {platform.platform()} {platform.machine()} python {platform.python_version()}; cold start {1000 * (time.perf_counter() - t):.0f} ms;"
           f" snapshot {first.json().get('current_snapshot')}; {a.runs} warm runs per route")

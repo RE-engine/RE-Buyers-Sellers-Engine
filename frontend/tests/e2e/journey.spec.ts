@@ -49,6 +49,14 @@ test("select a market and inspect its profile and trends", async ({ page }) => {
   await expect(page.getByRole("article", { name: "Households" })).toContainText("2024");
 });
 
+test("a three-market link in the API's repeated geo form compares all three and is normalized to geos", async ({ page }) => {
+  // Regression: ?geo=a&geo=b&geo=c used to collapse to the first market, silently dropping the other two.
+  await page.goto("/compare/?geo=metro:12420&geo=metro:19100&geo=metro:26420&metric=acs_homeownership_rate");
+  await expect(page.getByTestId("comparison-value")).toHaveCount(3);
+  await expect(page).toHaveURL(/geos=metro%3A12420%2Cmetro%3A19100%2Cmetro%3A26420/);
+  expect(new URL(page.url()).searchParams.getAll("geo")).toEqual(["metro:12420"]);
+});
+
 test("compare three markets on one release, and a period change leaves no stale values", async ({ page }) => {
   await page.goto("/compare/?geos=metro:12420,metro:19100,metro:26420&metric=acs_homeownership_rate");
   await expect(page.getByTestId("comparison-release")).toHaveText("acs1_2025");

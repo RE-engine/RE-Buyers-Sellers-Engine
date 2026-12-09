@@ -1,0 +1,360 @@
+# Parcel, transaction and listing sources (docs/nationwide/parcels-transactions.md). Nothing here is fetched unless
+# approved: true AND the adapter's licence fields are filled from terms a person has read. All are gated today.
+schema_version: 1
+sources:
+  regrid_parcels: {kind: parcels, approved: false, category: D, decision: "owner decision N2 (licence purchase is out of the $0 budget)", terms_url: "https://regrid.com/terms"}
+  attom_transactions: {kind: transactions, approved: false, category: D, decision: "owner decision N2", terms_url: null}
+  county_open_data_csv: {kind: transactions, approved: false, category: "A-D by jurisdiction", decision: "owner decision N3: approve jurisdictions one at a time after a terms review", jurisdictions: []}
+  redfin_data_center: {kind: market_aggregates, approved: false, category: D, decision: "owner decision N1 (non-commercial use only per Redfin)", terms_url: "https://www.redfin.com/news/data-center/downloads/"}
+  hud_fmr: {kind: rental_benchmarks, approved: false, category: C, decision: "owner decision 24 approved 2026-12-07; integrated as source hud_fmr_il (HUD USER API, needs HUD_API_TOKEN), not as a property adapter", terms_url: "https://www.huduser.gov/portal/datasets/fmr.html"}
+
+  # Jurisdiction open data named in the owner's brief of 2026-12-07 (decision N3: one jurisdiction at a time after a
+  # terms review). Approved only where the publisher's own terms, quoted below as read on 2026-12-07, permit reuse.
+  # Statistics are served; record-level rows stay local (serve_records: false keeps the aggregate research scope).
+  fl_dor_sdf:
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "12 Florida, all 67 counties (Department of Revenue, Property Tax Oversight: Sale Data Files)"
+    decision: "N3, owner brief 2026-12-07 (Florida DOR named); terms review 2026-12-07"
+    terms_url: "https://floridarevenue.com/property/Pages/DataPortal_RequestAssessmentRollGISData.aspx"
+    terms_quote: "There are no restrictions on the use of tax rolls or public records unless specified here: Ch. 119, F.S. - Public Records"
+    terms_note: "The same page states the published files 'do not contain confidential records'. The SDF has no owner name or address fields; only the listed columns are read."
+    attribution: "Florida Department of Revenue, Property Tax Oversight, Sale Data Files (public records, ch. 119, F.S.)."
+    serve_records: false
+    open_issue: "Sale dates are month precision; no census block is filled in the 2026 files, so Florida statistics are county and state only."
+
+  dc_otr_sales: &dc
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "11001 District of Columbia (Office of Tax and Revenue CAMA)"
+    decision: "N3, owner brief 2026-12-07; terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=ee35b5aa5ca643679fb37c141c532a92"
+    terms_quote: "This work is licensed under a Creative Commons Attribution 4.0 International License."
+    attribution: "District of Columbia Office of Tax and Revenue, via Open Data DC (CC BY 4.0)."
+    serve_records: false
+  dc_cama_residential:
+    <<: *dc
+    kind: parcels
+  nyc_dof_annualized_sales: &nyc
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "New York City, five boroughs (Department of Finance)"
+    decision: "N3, owner brief 2026-12-07; terms review 2026-12-07"
+    terms_url: "https://www.nyc.gov/opendata/get-started/FAQs"
+    terms_quote: "Open Data belongs to all New Yorkers. There are no restrictions on the use of Open Data."
+    terms_note: "An official statement of the Open Data program, not a formal licence; the datasets carry no licence field."
+    attribution: "NYC Department of Finance, via NYC Open Data."
+    serve_records: false
+  nyc_dof_rolling_sales:
+    <<: *nyc
+  nyc_dcp_pluto:
+    <<: *nyc
+    kind: parcels
+    jurisdiction: "New York City, five boroughs (Department of City Planning, PLUTO)"
+    attribution: "NYC Department of City Planning, PLUTO, via NYC Open Data."
+  md_sdat_parcels:
+    kind: parcels_and_last_sale
+    approved: true
+    category: A
+    jurisdiction: "Maryland, 24 counties (SDAT via Maryland Department of Planning)"
+    decision: "N3, owner brief 2026-12-07; terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=042c633a05df48fa8561f245fccdd750"
+    terms_quote: "The Data can be freely distributed as long as the metadata entry is not modified or deleted. Any data derived from the Data must acknowledge the State of Maryland in the metadata."
+    attribution: "State of Maryland: Department of Assessments and Taxation and Department of Planning (MD iMAP)."
+    serve_records: false
+    open_issue: "How Conveyed (CONVEY1) codes are not documented on any page read on 2026-12-07; sales are typed unknown until the MdProperty View guide is read"
+  nj_modiv_parcels:
+    kind: parcels_and_last_sale
+    approved: true
+    category: A
+    jurisdiction: "New Jersey, 21 counties (MOD-IV via NJOGIS)"
+    decision: "N3, owner brief 2026-12-07; terms review 2026-12-07"
+    terms_url: "https://www.nj.gov/nj/legal.shtml"
+    terms_quote: "The State of New Jersey has made the content of these pages available to the public and anyone may view, copy or distribute State information found here without obligation to the State, unless otherwise stated on particular material or information to which a restriction on free use may apply."
+    attribution: "NJ Office of Information Technology, Office of GIS (NJOGIS), Parcels and MOD-IV Composite."
+    serve_records: false
+    open_issue: "SALES_CODE letter codes are not documented in the layer metadata; sales are typed unknown"
+  cook_county_sales: &cook
+    kind: transactions
+    approved: true
+    category: B
+    jurisdiction: "17031 Cook County, Illinois (Cook County Assessor's Office, via the Cook County Open Data portal)"
+    decision: "N3, owner brief 2026-12-07 (Cook County named); terms review 2026-12-07"
+    terms_url: "https://www.cookcountyil.gov/terms-use"
+    terms_quote: "By use of this system and any data contained therein, you agree that your use shall conform to all applicable laws and regulations and you shall not violate the rights of any third parties."
+    terms_note: "The datasets carry no licence field. The County's open data release (https://www.cookcountyil.gov/news/county-eliminates-charge-gis-data, 2013) states: 'Commercial users are authorized to utilize the Open GIS Data to further their commercial enterprise if they are compiling it with other data.' The terms' copyright clause concerns images and graphics. Used here only as aggregate statistics compiled with other sources; records are not redistributed."
+    attribution: "Cook County Assessor's Office, via the Cook County Open Data portal."
+    serve_records: false
+  cook_county_parcels:
+    <<: *cook
+    kind: parcels
+  allegheny_county_sales: &allegheny
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "42003 Allegheny County, Pennsylvania (Office of Property Assessments, via WPRDC)"
+    decision: "N3, owner brief 2026-12-07 (Allegheny County named); terms review 2026-12-07"
+    terms_url: "https://data.wprdc.org/dataset/real-estate-sales"
+    terms_quote: "License: Creative Commons CCZero (CKAN package_show license_id cc-zero, read 2026-12-07)"
+    attribution: "Allegheny County Office of Property Assessments, via the Western Pennsylvania Regional Data Center (CC0)."
+    serve_records: false
+  allegheny_county_assessments:
+    <<: *allegheny
+    kind: parcels
+    terms_url: "https://data.wprdc.org/dataset/property-assessments"
+  massgis_parcels: &massgis
+    kind: parcels_and_last_sale
+    approved: true
+    category: A
+    jurisdiction: "25 Massachusetts, all 351 cities and towns (MassGIS standardized Level 3 assessor parcels)"
+    decision: "N3, owner brief 2026-12-07 (Massachusetts named); terms review 2026-12-07"
+    terms_url: "https://gis.boston.gov/arcgis/rest/services/Parcels/Parcels21/MapServer/0/metadata"
+    terms_quote: "This parcel data is in the public domain and should not be redistributed for a fee beyond reproduction costs."
+    terms_note: "Quoted from the Level 3 parcel standard metadata (MassGIS contact), as served by the City of Boston. mass.gov pages answer automated requests with HTTP 403 and were not read; MassGIS's FAQ ('the data are in the public domain and therefore can be used by anyone for any purpose') is known only through a secondary quotation. The parcel layer is MassGIS's own ArcGIS Online item 73d4c766167848b795f1048cad3919c7."
+    attribution: "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts, EOTSS: Standardized Assessors' Parcels."
+    serve_records: false
+  massgis_towns:
+    <<: *massgis
+    kind: reference
+  king_county_sales:
+    kind: transactions
+    approved: true
+    category: B
+    jurisdiction: "53033 King County, Washington (Department of Assessments, via King County GIS)"
+    decision: "N3, owner brief 2026-12-07 (King County named); terms review 2026-12-07"
+    terms_url: "https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights"
+    terms_quote: "To the extent copyright in said information is held by King County, you are hereby permitted by King County to copy, distribute, and otherwise use the information with one exception: no one is permitted to sell this information except in accordance with a written agreement with King County."
+    terms_note: "Statistics only; records are never sold or redistributed. Selling King County information itself (records or a product that is mainly this data) needs a written agreement with King County. The general kingcounty.gov website terms are stricter (no commercial exploitation of website content without permission); the GIS data terms above are the ones the data's ArcGIS item links to."
+    attribution: "King County Department of Assessments, via King County GIS."
+    serve_records: false
+    open_issue: "The layer holds the last three years of sales only (a rolling window); sale reason and instrument codes are not in it, so sales are typed unknown."
+  metrogis_parcels:
+    kind: parcels_and_last_sale
+    approved: true
+    category: A
+    jurisdiction: "Minneapolis-St. Paul, 7 counties (Anoka, Carver, Dakota, Hennepin, Ramsey, Scott, Washington; Metropolitan Council)"
+    decision: "N3, owner brief 2026-12-07 (Minnesota named); terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=a789985ca4b8469885943a06e4dd0cd3"
+    terms_quote: "This dataset is public domain under the Minnesota Government Data Practices Act (Minnesota Statutes Chapter 13)."
+    attribution: "Metropolitan Council and the seven metro counties (MetroGIS), Regional Parcel Dataset."
+    serve_records: false
+    open_issue: "Land use (USECLASS1) is free text that differs by county; homes are recognised by keyword (pipelines/property/sources.py MN_HOME). No sale validity code."
+  ct_opm_sales:
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "09 Connecticut, 169 towns (Office of Policy and Management, via data.ct.gov)"
+    decision: "N3, owner brief 2026-12-07 (additional high-population jurisdictions); terms review 2026-12-07"
+    terms_url: "https://data.ct.gov/Housing-and-Development/Real-Estate-Sales-2001-2024-GL/5mzw-sjtu"
+    terms_quote: "License: Public Domain (Socrata view metadata, read 2026-12-07); attribution: Office of Policy and Management."
+    attribution: "Connecticut Office of Policy and Management, Real Estate Sales 2001-2024 GL (data.ct.gov, public domain)."
+    serve_records: false
+    open_issue: "List years 2001-2005 carry no property type (published from 2007). A town may skip the year after a revaluation (flagged incomplete_town_reporting). No parcel id or instrument: one price on one date in one town is excluded as multi-parcel (audit: docs/nationwide/ct-dedup-audit.md; at most 2.5% of usable residential sales a year, likely about 0.2%)."
+  adams_county_sales:
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "08001 Adams County, Colorado (Assessor property sales)"
+    decision: "N3, owner brief V13 2026-12-07 (integrate Adams County after verifying licensing, joins and validity); terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=c518fafaabf8476fb83d5a7b7b1aa7be"
+    terms_quote: "This work is licensed under a Creative Commons Attribution 4.0 International License. ... Adams County makes no representations or warranty as to the completeness, accuracy, timeliness, or content of any data made available through this site. (item licenseInfo, read 2026-12-07)"
+    attribution: "Adams County, Colorado, Assessor's Office: Property Sales and Property Values (CC BY 4.0). Statistics computed by this engine; not endorsed by Adams County."
+    serve_records: false
+    open_issue: "No deed-type legend is published (Assessor Data Descriptions PDF lists the field only). Consideration is verified with Colorado's documentary fee ($0.01 per $100, C.R.S. 39-13-102): a sale of $500 or more whose fee differs from price/10,000 by more than $1 is typed non-market, as are quitclaim, public trustee, sheriff, treasurer, death-certificate, affidavit, merger and court-order codes. Residential means the account's CURRENT type (Property Values) is Residential: an account reclassified since the sale is typed by its present use. A receipt number on several accounts is one multi-parcel instrument."
+    parse:
+      jurisdiction: co_adams
+      history: full
+      onset: county
+      county: {fixed: "08001"}
+      lookup: {source: adams_county_values, key: accountno}
+      parcel_id: accountno
+      transaction_id: recptno
+      instrument: recptno
+      sale_date: saledt
+      sale_price: salep
+      property_type: ACCTTYPE
+      source_code: deedtype
+      residential: {field: ACCTTYPE, in: [Residential]}
+      non_market: {field: deedtype, in: [QC, PTD, SHD, TTD, DTH, AFF, MRG, ORD]}
+      fee_check: {field: docfee, per: 10000, tolerance: 1, min_price: 500}
+      quality_flags: [classified_by_current_use]  # the account type is today's, not the type at the sale
+  sarpy_county_sales:
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "31153 Sarpy County, Nebraska (Assessor parcel sales: each parcel's latest sale)"
+    decision: "N3, owner brief V14 2026-12-07 (integrate discontinued datasets whose historical records remain reliable and legally usable); terms review 2026-12-07"
+    terms_url: "https://www.arcgis.com/home/item.html?id=4b2b92f7178542169adf61c83e07b55c"
+    terms_quote: "To the extent possible under law, Sarpy County has waived all copyright and related or neighboring rights to the data made available through the Sarpy County Open Data Bank portal. This work is published from: United States. (item licenseInfo, read 2026-12-07)"
+    attribution: "Sarpy County, Nebraska, Open Data Bank: Parcel_Sales2 (public-domain dedication)."
+    serve_records: false
+    open_issue: "Latest sale per parcel only, and the layer has had no sale after early November 2025 (item last modified 2023-12-09; data through 2025-10): complete_years_only publishes 2024 as the latest year (flag source_data_ends). A 2024 sale of a parcel resold in 2025 is lost, so 2024 counts are a lower bound. Qualified (the Assessor's sales qualification) is the market flag."
+    parse:
+      jurisdiction: ne_sarpy
+      history: last_sale_per_parcel
+      complete_years_only: true
+      county: {fixed: "31153"}
+      parcel_id: PIN
+      transaction_id: ROWID
+      instrument: BookPage
+      sale_date: SaleDate
+      sale_price: SalePrice
+      property_type: PropertyType
+      source_code: Qualified
+      residential: {field: PropertyType, in: ["RESIDENTIAL AND SUBURBAN RESIDENTIAL"]}
+      non_market: {field: Qualified, in: ["No"]}
+  adams_county_values:
+    kind: parcels
+    approved: true
+    category: A
+    jurisdiction: "08001 Adams County, Colorado (Assessor account types, for the sales join)"
+    decision: "as adams_county_sales"
+    terms_url: "https://www.arcgis.com/home/item.html?id=a4a9939bd5f2492c94a37366a7985fbe"
+    terms_quote: "This work is licensed under a Creative Commons Attribution 4.0 International License. (item licenseInfo, read 2026-12-07)"
+    attribution: "Adams County, Colorado, Assessor's Office: Property Values (CC BY 4.0)."
+    serve_records: false
+    parse: {role: lookup, key: ACCOUNTNO, fields: [ACCTTYPE]}
+  il_ptax_declarations:
+    kind: transactions
+    approved: true
+    category: A
+    jurisdiction: "17 Illinois, 101 counties outside Cook (Department of Revenue PTAX-203 real estate transfer declarations)"
+    decision: "N3, owner brief 2026-12-07 (statewide datasets first); terms review 2026-12-07"
+    terms_url: "https://illinois-edp.data.socrata.com/d/it54-y4c6"
+    terms_quote: "License: Public Domain; owner and maintainer: Department of Revenue (Socrata view metadata, read 2026-12-07)."
+    attribution: "Illinois Department of Revenue, PTAX-203, 203-A and 203-B transfer declarations (public domain)."
+    serve_records: false
+    open_issue: "Declarations filed electronically (MyDec) since 2013; counties joined at different times, so each county is published from its filing onset (ONSET_RATIO). Cook County stays with the Assessor's sales. Names, addresses and preparer fields are never requested; the line 10 check boxes whose names contain buyer/seller are exempted by exact name (PERSONAL_EXEMPT) and checked to be booleans."
+    parse:
+      jurisdiction: il_idor
+      history: full
+      onset: county
+      county:
+        field: line_1_county
+        map:
+          "Adams": "17001"
+          "Alexander": "17003"
+          "Bond": "17005"
+          "Boone": "17007"
+          "Brown": "17009"
+          "Bureau": "17011"
+          "Calhoun": "17013"
+          "Carroll": "17015"
+          "Cass": "17017"
+          "Champaign": "17019"
+          "Christian": "17021"
+          "Clark": "17023"
+          "Clay": "17025"
+          "Clinton": "17027"
+          "Coles": "17029"
+          "Cook": "17031"
+          "Crawford": "17033"
+          "Cumberland": "17035"
+          "DeKalb": "17037"
+          "DeWitt": "17039"
+          "Douglas": "17041"
+          "DuPage": "17043"
+          "Edgar": "17045"
+          "Edwards": "17047"
+          "Effingham": "17049"
+          "Fayette": "17051"
+          "Ford": "17053"
+          "Franklin": "17055"
+          "Fulton": "17057"
+          "Gallatin": "17059"
+          "Greene": "17061"
+          "Grundy": "17063"
+          "Hamilton": "17065"
+          "Hancock": "17067"
+          "Hardin": "17069"
+          "Henderson": "17071"
+          "Henry": "17073"
+          "Iroquois": "17075"
+          "Jackson": "17077"
+          "Jasper": "17079"
+          "Jefferson": "17081"
+          "Jersey": "17083"
+          "Jo Daviess": "17085"
+          "Johnson": "17087"
+          "Kane": "17089"
+          "Kankakee": "17091"
+          "Kendall": "17093"
+          "Knox": "17095"
+          "La Salle": "17099"
+          "Lake": "17097"
+          "Lawrence": "17101"
+          "Lee": "17103"
+          "Livingston": "17105"
+          "Logan": "17107"
+          "Macon": "17115"
+          "Macoupin": "17117"
+          "Madison": "17119"
+          "Marion": "17121"
+          "Marshall": "17123"
+          "Mason": "17125"
+          "Massac": "17127"
+          "McDonough": "17109"
+          "McHenry": "17111"
+          "McLean": "17113"
+          "Menard": "17129"
+          "Mercer": "17131"
+          "Monroe": "17133"
+          "Montgomery": "17135"
+          "Morgan": "17137"
+          "Moultrie": "17139"
+          "Ogle": "17141"
+          "Peoria": "17143"
+          "Perry": "17145"
+          "Piatt": "17147"
+          "Pike": "17149"
+          "Pope": "17151"
+          "Pulaski": "17153"
+          "Putnam": "17155"
+          "Randolph": "17157"
+          "Richland": "17159"
+          "Rock Island": "17161"
+          "Saline": "17165"
+          "Sangamon": "17167"
+          "Schuyler": "17169"
+          "Scott": "17171"
+          "Shelby": "17173"
+          "St. Clair": "17163"
+          "Stark": "17175"
+          "Stephenson": "17177"
+          "Tazewell": "17179"
+          "Union": "17181"
+          "Vermilion": "17183"
+          "Wabash": "17185"
+          "Warren": "17187"
+          "Washington": "17189"
+          "Wayne": "17191"
+          "White": "17193"
+          "Whiteside": "17195"
+          "Will": "17197"
+          "Williamson": "17199"
+          "Winnebago": "17201"
+          "Woodford": "17203"
+      skip_counties: ["17031"]
+      parcel_id: line_1_primary_pin
+      transaction_id: declaration_id
+      instrument: document_number
+      sale_date: date_recorded
+      sale_price: line_11_full_consideration
+      property_type: line_8_current_use
+      source_code: line_5_instrument_type
+      residential: {field: line_8_current_use, in: [B]}  # B: residence (single family, condominium, townhome, duplex)
+      non_market_if_true: [line_10a_fulfillment_of, line_10b_sale_between_related, line_10c_transfer_of_100, line_10d_court_ordered_sale, line_10e_sale_in_lieu_of, line_10f_condemnation, line_10g_short_sale, line_10h_bank_reo, line_10i_auction_sale, line_10j_seller_buyer_is, line_10k_seller_buyer_is, line_10l_buyer_is_a_real, line_10m_buyer_is_a_pension, line_10n_buyer_is_an_adjacent, line_10o_buyer_is_exercising, line_10p_trade_of_property, line_10q_sale_leaseback, line_10r_other]
+      multi_parcel_if_true: [line_1_split_parcel]
+      multi_parcel_if_above: {line_2_total_parcels: 1}
+  philadelphia_opa:
+    kind: parcels_and_last_sale
+    approved: false
+    category: D
+    jurisdiction: "42101 Philadelphia (Office of Property Assessment)"
+    decision: "N3 terms review 2026-12-07: not approvable without the City's written permission"
+    terms_url: "https://www.phila.gov/terms-of-use/"
+    terms_quote: "Commercial use is prohibited without the prior written permission of the City."
+    terms_note: "The dataset page adds: 'The City of Philadelphia reserves all rights in the database and any data contained therein' and an indemnity for any use. Requesting written permission is the owner's decision."

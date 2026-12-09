@@ -181,3 +181,34 @@ def test_price_momentum_of_a_derived_metro_says_so(tmp_path):
     flags = {g: c.get(f"{API}/geographies/metro/{g}/signals").json()["data"]["home_price_momentum"]["flags"] for g in ("12420", "19100")}
     assert flags["12420"] == ["revised_each_release"]
     assert flags["19100"] == ["revised_each_release", "derived_from_metropolitan_divisions"]
+
+
+def test_price_momentum_never_mixes_two_fhfa_releases(tmp_path):
+    """Two FHFA releases re-state the same quarters. The four-quarter change and the peer set use one release per
+    geography (its latest available), never one release's latest quarter against another's base quarter."""
+    from datetime import timedelta
+
+    from backend.tests.conftest import make_manifest
+    from pipelines.common.observations import Provenance
+
+    def extra(w):
+        data_dir = w.path.parents[3]
+        old = make_manifest(data_dir, "fhfa_hpi", "fhfa_2026q2", "fhfa-old", published_at=date(2026, 8, 26))
+        new = make_manifest(data_dir, "fhfa_hpi", "fhfa_2026q3", "fhfa-new", published_at=date(2026, 11, 25))
+        # The old release stops a quarter earlier and has different (pre-revision) levels.
+        for m, n_q, base in ((old, 7, 200), (new, 8, 100)):
+            prov = Provenance.of([m], m.release_id, "fhfa_hpi", ["revised_each_release"])
+            for gid in ("12420", "26420"):
+                for q in range(n_q):
+                    y, qq = 2018 + q // 4, q % 4 + 1
+                    end = date(y + (qq == 4), (3 * qq) % 12 + 1, 1) - timedelta(days=1)
+                    w.add(prov, geo_type="metro", geo_id=gid, geo_vintage="cbsa2023", metric_code="fhfa_hpi_po_sa", category="quarterly",
+                          period_start=date(y, 3 * qq - 2, 1), period_end=end, period_label=f"{y}Q{qq}", value=base + q, unit="index",
+                          observation_type="index")
+
+    build_fixture(tmp_path, extra=extra)
+    c = TestClient(create_app(tmp_path))
+    now = c.get(f"{API}/geographies/metro/12420/signals").json()["data"]["home_price_momentum"]
+    assert now["period_end"] == "2019-12-31" and abs(now["four_quarter_change"] - (107 / 103 - 1)) < 1e-12 and now["peers"] == 2
+    then = c.get(f"{API}/geographies/metro/12420/signals", params={"as_of": "2026-09-30"}).json()["data"]["home_price_momentum"]
+    assert then["period_end"] == "2019-09-30" and abs(then["four_quarter_change"] - (206 / 202 - 1)) < 1e-12 and then["peers"] == 2

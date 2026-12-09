@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 
 from backend.app.api.v1 import GEO_TYPES, ApiError, AsOf, Limit, Offset, Snap, check_geo, rows
 from backend.app.forecasting.backtest import STATUS_TEXT
-from backend.app.forecasting.targets import TARGETS
+from backend.app.forecasting.targets import ALL_TARGETS as TARGETS
 from backend.app.schemas.api import Envelope, Page
 from backend.app.services.store import ATTRIBUTION
 
