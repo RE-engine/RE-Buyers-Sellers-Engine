@@ -1,12 +1,15 @@
 import csv
 import io
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.main import create_app
 from backend.tests.api_fixture import build_fixture
+from backend.tests.conftest import make_manifest
 from pipelines.build import TRANSFORM_VERSION
+from pipelines.common.observations import Provenance
 
 API = "/api/v1"
 
@@ -128,6 +131,48 @@ def test_compare_uses_one_common_release(api):
         422, "invalid_comparison")
     err(c.get(f"{API}/compare", params=[("geo", "county:48453"), ("geo", "county:48301"), ("metric", "acs_homeownership_rate")]),
         404, "no_common_release")
+
+
+def test_compare_and_csv_use_latest_shared_period_within_a_release(tmp_path):
+    def add(w):
+        manifest = make_manifest(tmp_path, "population_estimates", "co_est2025", "fixture", published_at=date(2026, 3, 26))
+        prov = Provenance.of([manifest], "pep_v2025", "pep")
+        for gid, year, value in (("48453", 2024, 1000), ("48453", 2025, 1200), ("48491", 2024, 800), ("48301", 2025, 50)):
+            day = date(year, 7, 1)
+            w.add(prov, geo_type="county", geo_id=gid, geo_vintage="census", metric_code="pep_population",
+                  period_start=day, period_end=day, period_label=str(year), value=value, unit="persons", observation_type="estimate")
+
+    build_fixture(tmp_path, extra=add)
+    c = TestClient(create_app(tmp_path))
+    params = [("geo", "county:48453"), ("geo", "county:48491"), ("metric", "pep_population")]
+    data = c.get(f"{API}/compare", params=params).json()["data"]
+    assert data["release_id"] == "pep_v2025"
+    assert {row["period_end"] for row in data["values"]} == {"2024-07-01"}
+    assert data["differences"][0]["difference"] == 200
+    export = c.get(f"{API}/compare/export.csv", params=params)
+    assert export.status_code == 200
+    assert {row["period_end"] for row in csv.DictReader(io.StringIO(export.text))} == {"2024-07-01"}
+    params[0] = ("geo", "county:48301")
+    for path in ("compare", "compare/export.csv"):
+        err(c.get(f"{API}/{path}", params=params), 404, "no_common_release")
+
+
+@pytest.mark.parametrize(("geo_type", "geo_id"), [("school_district_unified", "4808940"), ("metro", "99999")])
+def test_compare_withholds_significance_when_overlap_is_unknown(tmp_path, geo_type, geo_id):
+    def add(w):
+        manifest = make_manifest(tmp_path, "acs", "comparison-fixture", "fixture", published_at=date(2025, 9, 11))
+        w.add(Provenance.of([manifest], "acs1_2024", "acs1"), geo_type=geo_type, geo_id=geo_id,
+              geo_vintage="census", metric_code="acs_homeownership_rate", period_start=date(2024, 1, 1),
+              period_end=date(2024, 12, 31), period_label="2024", value=0.8, moe=0.01, unit="proportion", observation_type="estimate")
+
+    build_fixture(tmp_path, extra=add)
+    c = TestClient(create_app(tmp_path))
+    r = c.get(f"{API}/compare", params=[("geo", "county:48453"), ("geo", f"{geo_type}:{geo_id}"), ("metric", "acs_homeownership_rate")])
+    assert r.status_code == 200
+    pair = r.json()["data"]["differences"][0]
+    assert pair["overlap"] is None
+    assert pair["significant_90"] is None
+    assert pair["difference"] == pytest.approx(-0.28)
 
 
 def test_migration_and_coverage(api):

@@ -280,7 +280,7 @@ def _parse_geo_list(geos: list[str]) -> list[tuple[str, str]]:
 def compare(store: Annotated[Store, Depends(store)], snap: Snap, geo: Annotated[list[str], Query(description="type:id, 2-5 times")],
             metric: str, product: Annotated[str | None, Query(pattern=r"^[a-z0-9_]{1,20}$")] = None,
             category: Annotated[str, Query(max_length=200)] = "", as_of: AsOf = None):
-    """Compare geographies on one metric using a single common release (never mixes releases or products)."""
+    """Compare geographies on one metric using the latest period shared within a single release and product."""
     geos = _parse_geo_list(geo)
     _validate_metric(store, metric, snap)
     extra, params = as_of_clause(as_of)
@@ -290,20 +290,24 @@ def compare(store: Annotated[Store, Depends(store)], snap: Snap, geo: Annotated[
     cur = snap.cursor()
     cond = " OR ".join("(o.geo_type = ? AND o.geo_id = ?)" for _ in geos)
     gparams = [x for g in geos for x in g]
-    cands = rows(cur, f"""SELECT o.release_id, o.product, max(o.period_end) AS period_end, count(DISTINCT (o.geo_type, o.geo_id)) AS n
+    cands = rows(cur, f"""SELECT o.release_id, o.product, o.period_start, o.period_end, count(DISTINCT (o.geo_type, o.geo_id)) AS n
                           FROM observations o WHERE o.metric_code = ? AND o.category = ? AND ({cond}) {extra}
-                          GROUP BY 1, 2 HAVING n = ? ORDER BY period_end DESC, max(o.available_from) DESC NULLS LAST, {PRODUCT_RANK_O}, release_id DESC""",
+                          GROUP BY 1, 2, 3, 4 HAVING n = ?
+                          ORDER BY period_end DESC, max(o.available_from) DESC NULLS LAST, {PRODUCT_RANK_O}, release_id DESC, period_start DESC
+                          LIMIT 1""",
                  [metric, category] + gparams + params + [len(geos)])
     if not cands:
         raise ApiError(404, "no_common_release",
-                       "no single release covers every requested geography for this metric",
+                       "no single release and period cover every requested geography for this metric",
                        {"hint": "try product=acs5 for small geographies or fewer geographies"})
     best = cands[0]
     data = rows(cur, f"""SELECT {OBS_COLS} FROM observations o {JOIN_NAMES}
-                         WHERE o.metric_code = ? AND o.category = ? AND o.release_id = ? AND ({cond}) {extra}
-                         QUALIFY row_number() OVER (PARTITION BY o.geo_type, o.geo_id ORDER BY o.period_end DESC) = 1
+                         WHERE o.metric_code = ? AND o.category = ? AND o.release_id = ? AND o.product = ?
+                           AND o.period_start = ? AND o.period_end = ? AND ({cond}) {extra}
+                         QUALIFY row_number() OVER (PARTITION BY o.geo_type, o.geo_id
+                             ORDER BY o.available_from DESC NULLS LAST, o.geo_vintage DESC) = 1
                          ORDER BY o.geo_type, o.geo_id""",
-                [metric, category, best["release_id"]] + gparams + params)
+                [metric, category, best["release_id"], best["product"], best["period_start"], best["period_end"]] + gparams + params)
     from backend.app.analytics.stats import significant_difference
     members = _metro_members(cur, {g for t, g in geos if t == "metro"}, {g for t, g in geos if t == "metro_division"})
     pairs = []
@@ -313,28 +317,25 @@ def compare(store: Annotated[Store, Depends(store)], snap: Snap, geo: Annotated[
             pairs.append({"a": f"{a['geo_type']}:{a['geo_id']}", "b": f"{b['geo_type']}:{b['geo_id']}",
                           "difference": None if a["value"] is None or b["value"] is None else a["value"] - b["value"],
                           "overlap": ov,
-                          "significant_90": None if ov else significant_difference(a["value"], b["value"], a["moe"], b["moe"])})
+                          "significant_90": significant_difference(a["value"], b["value"], a["moe"], b["moe"]) if ov is False else None})
     return Envelope(snapshot_id=snap.snapshot_id, available_as_of=as_of, attribution=attributions(r["source_id"] for r in data),
                     data={"release_id": best["release_id"], "product": best["product"], "values": data, "differences": pairs},
-                    notes=["significant_90 is null when either MOE is unavailable, or when one geography contains or shares area "
-                           "with the other (overlap true): the test assumes independent samples, which nested areas are not.",
-                           "overlap is null where nesting is unknown (school districts against counties or metros in the same state)."])
+                    notes=["significant_90 requires margins of error and confirmed disjoint areas. It is null when the areas overlap or their overlap is unknown.",
+                           "overlap is null when the available boundary or membership data cannot determine whether the two areas intersect."])
 
 
 def _metro_members(cur, cbsas: set[str], divisions: set[str] = frozenset()) -> dict[str, set[str]]:
-    """Member counties of metros and of metropolitan divisions (their codes never collide)."""
-    out: dict[str, set[str] | None] = {}
+    """Known member counties of metros and metropolitan divisions. An absent code leaves membership unknown."""
+    out: dict[str, set[str]] = {}
     for col, ids in (("cbsa", cbsas), ("division", divisions)):
         if not ids:
             continue
         try:
             got = cur.execute(f"SELECT {col}, county FROM metro_members WHERE {col} IN ({', '.join('?' * len(ids))})", sorted(ids)).fetchall()
         except duckdb.Error:  # a snapshot without the delineation table (or without divisions): nesting unknown
-            out.update({c: None for c in ids})
             continue
-        out.update({c: set() for c in ids})
         for cb, co in got:
-            out[cb].add(co)
+            out.setdefault(cb, set()).add(co)
     return out
 
 
