@@ -8,7 +8,7 @@ import { LineChart } from "@/components/LineChart";
 import { ReliabilityBadge } from "@/components/MetricCard";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { defaultCategoryForMetric, flagText, formatDate, formatMoe, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL, missingReasonText, productName, reliabilityOf, sourceName } from "@/lib/format";
+import { defaultCategoryForMetric, flagText, formatChange, formatDate, formatMoe, formatValue, FREQUENCY_OPTIONS_BY_METRIC, GEO_TYPE_LABEL, missingReasonText, productName, reliabilityOf, sourceName } from "@/lib/format";
 import { geoKey, useSelection } from "@/lib/selection";
 import { apiUrl, getJson, useApi } from "@/services/api";
 import type { Envelope, GeographyDetail, Health, Observation, PriceRiskData, Profile, Release, Series } from "@/types/api";
@@ -272,7 +272,7 @@ export default function HistoricalIntelligencePage() {
                         {diff !== null && b ? (
                           <div>
                             <span className={`font-semibold tabular ${diff > 0 ? "text-good" : diff < 0 ? "text-warn" : ""}`}>
-                              {diff > 0 ? "+" : ""}{formatValue(diff, b.unit)}
+                              {formatChange(diff, b.unit)}
                             </span>
                             {a?.period_end === b.period_end && a?.release_id !== b?.release_id && diff !== 0 && (
                               <span className="block text-[10px] text-warn">Revision of same period</span>

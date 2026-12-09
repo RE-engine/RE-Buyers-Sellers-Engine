@@ -4,14 +4,53 @@ import Link from "next/link";
 import { useState } from "react";
 import { GeoSearch } from "@/components/GeoSearch";
 import { Notice } from "@/components/QualityNotice";
-import { formatDate, GEO_TYPE_LABEL } from "@/lib/format";
+import { buildCsv, downloadCsv } from "@/lib/export";
+import { formatDate, formatGrowth, formatSignedPercent, GEO_TYPE_LABEL } from "@/lib/format";
+import { useMetrics } from "@/components/Async";
+import { apiUrl, useApi } from "@/services/api";
+import type { Envelope, Health, Signals } from "@/types/api";
 import { geoHrefForExtendedKey } from "@/lib/geoHierarchy";
 import { geoKey, useSelection } from "@/lib/selection";
 import { type ScreenGeoType, useWorkspace } from "@/lib/workspace";
 
+const SIGNAL_TYPES = new Set(["nation", "state", "county", "metro"]);
+
+/** Per watched market: changes at or above the threshold, and whether new data arrived since the market was added. */
+function WatchSignals({ geo, addedAt, threshold, latestRelease }: { geo: string; addedAt: string; threshold: number; latestRelease: string | null }) {
+  const sel = useSelection();
+  const metrics = useMetrics();
+  const [type, id] = geo.split(":");
+  const ok = SIGNAL_TYPES.has(type);
+  const sig = useApi<Envelope<Signals>>(ok ? apiUrl(`/geographies/${type}/${id}/signals`, sel.apiParams) : null);
+  const fresh = latestRelease && latestRelease > addedAt.slice(0, 10);
+  if (!ok) return <span className="block text-[10px] text-ink-2">Change monitoring covers states, metros and counties.</span>;
+  if (sig.loading && !sig.data) return <span className="block text-[10px] text-ink-2">Checking changes…</span>;
+  const d = sig.data?.data;
+  const acs = (d?.acs_changes ?? []).filter((c) => c.significant_90 && c.percent_change !== null && Math.abs(c.percent_change) >= threshold);
+  const hpi = d?.home_price_momentum;
+  const hpiHit = hpi && hpi.four_quarter_change !== null && Math.abs(hpi.four_quarter_change * 100) >= threshold;
+  return (
+    <ul className="mt-1 space-y-0.5 text-[11px] text-ink-2" aria-label="Changes at or above threshold">
+      {fresh && <li><strong className="text-ink">New data:</strong> a source release dated after this market was added ({formatDate(latestRelease)}).</li>}
+      {hpiHit && (
+        <li>
+          FHFA index {formatGrowth(hpi.four_quarter_change)} over four quarters to {hpi.period_end} (observed index change)
+        </li>
+      )}
+      {acs.map((c) => (
+        <li key={`${c.metric_code}-${c.product}`}>
+          {metrics.name(c.metric_code)} {formatSignedPercent(c.percent_change)} ({c.product === "acs1" ? "ACS 1-year" : "ACS 5-year"}, significant at 90%)
+        </li>
+      ))}
+      {!fresh && !hpiHit && !acs.length && <li>No change at or above {threshold}%.</li>}
+    </ul>
+  );
+}
+
 export default function WorkspacePage() {
   const sel = useSelection();
   const ws = useWorkspace();
+  const health = useApi<Health>(apiUrl("/health"));
   const [importText, setImportText] = useState("");
   const [statusMsg, setStatusMsg] = useState<{ kind: "info" | "error"; text: string } | null>(null);
   const [noteGeo, setNoteGeo] = useState<string>(sel.geo ? geoKey(sel.geo) : ws.state.watchlist[0]?.geo ?? "");
@@ -94,6 +133,7 @@ export default function WorkspacePage() {
                     </Link>
                     <span className="ml-2 font-mono text-[10px] text-ink-2">{w.geo}</span>
                     <span className="block text-[10px] text-ink-2">Added {formatDate(w.addedAt.slice(0, 10))}</span>
+                    <WatchSignals geo={w.geo} addedAt={w.addedAt} threshold={ws.state.preferences.watchThresholdPct} latestRelease={health.data?.latest_release_available ?? null} />
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Link className="btn-terminal py-0.5" href={sel.href("/reports/", { geo: w.geo })}>
@@ -118,6 +158,41 @@ export default function WorkspacePage() {
               ))}
             </ul>
           )}
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <label className="flex items-center gap-1.5">
+              Flag changes of at least
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step={0.5}
+                className="control-input w-20 py-0.5"
+                value={ws.state.preferences.watchThresholdPct}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v) && v >= 0 && v <= 100) ws.updatePreferences({ watchThresholdPct: v });
+                }}
+              />
+              %
+            </label>
+            {ws.state.watchlist.length > 0 && (
+              <button
+                type="button"
+                className="btn-terminal py-0.5"
+                onClick={() =>
+                  downloadCsv(
+                    "watchlist.csv",
+                    buildCsv(["geo", "label", "added_at"], ws.state.watchlist.map((w) => [w.geo, w.label, w.addedAt]), {
+                      snapshotId: sel.snapshot ?? health.data?.current_snapshot ?? null,
+                    }),
+                  )
+                }
+              >
+                Export watchlist (CSV)
+              </button>
+            )}
+            <span className="text-ink-2">Notifications are not sent; changes show here when you open the workspace.</span>
+          </div>
           {ws.state.watchlist.length >= 2 && (
             <Link
               href={sel.href("/compare/", { geos: ws.state.watchlist.slice(0, 5).map((w) => w.geo).join(",") })}

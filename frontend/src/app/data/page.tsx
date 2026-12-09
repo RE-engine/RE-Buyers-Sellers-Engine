@@ -11,6 +11,7 @@ import { summarizeReleases } from "@/lib/releases";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
 import type { Coverage, DataQualityResponse, Envelope, FreshnessData, Health, QualityState, Release, SnapshotSummary } from "@/types/api";
+import { EvidenceBadge } from "@/components/Intel";
 
 function daysSince(iso: string | null): string {
   if (!iso) return "Unknown";
@@ -106,7 +107,7 @@ export default function DataPage() {
       {/* Snapshots & Reproducibility */}
       <section className="panel overflow-hidden">
         <div className="panel-header">
-          <h2 className="panel-title">Immutable Snapshots &amp; Reproducibility</h2>
+          <h2 id="snapshots" className="panel-title scroll-mt-28">Immutable Snapshots &amp; Reproducibility</h2>
           {sid && (
             <span className="text-xs text-ink-2">
               Active snapshot: <code className="text-ink">{sid}</code>
@@ -153,7 +154,7 @@ export default function DataPage() {
       {/* Automated Policy Freshness Monitor (/api/v1/data/freshness) */}
       <section className="panel overflow-hidden" aria-label="Automated data freshness monitor">
         <div className="panel-header">
-          <h2 className="panel-title">Policy Freshness Monitor (<code>/api/v1/data/freshness</code>)</h2>
+          <h2 id="freshness" className="panel-title scroll-mt-28">Policy Freshness Monitor (<code>/api/v1/data/freshness</code>)</h2>
           {freshness.data && (
             <span className="text-xs text-ink-2">
               Checked on {freshness.data.data.checked_on} ·{" "}
@@ -231,7 +232,7 @@ export default function DataPage() {
       <section className="panel overflow-hidden" aria-label="Series-level data quality monitor">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Series Quality States &amp; Restricted Register (<code>/api/v1/data/quality</code>)</h2>
+            <h2 id="quality" className="panel-title scroll-mt-28">Series Quality States &amp; Restricted Register (<code>/api/v1/data/quality</code>)</h2>
             {quality.data && (
               <p className="text-[11px] text-ink-2">
                 {quality.data.data.series_total} series evaluated · <strong className="text-good">{quality.data.data.summary.ok} ok</strong> ·{" "}
@@ -356,7 +357,7 @@ export default function DataPage() {
       {/* Source Release Registry & Freshness */}
       <section className="panel overflow-hidden">
         <div className="panel-header">
-          <h2 className="panel-title">Source Releases &amp; Citations in {sid ? <code>{sid}</code> : "the snapshot"}</h2>
+          <h2 id="sources" className="panel-title scroll-mt-28">Source Releases &amp; Citations in {sid ? <code>{sid}</code> : "the snapshot"}</h2>
         </div>
         <Async state={rels}>
           {(d) => {
@@ -535,7 +536,7 @@ export default function DataPage() {
       <section className="panel overflow-hidden">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Metric Definitions ({filteredMetrics.length} / {metrics.list.length})</h2>
+            <h2 id="metrics" className="panel-title scroll-mt-28">Metric Definitions ({filteredMetrics.length} / {metrics.list.length})</h2>
             <p className="text-[11px] text-ink-2">All definitions are proposed until the owner approves them (decision 0001).</p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
@@ -569,7 +570,7 @@ export default function DataPage() {
                 <th scope="col">Source</th>
                 <th scope="col">Unit</th>
                 <th scope="col">Universe</th>
-                <th scope="col">Type</th>
+                <th scope="col">Evidence class</th>
                 <th scope="col">Status</th>
                 <th scope="col">Caveat</th>
               </tr>
@@ -584,9 +585,15 @@ export default function DataPage() {
                   <td>{m.source ? sourceName(m.source) : "—"}</td>
                   <td>{m.unit ?? "—"}</td>
                   <td>{m.universe ?? "—"}</td>
-                  <td>{m.observation_type ?? "—"}{m.label === "inferred_proxy" ? " (proxy)" : ""}</td>
+                  <td>
+                    <EvidenceBadge code={m.metric_code} />
+                    {m.proxy_for && <span className="block text-[11px] text-ink-2">signal of {m.proxy_for}</span>}
+                  </td>
                   <td>{m.status.replaceAll("_", " ")}</td>
-                  <td className="text-xs text-ink-2">{m.caveat ?? ""}</td>
+                  <td className="text-xs text-ink-2">
+                    {m.caveat ?? ""}
+                    {m.not_a_measure_of && <span className="block">Not a measure of {m.not_a_measure_of}.</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -597,7 +604,7 @@ export default function DataPage() {
       {/* Credential & Approval Readiness (Phase 18: never exposes credential values) */}
       <section className="panel overflow-hidden" aria-label="Credential and approval readiness">
         <div className="panel-header">
-          <h2 className="panel-title">Acquisition Readiness &amp; Credential Impact (Secrets Never Exposed)</h2>
+          <h2 id="licensing" className="panel-title scroll-mt-28">Acquisition Readiness &amp; Credential Impact (Secrets Never Exposed)</h2>
           <span className="text-xs text-ink-2">Backend reads keys strictly via environment variables</span>
         </div>
         <div className="overflow-x-auto">
@@ -632,13 +639,13 @@ export default function DataPage() {
 
       {/* Methodology & Missing-Data Reference */}
       <section className="panel p-4 space-y-2 text-xs">
-        <h2 className="panel-title">Methodology, Licensing &amp; Missing-Data Taxonomy</h2>
+        <h2 id="methodology" className="panel-title scroll-mt-28">Methodology, Licensing &amp; Missing-Data Taxonomy</h2>
         <ul className="list-disc space-y-1.5 pl-5 text-ink-2">
           <li><strong className="text-ink">Missing-data semantics:</strong> Missing values are stored as <code>null</code> with an explicit reason (<code>not_published</code>, <code>suppressed_by_source</code>, <code>unaggregatable</code>, <code>incomplete_members</code>, <code>zero_denominator</code>), never coerced to zero.</li>
           <li><strong className="text-ink">ACS uncertainty:</strong> ACS estimates carry 90% margins of error. Reliability uses the coefficient of variation: ≤15% reliable, 15–30% use with caution, &gt;30% unreliable (proposed policy).</li>
           <li><strong className="text-ink">Statistical comparisons:</strong> Pairwise tests use one common release across all selected markets at 90% confidence, excluding overlapping territories.</li>
           <li><strong className="text-ink">Series continuity:</strong> Time series never splice different products, geography vintages, or Population Estimates vintages.</li>
-          <li><strong className="text-ink">Point-in-time replay:</strong> The “Data available as of” date replays releases published by that date; releases with unknown publication dates are excluded.</li>
+          <li><strong className="text-ink">Point-in-time replay:</strong> The point-in-time cutoff date replays releases published by that date; releases with unknown publication dates are excluded.</li>
           <li><strong className="text-ink">Licensing &amp; gates:</strong> Public federal data (Census, IRS, FHFA, HMDA, BLS) and Freddie Mac PMMS (attributed, unaltered) are used; Realtor.com listing inventory remains gated until owner decision 18, and NCES school tables await P2 D1.</li>
         </ul>
       </section>

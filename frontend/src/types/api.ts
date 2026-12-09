@@ -79,6 +79,10 @@ export interface Health {
   built: boolean;
   detail: string | null;
   checked_at: string;
+  snapshot_built_at?: string | null;
+  latest_release_available?: string | null;
+  latest_retrieved_at?: string | null;
+  releases?: number | null;
 }
 
 export interface GeographyHit {
@@ -138,7 +142,16 @@ export interface MetricDef {
   label: string | null;
   status: string;
   observations: number;
+  geographies?: string[] | null;
+  frequencies?: string[] | null;
+  evidence_class?: EvidenceClass;
+  evidence_label?: string;
+  evidence_note?: string | null;
+  proxy_for?: string | null;
+  not_a_measure_of?: string | null;
 }
+
+export type EvidenceClass = "observed" | "proxy" | "derived" | "model_estimate" | "forecast" | "scenario";
 
 export interface SeriesPoint {
   period_label: string;

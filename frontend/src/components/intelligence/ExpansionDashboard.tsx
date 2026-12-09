@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Async, useMetrics } from "@/components/Async";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { formatGrowth, formatValue } from "@/lib/format";
+import { formatGrowth, formatSignedPercent, formatValue } from "@/lib/format";
 import { useSelection } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, Observation, Profile, Signals } from "@/types/api";
@@ -253,7 +253,7 @@ export function ExpansionDashboard() {
                   <div className="rounded border border-line bg-surface-2 p-2">
                     <span className="text-ink-2">Mean abnormal diff</span>
                     <p className="text-sm font-semibold tabular">
-                      {d.mean_abnormal_pct !== null ? `${d.mean_abnormal_pct > 0 ? "+" : ""}${d.mean_abnormal_pct.toFixed(2)}%` : "—"}
+                      {formatSignedPercent(d.mean_abnormal_pct, 2)}
                     </p>
                   </div>
                   <div className="rounded border border-line bg-surface-2 p-2">

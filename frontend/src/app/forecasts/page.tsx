@@ -72,7 +72,7 @@ export default function ForecastsPage() {
       <p className="text-sm text-ink-2">Household growth forecasts need a longer run of comparable annual Census estimates.</p>
 
       <section className="panel p-3" aria-label="Evidence classification">
-        <h2 className="panel-title mb-2">How this platform separates evidence tiers</h2>
+        <h2 id="model-documentation" className="panel-title mb-2 scroll-mt-28">How this platform separates evidence tiers</h2>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
           <div className="rounded border border-line bg-surface-2 p-2">
             <span className="font-semibold text-ink">1. Observed History</span>
@@ -107,7 +107,7 @@ export default function ForecastsPage() {
           return (
             <section className="panel overflow-hidden">
               <div className="panel-header">
-                <h2 className="panel-title">Published model by target and horizon, with out-of-sample test results</h2>
+                <h2 id="backtesting" className="panel-title scroll-mt-28">Published model by target and horizon, with out-of-sample test results</h2>
                 <label className="flex items-center gap-1.5 text-xs text-ink-2">
                   Target
                   <select className="control-input py-1" value={targetFilter} onChange={(e) => setTargetFilter(e.target.value)}>

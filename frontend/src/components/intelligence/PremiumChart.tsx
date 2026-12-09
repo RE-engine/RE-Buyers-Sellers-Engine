@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { formatSignedPercent } from "@/lib/format";
 import type { PremiumDistrictRow } from "@/types/intelligence";
 
 const W = 640;
@@ -58,8 +59,7 @@ export function PremiumChart({
                   <td className="num">${d.actual_home_value_usd.toLocaleString()}</td>
                   <td className="num">${d.expected_home_value_usd.toLocaleString()}</td>
                   <td className="num">
-                    {d.residual_pct > 0 ? "+" : ""}
-                    {d.residual_pct.toFixed(1)}%
+                    {formatSignedPercent(d.residual_pct)}
                   </td>
                   <td className="num">
                     {d.uncertainty_90_pct[0].toFixed(1)}% to {d.uncertainty_90_pct[1].toFixed(1)}%

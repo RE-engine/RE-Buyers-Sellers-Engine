@@ -1,3 +1,30 @@
+# Institutional upgrade (2026-12-09, branch `alex/institutional-upgrade`)
+
+Built on `main` at `cdc30d3` (PRs #7, #8, #9 merged). Same snapshot `snap-588c3d291113130f`; no data re-ingested.
+
+- **Evidence classes.** Every metric is classified as directly observed, indirect proxy, derived statistic,
+  model-based estimate, predictive forecast or scenario projection (`configs/metrics.yaml` → `evidence`), with
+  `proxy_for` and `not_a_measure_of`. Served by `/api/v1/metrics`; shown as badges across the UI. Misleading names
+  corrected: gross vacancy, residential mobility, housing stock growth, financed-only HMDA purchases.
+  See [methodology](methodology.md#evidence-classes).
+- **Homepage** reorganised into ten numbered sections: overview, primary indicators, geography and history, buyers,
+  sellers, liquidity, affordability, employment and risk, signals and models, coverage and methodology. The United
+  States is the default market. KPI tiles show the current value, the comparable previous value, the absolute and
+  relative change, period, sparkline (four or more real points only), source, evidence class and release date.
+- **Data dates.** `/health` returns `snapshot_built_at`, `latest_release_available`, `latest_retrieved_at` and the
+  release count. The context bar shows the build and latest-release dates; the snapshot id moved to a Provenance
+  disclosure. The point-in-time cutoff is labelled as such.
+- **Navigation** follows Market Intelligence / Property & Geographic / Research & Models / Governance & Data, and
+  links only to working routes (anchors added on the data and forecast pages).
+- **Historical charts** gain 1Y/3Y/5Y/10Y/Max ranges, index-to-100 normalisation and a CSV of the range shown.
+  `/series` accepts `period_from` (applied after the vintage rule, so releases are never spliced).
+- **Numbers.** No `-0.0` or `+0.0` anywhere; values keep full precision. Missing values say why: not published at
+  this geography level, suppressed, or no observation.
+- **Fixes.** The 30-year mortgage-rate trend asked for a `weekly` category that does not exist and never loaded.
+  The homepage state table no longer ranks FHFA index levels, which are not comparable across states.
+- **Watchlist** flags significant changes above a user threshold and new releases since a market was added;
+  exports CSV. No notifications are sent.
+
 # Release notes: V1 release candidate (2026-12-08)
 
 **Branch:** `alex/release-v1` ([PR #7](https://github.com/RE-engine/RE-Buyers-Sellers-Engine/pull/7) into

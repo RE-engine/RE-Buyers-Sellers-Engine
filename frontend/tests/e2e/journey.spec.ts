@@ -14,10 +14,14 @@ test.beforeEach(async ({ page }) => {
 test("select a market and inspect its profile and trends", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("data-dates")).toContainText("Census ACS");
-  const search = page.getByRole("combobox", { name: "Find a market" });
+  // Selecting a market updates the overview in place; the full profile is one link away.
+  const search = page.getByRole("combobox", { name: "Select a market" });
   await search.fill("Austin-Round");
   await expect(page.getByRole("option").first()).toContainText("Austin");
   await search.press("Enter");
+  await expect(page).toHaveURL(/\?geo=metro(:|%3A)12420/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Austin");
+  await page.getByRole("link", { name: "Full profile" }).click();
   await expect(page).toHaveURL(/explore\/\?geo=metro(:|%3A)12420/);
   await expect(page.getByTestId("profile-title")).toHaveText("Austin-Round Rock-San Marcos, TX");
   await expect(page.getByTestId("selected-market")).toContainText("Austin-Round Rock-San Marcos");
@@ -44,7 +48,7 @@ test("select a market and inspect its profile and trends", async ({ page }) => {
 
   // The as-of date replays an earlier state: ACS 2025 (published Oct 2026) disappears.
   await page.getByRole("tab", { name: "Overview" }).click();
-  await page.getByLabel(/Data available as of/).fill("2026-01-01");
+  await page.getByLabel(/Point-in-time cutoff/).fill("2026-01-01");
   await expect(page.getByText("Showing data available on 2026-01-01")).toBeVisible();
   await expect(page.getByRole("article", { name: "Households" })).toContainText("2024");
 });
@@ -62,7 +66,7 @@ test("compare three markets on one release, and a period change leaves no stale 
   await expect(page.getByTestId("comparison-release")).toHaveText("acs1_2025");
   await expect(page.getByTestId("comparison-value")).toHaveCount(3);
   await expect(page.getByText(/Statistically different|Not statistically different/).first()).toBeVisible();
-  await page.getByLabel(/Data available as of/).fill("2026-01-01");
+  await page.getByLabel(/Point-in-time cutoff/).fill("2026-01-01");
   await expect(page.getByTestId("comparison-release")).toHaveText("acs1_2024");
   await expect(page.getByTestId("comparison-value")).toHaveCount(3);
 

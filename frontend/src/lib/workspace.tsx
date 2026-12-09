@@ -71,6 +71,8 @@ export interface WorkspacePreferences {
   defaultMinPop: number;
   excludeUnreliableByDefault: boolean;
   compactDensity: boolean;
+  /** Watchlist monitor: smallest absolute change (percent) worth flagging. */
+  watchThresholdPct: number;
 }
 
 export interface WorkspaceState {
@@ -89,6 +91,7 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   defaultMinPop: 50_000,
   excludeUnreliableByDefault: true,
   compactDensity: false,
+  watchThresholdPct: 2,
 };
 
 export const INITIAL_WORKSPACE: WorkspaceState = {
@@ -281,6 +284,10 @@ export function parseWorkspaceJson(jsonText: string): { ok: true; state: Workspa
         ? prefObj.excludeUnreliableByDefault
         : DEFAULT_PREFERENCES.excludeUnreliableByDefault,
     compactDensity: typeof prefObj.compactDensity === "boolean" ? prefObj.compactDensity : false,
+    watchThresholdPct:
+      typeof prefObj.watchThresholdPct === "number" && Number.isFinite(prefObj.watchThresholdPct) && prefObj.watchThresholdPct >= 0 && prefObj.watchThresholdPct <= 100
+        ? prefObj.watchThresholdPct
+        : DEFAULT_PREFERENCES.watchThresholdPct,
   };
   return {
     ok: true,

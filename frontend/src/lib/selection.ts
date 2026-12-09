@@ -88,7 +88,8 @@ export function useSelection(): Selection {
         else q.set(k, v);
       }
       const s = q.toString();
-      return `${path}${s ? `?${s}` : ""}`;
+      const [base, hash] = path.split("#");
+      return `${base}${s ? `?${s}` : ""}${hash ? `#${hash}` : ""}`;
     },
     [params],
   );

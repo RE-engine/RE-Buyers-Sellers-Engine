@@ -1,5 +1,6 @@
 import { flagText, formatDate, formatMoe, formatObservationValue, missingReasonText, productName, RELIABILITY_TEXT, reliabilityOf, sourceName } from "@/lib/format";
 import type { Observation } from "@/types/api";
+import { EvidenceBadge } from "./Intel";
 
 export function ReliabilityBadge({ grade }: { grade: string | null }) {
   if (!grade) return null;
@@ -26,7 +27,10 @@ export function MetricCard({ obs, name, caveat }: { obs: Observation; name: stri
   return (
     <article className="flex flex-col justify-between border-t border-ink bg-surface px-0.5 pt-3 pb-2" aria-label={name}>
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">{name}</h3>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">{name}</h3>
+          <EvidenceBadge code={obs.metric_code} />
+        </div>
         <p className={`mt-1.5 text-2xl font-semibold tabular tracking-tight ${missing ? "text-na" : "text-ink"}`} data-testid="metric-value">
           {formatObservationValue(obs.value, obs.unit, obs.quality_flags, obs.metric_code)}
         </p>

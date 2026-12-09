@@ -10,7 +10,7 @@ const MISSING_REASONS: Record<string, string> = {
   suppressed_by_source: "Suppressed by the source (disclosure or reliability)",
   zero_denominator: "Denominator is zero, so the rate is undefined",
   below_display_threshold: "Withheld below minimum sample threshold (< 30 qualifying sales)",
-  not_covered_jurisdiction: "Outside the 5 approved public property jurisdictions (DC, FL, MD, NJ, NYC)",
+  not_covered_jurisdiction: "Outside the public property-record jurisdictions integrated so far (see Recorded transactions)",
   outside_as_of_cutoff: "Excluded under active point-in-time as_of date cutoff",
 };
 
@@ -24,52 +24,79 @@ const dec1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, minimumF
 const dec2 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
+const isZeroText = (s: string) => !/[1-9]/.test(s);
+/** Format with a number formatter, never showing "-0.0": a value that rounds to zero is shown unsigned. Precision is unchanged. */
+export function fmt(nf: Intl.NumberFormat, v: number): string {
+  const s = nf.format(v);
+  return s.startsWith("-") && isZeroText(s) ? s.slice(1) : s;
+}
+/** Signed display ("+1.2", "-1.2", "0.0"): no sign when the displayed magnitude is zero. */
+export function signed(nf: Intl.NumberFormat, v: number): string {
+  const s = fmt(nf, v);
+  return v > 0 && !isZeroText(s) ? `+${s}` : s;
+}
+
 /** Format a value with its unit. Returns "Unavailable" only for null/undefined/NaN. */
 export function formatValue(value: number | null | undefined, unit: string | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return UNAVAILABLE;
   switch (unit) {
     case "percent":
-      return `${dec1.format(value)}%`;
+      return `${fmt(dec1, value)}%`;
     case "percentage points":
-      return `${value > 0 ? "+" : ""}${dec1.format(value)} pp`;
+      return `${signed(dec1, value)} pp`;
     case "USD":
     case "usd_nominal":
-      return usd.format(value);
+      return fmt(usd, value);
     case "USD per month":
-      return `${usd.format(value)}/mo`;
+      return `${fmt(usd, value)}/mo`;
     case "year":
       return String(Math.round(value));
     case "years":
-      return `${dec1.format(value)} yrs`;
+      return `${fmt(dec1, value)} yrs`;
     case "thousand":
-      return count.format(value * 1000);
+      return fmt(count, value * 1000);
     case "months":
-      return `${dec1.format(value)} mo`;
+      return `${fmt(dec1, value)} mo`;
     case "USD per sqft":
-      return `${usd.format(value)}/sq ft`;
+      return `${fmt(usd, value)}/sq ft`;
     case "thousand USD":
-      return usd.format(value * 1000);
+      return fmt(usd, value * 1000);
     case "million USD":
-      return `$${count.format(value)}M`;
+      return `$${fmt(count, value)}M`;
     case "billion USD":
-      return `$${dec1.format(value)}B`;
+      return `$${fmt(dec1, value)}B`;
     case "score":
     case "jobs":
-      return count.format(value);
+      return fmt(count, value);
     case "score_0_100":
-      return `${dec1.format(value)} / 100`;
+      return `${fmt(dec1, value)} / 100`;
     case "USD_per_year":
-      return `${usd.format(value)}/yr`;
+      return `${fmt(usd, value)}/yr`;
     case "ratio":
     case "persons per household":
-      return dec2.format(value);
+      return fmt(dec2, value);
     case "index":
-      return dec1.format(value);
+      return fmt(dec1, value);
     case "proportion":
-      return `${dec1.format(value * 100)}%`;
+      return `${fmt(dec1, value * 100)}%`;
     default:
-      return count.format(value);
+      return fmt(count, value);
   }
+}
+
+/** A signed change in a value's own unit ("+1.2%", "-$3,000", "0.0%"); never "-0.0" or "+0.0". */
+export function formatChange(v: number | null | undefined, unit: string | null | undefined): string {
+  if (v === null || v === undefined || Number.isNaN(v)) return UNAVAILABLE;
+  if (unit === "percentage points") return formatValue(v, unit);
+  const s = formatValue(v, unit);
+  return v > 0 && /[1-9]/.test(s) ? `+${s}` : s;
+}
+
+/** A signed percent already in percent units, at fixed precision ("+2.31%"). */
+export function formatSignedPercent(v: number | null | undefined, digits = 1): string {
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${signed(nf, v)}%`;
 }
 
 /** Margin of error at 90%, in the value's unit, or null when there is none. */
@@ -83,7 +110,7 @@ export function formatMoe(moe: number | null | undefined, unit: string | null | 
 export function formatGrowth(v: number | null | undefined, asProportion = true): string {
   if (v === null || v === undefined || Number.isNaN(v)) return UNAVAILABLE;
   const pct = asProportion ? v * 100 : v;
-  return `${pct > 0 ? "+" : ""}${dec1.format(pct)}%`;
+  return `${signed(dec1, pct)}%`;
 }
 
 export function formatDate(iso: string | null | undefined): string {

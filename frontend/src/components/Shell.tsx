@@ -5,57 +5,80 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { apiUrl, useApi } from "@/services/api";
 import { geoKey, useSelection } from "@/lib/selection";
-import { GEO_TYPE_LABEL } from "@/lib/format";
+import { formatDate, GEO_TYPE_LABEL } from "@/lib/format";
 import { useWorkspace, WorkspaceProvider } from "@/lib/workspace";
 import { MetricsProvider } from "./Async";
 import { GeoSearch } from "./GeoSearch";
 import type { Envelope, GeographyDetail, Health } from "@/types/api";
 
-const NAV_GROUPS = [
+type NavLink = readonly [href: string, label: string, tag?: string];
+
+/** Every link opens a working route; "#" anchors jump to a section of that page. Tags flag gated or research-only pages. */
+export const NAV_GROUPS: readonly { title: string; links: readonly NavLink[] }[] = [
   {
     title: "Market Intelligence",
     links: [
-      ["/", "Overview"],
-      ["/coverage/", "Coverage center"],
-      ["/explore/", "Market profile"],
-      ["/screener/", "Market screener"],
-      ["/map/", "Geographic map"],
-      ["/compare/", "Compare markets"],
-      ["/history/", "Historical replay"],
-      ["/rankings/", "Rankings"],
-      ["/indices/", "Market indices"],
+      ["/", "National overview"],
+      ["/explore/?tab=buyers", "Buyer intelligence"],
+      ["/explore/?tab=homeowners", "Seller intelligence"],
+      ["/explore/?tab=housing", "Market liquidity & supply"],
+      ["/scenarios/", "Affordability"],
+      ["/rentals/", "Rental intelligence"],
+      ["/listings/", "Inventory & listings", "Gated"],
     ],
   },
   {
-    title: "Property & Granular",
+    title: "Property & Geographic",
     links: [
-      ["/zcta/", "ZCTA / ZIP lookup"],
+      ["/explore/", "Market profile (state · metro · county)"],
+      ["/transactions/", "Recorded transactions"],
+      ["/parcels/", "Parcel research", "Gated"],
+      ["/zcta/", "ZIP / ZCTA intelligence"],
       ["/tracts/", "Census tracts"],
-      ["/transactions/", "Transactions"],
-      ["/parcels/", "Parcel explorer"],
-      ["/listings/", "Inventory & listings"],
-      ["/rentals/", "Rental market"],
+      ["/school-districts/", "School district intelligence"],
+      ["/map/", "Spatial heatmaps"],
     ],
   },
   {
     title: "Research & Models",
     links: [
+      ["/history/", "Historical analysis"],
+      ["/compare/", "Market comparisons"],
+      ["/screener/", "Market screening"],
+      ["/rankings/", "Rankings"],
+      ["/forecasts/", "Predictive models", "Experimental"],
+      ["/forecasts/#backtesting", "Backtesting"],
+      ["/scenarios/?calc=drivers", "Scenario analysis"],
+      ["/indices/", "Experimental indices", "Experimental"],
       ["/segments/", "Market segments"],
-      ["/forecasts/", "Forecasts"],
-      ["/scenarios/", "Mortgage scenarios"],
-      ["/expansion/", "Corporate expansion"],
-      ["/school-districts/", "School districts"],
+      ["/expansion/", "Corporate expansion", "R&D"],
     ],
   },
   {
     title: "Governance & Data",
     links: [
-      ["/workspace/", "Research workspace"],
+      ["/coverage/", "Data coverage"],
+      ["/data/#sources", "Source registry"],
+      ["/data/#methodology", "Methodology & licensing"],
+      ["/data/#metrics", "Metric definitions"],
+      ["/forecasts/#model-documentation", "Model documentation"],
+      ["/data/#quality", "Data quality"],
+      ["/data/#snapshots", "Snapshot history"],
+      ["/workspace/", "Watchlist & workspace"],
       ["/reports/", "Report builder"],
-      ["/data/", "Data & ops"],
     ],
   },
-] as const;
+];
+
+/** Path part of a nav href ("/explore/?tab=buyers" -> "/explore/"). */
+const navPath = (href: string) => href.split(/[?#]/)[0];
+/** sel.href with the link's own query and hash carried over. */
+function navHref(sel: ReturnType<typeof useSelection>, href: string): string {
+  const [pathAndQuery, hash] = href.split("#");
+  const [path, query] = pathAndQuery.split("?");
+  const extra = Object.fromEntries(new URLSearchParams(query ?? ""));
+  return sel.href(`${path}${hash ? `#${hash}` : ""}`, extra);
+}
 
 export function Shell({ children }: { children: ReactNode }) {
   return (
@@ -101,7 +124,15 @@ function ShellInner({ children }: { children: ReactNode }) {
   const norm = (p: string) => (p.endsWith("/") ? p : `${p}/`);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
-  const activeGroup = NAV_GROUPS.find((g) => g.links.some(([h]) => h === norm(path)))?.title;
+  // The current link is the one on this path whose own query matches the URL most specifically ("?tab=buyers" beats "/explore/").
+  const currentHref = NAV_GROUPS.flatMap((g) => g.links)
+    .map(([h]) => h)
+    .filter((h) => !h.includes("#") && navPath(h) === norm(path))
+    .map((h) => [h, [...new URLSearchParams(h.split("?")[1] ?? "")]] as const)
+    .filter(([, q]) => q.every(([k, v]) => sel.get(k) === v))
+    .sort((a, b) => b[1].length - a[1].length)[0]?.[0];
+  const isCurrent = (href: string) => href === currentHref;
+  const activeGroup = NAV_GROUPS.find((g) => g.links.some(([h]) => isCurrent(h)))?.title;
   useEffect(() => {
     setOpenGroup(null);
     setMenuOpen(false);
@@ -142,6 +173,7 @@ function ShellInner({ children }: { children: ReactNode }) {
     }
   };
   const activeSnap = sel.snapshot ?? health.data?.current_snapshot;
+  const ctxGeo = sel.geo ?? { type: "nation" as const, id: "1" };
   const statusOk = health.data?.data_status === "ready";
 
   return (
@@ -194,19 +226,18 @@ function ShellInner({ children }: { children: ReactNode }) {
                       </button>
                       {open && (
                         <ul id={id} className="nav-drop">
-                          {links.map(([href, label]) => (
+                          {links.map(([href, label, tag]) => (
                             <li key={href}>
                               <Link
-                                href={sel.href(href)}
-                                aria-current={norm(path) === href ? "page" : undefined}
+                                href={navHref(sel, href)}
+                                aria-current={isCurrent(href) ? "page" : undefined}
                                 onClick={() => {
                                   setOpenGroup(null);
                                   setMenuOpen(false);
                                 }}
                               >
                                 <span>{label}</span>
-                                {href === "/expansion/" && <span className="nav-tag">R&amp;D</span>}
-                                {(href === "/listings/" || href === "/parcels/") && <span className="nav-tag">Gated</span>}
+                                {tag && <span className="nav-tag">{tag}</span>}
                               </Link>
                             </li>
                           ))}
@@ -264,94 +295,115 @@ function ShellInner({ children }: { children: ReactNode }) {
                 <span className="flex items-center gap-1.5">
                   <span className="uppercase tracking-wider text-[10px] font-semibold">Market</span>
                   <strong className="text-ink" data-testid="selected-market">
-                    {sel.geo ? `${geoName ?? sel.geo.id} (${GEO_TYPE_LABEL[sel.geo.type]})` : "none selected"}
+                    {sel.geo ? `${geoName ?? sel.geo.id} (${GEO_TYPE_LABEL[sel.geo.type]})` : "United States (Nation)"}
                   </strong>
+                  {!sel.geo && <span className="text-[11px] text-ink-2">national default</span>}
                   {sel.geo && activeGeoKey && (
                     <>
                       <button
                         type="button"
-                        className={ws.isWatched(activeGeoKey) ? "text-warn" : "text-ink-2 hover:text-ink"}
+                        className="ctx-action"
+                        aria-pressed={ws.isWatched(activeGeoKey)}
                         onClick={() => ws.toggleWatchlist(activeGeoKey, geoName ?? sel.geo!.id)}
                         title={ws.isWatched(activeGeoKey) ? "Remove from watchlist" : "Add to watchlist"}
                       >
                         <span aria-hidden="true">{ws.isWatched(activeGeoKey) ? "★" : "☆"}</span>{" "}
                         {ws.isWatched(activeGeoKey) ? "Watched" : "Watch"}
                       </button>
-                      <button
-                        type="button"
-                        className="text-ink-2 underline hover:text-accent"
-                        onClick={() => sel.update({ geo: null })}
-                        title="Clear active geography"
-                      >
-                        clear
+                      <button type="button" className="ctx-action" onClick={() => sel.update({ geo: null })} title="Return to the national market">
+                        Reset to U.S.
                       </button>
                     </>
                   )}
                 </span>
 
+                <span className="flex items-center gap-1.5" data-testid="data-dates-summary">
+                  <span className="status-mark" data-state={health.error ? "error" : statusOk ? "ok" : "warn"} aria-hidden="true" />
+                  <span>
+                    {health.error ? (
+                      <strong className="text-critical">API not reachable</strong>
+                    ) : health.data && !statusOk ? (
+                      <strong className="text-critical">Data status: {health.data.data_status}</strong>
+                    ) : (
+                      <>
+                        Snapshot built <strong className="text-ink tabular">{formatDate(health.data?.snapshot_built_at ?? null)}</strong>
+                        <span className="mx-1 text-line" aria-hidden="true">|</span>
+                        Latest source release <strong className="text-ink tabular">{formatDate(health.data?.latest_release_available ?? null)}</strong>
+                      </>
+                    )}
+                  </span>
+                </span>
+
                 <label className="flex items-center gap-1.5">
-                  <span>Data available as of</span>
+                  <span>Point-in-time cutoff</span>
                   <input
                     type="date"
-                    className="rounded border border-axis bg-surface px-1.5 py-0.5 text-xs text-ink tabular"
+                    className="control-input py-0.5 text-xs tabular"
                     value={sel.asOf ?? ""}
                     max={new Date().toISOString().slice(0, 10)}
                     onChange={(e) => sel.update({ as_of: e.target.value || null })}
                     aria-describedby="asof-help"
                   />
-                  {sel.asOf && (
-                    <button type="button" className="text-accent underline" onClick={() => sel.update({ as_of: null })}>
-                      latest
+                  {sel.asOf ? (
+                    <button type="button" className="ctx-action" onClick={() => sel.update({ as_of: null })}>
+                      Use latest
                     </button>
+                  ) : (
+                    <span className="text-[11px] text-ink-2">none (latest data)</span>
                   )}
                 </label>
                 <span id="asof-help" className="sr-only">
                   Limits every view to releases published on or before this date. Releases with unknown publication dates are excluded.
                 </span>
 
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className={`inline-block h-2 w-2 rounded-full ${health.error ? "bg-critical" : statusOk ? "bg-good" : "bg-warn"}`}
-                    aria-hidden="true"
-                  />
-                  <span>Snapshot:</span>
-                  <code className="text-ink">{activeSnap ?? "…"}</code>
-                  {health.data && !statusOk && (
-                    <strong className="ml-1 text-critical">Data status: {health.data.data_status}</strong>
-                  )}
-                  {health.error && <strong className="ml-1 text-critical">API not reachable</strong>}
-                </span>
+                <details className="provenance">
+                  <summary>Provenance</summary>
+                  <div className="prov-pop">
+                  <dl>
+                    <dt>Snapshot ID</dt>
+                    <dd><code>{activeSnap ?? "…"}</code>{sel.snapshot ? " (pinned)" : " (current)"}</dd>
+                    <dt>Releases</dt>
+                    <dd className="tabular">{health.data?.releases?.toLocaleString() ?? "…"}</dd>
+                    <dt>Last retrieval</dt>
+                    <dd className="tabular">{formatDate(health.data?.latest_retrieved_at ?? null)}</dd>
+                    <dt>Checked</dt>
+                    <dd className="tabular">{formatDate(health.data?.checked_at ?? null)}</dd>
+                  </dl>
+                  <p>Each dataset keeps its own release date; see <Link href={sel.href("/data/#sources")}>source releases</Link>.</p>
+                  </div>
+                </details>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {sel.geo && (
-                  <>
-                    <Link href={sel.href("/explore/")} className="btn-terminal">
-                      Profile
-                    </Link>
-                    <Link href={sel.href("/compare/", { geos: geoKey(sel.geo) })} className="btn-terminal">
-                      Compare
-                    </Link>
-                    <Link href={sel.href("/reports/")} className="btn-terminal">
-                      Report Builder
-                    </Link>
-                    <a
-                      href={apiUrl(`/reports/market/${sel.geo.type}/${sel.geo.id}`, sel.apiParams)}
-                      target="_blank"
-                      rel="noopener"
-                      className="btn-terminal"
-                    >
-                      HTML Report
-                    </a>
-                    <a
-                      href={apiUrl("/export.csv", { geo_type: sel.geo.type, geo_id: sel.geo.id, ...sel.apiParams, limit: 100000 })}
-                      download
-                      className="btn-terminal"
-                    >
-                      CSV
-                    </a>
-                  </>
-                )}
+                <Link href={sel.href("/explore/", { geo: geoKey(ctxGeo) })} className="btn-terminal">
+                  Profile
+                </Link>
+                <Link href={sel.href("/compare/", { geos: geoKey(ctxGeo) })} className="btn-terminal">
+                  Compare
+                </Link>
+                <details className="menu-disclosure">
+                  <summary className="btn-terminal">Export</summary>
+                  <ul>
+                    <li>
+                      <a href={apiUrl(`/reports/market/${ctxGeo.type}/${ctxGeo.id}`, sel.apiParams)} target="_blank" rel="noopener">
+                        Printable market profile (HTML)
+                      </a>
+                    </li>
+                    <li>
+                      <a href={apiUrl("/export.csv", { geo_type: ctxGeo.type, geo_id: ctxGeo.id, ...sel.apiParams, limit: 100000 })} download>
+                        Observations with provenance (CSV)
+                      </a>
+                    </li>
+                    <li>
+                      <a href={apiUrl(`/geographies/${ctxGeo.type}/${ctxGeo.id}/profile`, sel.apiParams)} target="_blank" rel="noopener">
+                        Structured profile (JSON)
+                      </a>
+                    </li>
+                    <li>
+                      <Link href={sel.href("/reports/")}>Report builder</Link>
+                    </li>
+                  </ul>
+                </details>
               </div>
             </div>
           </div>
@@ -384,10 +436,10 @@ function ShellInner({ children }: { children: ReactNode }) {
                   }}
                 />
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 text-xs pt-1">
-                  {NAV_GROUPS.flatMap((g): readonly (readonly [string, string])[] => g.links).map(([href, label]) => (
+                  {NAV_GROUPS.flatMap((g) => g.links).map(([href, label]) => (
                     <Link
                       key={href}
-                      href={sel.href(href)}
+                      href={navHref(sel, href)}
                       className="btn-terminal justify-between"
                       onClick={() => setQuickOpen(false)}
                     >

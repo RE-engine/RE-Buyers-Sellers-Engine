@@ -1,18 +1,31 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("overview displays 6-pillar institutional telemetry and emerging market screener", async ({ page }) => {
+test("overview defaults to the United States with numbered research sections, KPIs and clean numbers", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("article", { name: "Buyer demand" })).toBeVisible();
-  await expect(page.getByRole("article", { name: "Seller pressure" })).toBeVisible();
-  await expect(page.getByRole("article", { name: "Market liquidity" })).toBeVisible();
-  await expect(page.getByRole("article", { name: "Housing affordability" })).toBeVisible();
-  await expect(page.getByRole("article", { name: "Market risk" })).toBeVisible();
-
-  const screener = page.getByRole("group", { name: "Screener indicator" });
-  await expect(screener).toBeVisible();
+  await expect(page.getByTestId("selected-market")).toContainText("United States");
+  await expect(page.getByTestId("data-dates-summary")).toContainText("Snapshot built");
+  for (const name of [
+    "Market overview",
+    "Primary indicators",
+    "Geographic intelligence and historical trends",
+    "Buyer demand and migration",
+    "Seller pressure and housing supply",
+    "Market liquidity and imbalance",
+    "Affordability and mortgage rates",
+    "Employment and economic risk",
+    "Emerging signals and predictive models",
+    "Data coverage and methodology",
+  ]) {
+    await expect(page.getByRole("heading", { level: 2, name: new RegExp(name) })).toBeVisible();
+  }
+  await expect(page.getByTestId("kpi-grid").getByRole("article", { name: "Median home value" })).toContainText("$");
+  const screener = page.getByRole("group", { name: "Metro screen" });
   await screener.getByRole("button", { name: "Lowest price-to-income" }).click();
-  await expect(page.getByRole("table").first()).toContainText("2025");
+  await expect(page.getByRole("table", { name: /Metros ranked by/ })).toContainText("2025");
+  const text = await page.locator("main").innerText();
+  expect(text).not.toMatch(/(^|[^\d])[-+]0\.0+(?!\d)/); // no "-0.0" or "+0.0"
+  expect(text).not.toContain("County/metro only");
 });
 
 test("map supports state-to-county drill-down and market profile inspector", async ({ page }) => {

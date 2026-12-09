@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Async, useMetrics } from "@/components/Async";
 import { Notice, QualityNotice } from "@/components/QualityNotice";
+import { formatSignedPercent } from "@/lib/format";
 import { useSelection, type GeoRef } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, GeoSegment } from "@/types/api";
@@ -61,7 +62,7 @@ export function SegmentPeers({ geo }: { geo: GeoRef }) {
                         <tr key={code}>
                           <th scope="row">{metrics.name(code)}</th>
                           <td>{zText(z)}</td>
-                          <td className="num">{(z > 0 ? "+" : "") + z.toFixed(2)}</td>
+                          <td className="num">{formatSignedPercent(z, 2).slice(0, -1)}</td>
                         </tr>
                       ))}
                     </tbody>

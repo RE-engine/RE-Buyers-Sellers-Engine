@@ -13,7 +13,7 @@ import { Notice, QualityNotice } from "@/components/QualityNotice";
 import { SegmentPeers } from "@/components/SegmentPeers";
 import { Tabs } from "@/components/Tabs";
 import { buildCsv, downloadCsv } from "@/lib/export";
-import { formatGrowth, formatMoe, formatObservationValue, formatValue, missingReasonText, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
+import { formatGrowth, formatMoe, formatObservationValue, formatSignedPercent, formatValue, missingReasonText, productName, sourceName, GEO_TYPE_LABEL } from "@/lib/format";
 import { geoKey, useSelection, type GeoRef } from "@/lib/selection";
 import { apiUrl, useApi } from "@/services/api";
 import type { Envelope, GeographyDetail, Migration, Observation, Profile, Series, Signals } from "@/types/api";
@@ -972,7 +972,7 @@ function SignalsTab({ geo, names }: { geo: GeoRef; names: (c: string) => string 
                           <td>{productName(c.product)}</td>
                           <td>{c.previous?.period_label ?? "—"} → {c.latest?.period_label ?? "—"}</td>
                           <td className="num">{formatValue(c.latest?.value, unit)}</td>
-                          <td className="num">{c.percent_change === null ? "—" : `${c.percent_change > 0 ? "+" : ""}${c.percent_change}%`}</td>
+                          <td className="num">{formatSignedPercent(c.percent_change)}</td>
                           <td>{DIRECTION[c.direction]}{c.significant_90 ? " (significant)" : ""}</td>
                         </tr>
                       );
